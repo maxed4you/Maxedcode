@@ -60,7 +60,7 @@ def _temperature(value):
 
 def _effort(value):
     effort = config.norm_effort(str(value))
-    if effort not in EFFORTS:
+    if effort not in EFFORTS and effort not in config.server_efforts():
         raise ValueError("unknown effort")
     return effort
 

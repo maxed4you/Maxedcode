@@ -228,6 +228,37 @@ def model_ids(base, key="", timeout=3):
     return [str(m.get("id") or m.get("name")) for m in items if isinstance(m, dict) and (m.get("id") or m.get("name"))]
 
 
+def advertised_efforts(base, key="", model="", timeout=3):
+    """Reasoning levels the server's model list names for the model, or None when it says nothing.
+
+    Only a list of short level names counts ("xhigh", "max", ...): a longer string is prose, not a level.
+    The model's own entry wins; the first entry is used otherwise."""
+    try:
+        data = http(str(base).rstrip("/") + "/models", key, timeout=timeout)
+    except Exception:
+        return None
+    items = data.get("data", data.get("models")) if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return None
+    keys = ("supported_reasoning_efforts", "reasoning_efforts", "supported_reasoning_levels", "efforts")
+    entries = [m for m in items if isinstance(m, dict)]
+    target = {}
+    for m in entries:
+        if model and str(m.get("id") or m.get("name") or "") == str(model):
+            target = m
+            break
+    if not target:
+        target = entries[0] if entries else {}
+    for k in keys:
+        raw = target.get(k)
+        if isinstance(raw, list) and raw:
+            levels = [str(x).strip().lower() for x in raw if isinstance(x, (str, int, float))]
+            levels = [x for x in levels if x and len(x) <= 12 and re.fullmatch(r"[a-z0-9_-]+", x)]
+            if levels:
+                return levels
+    return None
+
+
 # ---------- what the server is ----------
 
 def cloud_kind(base):

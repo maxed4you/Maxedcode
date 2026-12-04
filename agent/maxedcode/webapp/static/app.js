@@ -372,7 +372,18 @@
     bg_output: ['Фоновая задача', 'Background job', 'terminal'], bg_kill: ['Остановлена задача', 'Stopped a job', 'terminal'],
     cloud_code: ['Облачный черновик', 'Cloud draft', 'globe'], exit_plan_mode: ['План готов', 'Plan ready', 'list'], finish: ['Готово', 'Done', 'check'],
   }
+  // The effort slider's levels: the built-ins, replaced by /api/efforts when the server reports its own
+  // (xhigh, max, ...). Changing the model server re-fetches (gotSettings calls loadEfforts).
   var EFFORTS = ['off', 'low', 'medium', 'high', 'ultra']
+  function loadEfforts() {
+    api('/api/efforts').then(function (r) {
+      if (r && r.efforts && r.efforts.length >= 2 && r.efforts.join(',') !== EFFORTS.join(',')) {
+        EFFORTS = r.efforts
+        if (state.chat && state.chat.effort && EFFORTS.indexOf(state.chat.effort) < 0) state.chat.effort = ''
+        renderSeats()
+      }
+    }, function () {})
+  }
 
   function pref(key, fallback) {
     try { var v = localStorage.getItem('mx.' + key); return v === null ? fallback : JSON.parse(v) } catch (e) { return fallback }
@@ -1653,8 +1664,11 @@
   var live = {}          // session id (or 'new:N' until the server names it) -> chat with a running turn
   var newN = 0
   function makeChat(id, cwd, title) {
+    // new chats start on the last level chosen anywhere (pref 'lastEffort'), or the Settings default
+    var last = pref('lastEffort', '')
+    if (last && (EFFORTS.indexOf(last) < 0 || !/^[a-z0-9_-]{1,12}$/.test(last))) last = ''
     return { id: id, cwd: cwd, title: title || '', view: el('div', 'chatlog'), items: [], run: null, queue: [], last: null,
-             mode: pref('mode', 'plan'), effort: '' }
+      mode: pref('mode', 'plan'), effort: last || pref('effort', '') }
   }
   // A typed but unsent message stays with its chat (switching chats or reloading keeps it).
   var drafts = pref('drafts', {})
@@ -2276,7 +2290,7 @@
       mn.parentNode.title = (eff.model || '') + (eff.base_url ? '\n' + eff.base_url : '')
     }
     $('mode-name').textContent = MODE_NAMES[curMode()] || 'Plan'
-    $('effort-name').textContent = tl(EFFORT_NAMES[curEffort() || effective()] || ['', ''])
+    $('effort-name').textContent = tl(effortName(curEffort() || effective()))
   }
 
   // ── menus ──
@@ -2413,6 +2427,7 @@
     showMenu($('model-btn'), items, { align: 'right' })
   }
   var EFFORT_NAMES = { off: ['Выкл', 'Off'], low: ['Низкое', 'Low'], medium: ['Среднее', 'Medium'], high: ['Высокое', 'High'], ultra: ['Ultra', 'Ultra'] }
+  function effortName(e) { return EFFORT_NAMES[e] || [e, e] }
   // Effort as a "Faster - Smarter" slider (the chat's own; "default" follows Settings -> maxedcode).
   function effortPanel() {
     var box = el('div', 'effort-pop')
@@ -2439,8 +2454,8 @@
     reset.type = 'button'
     function at() { return Math.max(0, EFFORTS.indexOf(curEffort() || effective())) }
     function show() {
-      name.textContent = tl(EFFORT_NAMES[EFFORTS[+range.value]])
-      reset.textContent = curEffort() ? t('byDefault') + ': ' + tl(EFFORT_NAMES[effective()] || [effective(), effective()]) : t('byDefault')
+      name.textContent = tl(effortName(EFFORTS[+range.value]))
+      reset.textContent = curEffort() ? t('byDefault') + ': ' + tl(effortName(effective())) : t('byDefault')
       reset.disabled = !curEffort()
     }
     range.value = at()
@@ -2453,7 +2468,9 @@
     setTimeout(function () { range.focus() })
     return box
   }
-  function setEffort(e) { if (state.chat) { state.chat.effort = e; remember(state.chat) } renderSeats() }
+  // The level chosen in a chat is remembered for new chats too (until the model server changes): a new chat
+  // starts on it instead of the Settings default.
+  function setEffort(e) { if (state.chat) { state.chat.effort = e; remember(state.chat) } setPref('lastEffort', e); renderSeats() }
   function attachMenu() {
     var items = [{ label: t('attachFile'), icon: 'file', run: pickFiles }]
     if (!state.chat || !state.chat.id) items.push({ label: t('attachFolder'), icon: 'folderOpen', run: pickFolder })
@@ -4565,6 +4582,7 @@
   function gotSettings(d) {
     state.settings = d
     if (d && d.server && d.server.online) state.ctx = d.server.ctx
+    loadEfforts()          // a (possibly new) model server may offer other effort levels
     renderSeats()
     renderStatus()
     // the server does not answer: look once whether another one runs on this PC (autoFollow)

@@ -45,7 +45,23 @@ APPROVALS = Path.home() / ".maxedcode-app" / "approvals"   # the window's answer
 # (extra keys there would go to the model), so a reopened chat got them from here.
 TIMES = Path.home() / ".maxedcode-app" / "times"
 HELPERS = {"browser", "subagent"}     # tools whose `child` events belong to their card
-EFFORTS = {"off", "low", "medium", "high", "ultra"}
+# A turn's effort level: a built-in name or one the model's server advertises. The page gets the full list from
+# /api/efforts and shows it as its slider; an unknown word is simply not sent with the turn.
+EFFORTS = {"off", "low", "medium", "high", "ultra", "xhigh", "max", "none"}
+EFFORTS_CACHE = {"at": 0.0, "list": []}   # the levels asked of the server, at most once per 60 s
+
+def effort_list():
+    """Every level the window may offer: the built-ins first, then any the current model's server advertises."""
+    now = time.monotonic()
+    if now - EFFORTS_CACHE["at"] > 60 or not EFFORTS_CACHE["list"]:
+        levels = ["off", "low", "medium", "high", "ultra", "xhigh", "max"]
+        try:
+            from .. import config as _cfg
+            levels += [e for e in _cfg.server_efforts() if e not in levels]
+        except Exception:
+            pass
+        EFFORTS_CACHE["at"], EFFORTS_CACHE["list"] = now, levels
+    return list(EFFORTS_CACHE["list"])
 RUNS = {}                     # session id -> running turn (Run)
 PTYS = {}                     # terminal id -> {"pty": Pty, "cwd": folder}: the side panel's terminals
 RUNS_LOCK = threading.Lock()
@@ -1035,6 +1051,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {"error": str(error)})
         if url.path == "/api/settings":
             return self.send(200, settings())
+        if url.path == "/api/efforts":        # the effort slider's levels: built-ins + the server's own ones
+            return self.send(200, {"efforts": effort_list()})
         if url.path == "/api/cloud":         # Settings -> Cloud: the same accounts and keys as /cloud in the CLI
             return self.send(200, module("maxedcode.cloud", "get"))
         if url.path == "/api/update":        # auto-update: this version, a downloaded newer one, a fresh update

@@ -100,6 +100,8 @@ EFFORT_HELP = {
               "with a clean context, runs the check, and an independent reviewer looks for what is missing "
               "or only claimed; problems go to fix rounds. Several times slower. Questions and small tasks "
               "still run as one normal high-effort turn. Parts edit files without asking; /undo reverts the turn."),
+    "xhigh": "Deeper than high: more reasoning steps before answering. Slower, better on hard tasks.",
+    "max": "The most reasoning the server offers. Slowest.",
 }
 # Purples from dark to light for the pixel field behind the "smarter" end of the scale.
 _PURPLES = ("#2a1760", "#341d78", "#3f238f", "#4b2aa6", "#5832bd", "#6640d2", "#7550e2", "#8560ee")
@@ -115,11 +117,22 @@ class EffortScreen(ModalScreen):
 
     def __init__(self, levels, current):
         super().__init__()
-        self.levels = list(levels)
-        self.at = self.levels.index(current) if current in self.levels else self.levels.index("medium")
+        self.levels = list(levels) or list(EFFORT_HELP)
+        self.current0 = current
+        self.at = (self.levels.index(current) if current in self.levels
+                   else (self.levels.index("medium") if "medium" in self.levels else 0))
+        # Column of each level on the scale: evenly spaced for any number of levels; with the five defaults the
+        # old fixed columns are kept so the look does not change.
+        n = len(self.levels)
+        if self.levels == ["off", "low", "medium", "high", "ultra"]:
+            self.cols = dict(self.COLS)
+        else:
+            step = (76 - 8) // max(1, n - 1) if n > 1 else 0
+            self.cols = {name: 8 + i * step for i, name in enumerate(self.levels)}
+        self.sep = min(self.cols.values(), default=62) if "ultra" not in self.levels else 62
 
     def compose(self):
-        with dialog("effort", ("←→", "select"), ("1-5", "quick pick"), ("⏎", "choose"), ("esc", "cancel")):
+        with dialog("effort", ("←→", "select"), (f"1-{len(self.levels)}", "quick pick"), ("⏎", "choose"), ("esc", "cancel")):
             yield Static(id="effort-scale")
             yield Static(id="effort-help", classes="dialog-body")
 
@@ -137,6 +150,7 @@ class EffortScreen(ModalScreen):
 
     def paint(self):
         cur = self.levels[self.at]
+        cols = self.cols
         rows = [[" "] * self.W for _ in range(6)]
         fg = [["grey50"] * self.W for _ in range(6)]
 
@@ -147,14 +161,15 @@ class EffortScreen(ModalScreen):
         put(1, 4, "Faster", "#d4d4d4")
         put(1, self.W - 4 - len("Smarter"), "Smarter", "#ffffff")
         put(2, 4, "─" * (self.W - 8), "#8a8f98")
-        put(2, self.SEP, "┆", "#d4d4d4")
-        put(2, self.COLS[cur], "▲", "bold #ffffff")
+        put(2, self.sep, "┆", "#d4d4d4")
+        put(2, cols[cur], "▲", "bold #ffffff")
         for name in self.levels:
-            col = self.COLS[name] - len(name) // 2
+            col = cols[name] - len(name) // 2
             style = "bold #ffffff" if name == cur else ("#c9b8f5" if self._field(3, col) else "grey50")
             put(3, col, name, style)
-        hint = "high + staged run"
-        put(4, self.COLS["ultra"] - len(hint) // 2, hint, "#ffffff" if cur == "ultra" else "#c9b8f5")
+        if "ultra" in cols:
+            hint = "high + staged run"
+            put(4, cols["ultra"] - len(hint) // 2, hint, "#ffffff" if cur == "ultra" else "#c9b8f5")
         t = Text()
         for r in range(len(rows)):
             for c in range(self.W):
@@ -163,8 +178,8 @@ class EffortScreen(ModalScreen):
             if r < len(rows) - 1:
                 t.append("\n")
         self.query_one("#effort-scale", Static).update(t)
-        help_text = Text.assemble((cur, "bold #b69cff" if cur == "ultra" else "bold #e8e8e8"),
-                                  ("  " + EFFORT_HELP.get(cur, ""), "#9aa0a8"))
+        help_text = Text.assemble((cur, "bold #b69cff" if cur in ("ultra", "xhigh", "max") else "bold #e8e8e8"),
+                                  ("  " + EFFORT_HELP.get(cur, "This server's own reasoning level."), "#9aa0a8"))
         self.query_one("#effort-help", Static).update(help_text)
 
     def action_move(self, delta):

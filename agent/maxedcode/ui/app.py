@@ -1992,14 +1992,16 @@ class AgentApp(App):
             await self.mcp_cmd(arg)
         elif cmd == "/effort":
             v = config.norm_effort(arg) if arg.strip() else ""
-            if v not in EFFORTS:
-                v = await self.push_screen(EffortScreen(EFFORTS, S["effort"]), wait_for_dismiss=True)
+            levels = config.server_efforts()
+            # a level the server advertised (xhigh, max, ...) counts too, even while offline
+            if v not in EFFORTS and v not in levels:
+                v = await self.push_screen(EffortScreen(levels, S["effort"]), wait_for_dismiss=True)
             if v:
                 S["effort"] = v
                 save_state()
                 self.refresh_status()
                 await self.note(f"reasoning depth: {v}" + (" · staged run for big multi-part tasks" if v == "ultra" else ""),
-                                "#b69cff" if v == "ultra" else "grey62")
+                                "#b69cff" if v in ("ultra", "xhigh", "max") else "grey62")
         elif cmd in ("/sampling", "/temp", "/topk"):
             keys = {"temp": "temperature", "temperature": "temperature", "top_k": "top_k", "topk": "top_k",
                     "top_p": "top_p", "presence": "presence_penalty", "frequency": "frequency_penalty"}

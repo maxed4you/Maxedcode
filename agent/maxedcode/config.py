@@ -336,15 +336,52 @@ def norm_effort(effort):
 
 
 def wire_effort(effort):
-    """The level the server and the budgets see: off is "none", ultra reasons at "high" (its staging is ultra.py)."""
+    """The level the server and the budgets see: off is "none", ultra reasons at "high" (its staging is ultra.py).
+    A level the server advertises itself ("xhigh", "max", ...) passes through unchanged."""
     e = str(effort or "").lower()
     return {"off": "none", "ultra": "high"}.get(e, e)
+
+
+# The standard levels. A server whose model list names its own reasoning levels ("xhigh", "max", or a list
+# without "medium") offers exactly those instead: config.server_efforts() is what the UI and the validators
+# offer. _EFFORTS_FOR remembers the address the levels were asked for (use_server switches BASE_URL).
+EFFORT_ORDER = ("off", "low", "medium", "high", "ultra")
+SERVER_EFFORTS = list(EFFORT_ORDER)
+_EFFORTS_FOR = ""
+
+
+def detect_server_efforts():
+    """Which reasoning levels the current server offers: the ones its model list advertises, else the five.
+
+    The advertised list wins (a model may have "max" and no "medium"); the known levels keep their familiar
+    order and the server's own levels follow. "ultra" is a staged run, not a server level: it stays only
+    when the server has a deep level (high/xhigh/max) for it to build on."""
+    global SERVER_EFFORTS, _EFFORTS_FOR
+    _EFFORTS_FOR = BASE_URL
+    advertised = servers.advertised_efforts(BASE_URL, API_KEY, None if MODEL == "local" else MODEL)
+    if not advertised:
+        SERVER_EFFORTS = list(EFFORT_ORDER)
+        return SERVER_EFFORTS
+    levels = ["off" if x == "none" else x for x in advertised if x != "none"] or ["off"]
+    if any(x in levels for x in ("high", "xhigh", "max")):
+        levels.append("ultra")
+    ordered = [x for x in EFFORT_ORDER if x in levels] + [x for x in levels if x not in EFFORT_ORDER]
+    SERVER_EFFORTS = ordered or list(EFFORT_ORDER)
+    return SERVER_EFFORTS
+
+
+def server_efforts():
+    """The effort levels to offer now. resolve_server() detects them at start; a process that never resolved
+    (the window's settings, /effort before the first turn) asks here, once per server address."""
+    if _EFFORTS_FOR != BASE_URL:
+        detect_server_efforts()
+    return list(SERVER_EFFORTS)
 
 
 def answer_room(effort=""):
     """Tokens reserved for the answer: a long final answer needs more room than a short one."""
     effort = wire_effort(effort)
-    return ANSWER_ROOM_HIGH if effort in ("medium", "high", "default") else ANSWER_ROOM
+    return ANSWER_ROOM_HIGH if effort in ("medium", "high", "xhigh", "max", "default") else ANSWER_ROOM
 
 _WEB_TOOLS = {"web_search", "fetch_url"}
 
@@ -391,8 +428,8 @@ def think_budget(ptok=0, effort="", step=False, plan=False):
             cap = THINK_CAP
     elif effort == "low":
         cap = THINK_CAP_LOW
-    elif effort == "high":
-        cap = THINK_CAP_HIGH
+    elif effort in ("high", "xhigh", "max"):
+        cap = THINK_CAP_HIGH          # a level above the standard ones gets the deep cap too
     else:
         cap = THINK_CAP
     if step and THINK_CAP_STEP and THINK_BUDGET <= 0 and profile_budget is None and effort in ("low", "medium"):
@@ -475,6 +512,7 @@ def resolve_server():
     _adopt(info.get("use") or (None if MODEL_SET else info["model"]), info["ctx"], info.get("loaded_ctx"))
     if info["online"]:                  # an off server is not asked /props once more (2 s refused connect)
         resolve_keep_reasoning(info["props"])
+        detect_server_efforts()         # the effort levels this server's model offers (its list or the five)
     return {"ctx": CTX_WINDOW, "model": MODEL, "keep_reasoning": KEEP_REASONING, "kind": SERVER_KIND,
             "online": info["online"], "note": info.get("note") or ""}
 
