@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.9
+
+### Effort levels from the server
+- The effort menu (CLI and the app window) offers the reasoning levels the connected server actually advertises:
+  a server with "xhigh" or "max" shows those (with help text and the deep reasoning budget), and a server whose
+  list has no "medium" no longer offers it. A normal server still shows the five levels: off / low / medium /
+  high / ultra.
+
 ## 1.1.8
 
 ### Search
