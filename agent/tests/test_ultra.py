@@ -27,8 +27,11 @@ class EffortLevelTests(unittest.TestCase):
 
     def test_wire_values(self):
         self.assertEqual(config.effort_body("off")["chat_template_kwargs"], {"enable_thinking": False})
-        # ultra reasons at the deepest advertised level (offline here: the default list ends at "max")
-        self.assertEqual(config.effort_body("ultra"), {"reasoning_effort": "max"})
+        # ultra reasons at the deepest ADVERTISED level; offline here the server announces nothing, so no
+        # level is sent (a guessed "max" may not exist on the model — the server decides itself)
+        self.assertEqual(config.effort_body("ultra"), {})
+        # offline: ultra maps to "" (server decides), which is not a standard level — think_budget
+        # must give it the deep cap, like high/xhigh/max, not the medium one
         self.assertEqual(config.think_budget(0, "ultra"), config.think_budget(0, "high"))
         self.assertEqual(config.think_budget(0, "off"), 0)
         self.assertEqual(config.summary_effort("ultra"), "low")

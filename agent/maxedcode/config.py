@@ -337,10 +337,12 @@ def norm_effort(effort):
 
 def wire_effort(effort):
     """The level the server and the budgets see: off is "none", ultra reasons at the deepest level the
-    server has (its staged run is ultra.py). A level the server advertises itself passes through unchanged."""
+    server actually advertises ("" when it announces none: guessing "max"/"xhigh" may be a level the
+    model cannot do — the server then uses its own default, the model's real ceiling).
+    A level the server advertises itself passes through unchanged."""
     e = str(effort or "").lower()
-    deep = _DEEP_LEVELS()
-    return {"off": "none", "ultra": deep[-1] if deep else "high"}.get(e, e)
+    deep = [x for x in server_efforts() if x in ("high", "xhigh", "max")] if _ANNOUNCED else []
+    return {"off": "none", "ultra": deep[-1] if deep else ""}.get(e, e)
 
 
 # The standard levels. A server whose model list names its own reasoning levels ("xhigh", "max", or a list
@@ -353,6 +355,10 @@ SERVER_EFFORTS = list(EFFORT_ORDER)
 # server's list, and a model list without "medium" must keep no-medium.
 STANDARD_EFFORTS = ("off", "low", "medium", "high", "xhigh", "max")
 _EFFORTS_FOR = ""
+# Whether SERVER_EFFORTS came from the server's own list. The fallback (the server said nothing) is only a
+# guess for the menu; wire_effort must not trust it: sending "max" to a model that cannot do "max" is
+# worse than sending nothing and letting the server use its own default (the model's real ceiling).
+_ANNOUNCED = False
 
 
 def detect_server_efforts():
@@ -361,17 +367,19 @@ def detect_server_efforts():
     The advertised list wins (a model may have "max" and no "medium"); the known levels keep their familiar
     order and the server's own levels follow. "ultra" is a staged run, not a server level: it stays only
     when the server has a deep level (high/xhigh/max) for it to build on."""
-    global SERVER_EFFORTS, _EFFORTS_FOR
+    global SERVER_EFFORTS, _EFFORTS_FOR, _ANNOUNCED
     _EFFORTS_FOR = BASE_URL
     advertised = servers.advertised_efforts(BASE_URL, API_KEY, None if MODEL == "local" else MODEL)
     if not advertised:
         SERVER_EFFORTS = list(EFFORT_ORDER)
+        _ANNOUNCED = False          # the server said nothing: its list is the built-in guess, not a fact
         return SERVER_EFFORTS
     levels = ["off" if x == "none" else x for x in advertised if x != "none"] or ["off"]
     if any(x in levels for x in ("high", "xhigh", "max")):
         levels.append("ultra")
     ordered = [x for x in EFFORT_ORDER if x in levels] + [x for x in levels if x not in EFFORT_ORDER]
     SERVER_EFFORTS = ordered or list(EFFORT_ORDER)
+    _ANNOUNCED = True
     return SERVER_EFFORTS
 
 
@@ -391,7 +399,7 @@ def _DEEP_LEVELS():
 def answer_room(effort=""):
     """Tokens reserved for the answer: a long final answer needs more room than a short one."""
     effort = wire_effort(effort)
-    return ANSWER_ROOM_HIGH if effort in ("medium", "high", "xhigh", "max", "default") else ANSWER_ROOM
+    return ANSWER_ROOM_HIGH if effort in ("medium", "high", "xhigh", "max", "default", "") else ANSWER_ROOM
 
 _WEB_TOOLS = {"web_search", "fetch_url"}
 
@@ -438,8 +446,9 @@ def think_budget(ptok=0, effort="", step=False, plan=False):
             cap = THINK_CAP
     elif effort == "low":
         cap = THINK_CAP_LOW
-    elif effort in ("high",) + tuple(_DEEP_LEVELS()[1:]):
-        cap = THINK_CAP_HIGH          # a level above the standard ones gets the deep cap too
+    elif effort == "" or effort in ("high", "xhigh", "max") or effort not in ("off", "default"):
+        cap = THINK_CAP_HIGH          # a level above the standard ones gets the deep cap; "" (ultra, server
+                                      # decides) must keep it too — it is the deepest position, not a small one
     else:
         cap = THINK_CAP
     if step and THINK_CAP_STEP and THINK_BUDGET <= 0 and profile_budget is None and effort in ("low", "medium"):

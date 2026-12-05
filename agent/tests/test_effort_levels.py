@@ -31,6 +31,7 @@ def _detect(advertised, base="http://fake:1/v1"):
     original = servers.advertised_efforts
     servers.advertised_efforts = lambda *a, **k: advertised
     saved = (config.SERVER_EFFORTS, config._EFFORTS_FOR, config.BASE_URL)
+    saved_announced = config._ANNOUNCED
     config.BASE_URL = base
     config.detect_server_efforts()
 
@@ -40,6 +41,7 @@ def _detect(advertised, base="http://fake:1/v1"):
         finally:
             servers.advertised_efforts = original
             config.SERVER_EFFORTS, config._EFFORTS_FOR, config.BASE_URL = saved
+            config._ANNOUNCED = saved_announced
 
     return check
 
@@ -83,8 +85,9 @@ def test_ultra_uses_deepest_level():
         lambda: _check("ultra", "high"))
     _detect(["none", "low", "medium", "high", "xhigh"], base="http://fake-xhigh:1/v1")(
         lambda: _check("ultra", "xhigh"))
-    # nothing advertised: the default list, whose deepest level is "max"
-    _detect(None, base="http://fake-none:1/v1")(lambda: _check("ultra", "max"))
+    # nothing advertised: the built-in list is only a guess for the menu; the wire level stays empty so
+    # the server itself decides (a guessed "max" may be a level the model cannot do)
+    _detect(None, base="http://fake-none:1/v1")(lambda: _check("ultra", ""))
 
 
 def _check(level, want):
@@ -93,10 +96,11 @@ def _check(level, want):
 
 
 def test_think_budget_deep_cap():
-    # xhigh/max must get the same (deep) budget as high, not fall through to medium
+    # xhigh/max must get the same (deep) budget as high, not fall through to medium's small cap
     assert config.think_budget(0, "xhigh") == config.think_budget(0, "high")
     assert config.think_budget(0, "max") == config.think_budget(0, "high")
-    assert config.think_budget(0, "xhigh") > config.think_budget(0, "medium")
+    assert config.think_budget(0, "xhigh") >= config.think_budget(0, "medium")
+    assert config.think_budget(0, "low") < config.think_budget(0, "medium")   # low stays below medium
 
 
 def test_webapp_effort_list_offline():

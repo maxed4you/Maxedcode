@@ -95,11 +95,12 @@ EFFORT_HELP = {
     "low": "Short reasoning. Fast; fine for simple, well-defined steps.",
     "medium": "Balanced reasoning (recommended). Most everyday tasks.",
     "high": "Deep reasoning on every step. Hard bugs and tricky logic; slower.",
-    "ultra": ("high + staged run, for big multi-part tasks (a feature across several files, "
-              "\"fix every place where…\"). The agent plans the work, does each part in its own subagent "
-              "with a clean context, runs the check, and an independent reviewer looks for what is missing "
-              "or only claimed; problems go to fix rounds. Several times slower. Questions and small tasks "
-              "still run as one normal high-effort turn. Parts edit files without asking; /undo reverts the turn."),
+    "ultra": ("the deepest level the server supports + staged run, for big multi-part tasks (a feature "
+              "across several files, \"fix every place where…\"). The agent plans the work, does each part in "
+              "its own subagent with a clean context, runs the check, and an independent reviewer looks for "
+              "what is missing or only claimed; problems go to fix rounds. Several times slower. Questions "
+              "and small tasks still run as one normal turn at your usual effort. Parts edit files without "
+              "asking; /undo reverts the turn."),
     "xhigh": "Deeper than high: more reasoning steps before answering. Slower, better on hard tasks.",
     "max": "The most reasoning the server offers. Slowest.",
 }
@@ -168,7 +169,7 @@ class EffortScreen(ModalScreen):
             style = "bold #ffffff" if name == cur else ("#c9b8f5" if self._field(3, col) else "grey50")
             put(3, col, name, style)
         if "ultra" in cols:
-            hint = "high + staged run"
+            hint = "deepest supported + staged"
             put(4, cols["ultra"] - len(hint) // 2, hint, "#ffffff" if cur == "ultra" else "#c9b8f5")
         t = Text()
         for r in range(len(rows)):
