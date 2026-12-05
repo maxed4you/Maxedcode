@@ -90,6 +90,7 @@ class ThinkBudgetTests(unittest.TestCase):
              patch.object(config, "THINK_CAP_LOW", 1024), \
              patch.object(config, "THINK_CAP_HIGH", 8192):
             self.assertEqual(config.think_budget(0, "low"), 1024)
+            # "medium" keeps the default cap (THINK_CAP here), not the deep one
             self.assertEqual(config.think_budget(0, "medium"), 4096)
             self.assertEqual(config.think_budget(0, "high"), 8192)
             self.assertEqual(config.think_budget(0, "none"), 0)

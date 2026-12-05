@@ -446,9 +446,11 @@ def think_budget(ptok=0, effort="", step=False, plan=False):
             cap = THINK_CAP
     elif effort == "low":
         cap = THINK_CAP_LOW
-    elif effort == "" or effort in ("high", "xhigh", "max") or effort not in ("off", "default"):
+    elif effort == "" or effort in ("high", "xhigh", "max"):
         cap = THINK_CAP_HIGH          # a level above the standard ones gets the deep cap; "" (ultra, server
                                       # decides) must keep it too — it is the deepest position, not a small one
+    elif effort in ("medium", "default"):
+        cap = THINK_CAP
     else:
         cap = THINK_CAP
     if step and THINK_CAP_STEP and THINK_BUDGET <= 0 and profile_budget is None and effort in ("low", "medium"):
