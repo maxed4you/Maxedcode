@@ -336,17 +336,22 @@ def norm_effort(effort):
 
 
 def wire_effort(effort):
-    """The level the server and the budgets see: off is "none", ultra reasons at "high" (its staging is ultra.py).
-    A level the server advertises itself ("xhigh", "max", ...) passes through unchanged."""
+    """The level the server and the budgets see: off is "none", ultra reasons at the deepest level the
+    server has (its staged run is ultra.py). A level the server advertises itself passes through unchanged."""
     e = str(effort or "").lower()
-    return {"off": "none", "ultra": "high"}.get(e, e)
+    deep = _DEEP_LEVELS()
+    return {"off": "none", "ultra": deep[-1] if deep else "high"}.get(e, e)
 
 
 # The standard levels. A server whose model list names its own reasoning levels ("xhigh", "max", or a list
 # without "medium") offers exactly those instead: config.server_efforts() is what the UI and the validators
 # offer. _EFFORTS_FOR remembers the address the levels were asked for (use_server switches BASE_URL).
-EFFORT_ORDER = ("off", "low", "medium", "high", "ultra")
+EFFORT_ORDER = ("off", "low", "medium", "high", "xhigh", "max", "ultra")
 SERVER_EFFORTS = list(EFFORT_ORDER)
+# The levels a server may announce for its model, in growing order. "ultra" is not one of them (it is a staged
+# run built on the deepest level) — that is why it is left out here: the window adds it itself after the
+# server's list, and a model list without "medium" must keep no-medium.
+STANDARD_EFFORTS = ("off", "low", "medium", "high", "xhigh", "max")
 _EFFORTS_FOR = ""
 
 
@@ -376,6 +381,11 @@ def server_efforts():
     if _EFFORTS_FOR != BASE_URL:
         detect_server_efforts()
     return list(SERVER_EFFORTS)
+
+
+def _DEEP_LEVELS():
+    """The server's deep levels in growing order (no "ultra"): high, then xhigh, then max, then its own."""
+    return [x for x in server_efforts() if x in ("high", "xhigh", "max")]
 
 
 def answer_room(effort=""):
@@ -428,7 +438,7 @@ def think_budget(ptok=0, effort="", step=False, plan=False):
             cap = THINK_CAP
     elif effort == "low":
         cap = THINK_CAP_LOW
-    elif effort in ("high", "xhigh", "max"):
+    elif effort in ("high",) + tuple(_DEEP_LEVELS()[1:]):
         cap = THINK_CAP_HIGH          # a level above the standard ones gets the deep cap too
     else:
         cap = THINK_CAP

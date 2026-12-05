@@ -374,7 +374,7 @@
   }
   // The effort slider's levels: the built-ins, replaced by /api/efforts when the server reports its own
   // (xhigh, max, ...). Changing the model server re-fetches (gotSettings calls loadEfforts).
-  var EFFORTS = ['off', 'low', 'medium', 'high', 'ultra']
+  var EFFORTS = ['off', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']
   function loadEfforts() {
     api('/api/efforts').then(function (r) {
       if (r && r.efforts && r.efforts.length >= 2 && r.efforts.join(',') !== EFFORTS.join(',')) {

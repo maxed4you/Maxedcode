@@ -24,10 +24,30 @@ def _detect_with(advertised):
         config.SERVER_EFFORTS, config._EFFORTS_FOR, config.BASE_URL = saved
 
 
+def _detect(advertised, base="http://fake:1/v1"):
+    """detect_server_efforts() with the server faked AND BASE_URL switched, so server_efforts() (and
+    wire_effort's deep level) sees the same list. Returns a check() the test runs INSIDE the faked setup
+    (the lists are restored afterwards)."""
+    original = servers.advertised_efforts
+    servers.advertised_efforts = lambda *a, **k: advertised
+    saved = (config.SERVER_EFFORTS, config._EFFORTS_FOR, config.BASE_URL)
+    config.BASE_URL = base
+    config.detect_server_efforts()
+
+    def check(fn):
+        try:
+            fn()
+        finally:
+            servers.advertised_efforts = original
+            config.SERVER_EFFORTS, config._EFFORTS_FOR, config.BASE_URL = saved
+
+    return check
+
+
 def test_xhigh_offered():
     levels = _detect_with(["low", "medium", "high", "xhigh"])
     assert "xhigh" in levels and "ultra" in levels   # ultra added because the server has a deep level
-    assert levels.index("medium") < levels.index("high") < levels.index("xhigh")
+    assert levels.index("medium") < levels.index("high") < levels.index("xhigh") < levels.index("ultra")
 
 
 def test_max_only_no_medium():
@@ -36,16 +56,40 @@ def test_max_only_no_medium():
     assert "ultra" in levels                               # a deep level exists, so ultra is offered
 
 
-def test_no_advertised_keeps_five():
+def test_no_advertised_keeps_seven():
     levels = _detect_with(None)
-    assert levels == ["off", "low", "medium", "high", "ultra"]
+    assert levels == ["off", "low", "medium", "high", "xhigh", "max", "ultra"]
+
+
+def test_deep_levels_after_ultra_only():
+    # xhigh/max always sit between high and ultra, in this order, however the server lists them
+    levels = _detect_with(["max", "medium", "low", "xhigh", "high"])
+    assert levels.index("high") < levels.index("xhigh") < levels.index("max") < levels.index("ultra")
 
 
 def test_wire_effort_passthrough():
     assert config.wire_effort("xhigh") == "xhigh"
     assert config.wire_effort("max") == "max"
     assert config.wire_effort("off") == "none"
-    assert config.wire_effort("ultra") == "high"
+
+
+def test_ultra_uses_deepest_level():
+    # ultra is the deepest position: it reasons at the server's deepest advertised level, not always "high"
+    _detect(["none", "low", "medium", "high", "max"], base="http://fake-max:1/v1")(
+        lambda: _check("ultra", "max"))
+    _detect(["none", "low", "medium", "high", "xhigh", "max"], base="http://fake-both:1/v1")(
+        lambda: _check("ultra", "max"))
+    _detect(["none", "low", "medium", "high"], base="http://fake-high:1/v1")(
+        lambda: _check("ultra", "high"))
+    _detect(["none", "low", "medium", "high", "xhigh"], base="http://fake-xhigh:1/v1")(
+        lambda: _check("ultra", "xhigh"))
+    # nothing advertised: the default list, whose deepest level is "max"
+    _detect(None, base="http://fake-none:1/v1")(lambda: _check("ultra", "max"))
+
+
+def _check(level, want):
+    got = config.wire_effort(level)
+    assert got == want, f"wire_effort({level!r}) = {got!r}, want {want!r} (levels: {config.server_efforts()})"
 
 
 def test_think_budget_deep_cap():

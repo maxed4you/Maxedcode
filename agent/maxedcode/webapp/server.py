@@ -54,10 +54,10 @@ def effort_list():
     """Every level the window may offer: the built-ins first, then any the current model's server advertises."""
     now = time.monotonic()
     if now - EFFORTS_CACHE["at"] > 60 or not EFFORTS_CACHE["list"]:
-        levels = ["off", "low", "medium", "high", "ultra", "xhigh", "max"]
+        levels = ["off", "low", "medium", "high", "xhigh", "max", "ultra"]   # STANDARD_EFFORTS + ultra last
         try:
             from .. import config as _cfg
-            levels += [e for e in _cfg.server_efforts() if e not in levels]
+            levels += [e for e in _cfg.server_efforts() if e not in levels and e not in _cfg.STANDARD_EFFORTS]
         except Exception:
             pass
         EFFORTS_CACHE["at"], EFFORTS_CACHE["list"] = now, levels

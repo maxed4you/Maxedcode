@@ -27,7 +27,8 @@ class EffortLevelTests(unittest.TestCase):
 
     def test_wire_values(self):
         self.assertEqual(config.effort_body("off")["chat_template_kwargs"], {"enable_thinking": False})
-        self.assertEqual(config.effort_body("ultra"), {"reasoning_effort": "high"})
+        # ultra reasons at the deepest advertised level (offline here: the default list ends at "max")
+        self.assertEqual(config.effort_body("ultra"), {"reasoning_effort": "max"})
         self.assertEqual(config.think_budget(0, "ultra"), config.think_budget(0, "high"))
         self.assertEqual(config.think_budget(0, "off"), 0)
         self.assertEqual(config.summary_effort("ultra"), "low")

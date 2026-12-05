@@ -1404,7 +1404,7 @@ class AgentApp(App):
             a.append(str(S["model"]), style="bold #e0e0e0")
             a.append(f" {CTX_WINDOW // 1000}k ctx", style="grey50")
             a.append(" · ", style="grey42")
-            a.append(S["effort"] or "medium", style="bold #b69cff" if S["effort"] == "ultra" else "bold #d97757")
+            a.append(S["effort"] or "medium", style="bold #b69cff" if S["effort"] in ("ultra", "xhigh", "max") else "bold #d97757")
             self.query_one("#modes", Static).update(a)
             branch = git_branch()
             place = os.getcwd() + (f":{branch}" if branch else "")
