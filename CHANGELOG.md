@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.12
+
+### Context window
+- A server started from "Run a model" with your own command could be saved as kind "other"; maxedcode then
+  never asked it for its window and kept the context from config.json (65k on a model loaded with 128k).
+  An unknown kind is now detected again, and "other" is no longer saved as a server kind.
+
 ## 1.1.10
 
 ### Effort levels
