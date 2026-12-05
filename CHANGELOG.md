@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.10
+
+### Effort levels
+- xhigh and max appear in the CLI's /effort screen as well as the app window, taken from the server: a model
+  without them no longer shows them.
+- The levels are ordered by depth: off, low, medium, high, xhigh, max, ultra.
+- Ultra is the deepest position: the request goes at the server's deepest advertised level (max, else xhigh,
+  else high) instead of always "high".
+
 ## 1.1.9
 
 ### Effort levels from the server
