@@ -26,6 +26,19 @@ def _safe_call(self, result):
     self.callback = None
 _ts.ResultCallback.__call__ = _safe_call
 
+# Guard textual: dismiss() pops the TOP screen, whatever it is. A second Enter / double click on a list (keys pile
+# up when the terminal is slow) dismissed History twice: the second one popped the main screen →
+# ScreenStackError and the app died; with another screen on top it would close that one instead.
+from textual.await_complete import AwaitComplete as _AwaitComplete
+_dismiss = _ts.Screen.dismiss
+async def _nothing():
+    return None
+def _dismiss_once(self, result=None):
+    if not self.is_active:          # already dismissed (or not on top): nothing of ours to close
+        return _AwaitComplete(_nothing())
+    return _dismiss(self, result)
+_ts.Screen.dismiss = _dismiss_once
+
 # ───────────────────────── widgets ─────────────────────────
 def keys_hint(*pairs):
     """Key hint for the bottom border of a window: "↑↓ select  esc close"."""

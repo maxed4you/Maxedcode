@@ -320,6 +320,41 @@ class ModalScreensTests(unittest.IsolatedAsyncioTestCase):
                 await pilot.pause()
                 self.assertEqual(prompt.text, "draft more")
 
+    async def test_a_second_select_in_history_does_not_pop_the_main_screen(self):
+        # Enter twice (keys pile up in a slow terminal) / a double click: the second OptionSelected dismissed
+        # History again, dismiss() popped the main screen → ScreenStackError and the TUI died.
+        from textual.widgets import OptionList
+        from maxedcode.ui import app as app_module, screens
+
+        agent = app_module.AgentApp()
+        session_start = {"event": "SessionStart", "decision": None, "input": None,
+                         "context": "", "message": "", "stop": False}
+        rows = [{"id": "s1", "path": Path("s1.json"), "title": "first", "ts": 0, "here": True, "project": "p"}]
+        with patch.object(app_module.config, "resolve_server", return_value={}), \
+                patch.object(agent.mcp, "cfg", return_value={}), \
+                patch.object(app_module.hooks, "run", new=AsyncMock(return_value=session_start)), \
+                patch.object(screens, "list_sessions", return_value=rows):
+            async with agent.run_test(size=(140, 44)) as pilot:
+                main = agent.screen
+                chosen = []
+                history = screens.HistoryScreen(agent.sid)
+                agent.push_screen(history, chosen.append)
+                await pilot.pause()
+                ol = history.query_one("#plist", OptionList)
+                for _ in range(2):
+                    history.post_message(OptionList.OptionSelected(ol, ol.get_option_at_index(0), 0))
+                await pilot.pause()
+                self.assertIs(agent.screen, main)
+                self.assertEqual(chosen, ["s1"])
+                # a screen no longer on top closes nothing: not the one opened over it
+                under, over = screens.BtwScreen("a"), screens.BtwScreen("b")
+                agent.push_screen(under)
+                agent.push_screen(over)
+                await pilot.pause()
+                under.dismiss(None)
+                await pilot.pause()
+                self.assertIs(agent.screen, over)
+
 
 class DroppedFilesTests(unittest.TestCase):
     def test_dropped_paths_only_when_every_token_is_an_existing_path(self):
