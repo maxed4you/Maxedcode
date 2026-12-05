@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.13
+
+### Terminal
+- Enter pressed twice in /history (keys pile up in a slow terminal) or a double click no longer crashes the
+  TUI with ScreenStackError: a dialog that is already closed closes nothing, not the screen under it.
+
 ## 1.1.12
 
 ### Context window
