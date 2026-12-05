@@ -135,6 +135,17 @@ class ResolveTests(unittest.TestCase):
         self.stack.enter_context(patch.object(servers, "http", server(lms((CONFIGURED, "loaded", 16384)))))
         self.assertEqual(config.resolve_server()["ctx"], 8192)     # a smaller set window stays
 
+    def test_server_saved_as_other_still_gets_its_window(self):
+        # "Run a model" → other program saved "server": "other": /health and /props were never asked,
+        # and a Strata-compatible server loaded with 131072 stayed at config.json's 65536
+        config.BASE_URL, config.SERVER_KIND, config.CTX_WINDOW = "http://127.0.0.1:8080/v1", "other", 65536
+        config.MODEL_SET, config.MODEL = False, "local"
+        self.answer({"/health": {"status": "ok", "max_context": 131072, "model": "Qwen4-35B-A3B"},
+                     "/props": {"default_generation_settings": {"n_ctx": 131072}},
+                     "/v1/models": {"data": [{"id": "Qwen4-35B-A3B", "meta": {"n_ctx": 131072}}]}})
+        got = config.resolve_server()
+        self.assertEqual((got["kind"], got["ctx"], got["model"]), ("strata", 131072, "Qwen4-35B-A3B"))
+
     def test_ollama_loaded_model_and_its_window(self):
         config.BASE_URL = "http://127.0.0.1:11434/v1"
         config.MODEL = "qwen3"

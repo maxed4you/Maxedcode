@@ -481,6 +481,9 @@ def describe(base, key="", kind="", model=None, timeout=3):
         "use" (the model requests name: pick_model on LM Studio / Ollama, else the given one),
         "loaded_ctx" (the window of that model as loaded, or None), "note" (say it to the user, or "")}"""
     r = root(base)
+    if kind and kind not in LABELS and kind not in CLOUD_KINDS:
+        kind = ""       # a kind no server has ("other", the way to start any program, saved by v1.1.11 and
+                        # before): found again, else /health and /props were never asked and the window stayed unread
     cloud = kind in CLOUD_KINDS or bool(cloud_kind(base))
     off = {"kind": kind, "ctx": None, "model": None, "props": None, "online": False, "use": model,
            "loaded_ctx": None, "note": ""}

@@ -704,7 +704,7 @@ def script_start(kind, way, say):
             return busy
     elif not servers.port_down(base) and _ready(kind, base):
         say("it is already running")
-        return _done(servers.kind_of(base, timeout=2) or kind, base, None)
+        return _done(servers.kind_of(base, timeout=2) or (kind if kind in KINDS else ""), base, None)
     say(f"starting {way.get('name') or path.name} in its own window")
     label = servers.LABELS.get(kind) if kind in KINDS else "server"
     console(command, title=f"{label} · {way.get('name') or path.stem}")
@@ -717,7 +717,7 @@ def script_start(kind, way, say):
     if real in servers.JIT_KINDS:
         on = servers.loaded_models(base, kind=real) or []
         model = on[0][0] if on else None
-    return _done(real or kind, base, model)
+    return _done(real, base, model)
 
 
 # ---------- Strata ----------
@@ -1559,7 +1559,7 @@ def use(result):
     Ollama load whatever is named; Strata and llama.cpp serve one model: auto)."""
     with suppress(Exception):
         from . import appsettings
-        appsettings.apply({"base_url": result["base"], "server": result["kind"] or None,
+        appsettings.apply({"base_url": result["base"], "server": (result["kind"] if result["kind"] != OTHER else "") or None,
                            "model": result.get("model") if result["kind"] in servers.JIT_KINDS else None})
         return True
     return False
@@ -1600,7 +1600,8 @@ def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None
                    "serve": result.pop("serve", kind not in servers.JIT_KINDS)})
         live = servers.describe(result["base"], kind=result["kind"] if result["kind"] != OTHER else "",
                                 model=result.get("model"))
-        result["kind"] = live.get("kind") or result["kind"]
+        # "other" is a way to start, not a server kind: saved as one, it kept the window from being read
+        result["kind"] = live.get("kind") or (result["kind"] if result["kind"] != OTHER else "")
         result["ctx"] = live.get("loaded_ctx") or live.get("ctx") or (ctx if not w else None)
         result["model"] = result.get("model") or live.get("model") or live.get("use")
         result["saved"] = use(result)
