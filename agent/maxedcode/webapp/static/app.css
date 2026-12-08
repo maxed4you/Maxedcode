@@ -167,6 +167,13 @@ body.resizing #side, body.resizing #panel, #app.boot #side { transition: none; }
 .error-box { border: 1px solid var(--err); color: var(--err); border-radius: 10px; padding: 8px 12px; white-space: pre-wrap; font-size: 13px; margin-top: 8px; }
 .side-q { border: 1px dashed var(--line); border-radius: 14px; padding: 10px 14px; margin-bottom: 22px; }
 .side-q .label { font-size: 12px; color: var(--warn); }
+/* the /btw answer over the chat, like the terminal's screen: Esc or Enter closes it */
+.btw-modal { z-index: 30; }
+.btw-dlg { width: min(760px, 94vw); max-height: 82vh; overflow-y: auto; background: var(--panel); border-radius: 16px;
+  padding: 16px 20px 12px; box-shadow: var(--hairline) 0 0 0 0.5px, var(--shadow); }
+.btw-dlg .label { font-size: 12px; color: var(--warn); }
+.btw-q { font-weight: 600; color: var(--strong); margin: 6px 0 10px; }
+.btw-hint { margin-top: 10px; }
 .trace-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .trace-item .who { font-size: 12px; color: var(--muted); }
 

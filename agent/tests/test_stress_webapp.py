@@ -818,7 +818,9 @@ class WebAppStressTests(unittest.TestCase):
                 self.assertIn(sid, a.api("GET", "/api/ping")[1]["running"])
                 busy = a.request("POST", "/api/turn", {"prompt": "again", "session": sid, "cwd": str(self.work)})
                 self.assertEqual(busy[0], 409)
-                self.assertEqual(a.request("POST", "/api/btw", {"session": sid, "question": "q"})[0], 409)
+                # a side question while the turn runs is queued for the turn, answered between its steps
+                # (or by the pump at its end), never refused
+                self.assertEqual(a.request("POST", "/api/btw", {"session": sid, "question": "q"})[0], 200)
                 self.assertEqual(a.request("POST", "/api/delete", {"session": sid})[0], 400)
                 status, rest = self.watch(sid, len(head))
                 own = [first] + [x for x in iter(r.readline, b"")]
@@ -829,6 +831,7 @@ class WebAppStressTests(unittest.TestCase):
             self.assertEqual(json.loads(own[-1])["code"], 0, own[-1])
             self.assertIn("result", kinds)
             self.assertIn("delta", kinds)
+            self.assertIn("btw", kinds)   # the side question asked while the turn ran, answered before the exit
             for lines in seen:
                 self.assertEqual(lines, own)
             if status == 200:
@@ -882,6 +885,14 @@ class WebAppStressTests(unittest.TestCase):
                 for lines in seen:
                     self.assertIn(lines, ([], own))         # a watcher that came after the end gets 404
         self.assertEqual(a.api("GET", "/api/ping")[1]["running"], [])
+
+    def test_btw_without_started_chat(self):
+        # /btw in a chat that has not started a turn yet: the server makes its own sid and answers
+        # after an empty history (as /btw in the CLI); a missing question stays 400
+        status, data = self.app.api("POST", "/api/btw", {"question": "what is 2+2", "cwd": str(self.work)})
+        self.assertEqual(status, 200, data)
+        self.assertTrue(str(data.get("text")).strip())
+        self.assertEqual(self.app.api("POST", "/api/btw", {"session": "app-any"})[0], 400)
 
     def test_terminals(self):
         a = self.app

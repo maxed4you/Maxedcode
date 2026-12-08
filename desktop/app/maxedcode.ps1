@@ -11,8 +11,14 @@ try {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.Web.Extensions
     $dlls = @('Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll') | ForEach-Object { Join-Path $Here "lib\$_" }
     Add-Type -Path $dlls
-    Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $Here 'maxedcode.cs'))) `
-        -ReferencedAssemblies (@('System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions') + $dlls)
+    # The compiler scans the LIB environment variable; a bad entry there fails the compile on some PCs
+    # ("Warning as Error: Invalid search path ... 'LIB environment variable'"). Clear it for the compile.
+    $savedLib = $env:LIB; $env:LIB = ''
+    try {
+        Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $Here 'maxedcode.cs'))) `
+            -ReferencedAssemblies (@('System.Windows.Forms', 'System.Drawing', 'System.Web.Extensions') + $dlls)
+    }
+    finally { $env:LIB = $savedLib }
     if ($Check) { 'compiled'; exit 0 }
     if ($Shortcuts) {
         [MaxedcodeApp]::Shortcuts($Here) | ForEach-Object { "Shortcut: $_" }

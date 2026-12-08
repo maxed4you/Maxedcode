@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.14
+
+### App window
+- /btw during a turn now works like the TUI's: the question is answered between the turn's steps, outside
+  the history, and shown in a popup over the chat that Enter, Esc or a click outside closes. Closed before the
+  answer came, it continues in the chat below, so the text is not lost.
+- A mode switch during a turn (Plan / Auto / Manual / Accept edits) applies from the next step instead of
+  waiting for the turn to end, as the TUI's Tab switch.
+- Sent during a turn: /btw and the mode commands go right away, other messages stay queued as before.
+- The window's compile no longer fails on a PC whose LIB environment variable points at a missing folder.
 ## 1.1.13
 
 ### Terminal

@@ -105,7 +105,11 @@ reopened onto the old server kept a downloaded update from ever installing (it i
 turn leaves its file). Window chats (`util.WINDOW_PREFIXES`: `app-`, `session-`) live next to the terminal sessions, but the
 lists are separate: `/history`, `/search` and `--continue` do not see them, and the window sees only them
 (`list_sessions(window=True)`). The stream-json format and headless flags are the contract with the window: change them
-together with `maxedcode/webapp/static/app.js`.
+together with `maxedcode/webapp/static/app.js`. A running turn also takes mid-turn asks through its control folder
+(`AGENT_CONTROL_DIR`, `~\.maxedcode-app\control\<sid>`): `/btw` during a turn is a file there, answered between the
+turn's steps as a `btw` line (the TUI's way, out of the history; files left when the turn ends are answered by the
+server itself, `Run.answer_leftover_btw`), and a mode switch (`/api/mode`, `mode.json`) applies from the next step —
+as the TUI's Tab switch.
 
 ## Repository and installer
 `installer\bootstrap.ps1` (copied into the package next to install.py) is the first step of the installer on a bare Windows:

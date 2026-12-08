@@ -41,6 +41,7 @@ TOKEN = secrets.token_urlsafe(24)
 COOKIE = "mxapp"
 MODES = {"plan", "auto", "manual", "accept-edits"}   # as the TUI's modes; Manual / Accept edits ask in the window
 APPROVALS = Path.home() / ".maxedcode-app" / "approvals"   # the window's answers to a turn's approval requests
+CONTROL = Path.home() / ".maxedcode-app" / "control"       # the window's asks of a running turn: mode switches, /btw
 # How long each turn, model step and tool took, and a helper's reasoning: the session file keeps only messages
 # (extra keys there would go to the model), so a reopened chat got them from here.
 TIMES = Path.home() / ".maxedcode-app" / "times"
@@ -108,6 +109,37 @@ def kill_tree(proc):
             proc.kill()
 
 
+def run_agent(sid, cwd, prompt, mode, effort, btw=False):
+    args = [sys.executable, str(AGENT), "--print", "--output-format", "stream-json", "--session", sid]
+    if btw:
+        args.insert(3, "--btw")
+    proc = subprocess.Popen(args, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            env=agent_env(AGENT_HEADLESS_STREAM="1", AGENT_MODE=mode, AGENT_EFFORT=effort,
+                                          AGENT_APPROVAL_DIR=str(APPROVALS), AGENT_CONTROL_DIR=str(CONTROL / sid)),
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **POPEN_GROUP)
+    proc.stdin.write(prompt.encode("utf-8"))      # through stdin: no command-line quoting
+    proc.stdin.close()
+    return proc
+
+
+def btw_answer(sid, cwd, question, effort=None):
+    """One side question as its own headless --btw run (no turn of the chat runs); returns (text, error, status)."""
+    proc = run_agent(sid, cwd, question, None, effort, btw=True)
+    try:
+        out, err = proc.communicate(timeout=900)
+    except subprocess.TimeoutExpired:
+        kill_tree(proc)
+        return None, "no answer in 15 minutes", 504
+    finally:
+        prune_chat_dir(cwd)
+    for raw in out.decode("utf-8", "replace").splitlines():
+        with suppress(ValueError):
+            ev = json.loads(raw)
+            if ev.get("type") == "result":
+                return str(ev.get("result") or ""), None, 200
+    return None, (err.decode("utf-8", "replace").strip().splitlines() or ["no answer"])[-1], 500
+
+
 class Run:
     """One turn, owned by the server and not by the page (as in the old window, whose host ran the agent):
     the page may leave (another chat, a reload, the window closed) and come back. The turn's lines are kept,
@@ -120,6 +152,7 @@ class Run:
         self.started = time.time()
         self.lines = []                 # the turn's JSON lines, as sent to the page
         self.done = False
+        self.closing = False            # the process is over: /api/btw answers on its own, no more queueing
         self.cond = threading.Condition()
         self.add({"type": "session", "id": sid, "cwd": cwd})
         threading.Thread(target=self.pump, daemon=True).start()
@@ -145,8 +178,12 @@ class Run:
             with suppress(Exception):
                 save_times(self.sid, self.cwd, self.started, self.lines)
             prune_chat_dir(self.cwd)
+            with RUNS_LOCK:
+                self.closing = True       # from here /api/btw answers on its own, never queues here again
+            self.answer_leftover_btw()
             self.add({"type": "exit", "code": self.proc.returncode, "stderr": "\n".join(err[-8:])})
         finally:
+            shutil.rmtree(CONTROL / self.sid, ignore_errors=True)
             for pipe in (self.proc.stdout, self.proc.stderr):
                 with suppress(Exception):
                     pipe.close()
@@ -156,6 +193,25 @@ class Run:
             with self.cond:
                 self.done = True
                 self.cond.notify_all()
+
+    def answer_leftover_btw(self):
+        """/btw questions the turn ended before the agent picked up: answer each here in its own run, so a
+        question the page asked always gets its line before the turn's exit."""
+        with suppress(OSError):
+            files = sorted((CONTROL / self.sid).glob("btw-*.json"))
+        for f in files:
+            try:
+                payload = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            question = str(payload.get("question") or "").strip()
+            rid = str(payload.get("id") or f.stem)
+            with suppress(OSError):
+                f.unlink()
+            if not question:
+                continue
+            text, error, _code = btw_answer(self.sid, self.cwd, question)
+            self.add({"type": "btw", "id": rid, "question": question, "text": text or error or "no answer"})
 
     def follow(self, start=0):
         """The lines from `start` on, then each new one as it comes, until the turn ends."""
@@ -1136,6 +1192,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {"error": "bad json"})
         if path == "/api/turn":
             return self.turn(data)
+        if path == "/api/mode":
+            # a mode switch the page made while a turn runs: the turn reads it at its next step (headless)
+            sid, mode = data.get("session"), data.get("mode")
+            if not valid_session(sid) or mode not in MODES:
+                return self.send(400, {"error": "bad mode"})
+            try:
+                cdir = CONTROL / sid
+                cdir.mkdir(parents=True, exist_ok=True)
+                (cdir / "mode.json").write_text(json.dumps({"mode": mode}), encoding="utf-8")
+            except OSError:
+                return self.send(500, {"error": "cannot set the mode"})
+            return self.send(200, {"ok": True})
         if path == "/api/stop":
             with RUNS_LOCK:
                 run = RUNS.get(data.get("session"))
@@ -1258,18 +1326,6 @@ class Handler(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         return self.send(200, f.read_bytes(), ctype)
 
-    def run_agent(self, sid, cwd, prompt, mode, effort, btw=False):
-        args = [sys.executable, str(AGENT), "--print", "--output-format", "stream-json", "--session", sid]
-        if btw:
-            args.insert(3, "--btw")
-        proc = subprocess.Popen(args, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                env=agent_env(AGENT_HEADLESS_STREAM="1", AGENT_MODE=mode, AGENT_EFFORT=effort,
-                                              AGENT_APPROVAL_DIR=str(APPROVALS)),
-                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **POPEN_GROUP)
-        proc.stdin.write(prompt.encode("utf-8"))      # through stdin: no command-line quoting
-        proc.stdin.close()
-        return proc
-
     def turn(self, data):
         """Start one turn and stream its JSON lines to the page (NDJSON). The turn goes on if the page leaves."""
         prompt = str(data.get("prompt") or "").strip()
@@ -1294,7 +1350,7 @@ class Handler(BaseHTTPRequestHandler):
             if sid in RUNS:
                 return self.send(409, {"error": "this chat is already running a turn"})
             before.update(id=sid, cwd=cwd)
-            run = RUNS[sid] = Run(sid, cwd, prompt, self.run_agent(sid, cwd, prompt, mode, effort), before)
+            run = RUNS[sid] = Run(sid, cwd, prompt, run_agent(sid, cwd, prompt, mode, effort), before)
         self.stream(run, 0)
 
     def watch(self, sid, start):
@@ -1371,29 +1427,34 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.flush()
 
     def btw(self, data):
-        """A side question after the chat's history; maxedcode answers and saves nothing."""
-        sid, question = data.get("session"), str(data.get("question") or "").strip()
-        if not valid_session(sid) or not question:
-            return self.send(400, {"error": "a chat and a question are needed"})
-        if sid in RUNS:
-            return self.send(409, {"error": "busy"})   # one GPU: a side request would compete with the turn
+        """A side question after the chat's history; maxedcode answers and saves nothing. While the chat's turn
+        runs the question goes to the turn itself, as /btw in the terminal: answered between its steps."""
+        question = str(data.get("question") or "").strip()
+        if not question:
+            return self.send(400, {"error": "a question is needed"})
+        sid = data.get("session")
+        if not valid_session(sid):
+            sid = new_session_id()   # the chat has not started yet: asked after an empty history, as /btw in the CLI
+        with RUNS_LOCK:
+            run = RUNS.get(sid)
+            if run is not None and not run.closing:
+                # the turn takes it from here: headless answers it between its steps, the pump answers what
+                # the turn ends before it is read. The lock covers the write: the pump sets closing before it
+                # scans, so a question is never left between the two.
+                rid = "btw-" + secrets.token_hex(6)   # the "btw-" name: headless and the pump scan for btw-*.json
+                try:
+                    cdir = CONTROL / sid
+                    cdir.mkdir(parents=True, exist_ok=True)
+                    (cdir / (rid + ".json")).write_text(json.dumps({"id": rid, "question": question}),
+                                                        encoding="utf-8")
+                except OSError:
+                    return self.send(500, {"error": "cannot queue the question"})
+                return self.send(200, {"queued": True, "id": rid})
         effort = data.get("effort") if data.get("effort") in EFFORTS else None
         # the chat's own folder (made again if a turn left it empty): the prefix-cache key and memory go by folder
         cwd = work_dir(data.get("cwd"), sid)
-        proc = self.run_agent(sid, cwd, question, None, effort, btw=True)
-        try:
-            out, err = proc.communicate(timeout=900)
-        except subprocess.TimeoutExpired:
-            kill_tree(proc)
-            return self.send(504, {"error": "no answer in 15 minutes"})
-        finally:
-            prune_chat_dir(cwd)
-        for raw in out.decode("utf-8", "replace").splitlines():
-            with suppress(ValueError):
-                ev = json.loads(raw)
-                if ev.get("type") == "result":
-                    return self.send(200, {"text": str(ev.get("result") or "")})
-        return self.send(500, {"error": (err.decode("utf-8", "replace").strip().splitlines() or ["no answer"])[-1]})
+        text, error, code = btw_answer(sid, cwd, question, effort)
+        return self.send(code, {"text": text} if text is not None else {"error": error})
 
 
 def pty_open(data):

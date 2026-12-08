@@ -203,6 +203,9 @@
     turns: ['Ходов', 'Turns'], steps: ['шагов', 'steps'], cacheHit: ['Попадание в кэш', 'Cache hit'],
     failed: ['Ход завершился с ошибкой', 'The turn failed'],
     btw: ['Побочный вопрос (не сохраняется)', 'Side question (not saved)'], btwNeedsChat: ['/btw работает в начатом чате.', '/btw needs a started chat.'],
+    btwUsage: ['Использование: /btw вопрос — короткий побочный вопрос с контекстом чата.', 'Usage: /btw question — a quick side question with the chat context.'],
+ btwLost: ['Ход закончился — ответ на побочный вопрос не пришёл.', 'The turn ended before the side question was answered.'],
+ btwClose: ['Esc или Enter — закрыть', 'Esc or Enter — close'],
     busy: ['Идёт ход: дождитесь конца или остановите.', 'A turn is running: wait or stop it.'],
     queued: ['В очереди', 'Queued'],
     cmdBtw: ['Побочный вопрос с контекстом чата (не попадает в историю)', 'Side question with the chat context (not added to history)'],
@@ -1900,6 +1903,17 @@
     keepDraft()
     autosize()
     if (chat.run) {
+      // commands that act on the chat take effect now, as in the terminal: a mode switch reaches the running
+      // turn at its next step, /btw goes to the turn's own question channel (answered between its steps)
+      var mc = text.match(/^\/(plan|auto|manual|act)\s*([\s\S]*)$/i)
+      if (mc) {
+        var mm = mc[1].toLowerCase()
+        setMode(mm === 'act' ? 'manual' : mm)
+        if (mc[2].trim()) chat.queue.push(mc[2].trim())
+        renderQueue()
+        return
+      }
+      if (/^\/btw\b/i.test(text)) { command(chat, text); return }
       if (pref('busySend', 'queue') === 'interrupt') { chat.queue.unshift(text); stop() }
       else chat.queue.push(text)
       renderQueue()
@@ -1933,7 +1947,7 @@
     var m = text.match(/^\/([\w-]+)\s*([\s\S]*)$/)
     if (!m) return false
     var cmd = m[1].toLowerCase(), arg = m[2].trim()
-    if (cmd === 'btw' && arg) { side(chat, arg); return true }
+    if (cmd === 'btw') { if (arg) side(chat, arg); else toast(t('btwUsage')); return true }
     if (cmd === 'plan' || cmd === 'auto' || cmd === 'manual' || cmd === 'act') {
       setMode(cmd === 'act' ? 'manual' : cmd)
       if (arg) run(chat, arg)
@@ -2087,6 +2101,10 @@
         var stopped = chat.run && chat.run.stopping
         chat.run = null
         delete live[chat.id || chat.key]
+        Object.keys(pendingBtw).forEach(function (id) {
+          var p = pendingBtw[id]
+          if (p && p.chat === chat) { delete pendingBtw[id]; p.ans.el.appendChild(el('div', 'error-box', t('btwLost'))); p.ans.end({}) }
+        })
         if (gone) { ans.end({}); return reopen(chat) }
         ans.end({ usage: usage, time: clock(), stopped: stopped, fork: function () { fork(turnNo) } })
         chat.times = chat.times || { turns: {}, tools: {}, think: {} }
@@ -2155,6 +2173,19 @@
         ans.toolResult(ev.id, ev.content, ev.ms)
         chat.items.push({ role: 'tool', id: ev.id, content: String(ev.content || ''), ms: ev.ms || 0 })
         if (visible(chat)) renderChanges()
+      } else if (ev.type === 'btw') {
+        var p = pendingBtw[ev.id]
+        if (p && p.chat === chat) { delete pendingBtw[ev.id]; if (p.pop) p.pop.id = null; p.ans.addText(String(ev.text || '')); p.ans.end({}) }
+        else {
+          var b2 = el('div', 'side-q')
+          b2.appendChild(el('div', 'label', t('btw')))
+          b2.appendChild(el('div', 'muted', ev.question || ''))
+          chat.view.appendChild(b2)
+          var a2 = new Answer(b2, true)
+          a2.addText(String(ev.text || ''))
+          a2.end({})
+        }
+        if (visible(chat)) scrollDown()
       } else if (ev.type === 'result') {
         gotResult = true
         usage = ev.usage || usage
@@ -2205,20 +2236,56 @@
     chat.view.appendChild(box)
     scrollDown(true)
   }
+  var pendingBtw = {}          // queued mid-turn questions: id -> {chat, ans, pop}, filled by the turn's "btw" line
+  // The answer opens over the chat like the terminal's /btw screen: Esc, Enter or a click outside closes it.
+  // Closed before the answer came, the question continues in the chat below so the text is not lost.
+  var btwPop = null            // {chat, q, id, box, ans, key}
+  function openBtwPop(chat, question) {
+    closeBtwPop()
+    var box = el('div', 'modal btw-modal')
+    var dlg = el('div', 'btw-dlg')
+    dlg.appendChild(el('div', 'label', t('btw')))
+    dlg.appendChild(el('div', 'btw-q', question))
+    var body = el('div', 'btw-body')
+    var ans = new Answer(body, true)
+    dlg.appendChild(body)
+    dlg.appendChild(el('div', 'muted small btw-hint', t('btwClose')))
+    box.appendChild(dlg)
+    document.body.appendChild(box)
+    box.addEventListener('mousedown', function (e) { if (e.target === box) closeBtwPop() })
+    btwPop = { chat: chat, q: question, id: null, box: box, ans: ans }
+    function popKey(e) {
+      if (!btwPop || btwPop.box !== box) return
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeBtwPop() }
+      else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeBtwPop() }
+    }
+    document.addEventListener('keydown', popKey, true)
+    btwPop.key = popKey
+  }
+  function closeBtwPop() {
+    if (!btwPop) return
+    var p = btwPop
+    btwPop = null
+    document.removeEventListener('keydown', p.key, true)
+    if (p.id && pendingBtw[p.id] && pendingBtw[p.id].pop === p) {
+      delete pendingBtw[p.id]
+      var box = el('div', 'side-q')
+      box.appendChild(el('div', 'label', t('btw')))
+      box.appendChild(el('div', 'muted', p.q))
+      p.chat.view.appendChild(box)
+      pendingBtw[p.id] = { chat: p.chat, ans: new Answer(box, true) }
+    }
+    p.box.remove()
+  }
   function side(chat, question) {
     setHome(false)
-    var box = el('div', 'side-q')
-    box.appendChild(el('div', 'label', t('btw')))
-    box.appendChild(el('div', 'muted', question))
-    chat.view.appendChild(box)
-    if (!chat.id) { box.appendChild(el('div', 'error-box', t('btwNeedsChat'))); return }
-    var ans = new Answer(box, true)
-    scrollDown(true)
+    openBtwPop(chat, question)
+    var pop = btwPop
     api('/api/btw', { session: chat.id, cwd: chat.cwd, question: question, effort: chat.effort || null }).then(function (r) {
-      if (r.error) box.appendChild(el('div', 'error-box', r.error === 'busy' ? t('busy') : r.error))
-      else ans.addText(r.text)
-      ans.end({})
-      if (visible(chat)) scrollDown()
+      if (r.queued) { pop.id = r.id; pendingBtw[r.id] = { chat: chat, ans: pop.ans, pop: pop }; return }   // the running turn answers it between its steps
+      if (r.error) pop.ans.el.appendChild(el('div', 'error-box', r.error === 'busy' ? t('busy') : r.error))
+      else pop.ans.addText(r.text)
+      pop.ans.end({})
     })
   }
   function renderStatus() {
@@ -2278,7 +2345,8 @@
     seats[chat.id] = { mode: chat.mode, effort: chat.effort }
     setPref('seats', seats)
   }
-  function setMode(m) { if (state.chat) { state.chat.mode = m; remember(state.chat) } renderSeats() }
+  // a switch while a turn runs also goes to the turn: headless reads the control file at its next step
+ function setMode(m) { if (state.chat) { state.chat.mode = m; remember(state.chat); if (state.chat.run && state.chat.id) api('/api/mode', { session: state.chat.id, mode: m }).catch(function () {}) } renderSeats() }
   function effective() { return (state.settings && state.settings.effective && state.settings.effective.effort) || 'medium' }
   // the model button names the model in use (short: no folder, no publisher), so nobody wonders what answers
   function shortModel(m) { return String(m || '').split(/[\\/]/).pop().replace(/\.gguf$/i, '').replace(/-0+1-of-\d+$/, '') }

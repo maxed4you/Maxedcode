@@ -61,6 +61,9 @@ if WINDOW_MODE:
 # AGENT_APPROVAL_DIR, written by the window's server), as the TUI asks on its screen.
 APPROVE_MODE = _APP_MODE if _APP_MODE in ("manual", "accept-edits") and os.environ.get("AGENT_APPROVAL_DIR") else ""
 APPROVAL_DIR = os.environ.get("AGENT_APPROVAL_DIR") or ""
+# The window's mid-turn asks for a running turn (its control channel): mode switches and /btw questions, as
+# files checked between steps — the TUI answers /btw the same way, after the current step, out of the history
+CONTROL_DIR = os.environ.get("AGENT_CONTROL_DIR") or ""
 # tools that never ask (the TUI's needs_approval list): reading, asking, planning
 NO_ASK = {"ask_user", "read_file", "grep", "glob", "web_search", "fetch_url", "py_source", "subagent", "bg_output",
           "bg_kill", "todo_write", "finish", "tool_search", "skill"}
@@ -830,6 +833,63 @@ async def side_answer(client, msgs, sid, q):
         print(answer)
 
 
+def apply_window_mode(m):
+    """A mode switch the window made while the turn runs: from the next step on, as the TUI's Tab switch."""
+    global WINDOW_MODE, APPROVE_MODE
+    if m not in ("plan", "auto", "manual", "accept-edits"):
+        return
+    WINDOW_MODE = {"plan": "plan", "auto": "act", "manual": "act", "accept-edits": "act"}[m]
+    state.S["mode"] = WINDOW_MODE
+    APPROVE_MODE = m if m in ("manual", "accept-edits") and APPROVAL_DIR else ""
+
+
+async def control_btw(client, msgs, sid, rid, q):
+    """One /btw while the turn runs: the same pinned fork as side_answer, but the answer goes out as a "btw"
+    line of the turn — nothing streams into the answer widget and nothing enters the history."""
+    tools = current_tool_specs()
+    eb = {"top_k": top_k_for(MODEL), "min_p": min_p_for(MODEL),
+          **cache_extra_body(os.getcwd(), sid), **effort_body(EFFORT)}
+    prefix = wire(sanitize_tool_history(msgs, tools))
+    cachekey.pin(eb, len(prefix))
+    ask = {"role": "user", "content": BTW_ASK.format(q=q.strip())}
+
+    async def request():
+        return await stream_completion(client, None, model=MODEL, messages=[*prefix, ask],
+                                       tools=tools, extra_body=eb, **sampling_for(MODEL))
+    try:
+        r, _looped = await llmretry.call(request)
+        m = r.choices[0].message
+        text = split_think(str(m.content or ""))[1].strip() or \
+            "(no answer: the model tried to call a tool — ask again, or ask in the main chat)"
+    except Exception as e:
+        text = "Side question failed: " + str(e)[:200]
+    if FORMAT == "stream-json":
+        out({"type": "btw", "id": rid, "question": q, "text": text})
+
+
+async def control_poll(client, msgs, sid):
+    """Between steps: the window's asks of the running turn (AGENT_CONTROL_DIR) — a mode switch and /btw
+    questions. A mode switch takes effect from the next step; a question is answered like the TUI's /btw:
+    after the current step, the fork pinned at the request just sent, nothing saved."""
+    if not CONTROL_DIR:
+        return
+    try:
+        names = sorted(os.listdir(CONTROL_DIR))
+    except OSError:
+        return
+    for name in names:
+        try:
+            with open(os.path.join(CONTROL_DIR, name), encoding="utf-8") as fh:
+                data = json.load(fh)
+            os.remove(os.path.join(CONTROL_DIR, name))
+        except (OSError, ValueError):
+            continue
+        if name == "mode.json":
+            apply_window_mode(str(data.get("mode") or ""))
+        elif name.startswith("btw-") and str(data.get("question") or "").strip():
+            await control_btw(client, msgs, sid, str(data.get("id") or ""), str(data["question"]).strip())
+
+
 async def _run_impl(prompt, as_json=False, sid=None):
     global FORMAT, ALLOWED, MCPS, ASSUME, YES
     f = flags()
@@ -968,6 +1028,7 @@ async def _run_impl(prompt, as_json=False, sid=None):
     # tools anyway (R4: tests green, no report). On that step tool calls are not executed.
     for turn_index in range(f["max_turns"] + 1):
         emit_event("turn_start", turn=turn_index + 1)
+        await control_poll(client, msgs, sid)   # the window's mid-turn asks: /btw, a mode switch
         # Background results ride inside the freshest tool result; a user message here would move the
         # "last user message" boundary and make the server re-read the run. The repo map is built once
         # at the start (a mid-run refresh is the same kind of message).
