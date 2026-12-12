@@ -615,29 +615,70 @@ def delete_session(path):
 WINDOW_PREFIXES = ("app-", "session-")
 
 
+# Listing every session reads every session file: on a busy machine ~1800 files / ~120 MB of JSON
+# (2-5 s to parse), which used to block the UI thread when /history opened. The light part of each
+# session (id, title, ts, cwd, empty) is cached in a small file next to the sessions folder, keyed by
+# mtime + size, so a listing only reads the files that changed since the last one. The cache is
+# disposable: missing or broken, it just means everything is read again.
+def _sess_meta_file():
+    return SESS.parent / "sessions_meta.json"
+
+def _meta_entry(lite, f, here):
+    c = lite["cwd"]
+    return {"id": lite["id"], "title": lite["title"], "ts": lite["ts"], "cwd": c, "path": f,
+            "here": f.parent == here, "project": Path(c).name if c else f.parent.name[:8],
+            "empty": lite["empty"]}
+
 def list_sessions(cwd=None, all_cwds=False, window=False):
     """Sessions of this cwd, or of all projects (all_cwds — what /history shows); window=True: the window's
     chats instead of the terminal's (WINDOW_PREFIXES).
     project — the project folder name, here — whether it is the current project (old sessions don't store cwd,
-    then the folder hash is shown)."""
+    then the folder hash is shown). Files unchanged since the last listing come from sessions_meta.json."""
     here = sess_dir(cwd)
     dirs = [here] if not all_cwds else [d for d in sorted(SESS.glob("*")) if d.is_dir()]
-    out = []
+    try:
+        cache = json.loads(_sess_meta_file().read_text(encoding="utf-8"))
+        if not isinstance(cache, dict):
+            cache = {}
+    except Exception:
+        cache = {}
+    out, seen, dirty = [], set(), False
     for d in dirs:
         for f in d.glob("*.json"):
             if f.stem.startswith(WINDOW_PREFIXES) != window:
+                continue
+            key = str(f)
+            seen.add(key)
+            try:
+                st = f.stat()
+            except OSError:
+                continue
+            hit = cache.get(key)
+            if hit and hit[0] == st.st_mtime_ns and hit[1] == st.st_size:
+                out.append(_meta_entry(hit[2], f, here))
                 continue
             with suppress(Exception):
                 x = json.loads(f.read_text(encoding="utf-8"))
                 c = str(x.get("cwd") or "")
                 # messages queued in it and never sent still count: the session is listed with them
                 queued = [str(q) for q in x.get("queued") or [] if str(q).strip()]
-                out.append({"id": x.get("id") or f.stem,
-                            "title": clean_title(x.get("title")) or x.get("name") or session_title(x.get("msgs"))
-                                     or re.sub(r"\s+", " ", queued[0] if queued else "").strip()[:60],
-                            "ts": x.get("ts") or 0, "cwd": c, "path": f, "here": d == here,
-                            "project": Path(c).name if c else d.name[:8],
-                            "empty": not queued and not has_dialogue((x.get("archive") or []) + (x.get("msgs") or []))})
+                lite = {"id": x.get("id") or f.stem,
+                        "title": clean_title(x.get("title")) or x.get("name") or session_title(x.get("msgs"))
+                                 or re.sub(r"\s+", " ", queued[0] if queued else "").strip()[:60],
+                        "ts": x.get("ts") or 0, "cwd": c,
+                        "empty": not queued and not has_dialogue((x.get("archive") or []) + (x.get("msgs") or []))}
+                cache[key] = [st.st_mtime_ns, st.st_size, lite]
+                dirty = True
+                out.append(_meta_entry(lite, f, here))
+    # rows of the scanned folders whose file is gone (deleted session) leave the cache; other
+    # projects' rows stay — a cwd-only listing never looked at them
+    prefixes = tuple(str(d) + os.sep for d in dirs)
+    for gone in [k for k in cache if k.startswith(prefixes) and k not in seen and not Path(k).exists()]:
+        del cache[gone]
+        dirty = True
+    if dirty:
+        with suppress(Exception):
+            write_json(_sess_meta_file(), cache)
     return sorted(out, key=lambda x: -x["ts"])
 
 def last_session(cwd=None):

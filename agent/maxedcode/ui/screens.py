@@ -434,6 +434,7 @@ class HistoryScreen(ModalScreen):
     def __init__(self, current=None):
         super().__init__()
         self.current, self.ids = str(current or ""), {}
+        self._items = None   # the list_sessions() result; None until the scan finished
 
     def compose(self):
         with dialog("history", ("↑↓", "select"), ("⏎", "open"), ("del", "delete"), ("esc", "close"), wide=True):
@@ -444,13 +445,27 @@ class HistoryScreen(ModalScreen):
     def on_mount(self):
         self.fill()
         self.query_one("#plist").focus()
+        self._load()
+
+    def _load(self, at=0):
+        """The listing reads every session file of every project (~120 MB on a busy machine): scan in a
+        thread so the window opens at once instead of freezing; fill() runs when it is ready."""
+        async def go():
+            items = await asyncio.to_thread(lambda: list_sessions(all_cwds=True))
+            self._items = items
+            with suppress(Exception):
+                self.fill(at)   # the screen may be closed by then
+        asyncio.create_task(go())
 
     def fill(self, at=0):
         ol = self.query_one("#plist", OptionList)
         ol.clear_options()
         # option id = file path: the same session id in two projects must not break the list
         self.ids = {}
-        for x in list_sessions(all_cwds=True):
+        if self._items is None:
+            ol.add_option(Option("Loading sessions…", disabled=True))
+            return
+        for x in self._items:
             if x.get("empty"):
                 continue   # a chat that was opened and closed without a single message
             key = str(x["path"])
@@ -467,7 +482,9 @@ class HistoryScreen(ModalScreen):
             ol.highlighted = min(at, ol.option_count - 1)
 
     def on_option_list_option_selected(self, e):
-        self.dismiss(self.ids[e.option.id][0])
+        got = self.ids.get(e.option.id)
+        if got:
+            self.dismiss(got[0])
 
     def action_remove(self):
         ol = self.query_one("#plist", OptionList)
@@ -488,7 +505,7 @@ class HistoryScreen(ModalScreen):
             with suppress(ValueError):
                 state.OPEN_SESSIONS.remove(gone)
             state.CHILD_SESSIONS.pop(gone, None)
-        self.fill(at)
+        self._load(at)
 
     def action_close(self):
         self.dismiss(None)
