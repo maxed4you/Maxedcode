@@ -118,7 +118,12 @@ def run_agent(sid, cwd, prompt, mode, effort, btw=False):
                                           AGENT_APPROVAL_DIR=str(APPROVALS), AGENT_CONTROL_DIR=str(CONTROL / sid)),
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **POPEN_GROUP)
     proc.stdin.write(prompt.encode("utf-8"))      # through stdin: no command-line quoting
-    proc.stdin.close()
+    if not btw:
+        proc.stdin.close()     # the turn's pump reads stdout and waits, never communicates: the child sees EOF now
+    # a btw child is left with its stdin open on purpose: Popen.communicate() (POSIX) starts by flushing
+    # stdin and on Python 3.12 only passes BrokenPipeError — a flush of the already-closed pipe died with
+    # "ValueError: flush of closed file" on Linux/macOS (Windows never flushes stdin). communicate()
+    # flushes the buffered prompt and closes it itself.
     return proc
 
 
@@ -180,7 +185,11 @@ class Run:
             prune_chat_dir(self.cwd)
             with RUNS_LOCK:
                 self.closing = True       # from here /api/btw answers on its own, never queues here again
-            self.answer_leftover_btw()
+            try:
+                self.answer_leftover_btw()
+            except Exception:             # the exit line is the contract every watcher waits for: it always comes
+                import traceback
+                traceback.print_exc()
             self.add({"type": "exit", "code": self.proc.returncode, "stderr": "\n".join(err[-8:])})
         finally:
             shutil.rmtree(CONTROL / self.sid, ignore_errors=True)
@@ -210,7 +219,10 @@ class Run:
                 f.unlink()
             if not question:
                 continue
-            text, error, _code = btw_answer(self.sid, self.cwd, question)
+            try:
+                text, error, _code = btw_answer(self.sid, self.cwd, question)
+            except Exception as e:      # a failed side question is a line of its own, never the turn's exit
+                text, error = None, f"{type(e).__name__}: {e}"
             self.add({"type": "btw", "id": rid, "question": question, "text": text or error or "no answer"})
 
     def follow(self, start=0):
