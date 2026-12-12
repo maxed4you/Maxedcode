@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.16
+
+### App window
+- /btw on Linux/macOS: a side question no longer fails with "flush of closed file" (the child's input pipe was
+  closed twice), and a question asked at the end of a turn can no longer keep the turn's exit line from arriving.
+
 ## 1.1.14
 
 ### App window
