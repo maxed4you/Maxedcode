@@ -74,8 +74,11 @@ def get(cwd=None):
         "skills": [{"name": s["name"], "description": s["description"], "path": str(s["path"])} for s in skills.skills()],
         "commands": [{"name": n, "description": (fm or {}).get("description") or "", "path": str(f)}
                      for n, (fm, _body, f) in sorted(skills.commands().items())],
-        "agents": [{"name": a["name"], "description": a.get("description") or "", "path": str(a.get("path") or "")}
-                   for a in skills.agents().values()],
+        "agents": ([{"name": a["name"], "description": a.get("description") or "", "path": str(a.get("path") or "")}
+                    for a in skills.agents().values()]
+                   # external agents (settings.json "agents"): programs like the Claude Code CLI
+                   + [{"name": x["name"], "description": x["description"], "path": "", "command": x["command"]}
+                      for x in skills.settings_agents().values()]),
         "tools": tool_list(),
         "files": {"rules": str(PERMS_FILE), "mcp": str(MCP_FILE), "settings": str(config.HOME / "settings.json")},
         "cwd": cwd,
@@ -117,6 +120,43 @@ def apply(action, cwd=None):
             servers.pop(str(action.get("name") or "").strip(), None) or servers.pop(name, None)
         data["mcpServers"] = servers
         _write(MCP_FILE, data)
+    elif kind in ("agent-add", "agent-remove"):
+        # an external agent in the user's settings.json: the page writes the same key the CLI's agent_chat reads
+        import shlex
+        path = config.HOME / "settings.json"
+        data = _read(path, {}) or {}
+        agents = data.get("agents") or {}
+        name = str(action.get("name") or "").strip()
+        if kind == "agent-add":
+            command = str(action.get("command") or "").strip()
+            if not name or not command:
+                raise ValueError("an external agent needs a name and a command, e.g. claude -p")
+            parts = [x.strip('"') for x in shlex.split(command, posix=False)]
+            agents[name] = {"command": parts[0], "args": parts[1:],
+                            "description": str(action.get("description") or "").strip()}
+        else:
+            agents.pop(name, None)
+            agents.pop(str(action.get("name") or "").strip(), None)
+        data["agents"] = agents
+        _write(path, data)
+    elif kind == "agent-limits":
+        # answer limits for external agents (settings.json): an empty value = back to the default
+        path = config.HOME / "settings.json"
+        data = _read(path, {}) or {}
+        bounds = {"agent_chat_timeout": ("timeout", 10, 3600), "agent_chat_out": ("out", 500, 200000)}
+        for key, (field, lo, hi) in bounds.items():
+            v = action.get(field)
+            if v is None or str(v).strip() in ("", "null"):
+                data.pop(key, None)
+                continue
+            try:
+                n = int(str(v).strip())
+            except ValueError:
+                raise ValueError(f"{key}: a whole number from {lo} to {hi}")
+            if not lo <= n <= hi:
+                raise ValueError(f"{key}: from {lo} to {hi}")
+            data[key] = n
+        _write(path, data)
     elif kind == "note":
         text = str(action.get("text") or "").strip()
         if not text:

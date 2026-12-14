@@ -1,9 +1,9 @@
 """A model start is "done" only when the model really is in memory, and never sooner (maxedcode/launch.py).
 
 Each program is played by a small HTTP server on this PC that answers the way the real one does while it loads
-(LM Studio's model list, Strata's /health, llama-server's 503, Ollama's /api/ps) and turns "loaded" after a set
-number of questions. The start commands are faked and the clock is a counter: no model is loaded, nothing waits
-for real minutes, and the result is the same on every PC."""
+(LM Studio's model list, llama-server's 503, Ollama's /api/ps) and turns "loaded" after a set number of
+questions. The start commands are faked and the clock is a counter: no model is loaded, nothing waits for real
+minutes, and the result is the same on every PC."""
 import json
 import os
 import shutil
@@ -257,93 +257,6 @@ class LmStudioLoad(Base):
         self.assertEqual(r["model"], "gemma:2")
 
 
-# ---------- Strata: /health "loaded" ----------
-
-def strata_answer(loaded_after, model="iq3_xxs"):
-    def answer(path, body, n):
-        if path == "/health":
-            return 200, {"status": "ok", "max_context": 32768, "model": model, "loaded": n > loaded_after,
-                         "service": "strata"}
-        if path.startswith("/v1/models"):
-            return 200, {"data": [{"id": model}]}
-        return 404, {}
-    return answer
-
-
-class StrataLoad(Base):
-    def setUp(self):
-        super().setUp()
-        for p in (patch.object(launch, "strata_cli", lambda: (["strata"], None)),
-                  patch.object(launch, "remember", lambda *a, **k: None)):
-            p.start()
-            self.addCleanup(p.stop)
-
-    def spawn_server(self, answer, proc=None):
-        started = []
-
-        def spawn(cmd, **kw):
-            started.append(cmd)
-            if answer:
-                self.serve(answer)
-            return proc or Proc()
-        return started, patch.object(launch, "spawn", spawn)
-
-    def test_done_only_when_the_engine_is_in_memory(self):
-        started, sp = self.spawn_server(strata_answer(loaded_after=4))
-        with sp:
-            r = launch.strata_start("iq3_xxs", 32768, self.say)
-        self.assertTrue(r["ok"], r)
-        self.assertEqual(self.fakes[0].counts["/health"], 5)     # four "not yet" answers were waited out
-        self.assertTrue(any("loading iq3_xxs into memory" in t for t in self.said))
-
-    def test_an_old_strata_that_does_not_close_is_not_taken_for_the_new_one(self):
-        """The bug: the previous Strata (started from here) still answered "loaded", and the new start was done
-        at once - with the old model."""
-        self.serve(strata_answer(loaded_after=0, model="old"))
-        started, sp = self.spawn_server(None)
-        with sp, patch.object(launch, "mine", lambda *a, **k: {"kind": "strata", "base": self.base}), \
-                patch.object(launch, "release", lambda o, say: True), \
-                patch.object(launch, "wait_down", lambda base, s: servers.port_down(base)):
-            r = launch.strata_start("iq3_xxs", 32768, self.say)
-        self.assertFalse(r["ok"])
-        self.assertIn("still answers", r["error"])
-        self.assertEqual(started, [])
-
-    def test_a_strata_started_by_hand_is_left_alone(self):
-        self.serve(strata_answer(loaded_after=0))
-        started, sp = self.spawn_server(None)
-        with sp, patch.object(launch, "mine", lambda *a, **k: None):
-            r = launch.strata_start("iq3_xxs", 32768, self.say)
-        self.assertFalse(r["ok"])
-        self.assertIn("outside maxedcode", r["error"])
-        self.assertEqual(started, [])
-
-    def test_a_launch_that_ended_with_nothing_running_fails_soon(self):
-        """`strata launch` exited 0 and --status shows nothing: no 15-minute wait."""
-        started, sp = self.spawn_server(None, Proc(code=0, ends_after=0))
-        with sp, patch.object(launch, "strata_starting", lambda cli, src: False):
-            r = launch.strata_start("iq3_xxs", 32768, self.say)
-        self.assertFalse(r["ok"])
-        self.assertIn("did not start", r["error"])
-        self.assertLess(self.clock.slept, 20)
-
-    def test_the_hand_over_exit_keeps_waiting_while_status_says_starting(self):
-        answers = iter([True, True, True])
-        proc = Proc(code=0, ends_after=0)
-        started, sp = self.spawn_server(None, proc)
-
-        def starting(cli, src):
-            ok = next(answers, None)
-            if ok is None:                   # the runtime's server comes up after three looks
-                if not self.fakes:
-                    self.serve(strata_answer(loaded_after=0))
-                return True
-            return ok
-        with sp, patch.object(launch, "strata_starting", starting):
-            r = launch.strata_start("iq3_xxs", 32768, self.say)
-        self.assertTrue(r["ok"], r)
-
-
 # ---------- llama.cpp: 503 while the model loads ----------
 
 def llama_answer(ready_after):
@@ -402,31 +315,37 @@ class LlamaLoad(Base):
 
 # ---------- a start script (any program) ----------
 
+def plain_answer(path, body, n):
+    """A server that answers right away: /v1/models with one model."""
+    return (200, {"data": [{"id": "m"}]}) if path.startswith("/v1/models") else (404, {})
+
+
 class ScriptLoad(Base):
     def test_an_old_server_on_the_port_that_does_not_close_fails_the_script_start(self):
-        self.serve(strata_answer(loaded_after=0))
+        self.serve(plain_answer)
         ran = []
         with patch.object(launch, "console", lambda command, **k: ran.append(command)), \
-                patch.object(servers, "kind_of", lambda *a, **k: "strata"), \
-                patch.object(launch, "mine", lambda *a, **k: {"kind": "strata", "base": self.base}), \
+                patch.object(servers, "kind_of", lambda *a, **k: "llamacpp"), \
+                patch.object(launch, "mine", lambda *a, **k: {"kind": "llamacpp", "base": self.base}), \
                 patch.object(launch, "release", lambda o, say: True), \
                 patch.object(launch, "wait_down", lambda base, s: servers.port_down(base)):
-            r = launch.script_start("strata", {"command": "run-iq3.bat", "base": self.base, "name": "iq3"}, self.say)
+            r = launch.script_start("llamacpp", {"command": "run-iq3.bat", "base": self.base, "name": "iq3"}, self.say)
         self.assertFalse(r["ok"])
         self.assertIn("still answers", r["error"])
         self.assertEqual(ran, [])
 
-    def test_a_strata_script_is_done_when_the_engine_is_in_memory(self):
+    def test_a_script_is_done_when_the_server_answers(self):
         ran = []
 
         def console(command, **k):
             ran.append(command)
-            self.serve(strata_answer(loaded_after=3))
-        with patch.object(launch, "console", console), patch.object(launch, "remember", lambda *a, **k: None):
-            r = launch.script_start("strata", {"command": "run-iq3.bat", "base": self.base, "name": "iq3"}, self.say)
+            self.serve(plain_answer)
+        with patch.object(launch, "console", console), patch.object(launch, "remember", lambda *a, **k: None), \
+                patch.object(servers, "kind_of", lambda *a, **k: "llamacpp"):
+            r = launch.script_start("llamacpp", {"command": "run-iq3.bat", "base": self.base, "name": "iq3"}, self.say)
         self.assertTrue(r["ok"], r)
         self.assertEqual(ran, ["run-iq3.bat"])
-        self.assertGreaterEqual(self.fakes[0].counts["/health"], 4)
+        self.assertGreaterEqual(self.fakes[0].counts["/v1/models"], 1)
 
 
 # ---------- Ollama ----------
@@ -500,13 +419,13 @@ class ConnectionAfterStart(unittest.TestCase):
         self.assertEqual((cfg["base_url"], cfg["server"], cfg["model"]),
                          ("http://127.0.0.1:1234/v1", "lmstudio", "google/gemma-4-12b"))
 
-    def test_strata_and_llama_cpp_serve_one_model_so_none_is_pinned(self):
+    def test_a_server_that_serves_one_model_pins_none(self):
         self.cfg.write_text('{"base_url": "http://127.0.0.1:1234/v1", "model": "old-lmstudio-model"}', encoding="utf-8")
-        r = self.start("strata", "http://127.0.0.1:8080/v1", None)
+        r = self.start("llamacpp", "http://127.0.0.1:8080/v1", None)
         self.assertTrue(r["ok"], r)
         cfg = json.loads(self.cfg.read_text(encoding="utf-8"))
         self.assertEqual(cfg["base_url"], "http://127.0.0.1:8080/v1")
-        self.assertNotIn("model", cfg)              # a model id of the previous server would be sent to Strata
+        self.assertNotIn("model", cfg)              # a model id of the previous server would be sent to it
 
     def test_connection_says_the_server_was_started_here(self):
         self.start("lmstudio", "http://127.0.0.1:1234/v1", "gemma")
@@ -535,34 +454,6 @@ class ConnectionAfterStart(unittest.TestCase):
 # ---------- what the window shows ----------
 
 class Shown(unittest.TestCase):
-    def catalog(self, health):
-        base = "http://127.0.0.1:8080/v1"
-        models = {"strata": lambda: [{"id": "iq3_xxs", "name": "IQ3", "ctx": 32768, "max_ctx": None}],
-                  "lmstudio": lambda: [], "ollama": lambda: [], "llamacpp": lambda: []}
-        with patch.object(servers, "installed", lambda: []), patch.object(launch, "status",
-                                                                         lambda: {"strata": {"base": base, "model": "iq3_xxs", "ctx": 32768, "online": True}}), \
-                patch.dict(launch.MODELS, models), patch.dict(launch.CLI, {k: (lambda: None) for k in launch.KINDS}), \
-                patch.object(launch, "strata_presets", lambda: []), patch.object(launch, "strata_scripts", lambda: []), \
-                patch.object(launch, "strata_health", lambda b: health), patch.object(launch, "mine", lambda *a, **k: None), \
-                patch.object(launch, "gguf_dirs", lambda: []):
-            entry = next(e for e in launch.catalog()["servers"] if e["kind"] == "strata")
-        return entry
-
-    def test_a_strata_whose_engine_is_not_in_memory_is_not_shown_as_loaded(self):
-        e = self.catalog({"loaded": False, "model": "iq3_xxs"})
-        self.assertTrue(e["loaded"]["asleep"])
-        self.assertTrue(e["models"][0]["asleep"])
-        e = self.catalog({"loaded": True, "model": "iq3_xxs"})
-        self.assertFalse(e["loaded"]["asleep"])
-        self.assertTrue(e["models"][0]["loaded"])
-        self.assertFalse(e["models"][0]["asleep"])
-
-    def test_the_window_says_asleep_instead_of_loaded(self):
-        js = APP_JS.read_text(encoding="utf-8")
-        self.assertIn("runAsleep:", js)
-        self.assertIn("m.asleep ? 'runAsleep' : 'runLoaded'", js)
-        self.assertIn("lo.asleep ?", js)
-
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_the_window_script_parses(self):
         r = subprocess.run(["node", "--check", str(APP_JS)], capture_output=True, text=True)

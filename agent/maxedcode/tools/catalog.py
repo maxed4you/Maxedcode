@@ -36,6 +36,7 @@ _SHORT = {
     "remember": "Save a memory note for future sessions.",
     "skill": "Load the complete text of a named skill.",
     "exit_plan_mode": "Present a plan and request approval before implementation.",
+    "agent_chat": "Message another named agent (.maxedcode/agents) and get its reply; it remembers the conversation.",
     "code_mode": "Run restricted async Python orchestration; external actions must use tools.<name>(...).",
     "finish": "Finish the current turn with a final response.",
 }

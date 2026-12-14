@@ -1,7 +1,6 @@
 """Run a model on this PC (maxedcode/launch.py): contexts offered, the remembered choice, GGUF files found and
-read, the Strata size flags, a busy port never freed by killing an unknown program, and the LM Studio start
-(one slot, nothing reloaded when it already serves the choice). No server is started: commands are faked."""
-import json
+read, a busy port never freed by killing an unknown program, and the LM Studio start (one slot, nothing
+reloaded when it already serves the choice). No server is started: commands are faked."""
 import os
 import struct
 import tempfile
@@ -40,19 +39,19 @@ class Contexts(unittest.TestCase):
         st = {"ctx": {"lmstudio|m": 65536}}
         self.assertEqual(launch.default_ctx("lmstudio", {"id": "m", "max_ctx": 131072}, st), 65536)
         self.assertEqual(launch.default_ctx("lmstudio", {"id": "x", "max_ctx": 131072}, st), 32768)
-        self.assertEqual(launch.default_ctx("strata", {"id": "s", "ctx": 98304}, st), 98304)
+        self.assertEqual(launch.default_ctx("llamacpp", {"id": "s", "ctx": 98304}, st), 98304)
         self.assertEqual(launch.default_ctx("ollama", {"id": "y", "max_ctx": 20000}, st), 20000)
 
     def test_remember_keeps_choices_per_server(self):
         launch.remember("lmstudio", model="a", ctx=32768)
-        launch.remember("strata", script=str(Path(_HOME.name) / "start.bat"))
+        launch.remember("llamacpp", script=str(Path(_HOME.name) / "start.bat"))
         st = launch.load_state()
-        self.assertEqual(st["kind"], "strata")
+        self.assertEqual(st["kind"], "llamacpp")
         self.assertEqual(st["model"]["lmstudio"], "a")
         self.assertEqual(st["ctx"]["lmstudio|a"], 32768)
         own = launch.own_ways(st)
         self.assertEqual(own[0]["command"], str(Path(_HOME.name) / "start.bat"))   # a picked script: an own way
-        self.assertEqual(st["way"]["strata"], own[0]["id"])
+        self.assertEqual(st["way"]["llamacpp"], own[0]["id"])
 
 
 class Gguf(unittest.TestCase):
@@ -75,25 +74,6 @@ class Gguf(unittest.TestCase):
             self.assertEqual(names, ["big-00001-of-00002.gguf", "solo.gguf"])
 
 
-class Strata(unittest.TestCase):
-    def test_a_size_with_a_family_prefix_is_split_when_the_plain_name_fails(self):
-        calls = []
-
-        def run(cmd, timeout=60, **kw):
-            calls.append(cmd)
-            return 0, json.dumps({"ok": "coder-iq1_m" not in cmd})
-        with patch.object(launch, "run", run):
-            self.assertEqual(launch.strata_flags(["strata"], "iq3_xxs", 32768), ["--model", "iq3_xxs"])
-            self.assertEqual(calls, [])         # no dash: nothing asked
-            self.assertEqual(launch.strata_flags(["strata"], "coder-iq1_m", 32768),
-                             ["--family", "coder", "--model", "iq1_m"])
-            self.assertEqual(launch.strata_flags(["strata"], "ud-q4_k_xl", 32768), ["--model", "ud-q4_k_xl"])
-
-    def test_json_after_other_lines(self):
-        self.assertEqual(launch._json('note\n{"ok": true}'), {"ok": True})
-        self.assertIsNone(launch._json("no json"))
-
-
 class Port(unittest.TestCase):
     def test_an_unknown_program_on_the_port_is_never_killed(self):
         said = []
@@ -108,9 +88,9 @@ class Port(unittest.TestCase):
 
     def test_another_model_server_started_from_here_makes_room(self):
         downs = iter([False, True])
-        record = {"kind": "strata", "server": "strata", "base": "http://127.0.0.1:8080/v1"}
+        record = {"kind": "ollama", "server": "ollama", "base": "http://127.0.0.1:8080/v1"}
         with patch.object(servers, "port_down", lambda *a, **k: next(downs, True)), \
-                patch.object(servers, "kind_of", lambda *a, **k: "strata"), \
+                patch.object(servers, "kind_of", lambda *a, **k: "ollama"), \
                 patch.object(launch, "mine", lambda **k: record), patch.object(launch, "release") as release:
             self.assertTrue(launch.free_port("llamacpp", lambda t, p=None: None))
         release.assert_called_once()
@@ -119,7 +99,7 @@ class Port(unittest.TestCase):
     def test_a_model_server_started_by_hand_is_left_alone(self):
         said = []
         with patch.object(servers, "port_down", lambda *a, **k: False), \
-                patch.object(servers, "kind_of", lambda *a, **k: "strata"), \
+                patch.object(servers, "kind_of", lambda *a, **k: "ollama"), \
                 patch.object(launch, "mine", lambda **k: None), \
                 patch.object(launch, "release") as release, patch.object(launch, "stop") as stop:
             self.assertFalse(launch.free_port("llamacpp", lambda t, p=None: said.append(t)))
@@ -135,24 +115,24 @@ class Ours(unittest.TestCase):
 
     def test_the_record_holds_only_while_the_same_process_listens(self):
         with patch.object(launch, "listener", lambda port: 111):
-            launch.keep_ours({"kind": "strata", "server": "strata", "base": "http://127.0.0.1:8080/v1"})
+            launch.keep_ours({"kind": "llamacpp", "server": "llamacpp", "base": "http://127.0.0.1:8080/v1"})
         with patch.object(servers, "port_down", lambda *a, **k: False):
             with patch.object(launch, "listener", lambda port: 111):
-                self.assertEqual(launch.mine("strata")["kind"], "strata")
+                self.assertEqual(launch.mine("llamacpp")["kind"], "llamacpp")
                 self.assertIsNone(launch.mine("lmstudio"))
             with patch.object(launch, "listener", lambda port: 222):     # started again by hand
-                self.assertIsNone(launch.mine("strata"))
+                self.assertIsNone(launch.mine("llamacpp"))
         with patch.object(servers, "port_down", lambda *a, **k: True):    # not running any more
-            self.assertIsNone(launch.mine("strata"))
+            self.assertIsNone(launch.mine("llamacpp"))
 
     def test_a_start_closes_the_previous_start_from_here_of_another_program(self):
         prev = {"kind": "lmstudio", "server": "lmstudio", "base": "http://127.0.0.1:1234/v1", "model": "gemma"}
         with patch.object(launch, "mine", lambda *a, **k: prev), patch.object(launch, "release") as release, \
-                patch.dict(launch.START, {"strata": lambda *a, **k: launch._done("strata", "http://127.0.0.1:8080/v1", None)}), \
+                patch.dict(launch.START, {"llamacpp": lambda *a, **k: launch._done("llamacpp", "http://127.0.0.1:8080/v1", None)}), \
                 patch.object(launch, "keep_ours") as keep, patch.object(launch, "use", lambda r: True), \
-                patch.object(servers, "describe", lambda *a, **k: {"kind": "strata"}), \
+                patch.object(servers, "describe", lambda *a, **k: {"kind": "llamacpp"}), \
                 patch.dict(os.environ, {"MAXEDCODE_OFFLINE": ""}):
-            r = launch.start("strata", "iq3_xxs", 65536)
+            r = launch.start("llamacpp", str(Path(_HOME.name) / "m.gguf"), 65536)
         self.assertTrue(r["ok"])
         self.assertEqual(release.call_args[0][0], prev)
         self.assertEqual(keep.call_args[0][0]["base"], "http://127.0.0.1:8080/v1")
@@ -267,14 +247,13 @@ class Ways(unittest.TestCase):
     def setUp(self):
         launch.save_state({})
 
-    def test_own_found_preset_and_builtin_ways_in_order(self):
-        launch.save_way("strata", "mine 64K", "D:/AI/mine.bat")
+    def test_own_and_builtin_ways_in_order(self):
+        launch.save_way("llamacpp", "mine 64K", "D:/AI/mine.bat")
         launch.save_way("lmstudio", "lm", "lms load x")
-        ws = launch.ways("strata", cli=True, presets=["fast"], scripts=["D:/AI/Strata/launcher/bat/start.bat"])
-        self.assertEqual([w["source"] for w in ws], ["builtin", "program", "found", "own"])
-        self.assertEqual(ws[1]["id"], "preset:fast")
-        self.assertEqual(ws[3]["name"], "mine 64K")
-        self.assertEqual([w["source"] for w in launch.ways("strata", cli=None)], ["own"])   # no strata command
+        ws = launch.ways("llamacpp", cli=True)
+        self.assertEqual([w["source"] for w in ws], ["builtin", "own"])
+        self.assertEqual(ws[1]["name"], "mine 64K")
+        self.assertEqual([w["source"] for w in launch.ways("llamacpp", cli=None)], ["own"])   # no llama-server
 
     def test_save_edit_and_remove_an_own_way(self):
         w = launch.save_way("other", "kobold", "koboldcpp.exe --config a.kcpps", ":5001")
@@ -288,11 +267,6 @@ class Ways(unittest.TestCase):
         self.assertEqual(launch.own_ways(), [])
         self.assertNotIn("other", launch.load_state().get("way") or {})
 
-    def test_the_first_versions_picked_scripts_become_own_ways(self):
-        launch.save_state({"scripts": ["D:/x/go.bat"]})
-        own = launch.own_ways()
-        self.assertEqual((own[0]["kind"], own[0]["command"], own[0]["name"]), ("strata", "D:/x/go.bat", "go"))
-
     def test_an_address_in_any_form(self):
         self.assertEqual(launch.norm_base("", "ollama"), "http://127.0.0.1:11434/v1")
         self.assertEqual(launch.norm_base("192.168.0.10", "lmstudio"), "http://192.168.0.10:1234/v1")
@@ -303,8 +277,8 @@ class Ways(unittest.TestCase):
 
 class Settings(unittest.TestCase):
     def test_flags_env_and_defaults(self):
-        self.assertEqual(launch.opt_flags("strata", {"kv": "q4_0", "vision": "", "args": "--set a=b"}),
-                         ["--kv", "q4_0", "--set", "a=b"])
+        self.assertEqual(launch.opt_flags("llamacpp", {"ngl": "999", "args": "--set a=b"}),
+                         ["-ngl", "999", "-np", "1", "--set", "a=b"])
         self.assertEqual(launch.opt_flags("lmstudio", {}), ["--parallel", "1"])     # one slot unless chosen
         env = launch.opt_env("ollama", {"flash": "1", "kv": "q8_0", "env": "OLLAMA_DEBUG=1 bad-name=x"})
         self.assertEqual(env, {"OLLAMA_FLASH_ATTENTION": "1", "OLLAMA_KV_CACHE_TYPE": "q8_0", "OLLAMA_NUM_PARALLEL": "1",
@@ -329,7 +303,7 @@ class Script(unittest.TestCase):
         self.assertEqual(launched, ["koboldcpp.exe --config a.kcpps"])
 
     def test_a_missing_script_file_and_a_missing_address_are_said(self):
-        self.assertIn("not there", launch.script_start("strata", {"command": "D:/nope/x.bat"}, lambda *a: None)["error"])
+        self.assertIn("not there", launch.script_start("llamacpp", {"command": "D:/nope/x.bat"}, lambda *a: None)["error"])
         self.assertIn("address", launch.script_start("other", {"command": "kobold.exe"}, lambda *a: None)["error"])
 
 
@@ -351,7 +325,7 @@ class Programs(unittest.TestCase):
         llama = self.make("tools", "llama", "bin", "llama-server" + launch.EXE)
         self.make("node_modules", "x", "ollama" + launch.EXE)                 # a skipped folder
         kobold = self.make("ai", "koboldcpp_cu12" + (launch.EXE or ".py"))
-        with patch.object(launch.shutil, "which", lambda name: None), patch.object(launch, "ollama_cli", lambda: None),                 patch.object(launch, "lms_cli", lambda: None), patch.object(servers, "strata_source", lambda: None):
+        with patch.object(launch.shutil, "which", lambda name: None), patch.object(launch, "ollama_cli", lambda: None),                 patch.object(launch, "lms_cli", lambda: None):
             found, kobolds = launch.find_programs(10, roots=[(self.root, 4)])
         self.assertEqual(found, {"llamacpp": str(llama)})
         self.assertEqual(kobolds, [str(kobold)])
@@ -359,11 +333,7 @@ class Programs(unittest.TestCase):
         self.assertEqual(launch.llama_cli(), str(llama))
         self.assertEqual([w["name"] for w in launch.ways(launch.OTHER)], [kobold.stem])     # a found way of "other"
 
-    def test_llama_models_leave_out_stratas_own_files_projectors_and_twins(self):
-        import json as _json
-        strata = self.root / "Strata"
-        self.make("Strata", "strata.py")
-        self.make("Strata", "bin", "strata.cmd")
+    def test_llama_models_leave_out_projectors_and_twins(self):
         models = self.root / "models"
         own = models / "pub" / "repo" / "model-Q4.gguf"
         packed = models / "IQ3" / "packed-00001-of-00002.gguf"
@@ -372,19 +342,16 @@ class Programs(unittest.TestCase):
             gguf(f, 8192)
             with open(f, "r+b") as h:
                 h.truncate(60_000_000)
-        (strata / "strata-iq3.json").write_text("﻿" + _json.dumps({"args": ["--native", str(packed)]}), encoding="utf-8")
-        with patch.object(servers, "strata_source", lambda: strata), patch.object(launch, "gguf_dirs", lambda: [models]):
+        with patch.object(launch, "gguf_dirs", lambda: [models]):
             names = [m["name"] for m in launch.llama_models()]
-        self.assertEqual(names, ["model-Q4"])          # Strata's packed file, the projector and the twin are gone
+        self.assertEqual(sorted(names), ["model-Q4", "packed"])   # the projector and the twin copy are gone; the split model once
 
     def test_a_picked_file_must_be_the_programs_own(self):
         llama = self.make("llama-server" + launch.EXE)
         other = self.make("notepad" + launch.EXE)
         self.assertEqual(launch.set_path("llamacpp", str(other)), None)
         self.assertEqual(launch.set_path("llamacpp", f'"{llama}"'), str(llama))
-        strata = self.make("Strata", "strata.py")
-        self.make("Strata", "bin", "strata.cmd")
-        self.assertEqual(launch.check_path("strata", str(self.make("Strata", "engine", "x.txt"))), str(strata.parent))
+        self.assertEqual(launch.check_path("llamacpp", str(self.make("Strata", "engine", "x.txt"))), None)
 
     def test_a_port_that_asks_for_a_login_is_no_model_server(self):
         import urllib.error

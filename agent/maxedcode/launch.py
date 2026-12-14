@@ -5,16 +5,15 @@ has its ways to start (catalog()["servers"][i]["ways"]), and each user keeps the
 
 * builtin  - a model and a context, plus this program's own settings (OPTIONS: GPU offload, cache format,
              parallel slots, pictures, own flags, environment), saved per program:
-             Strata `strata launch --model <size> --context <n> --no-tui --yes`; LM Studio `lms load <model>
-             --context-length <n> --parallel 1`; Ollama OLLAMA_CONTEXT_LENGTH and its other variables (a request
-             through /v1 cannot set the window: Ollama reloads the model with its default one), the server
-             restarted when it serves other values; llama.cpp `llama-server -m <file.gguf> -c <n>` (GGUF files
-             found in LM Studio's folder, the Hugging Face and llama.cpp caches, ~/models).
-* preset   - what the program itself saved: Strata's presets (`strata launch --list-presets`).
+             LM Studio `lms load <model> --context-length <n> --parallel 1`; Ollama OLLAMA_CONTEXT_LENGTH and
+             its other variables (a request through /v1 cannot set the window: Ollama reloads the model with
+             its default one), the server restarted when it serves other values; llama.cpp `llama-server -m
+             <file.gguf> -c <n>` (GGUF files found in LM Studio's folder, the Hugging Face and llama.cpp
+             caches, ~/models).
 * script   - a start script or a command line, run as it is in a console window of its own, then the server is
-             awaited at its address: found ones (<strata>\\launcher\\bat\\*.bat) and the user's own ("+ own
-             way"), for any program - also for the ones with no builtin start ("other": KoboldCpp, vLLM,
-             Jan, text-generation-webui, anything with an OpenAI-compatible API).
+             awaited at its address: found ones (KoboldCpp on the disks) and the user's own ("+ own way"), for
+             any engine - also for the ones with no builtin start ("other": vLLM, Jan, text-generation-webui,
+             anything with an OpenAI-compatible API).
 
     python -m maxedcode.launch get                  -> {"servers": [...], "last": kind}
     python -m maxedcode.launch start < {"kind", "way", "model", "ctx", "opts"}
@@ -46,19 +45,18 @@ from pathlib import Path
 
 from . import servers
 
-KINDS = ("strata", "lmstudio", "ollama", "llamacpp")     # the ones with a builtin start
+KINDS = ("lmstudio", "ollama", "llamacpp")     # the ones with a builtin start
 OTHER = "other"                                          # any other server: own ways only
-DOWNLOAD = {"strata": "https://github.com/Niko1221/Strata", "lmstudio": "https://lmstudio.ai/download",
+DOWNLOAD = {"lmstudio": "https://lmstudio.ai/download",
             "ollama": "https://ollama.com/download", "llamacpp": "https://github.com/ggml-org/llama.cpp/releases"}
 # what each one is, for someone who has none of them yet
-ABOUT = {"strata": "fast engine for big MoE models on one GPU",
-         "lmstudio": "an app with a model catalog: the easiest start",
+ABOUT = {"lmstudio": "an app with a model catalog: the easiest start",
          "ollama": "a small background service: `ollama pull <model>`",
          "llamacpp": "llama-server and a .gguf file",
          OTHER: "KoboldCpp, vLLM, Jan, text-generation-webui or any server with an OpenAI-compatible API"}
 CTX_STEPS = (16384, 32768, 65536, 131072, 262144)
 DEFAULT_CTX = 32768
-WAIT = {"strata": 900, "lmstudio": 900, "ollama": 600, "llamacpp": 600, OTHER: 900}
+WAIT = {"lmstudio": 900, "ollama": 600, "llamacpp": 600, OTHER: 900}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DETACHED = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | NO_WINDOW
 
@@ -73,23 +71,6 @@ AS_IS = ["как обычно", "as usual"]
 # default. "args" and "env" (free text) are added for every program but Ollama (env only: `ollama serve` has no
 # model flags).
 OPTIONS = {
-    "strata": [
-        _o("vision", ["Картинки", "Pictures"], [["", AS_IS], ["off", ["выкл — меньше памяти", "off: less memory"]],
-                                                 ["cpu", ["читает процессор", "read by the CPU"]],
-                                                 ["gpu", ["читает видеокарта", "read by the GPU"]]],
-           ["Может ли модель смотреть картинки. Выкл — больше памяти под текст.", "Whether the model reads pictures. Off leaves more memory for text."],
-           flag="--vision"),
-        _o("kv", ["Память разговора", "Conversation memory"],
-           [["", AS_IS], ["q4_0", ["q4_0 — вдвое меньше памяти", "q4_0: half the memory"]], ["int8", ["int8", "int8"]],
-            ["k8v4", ["k8v4", "k8v4"]], ["fp16", ["fp16 — точнее, больше памяти", "fp16: exact, more memory"]]],
-           ["Формат кэша контекста (--kv).", "The context cache format (--kv)."], flag="--kv"),
-        _o("drafting", ["Ускорение черновиком", "Drafting"],
-           [["", AS_IS], ["mtp", ["mtp", "mtp"]], ["dflash2", ["dflash2", "dflash2"]], ["off", ["выкл", "off"]]],
-           ["Как модель угадывает следующие слова наперёд (--drafting).", "How the model guesses the next words ahead (--drafting)."],
-           flag="--drafting"),
-        _o("parallel", ["Запросов одновременно", "Requests at once"], [["", AS_IS], ["1", ["1", "1"]], ["2", ["2", "2"]], ["4", ["4", "4"]]],
-           ["Агенту хватает одного; больше — больше памяти.", "One is enough for the agent; more takes more memory."], flag="--parallel"),
-    ],
     "lmstudio": [
         _o("gpu", ["Видеокарта", "GPU offload"], [["", ["авто", "auto"]], ["max", ["вся модель на видеокарте", "the whole model on the GPU"]],
                                                     ["off", ["только процессор", "the CPU only"]]],
@@ -178,7 +159,7 @@ def state_file():
 
 
 MAPS = ("model", "ctx", "way", "opts", "pid", "paths", "applied")     # launch.json fields that are objects
-LISTS = ("ways", "kobold", "gguf_dirs", "lms_models", "scripts")         # ... and lists
+LISTS = ("ways", "kobold", "gguf_dirs", "lms_models")         # ... and lists
 
 
 def load_state():
@@ -237,10 +218,6 @@ def remember(kind, model=None, ctx=None, way=None, opts=None, pid=None, script=N
 
 def own_ways(st=None):
     st = load_state() if st is None else st
-    # the picked files of the first version ("scripts", Strata only) are own ways now
-    for path in st.pop("scripts", None) or []:
-        st.setdefault("ways", []).append({"id": "own:" + secrets.token_hex(4), "kind": "strata", "type": "script",
-                                          "name": Path(path).stem, "command": path, "base": ""})
     return [w for w in st.get("ways") or [] if isinstance(w, dict) and w.get("command")]
 
 
@@ -337,7 +314,7 @@ def forget_ours(kind=None, base=None):
 def release(o, say):
     """Closes what a start from here brought up, and only that: LM Studio / Ollama unload the model loaded from
     here (the user's own models stay) and their server stops only when it was started from here and holds
-    nothing else; Strata, llama.cpp and script servers are this app's whole: stopped."""
+    nothing else; llama.cpp and script servers are this app's whole: stopped."""
     kind = o.get("server") or o.get("kind")
     base = o["base"]
     label = servers.LABELS.get(kind, kind)
@@ -372,7 +349,7 @@ def outside(label, port):
 
 # Program files looked for on the disks ("Find programs"); the user can also pick one ("Where is it…").
 EXE = ".exe" if os.name == "nt" else ""
-PROGRAM_FILES = {"llama-server" + EXE: "llamacpp", "ollama" + EXE: "ollama", "lms" + EXE: "lmstudio", "strata.py": "strata"}
+PROGRAM_FILES = {"llama-server" + EXE: "llamacpp", "ollama" + EXE: "ollama", "lms" + EXE: "lmstudio"}
 SKIP_DIRS = {"windows", "$recycle.bin", "system volume information", "node_modules", ".git", "__pycache__",
              "winsxs", "steamapps", "site-packages", ".cache", "temp", "tmp", "proc", "sys", "dev", "snap",
              "windowsapps", "packages", "$windows.~bt", "$windows.~ws", "msocache", "recovery", "perflogs",
@@ -386,24 +363,13 @@ def saved_path(kind):
     return path if path and Path(path).exists() else None
 
 
-def strata_folder(path):
-    """A Strata checkout / terminal install from any file or folder in it (strata.py next to bin\\strata.cmd)."""
-    for d in [Path(path)] + list(Path(path).parents)[:3]:
-        if (d / "strata.py").is_file() and any((d / "bin" / x).is_file() for x in ("strata.cmd", "strata", "strata.sh")):
-            return d
-    return None
-
-
 def check_path(kind, path):
     """The file to keep for a program, from what the user picked: llama-server(.exe), ollama(.exe), lms(.exe)
-    (or LM Studio.exe: its lms is next to the user's .lmstudio), any file of a Strata folder. -> path | None."""
+    (or LM Studio.exe: its lms is next to the user's .lmstudio). -> path | None."""
     path = Path(str(path or "").strip().strip('"'))
     if not path.exists():
         return None
     name = path.name.lower()
-    if kind == "strata":
-        d = strata_folder(path)
-        return str(d) if d else None
     if kind == "lmstudio" and name.startswith("lm studio"):
         return lms_cli() and str(path)
     want = {"llamacpp": "llama-server", "ollama": "ollama", "lmstudio": "lms"}.get(kind)
@@ -465,8 +431,7 @@ def find_programs(seconds=30, roots=None):
     with cf.ThreadPoolExecutor(len(roots) or 1) as pool:
         list(pool.map(lambda r: walk(*r), roots))
     st = load_state()
-    have = {"llamacpp": shutil.which("llama-server"), "ollama": ollama_cli(), "lmstudio": lms_cli(),
-            "strata": str(servers.strata_source() or "") or None}
+    have = {"llamacpp": shutil.which("llama-server"), "ollama": ollama_cli(), "lmstudio": lms_cli()}
     st.setdefault("paths", {}).update({k: v for k, v in found.items() if not have.get(k)})
     st["kobold"] = kobold
     save_state(st)
@@ -586,7 +551,7 @@ def port_of(kind):
 
 
 def free_port(kind, say):
-    """Another model server on the port this one needs (Strata and llama.cpp share 8080): stop it first."""
+    """Another model server on the port this one needs (llama.cpp uses 8080): stop it first."""
     port = port_of(kind)
     base = f"http://127.0.0.1:{port}/v1"
     if servers.port_down(base):
@@ -652,16 +617,12 @@ def wait_up(base, seconds, say, proc=None, log=None, what="the server", check=No
 
 
 def _ready(kind, base):
-    """The server answers, and Strata's engine runs (its API answers before the model is in memory). One that
-    asks for a key (401/403) is up too: the key is the Connection tab's business, not a start that never ends."""
+    """The server answers. One that asks for a key (401/403) is up too: the key is the Connection tab's
+    business, not a start that never ends."""
     try:
-        if servers.model_ids(base, timeout=2) is None:
-            return False
+        return servers.model_ids(base, timeout=2) is not None
     except urllib.error.HTTPError:
         return True
-    if kind == "strata" or servers.kind_of(base, timeout=2) == "strata":
-        return (strata_health(base) or {"loaded": False}).get("loaded") is not False
-    return True
 
 
 def console(command, cwd=None, title="maxedcode"):
@@ -718,164 +679,6 @@ def script_start(kind, way, say):
         on = servers.loaded_models(base, kind=real) or []
         model = on[0][0] if on else None
     return _done(real, base, model)
-
-
-# ---------- Strata ----------
-
-def strata_cli():
-    """[python, strata.py] with the Python bin\\strata.cmd would pick (STRATA_PYTHON, the bundled runtime, the
-    source checkout's .venv), else the strata command. Not the .cmd itself: a batch file run without a console
-    ended with "Terminate batch job (Y/N)?" while `strata launch` handed the server over, an exit code that
-    looked like a failed start (and the engine went with it)."""
-    src = servers.strata_source() or (Path(saved_path("strata")) if saved_path("strata") else None)
-    if src:
-        win = os.name == "nt"
-        for py in (servers.env_value("STRATA_PYTHON"), src / "python" / ("python.exe" if win else "bin/python3"),
-                   src / ".venv" / ("Scripts/python.exe" if win else "bin/python")):
-            if py and Path(py).is_file():
-                return [str(py), str(src / "strata.py")], src
-        exe = src / "bin" / ("strata.cmd" if win else "strata")
-        if exe.is_file():
-            return [str(exe)], src
-    on_path = shutil.which("strata")
-    return ([on_path], None) if on_path else (None, None)
-
-
-def strata_health(base):
-    """Strata's /health: "loaded" is whether its engine runs (the API answers before the model is in memory)."""
-    h = servers.get(servers.root(base) + "/health", timeout=2)
-    return h if isinstance(h, dict) else None
-
-
-def strata_starting(cli, src):
-    """`strata launch --status`: a launch that is starting or ready (it runs on after the command returns)."""
-    code, out = run([*cli, "launch", "--status", "--output", "json"], 30, cwd=str(src) if src else None)
-    return any(x.get("state") in ("starting", "ready") for x in (_json(out) or {}).get("running") or []
-               if isinstance(x, dict))
-
-
-def strata_models():
-    cli, _ = strata_cli()
-    if not cli:
-        return []
-    code, out = run([*cli, "models", "list", "--installed", "--output", "json"], 60)
-    models = []
-    for m in (_json(out) or {}).get("models") or []:
-        if isinstance(m, dict) and m.get("id") and m.get("component_status", "present") == "present":
-            models.append({"id": str(m["id"]), "name": str(m.get("name") or m["id"]), "ctx": m.get("context_tokens"),
-                           "max_ctx": None, "size": None})
-    return models
-
-
-def strata_presets():
-    """The presets saved in Strata itself (`strata launch --save-preset NAME`, shared with the Strata app)."""
-    cli, src = strata_cli()
-    if not cli:
-        return []
-    code, out = run([*cli, "launch", "--list-presets", "--output", "json"], 60, cwd=str(src) if src else None)
-    names = []
-    for p in (_json(out) or {}).get("presets") or []:
-        name = p.get("name") if isinstance(p, dict) else p
-        if name:
-            names.append(str(name))
-    return names
-
-
-def strata_scripts():
-    """Start scripts a launcher wrote into the Strata folder (<strata>\\launcher\\bat\\*.bat, launcher/sh)."""
-    _, src = strata_cli()
-    found = []
-    if src:
-        for d in (src / "launcher" / "bat", src / "launcher" / "sh"):
-            with suppress(OSError):
-                found += sorted(str(p) for p in d.iterdir() if p.suffix.lower() in (".bat", ".cmd", ".sh", ".ps1"))
-    return found
-
-
-def _json(text):
-    """The JSON object in a command's output (it may print lines before it)."""
-    text = str(text or "")
-    with suppress(ValueError):
-        return json.loads(text[text.index("{"):])
-    return None
-
-
-def strata_flags(cli, model, ctx):
-    """`--model <size>`; a size from another family ("coder-iq1_m") is `--family coder --model iq1_m`: the plan
-    of the plain name is asked first, so a size with a dash of its own (ud-q4_k_xl) stays whole."""
-    plain = ["--model", model]
-    if "-" not in model:
-        return plain
-    code, out = run([*cli, "launch", "--plan", *plain, "--context", str(ctx), "--no-tui", "--yes",
-                     "--output", "json"], 60)
-    if (_json(out) or {}).get("ok"):
-        return plain
-    family, size = model.split("-", 1)
-    return ["--family", family, "--model", size]
-
-
-def strata_start(model, ctx, say, opts=None, preset=None):
-    base = servers.default_base("strata")
-    log = log_file("strata")
-    cli, src = strata_cli()
-    if not cli:
-        return _fail("the strata command is not found: install Strata, or add your own way to start it")
-    if not preset and not model:
-        return _fail("pick a model")
-    if not free_port("strata", say):
-        return _fail("port 8080 is still taken")
-    busy = make_room(base, "Strata", say)      # another model or context: closed only when started from here
-    if busy:
-        return busy
-    if preset:
-        args = ["--preset", preset]
-    else:
-        args = [*strata_flags(cli, model, ctx), "--context", str(ctx), *opt_flags("strata", opts)]
-    log.write_text("", encoding="utf-8")
-    say("strata launch " + " ".join(args))
-    proc = spawn([*cli, "launch", *args, "--no-tui", "--yes"], log=log, cwd=str(src) if src else None,
-                 env={**os.environ, "PYTHONUTF8": "1", "STRATA_NO_PROMPT": "1", **opt_env("strata", opts)})
-    if preset:
-        remember("strata", way="preset:" + preset)
-    else:
-        remember("strata", model=model, ctx=ctx, way="builtin", opts=opts or {})
-    # `strata launch` hands the server to Strata's own runtime and returns: its exit is no verdict while
-    # --status says the launch is starting. Ready = /health says the engine runs.
-    start, shown, checked, misses = time.monotonic(), "", 0.0, 0
-    while time.monotonic() - start < WAIT["strata"]:
-        h = strata_health(base)
-        if h and h.get("loaded") is not False:
-            return _done("strata", base, None)
-        # an exit 0 is the hand-over too: --status tells whether a launch still runs (asked twice then, an
-        # error exit once), else an exit 0 with nothing running waited the whole 15 minutes
-        code = proc.poll()
-        if code is not None and not h and time.monotonic() - checked > 10:
-            checked = time.monotonic()
-            misses = 0 if strata_starting(cli, src) else misses + 1
-            if misses >= (2 if code == 0 else 1):
-                return _fail("Strata did not start: " + (" | ".join(tail(log, 3)) or "no output"))
-        secs = int(time.monotonic() - start)
-        text = (f"Strata is loading {model or preset} into memory… {secs} s" if h else
-                f"starting Strata… {secs} s" + (f" · {tail(log, 1)[-1][:140]}" if tail(log, 1) else ""))
-        if text != shown:
-            say(text)
-            shown = text
-        time.sleep(2)
-    return _fail(f"Strata did not get ready in {WAIT['strata'] // 60} minutes: " + (" | ".join(tail(log, 3)) or "no output"))
-
-
-def strata_stop(say):
-    cli, src = strata_cli()
-    base = servers.default_base("strata")
-    if cli:
-        say("strata launch --stop")
-        run([*cli, "launch", "--stop"], 240, cwd=str(src) if src else None)
-    if not servers.port_down(base) and servers.kind_of(base, timeout=2) == "strata":
-        pid = listener(8080)        # started by a script or the Strata app: the process on the port
-        if pid:
-            say(f"stopping the Strata process (PID {pid})")
-            kill(pid)
-    return wait_down(base, 30)
 
 
 # ---------- LM Studio ----------
@@ -1274,30 +1077,6 @@ def gguf_ctx(path):
     return None
 
 
-def strata_files():
-    """The .gguf files Strata's own run configs use (<strata>/strata-*.json): Strata's packed quantizations,
-    which a plain llama-server does not load - not offered as llama.cpp models."""
-    src = servers.strata_source() or (Path(saved_path("strata")) if saved_path("strata") else None)
-    out = set()
-    if not src:
-        return out
-
-    def walk(x):
-        if isinstance(x, dict):
-            for v in x.values():
-                walk(v)
-        elif isinstance(x, list):
-            for v in x:
-                walk(v)
-        elif isinstance(x, str) and x.lower().endswith(".gguf"):
-            out.add(str(Path(x)).lower())
-    with suppress(OSError):
-        for conf in src.glob("strata-*.json"):
-            with suppress(Exception):
-                walk(json.loads(conf.read_text(encoding="utf-8-sig")))
-    return out
-
-
 def gguf_source(path):
     """Where a model file comes from, said shortly: LM Studio's folder, the Hugging Face / llama.cpp cache, or
     the folder itself."""
@@ -1313,12 +1092,11 @@ def gguf_source(path):
 
 
 def llama_models():
-    """The .gguf models llama-server can run: every model file of the usual folders and the user's own, but
-    Strata's own (strata_files)."""
-    skip, seen = strata_files(), set()
+    """The .gguf models llama-server can run: every model file of the usual folders and the user's own."""
+    seen = set()
     out = []
     for p, size in gguf_files():
-        if str(p).lower() in skip or (p.name.lower(), size) in seen:     # the same file in two folders: once
+        if (p.name.lower(), size) in seen:     # the same file in two folders: once
             continue
         seen.add((p.name.lower(), size))
         out.append({"id": str(p), "name": SHARD.sub(".gguf", p.name)[:-5], "size": size, "max_ctx": gguf_ctx(p),
@@ -1389,10 +1167,10 @@ def llama_stop(say):
 
 # ---------- all of them ----------
 
-MODELS = {"strata": strata_models, "lmstudio": lms_models, "ollama": ollama_models, "llamacpp": llama_models}
-START = {"strata": strata_start, "lmstudio": lms_start, "ollama": ollama_start, "llamacpp": llama_start}
-STOP = {"strata": strata_stop, "lmstudio": lms_stop, "ollama": ollama_stop, "llamacpp": llama_stop}
-CLI = {"strata": lambda: strata_cli()[0], "lmstudio": lms_cli, "ollama": ollama_cli, "llamacpp": llama_cli}
+MODELS = {"lmstudio": lms_models, "ollama": ollama_models, "llamacpp": llama_models}
+START = {"lmstudio": lms_start, "ollama": ollama_start, "llamacpp": llama_start}
+STOP = {"lmstudio": lms_stop, "ollama": ollama_stop, "llamacpp": llama_stop}
+CLI = {"lmstudio": lms_cli, "ollama": ollama_cli, "llamacpp": llama_cli}
 OTHER_KINDS = [k for k in dict.fromkeys(servers.PORTS.values()) if k not in KINDS]    # vLLM, KoboldCpp, Jan …
 
 
@@ -1441,18 +1219,13 @@ def follow_target(base):
     return {"kind": kind, "base": info["base"], "model": model, "label": servers.LABELS.get(kind, kind)}
 
 
-def ways(kind, st=None, cli=None, presets=None, scripts=None):
-    """The ways to start a program, in the order they are offered: the builtin start, the program's own presets,
-    start scripts found in its folder, the user's own ways."""
+def ways(kind, st=None, cli=None):
+    """The ways to start a program, in the order they are offered: the builtin start, the start scripts found
+    on the disks, the user's own ways."""
     st = load_state() if st is None else st
     out = []
     if kind in KINDS and cli:
         out.append({"id": "builtin", "type": "builtin", "source": "builtin"})
-    for name in presets or []:
-        out.append({"id": "preset:" + name, "type": "preset", "name": name, "source": "program"})
-    for path in scripts or []:
-        out.append({"id": "script:" + path, "type": "script", "name": Path(path).stem, "command": path,
-                    "base": servers.default_base(kind), "source": "found"})
     if kind == OTHER:
         for path in st.get("kobold") or []:
             if Path(path).is_file():
@@ -1465,10 +1238,7 @@ def ways(kind, st=None, cli=None, presets=None, scripts=None):
 
 
 def way_by_id(kind, way_id, st=None):
-    scripted = str(way_id).startswith("script:") and kind != OTHER
-    return next((w for w in ways(kind, st, cli=True, presets=[way_id[7:]] if str(way_id).startswith("preset:") else [],
-                                 scripts=[way_id[7:]] if scripted else [])
-                 if w["id"] == way_id), None)
+    return next((w for w in ways(kind, st, cli=True) if w["id"] == way_id), None)
 
 
 def catalog():
@@ -1479,8 +1249,6 @@ def catalog():
         running = pool.submit(status)
         lists = {k: pool.submit(_safe, MODELS[k]) for k in KINDS}
         clis = {k: pool.submit(_safe, CLI[k]) for k in KINDS}
-        presets = pool.submit(_safe, strata_presets)
-        scripts = pool.submit(_safe, strata_scripts)
         running = running.result()
         result = []
         for kind in KINDS:
@@ -1492,20 +1260,13 @@ def catalog():
                 on = servers.loaded_models(info["base"], kind=kind) if kind in servers.JIT_KINDS else None
                 name = on[0][0] if on else info.get("model")
                 loaded = {"model": name, "ctx": (on[0][1] if on else None) or info.get("ctx")}
-                if kind == "strata":
-                    h = strata_health(info["base"]) or {}
-                    loaded["model"] = name or h.get("model") or (servers.model_ids(info["base"]) or [None])[0]
-                    loaded["asleep"] = h.get("loaded") is False     # the engine is not running now
             for m in models:
                 m["ctxs"] = ctx_options(m.get("max_ctx"), m.get("ctx"), (st.get("ctx") or {}).get(f"{kind}|{m['id']}"))
                 m["pick_ctx"] = default_ctx(kind, m, st)
                 m["loaded"] = bool(loaded.get("model")) and (servers.same_model(loaded["model"], m["id"])
                                                              or str(loaded["model"]).startswith(m["id"])
                                                              or m["id"].lower() in str(loaded["model"]).lower())
-                # Strata's API answers while its engine is not in memory (asleep, or loading it again): not "loaded"
-                m["asleep"] = m["loaded"] and bool(loaded.get("asleep"))
-            w = ways(kind, st, cli, (presets.result() or []) if kind == "strata" else [],
-                     (scripts.result() or []) if kind == "strata" else [])
+            w = ways(kind, st, cli)
             entry = {"kind": kind, "label": servers.LABELS[kind], "about": ABOUT[kind],
                      "installed": bool(kind in found or cli), "running": bool(info),
                      "base": (info or {}).get("base") or servers.default_base(kind), "can_start": bool(cli) or len(w) > 0,
@@ -1556,7 +1317,7 @@ def _done(kind, base, model):
 
 def use(result):
     """A started server becomes the agent's: the address, the kind, and the model a request names (LM Studio /
-    Ollama load whatever is named; Strata and llama.cpp serve one model: auto)."""
+    Ollama load whatever is named; llama.cpp serves one model: auto)."""
     with suppress(Exception):
         from . import appsettings
         appsettings.apply({"base_url": result["base"], "server": (result["kind"] if result["kind"] != OTHER else "") or None,
@@ -1582,9 +1343,7 @@ def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None
         prev = mine()
         if prev and str(prev["base"]).rstrip("/").lower() != str(target).rstrip("/").lower():
             release(prev, say)          # another program started from here: it makes room for this one
-        if w and w["type"] == "preset":
-            result = strata_start(None, ctx, say, preset=w["name"])
-        elif w:
+        if w:
             if script:
                 remember(kind, script=script)
             result = script_start(kind, w, say)
@@ -1609,8 +1368,8 @@ def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None
 
 
 def stop(kind, say=None, base=None):
-    """Stops a program (its own way: `strata launch --stop`, `lms server stop` …); a server of another kind at
-    an address: the process listening there."""
+    """Stops a program (its own way: `lms server stop`, `ollama` …); a server of another kind at an address:
+    the process listening there."""
     say = say or (lambda text, pct=None: None)
     try:
         if kind in STOP:

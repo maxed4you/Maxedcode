@@ -1,4 +1,5 @@
 """Widgets and rendering (selection, tool card, prompt, chat)."""
+from contextlib import suppress
 from rich.cells import cell_len
 from rich.console import Group
 from rich.markdown import Markdown
@@ -537,6 +538,34 @@ def dropped_paths(raw):
     return paths or None
 
 
+# ── path completion in the input ──
+PATH_HINT_MAX = 8       # candidates on the hint line above the input
+
+
+def _complete_token(tok):
+    """Names in the folder of a path-like word, filtered by its prefix: a directory keeps its
+    trailing separator so typing continues into it. [] when the folder does not exist."""
+    t = os.path.expanduser(tok)
+    d, prefix = os.path.split(t)
+    if not d:
+        d, prefix = ".", t
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return []
+    low = prefix.lower()
+    out = []
+    for name in sorted(names, key=str.lower):
+        if name in (".", ".."):
+            continue
+        if low and not name.lower().startswith(low):
+            continue
+        out.append(name + os.sep if os.path.isdir(os.path.join(d, name)) else name)
+        if len(out) >= PATH_HINT_MAX * 3:
+            break
+    return out
+
+
 class Prompt(TextArea):
     class Submitted(Message):
         pass
@@ -548,6 +577,94 @@ class Prompt(TextArea):
         # no cursor line highlight: it drew an extra bar across the whole input
         super().__init__(id="inp", show_line_numbers=False, soft_wrap=True, placeholder=self.PLACEHOLDER,
                          highlight_cursor_line=False)
+        self._hint = {}   # path completion state: {tok, cands, idx} of the last Tab cycle
+
+    # ── path completion ──
+    def _path_token(self):
+        """(start_col, token, body, quoted) of the word under the cursor that can complete to a
+        file path: a word with a separator (or starting with . / ~) always; an ordinary word of 2+
+        letters only when something in this folder starts with it (path_hint checks the candidates).
+        A word opened with a quote completes inside the quotes — a dropped image arrives as one."""
+        row, col = self.cursor_location
+        line = self.document.get_line(row)[:col]
+        i = len(line)
+        while i > 0 and not line[i - 1].isspace():
+            i -= 1
+        tok = line[i:]
+        quoted = tok.startswith('"')
+        body = tok[1:] if quoted else tok
+        if not body or (not quoted and ("'" in body or body[0] in "@/#!")):
+            return None
+        if quoted and '"' in body:
+            return None                       # a closed "full path": nothing to complete
+        if not quoted and "/" not in body and "\\" not in body \
+                and not body.startswith((".", "~")) and len(body) < 2:
+            return None
+        return i, tok, body, quoted
+
+    def path_hint(self):
+        """(start, token, candidates) for the path-like word under the cursor, or None."""
+        pos = self._path_token()
+        if not pos:
+            return None
+        cands = _complete_token(pos[2])
+        return (pos[0], pos[1], cands) if cands else None
+
+    def complete_path(self):
+        """Tab: complete the path-like word under the cursor. A candidate the arrows highlighted is
+        inserted first; repeated Tabs then cycle the candidates from there."""
+        hint = self.path_hint()
+        if not hint:
+            return False
+        start, tok, cands = hint[0], hint[1], hint[2][:PATH_HINT_MAX]
+        h = self._hint
+        if h.get("tok") == tok and h.get("cands") == cands:
+            idx = h.get("idx", 0) if h.get("pick") else (h.get("idx", -1) + 1) % len(cands)
+        else:
+            idx = 0
+        pick = cands[idx]
+        pos = self._path_token()
+        if not pos:
+            return False
+        quoted = pos[3]
+        row, col = self.cursor_location
+        lines = self.text.split("\n")
+        lines[row] = lines[row][:start] + ('"' + pick if quoted else pick) + lines[row][col:]
+        self.text = "\n".join(lines)
+        self.move_cursor((row, start + len(pick) + (1 if quoted else 0)))
+        self._hint = {"tok": tok, "cands": cands, "idx": (idx + 1) % len(cands), "pick": False}
+        self.scroll_cursor_visible(animate=False)
+        return True
+
+    def selected_hint(self):
+        """Index of the candidate the arrows highlighted for the word under the cursor, or -1."""
+        h = self._hint
+        if not h.get("pick"):
+            return -1
+        hint = self.path_hint()
+        if not hint or h.get("tok") != hint[1] or h.get("cands") != hint[2][:PATH_HINT_MAX]:
+            return -1
+        return h.get("idx", -1)
+
+    def hint_step(self, step):
+        """Up/Down while the completion hint is open: move the highlighted candidate (wrapping, both
+        ways). False when there is nothing to pick, so the key keeps its normal meaning (history)."""
+        hint = self.path_hint()
+        if not hint:
+            return False
+        cands = hint[2][:PATH_HINT_MAX]
+        if len(cands) < 2:
+            return False
+        tok = hint[1]
+        h = self._hint
+        if h.get("tok") == tok and h.get("cands") == cands and h.get("pick"):
+            idx = (h.get("idx", 0) + step) % len(cands)
+        else:
+            idx = 0 if step > 0 else len(cands) - 1
+        self._hint = {"tok": tok, "cands": cands, "idx": idx, "pick": True}
+        with suppress(Exception):
+            self.app.update_path_hint()
+        return True
 
     def on_mouse_up(self, _):
         """Mouse selection in the input is copied right away, as in the chat (TextArea has its own selection,
@@ -566,18 +683,14 @@ class Prompt(TextArea):
         return len(text)
 
     def insert_dropped(self, paths) -> None:
-        """Files dropped onto the window: an image — as a quoted path (build_content attaches it),
-        anything else — as @path, so the file goes as an attachment (expand_attachments)."""
-        refs = []
-        for p in paths:
-            s = str(p)
-            if IMAGE_EXT.search(s):
-                refs.append(f'"{s}"')
-            else:
-                refs.append(f'@"{s}"' if " " in s else "@" + s)
+        """Files dropped onto the window: each becomes a short chip (📎N name.png) in the input, so
+        a long Windows path does not take the whole line; the full reference (a quoted image path
+        for build_content, an @path for expand_attachments) goes to the model when the message is
+        sent — the chip stands for it in the input and the chat echo (AgentApp.register_drop)."""
+        chips = [self.app.register_drop(str(p)) for p in paths]
         row, col = self.cursor_location
         before = self.document.get_line(row)[:col]
-        self.insert((" " if before and not before.endswith(" ") else "") + " ".join(refs) + " ")
+        self.insert((" " if before and not before.endswith(" ") else "") + " ".join(chips) + " ")
         self.scroll_cursor_visible(animate=False)
         what = paths[0].name if len(paths) == 1 else f"{len(paths)} files"
         self.app.notify(f"Attached {what}", timeout=2)
@@ -621,6 +734,8 @@ class Prompt(TextArea):
             e.stop(); e.prevent_default(); self.insert("\n")
         elif k in ("ctrl+g", "alt+g"):   # VS Code keeps Ctrl+G (Go to Line) for itself
             e.stop(); e.prevent_default(); app.open_editor()
+        elif k == "tab" and not app.slash_open() and self.complete_path():
+            e.stop(); e.prevent_default()   # Tab completes a path-like word; otherwise it types normally
         elif k == "alt+v":
             e.stop(); e.prevent_default(); app.paste_image()
         elif k == "shift+tab":
@@ -628,6 +743,11 @@ class Prompt(TextArea):
         elif k == "ctrl+shift+tab":
             e.stop(); e.prevent_default(); app.cycle_mode(-1)
         elif k == "escape":
+            with suppress(Exception):   # first Esc closes the path-completion hint, not the app
+                h = app.query_one("#path-hint", Static)
+                if h.display:
+                    h.display = False
+                    e.stop(); e.prevent_default(); return
             if self.text.startswith("!") and not app.busy:
                 e.stop(); e.prevent_default(); self.text = ""; return
             e.stop(); e.prevent_default(); app.action_back()
@@ -639,6 +759,8 @@ class Prompt(TextArea):
             e.stop(); e.prevent_default()
             chat = app.shown_chat
             chat.scroll_page_up(animate=False) if k == "pageup" else chat.scroll_page_down(animate=False)
+        elif k in ("up", "down") and self.hint_step(-1 if k == "up" else 1):
+            e.stop(); e.prevent_default()   # the completion hint is open: arrows pick a candidate
         elif k == "up" and self.cursor_location[0] == 0 and app.recall(-1):
             e.stop(); e.prevent_default()
         elif k == "down" and self.cursor_location[0] == self.document.line_count - 1 and app.recall(1):
@@ -655,7 +777,11 @@ class Chat(VerticalScroll):
 
     def watch_scroll_y(self, old, new):
         super().watch_scroll_y(old, new)
-        if new == self.max_scroll_y:
+        # Follow again only on a real scroll DOWN to the bottom. Before, any event that landed
+        # on max_scroll_y re-armed following (a layout clamp, a refresh, a resize), so reading
+        # above during a turn could still be dragged down by the next step. Scrolling up now
+        # stays put until the reader scrolls back down themselves.
+        if new > old and new == self.max_scroll_y:
             self.follow = True
-        elif self.follow:
+        elif new < old:
             self.follow = False

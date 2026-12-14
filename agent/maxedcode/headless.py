@@ -65,8 +65,8 @@ APPROVAL_DIR = os.environ.get("AGENT_APPROVAL_DIR") or ""
 # files checked between steps — the TUI answers /btw the same way, after the current step, out of the history
 CONTROL_DIR = os.environ.get("AGENT_CONTROL_DIR") or ""
 # tools that never ask (the TUI's needs_approval list): reading, asking, planning
-NO_ASK = {"ask_user", "read_file", "grep", "glob", "web_search", "fetch_url", "py_source", "subagent", "bg_output",
-          "bg_kill", "todo_write", "finish", "tool_search", "skill"}
+NO_ASK = {"ask_user", "read_file", "grep", "glob", "web_search", "fetch_url", "py_source", "subagent", "agent_chat",
+          "bg_output", "bg_kill", "todo_write", "finish", "tool_search", "skill"}
 EDITS = {"edit_file", "write_file", "patch", "apply_diff"}
 ASSUME = False       # --assume: ask_user is answered with 'decide yourself' instead of pausing the run
 YES = False          # --yes: do not refuse dangerous commands
@@ -573,6 +573,8 @@ async def exec_tool(name, a, sid=""):
                 return "Error: provide a non-empty prompt, a tasks array with 2–6 tasks, or a batch_id to continue a batch."
             return await subagent.run_child(a["prompt"], agent=a.get("agent"), **common, allow_write=False,
                                             activity=child_activity("subagent"))
+        if name == "agent_chat":
+            return await subagent.agent_chat(a.get("agent"), a.get("message"), parent_sid=sid)
         if name == "remember":
             f, line = memory.note(a["note"], a.get("type") or "project", a.get("why") or "",
                                   a.get("apply") or "", a.get("scope") or "project")

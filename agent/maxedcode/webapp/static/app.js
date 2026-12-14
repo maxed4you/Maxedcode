@@ -122,7 +122,7 @@
     cloudNotePh: ['пусто — агент поищет сам', 'empty: the agent looks it up'],
     setupTitle: ['Где работает модель?', 'Where does the model run?'],
     setupIntro: ['Сервер ещё не выбран. Вот что нашлось на этом компьютере; сменить потом: Настройки → Подключение.', 'No model server is chosen yet. This is what runs or is installed on this PC; change it later in Settings → Connection.'],
-    setupScan: ['Ищу серверы…', 'Looking for servers…'], setupNone: ['На этом компьютере серверов не нашлось. Установите LM Studio, Ollama или Strata, либо введите адрес.', 'No model server found on this PC. Install LM Studio, Ollama or Strata, or enter an address.'],
+    setupScan: ['Ищу серверы…', 'Looking for servers…'], setupNone: ['На этом компьютере серверов не нашлось. Установите LM Studio, Ollama или llama.cpp, либо введите адрес.', 'No model server found on this PC. Install LM Studio, Ollama or llama.cpp, or enter an address.'],
     setupUse: ['Выбрать', 'Use'], setupStart: ['Запустить', 'Start'], setupStarting: ['Запускаю…', 'Starting…'],
     setupRunning: ['запущен', 'running'], setupInstalled: ['установлен, не запущен', 'installed, not running'],
     setupModels: ['моделей', 'models'], setupAgain: ['Искать снова', 'Look again'],
@@ -317,7 +317,13 @@
     notePh: ['Заметка для этого проекта (её увидит каждая сессия в этой папке)', 'A note for this project (every session in this folder sees it)'], saveNote: ['Сохранить заметку', 'Save the note'],
     skillsHead: ['Навыки — /skill', 'Skills: /skill'], skillsSub: ['В чате: /имя или /skill имя — агент получит текст навыка.', 'In the chat: /name or /skill name: the agent gets the skill text.'],
     commandsHead: ['Свои команды — /commands', 'Custom commands: /commands'], commandsSub: ['Файлы .md в .maxedcode/commands (проекта или ~/.maxedcode). В чате: /имя аргументы.', '.md files in .maxedcode/commands (the project\'s or ~/.maxedcode). In the chat: /name arguments.'],
-    agentsHead: ['Подагенты — /agents', 'Subagents: /agents'], agentsSub: ['Описания в .maxedcode/agents: агент сам выбирает их через инструмент subagent.', 'Definitions in .maxedcode/agents: the agent picks them through the subagent tool.'],
+    agentsHead: ['Агенты — /agents', 'Agents: /agents'], agentsSub: ['Описания в .maxedcode/agents: их выбирает инструмент subagent; переписываться с ними агент может через agent_chat.', 'Definitions in .maxedcode/agents: the subagent tool picks them, and the agent can converse with them through agent_chat.'],
+ extAgentsSub: ['Внешние агенты — программы, с которыми агент общается через agent_chat (например, Claude Code: команда claude). Хранятся в settings.json; в терминале видны в /agents.', 'External agents: programs the agent talks to through agent_chat (e.g. Claude Code: the claude command). Kept in settings.json; the terminal shows them in /agents.'],
+ extAgentName: ['имя', 'name'], extAgentCmd: ['команда с аргументами, например claude -p {message}', 'a command with arguments, e.g. claude -p {message}'],
+ presetsHead: ['Готовые — один клик добавит агента:', 'Ready-made — one click adds the agent:'],
+ agentLimits: ['Лимиты ответа внешнего агента (пусто = по умолчанию: 300 сек, 8000 символов):', 'External agent answer limits (empty = default: 300 s, 8000 chars):'],
+ agentTimeoutPh: ['время, сек 10–3600', 'time, seconds 10–3600'],
+ agentOutPh: ['ответ, символов 500–200000', 'answer, chars 500–200000'],
     hooksHead: ['Хуки — /hooks', 'Hooks: /hooks'], hooksSub: ['Команды из settings.json, которые запускаются на события агента (только просмотр).', 'Commands from settings.json run on agent events (view only).'],
     toolsHead: ['Инструменты — /tools', 'Tools: /tools'], toolsSub: ['Что агент умеет вызывать (входит в начало промта).', 'What the agent can call (part of the prompt prefix).'],
     cmdSkill: ['Навык', 'Skill'], cmdCustom: ['Своя команда', 'Custom command'],
@@ -1898,7 +1904,8 @@
   function submit() {
     var input = $('input'), chat = state.chat
     if (!input.value.trim() && !attached.length && !quoted.length) { if (chat && chat.run) stop(); return }
-    var text = (attachmentNotes() + input.value).trim()
+    var shown = (attachmentNotes() + input.value).trim()   // what the chat shows: 📎 chips stay short
+    var text = resolveChips(shown)                          // what the model gets: full paths
     input.value = ''
     keepDraft()
     autosize()
@@ -1919,7 +1926,7 @@
       renderQueue()
       return
     }
-    run(chat, text)
+    run(chat, text, shown !== text ? shown : null)
   }
   function renderQueue() {
     var box = $('queue'), chat = state.chat
@@ -2552,6 +2559,24 @@
     autosize()
   }
   function mention(p) { return '@' + (/\s/.test(p) ? '"' + p + '"' : p) + ' ' }
+ // Picked files show as short chips in the input (📎N name), as in the terminal: the full reference
+ // (a quoted image path, an @path otherwise) goes to the model when the message is sent — resolveChips.
+ function registerChip(p) {
+   var name = String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop()
+   var n = (state.dropN || 0) + 1
+   state.dropN = n
+   var ref = /\.(png|jpe?g|webp|gif)$/i.test(p) ? '"' + p + '"' : (/\s/.test(p) ? '@"' + p + '"' : '@' + p)
+   state.drops = state.drops || {}
+   state.drops[n] = { token: '📎' + n + ' ' + name, ref: ref }
+   return state.drops[n].token
+ }
+ function resolveChips(text) {
+   var d = state.drops || {}
+   Object.keys(d).map(Number).sort(function (a, b) { return b - a }).forEach(function (n) {
+     text = text.split(d[n].token).join(d[n].ref)
+   })
+   return text
+ }
   // The folder / file dialogs: the server shows them (Windows, a browser tab on macOS / Linux), the pywebview
   // window its own over the window
   function askFolder(start, title) {
@@ -2566,7 +2591,7 @@
   }
   function pickFiles() {
     askFiles(chatFolder()).then(function (r) {
-      ;(r.paths || []).forEach(function (p) { insertAtCursor(mention(p)) })
+      ;(r.paths || []).forEach(function (p) { insertAtCursor(registerChip(p) + ' ') })
     })
   }
   function pickFolder() {
@@ -3709,10 +3734,10 @@
     runCtxSub: ['Сколько текста модель помнит за раз. Больше — дольше без сжатия, но нужно больше видеопамяти. Удобно 32K–64K.',
       'How much text the model holds at once. More: longer without compaction, but more graphics memory. 32K-64K is comfortable.'],
     runSetUp: ['настроена на', 'set up for'], runNoLoaded: ['модель не загружена', 'no model loaded'], runLoading: ['Запускаю', 'Starting'],
-    runNoModels: ['Моделей пока нет', 'No models yet'], runLoaded: ['загружена', 'loaded'], runAsleep: ['не в памяти — загрузится с первым запросом', 'not in memory: loads with the first request'], runVision: ['видит картинки', 'reads pictures'],
+    runNoModels: ['Моделей пока нет', 'No models yet'], runLoaded: ['загружена', 'loaded'], runVision: ['видит картинки', 'reads pictures'],
     runUpTo: ['до', 'up to'], runScript: ['Свой скрипт запуска', 'Own start script'],
-    runScriptSub: ['Если сервер запускается вашим .bat/.sh (свои флаги, пресеты), выберите его — он откроется в своём окне. «Нет» — обычный запуск с моделью и контекстом выше.',
-      'If the server starts from your own .bat/.sh (own flags, presets), pick it: it opens in its own window. None: the usual start with the model and context above.'],
+    runScriptSub: ['Если сервер запускается вашим .bat/.sh (со своими флагами), выберите его — он откроется в своём окне. «Нет» — обычный запуск с моделью и контекстом выше.',
+      'If the server starts from your own .bat/.sh (with your own flags), pick it: it opens in its own window. None: the usual start with the model and context above.'],
     runScriptNone: ['Нет — обычный запуск', 'None: the usual start'], runPickFile: ['Выбрать файл…', 'Pick a file…'],
     runDownload: ['Скачать', 'Download'], runRecheck: ['Проверить снова', 'Check again'],
     runNotInstalledSub: ['Установите программу, затем нажмите «Проверить снова».', 'Install it, then Check again.'],
@@ -3731,13 +3756,6 @@
     deepseek: 'DeepSeek', groq: 'Groq', mistral: 'Mistral', xai: 'xAI', together: 'Together AI', cerebras: 'Cerebras' }
   var launchData = null, launchKind = '', launchPick = {}, launchTimer = null
   function ctxLabel(n) { return n >= 1048576 ? Math.round(n / 1048576) + 'M' : Math.round(n / 1024) + 'K' }
-  // Strata's sizes: "iq3_xxs" -> "IQ3_XXS", "coder-iq1_m" -> "Coder · IQ1_M", "ud-q4_k_xl" -> "UD-Q4_K_XL"
-  function strataName(id) {
-    var parts = String(id || '').split('-'), size = parts.pop().toUpperCase()
-    if (parts.length && /^ud$/i.test(parts[parts.length - 1])) { parts.pop(); size = 'UD-' + size }
-    var fam = parts.join('-')
-    return fam ? fam.charAt(0).toUpperCase() + fam.slice(1) + ' · ' + size : size
-  }
   function sizeLabel(b) { return b ? (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB') : '' }
   function loadLaunch() {
     return api('/api/launch').then(function (d) {
@@ -3842,7 +3860,7 @@
   }
   // ── the launch window: starting models from here is optional and lives apart from the settings, so working
   // with models started by hand is never in its way. Opened by the model menu and /local only. ──
-  // "Find programs": the disks are looked through for llama-server, Ollama, LM Studio's lms, Strata, KoboldCpp
+  // "Find programs": the disks are looked through for llama-server, Ollama, LM Studio's lms, KoboldCpp
   var launchFinding = false
   function findPrograms() {
     launchFinding = true
@@ -3855,7 +3873,7 @@
       redrawLaunch()
     }, function () { launchFinding = false; redrawLaunch() })
   }
-  // "Where is it…": the user points at the program's file (llama-server.exe, ollama.exe, lms.exe, a Strata file)
+  // "Where is it…": the user points at the program's file (llama-server.exe, ollama.exe, lms.exe)
   function pickProgram(s) {
     api('/api/pick-file', { start: '' }).then(function (r) {
       var f = r && r.paths && r.paths[0]
@@ -3902,12 +3920,12 @@
     launchBox = null
   }
   // the way to start (launch.ways): the one chosen here, else the last one started, else what the person set up
-  // themselves (an own way, then a script found in the program's folder, then its presets), else the builtin start
+  // themselves (an own way, then a script found on the disks), else the builtin start
   function pickOf(s) {
     var p = launchPick[s.kind] || {}, ways = s.ways || []
     var has = function (id) { return ways.some(function (w) { return w.id === id }) }
     var by = function (src) { return (ways.filter(function (w) { return w.source === src })[0] || {}).id }
-    var way = has(p.way) ? p.way : has(s.last_way) ? s.last_way : by('own') || by('found') || by('program') || by('builtin') || ''
+    var way = has(p.way) ? p.way : has(s.last_way) ? s.last_way : by('own') || by('found') || by('builtin') || ''
     var models = s.models || []
     var m = models.filter(function (x) { return x.id === p.model })[0] || models.filter(function (x) { return x.loaded })[0] ||
       models.filter(function (x) { return x.id === s.last_model })[0] || models[0] || null
@@ -4017,7 +4035,7 @@
     var st = body.appendChild(el('div', 'run-state'))
     if (s.kind !== 'other' || s.running) st.appendChild(el('span', 'state-dot ' + (s.running ? 'ok' : s.installed ? 'off' : 'none')))
     var lo = s.loaded || {}
-    var line = s.running ? t('runRunning') + (lo.label ? ' · ' + lo.label : '') + (lo.model ? ' · ' + shortModel(lo.model) + (lo.ctx ? ' · ' + ctxLabel(lo.ctx) : '') + (lo.asleep ? ' · ' + t('runAsleep') : '') : s.kind === 'other' ? '' : ' · ' + t('runNoLoaded'))
+    var line = s.running ? t('runRunning') + (lo.label ? ' · ' + lo.label : '') + (lo.model ? ' · ' + shortModel(lo.model) + (lo.ctx ? ' · ' + ctxLabel(lo.ctx) : '') : s.kind === 'other' ? '' : ' · ' + t('runNoLoaded'))
       : s.kind === 'other' ? t('about_other') : s.installed ? t('runOff') : t('runNotInstalled')
     st.appendChild(el('span', s.kind === 'other' && !s.running ? 'run-about' : 'run-state-text', line))
     if (s.running && isCurrent(s)) st.appendChild(el('span', 'tag', t('runCurrent')))
@@ -4055,11 +4073,11 @@
         r.appendChild(el('span', 'run-radio'))
         var info = r.appendChild(el('span', 'run-model-info'))
         var title = w.type === 'builtin' ? t('wayBuiltin') : w.name
-        var sub = w.type === 'builtin' ? t('wayBuiltinSub') : w.type === 'preset' ? t('wayPresetSub') : w.command + (w.base && w.source === 'own' ? ' → ' + w.base.replace(/^https?:[/][/]/, '') : '')
+        var sub = w.type === 'builtin' ? t('wayBuiltinSub') : w.command + (w.base && w.source === 'own' ? ' → ' + w.base.replace(/^https?:[/][/]/, '') : '')
         info.appendChild(el('span', 'run-model-name', title))
         if (w.source === 'own') info.appendChild(el('span', 'run-model-sub', sub))      // a found one: its name says it
         r.title = sub
-        var tag = { found: t('wayFound'), own: t('wayOwn'), program: t('wayPreset') }[w.source]
+        var tag = { found: t('wayFound'), own: t('wayOwn') }[w.source]
         if (tag) r.appendChild(el('span', 'tag', tag))
         if (w.source === 'own') {
           var ed = r.appendChild(iconBtn('pencil', t('wayEdit'), function (e) { e.stopPropagation(); wayForm = { kind: s.kind, id: w.id, name: w.name, command: w.command, base: w.base }; drawLaunch() }))
@@ -4098,15 +4116,13 @@
         var r = ml.appendChild(el('button', 'run-model' + (p.model && p.model.id === m.id ? ' on' : '')))
         r.appendChild(el('span', 'run-radio'))
         var info = r.appendChild(el('span', 'run-model-info'))
-        // Strata's sizes read best as "IQ3_XXS" / "Coder · IQ1_M"; the full name goes under it
-        var strata = s.kind === 'strata'
-        info.appendChild(el('span', 'run-model-name', strata ? strataName(m.id) : m.name))
-        var facts = [strata ? m.name : '', m.where || '', m.params, m.quant, sizeLabel(m.size), m.max_ctx ? t('runUpTo') + ' ' + ctxLabel(m.max_ctx) : '',
+        info.appendChild(el('span', 'run-model-name', m.name))
+        var facts = [m.where || '', m.params, m.quant, sizeLabel(m.size), m.max_ctx ? t('runUpTo') + ' ' + ctxLabel(m.max_ctx) : '',
           !m.max_ctx && m.ctx ? t('runSetUp') + ' ' + ctxLabel(m.ctx) : ''].filter(Boolean)
         if (facts.length) info.appendChild(el('span', 'run-model-sub', facts.join(' · ')))
         r.title = m.id
         if (m.vision) r.appendChild(el('span', 'tag', t('runVision')))
-        if (m.loaded) r.appendChild(el('span', m.asleep ? 'tag' : 'tag ok', t(m.asleep ? 'runAsleep' : 'runLoaded')))
+        if (m.loaded) r.appendChild(el('span', 'tag ok', t('runLoaded')))
         r.onclick = function () { save('model', m.id); drawLaunch() }
       })
       if (p.model) {
@@ -4142,13 +4158,13 @@
     drawJob()
     var same = builtin && s.running && p.model && p.model.loaded && (!lo.ctx || lo.ctx === p.ctx)
     var go = foot.appendChild(el('button', 'btn run-go', same ? '✓ ' + t('runActive') : s.running ? t('runRestart') : t('runStart')))
-    // a Strata / llama-server started by hand holds the port: nothing from here closes it
-    var blocked = s.running && !s.by_app && (s.kind === 'strata' || s.kind === 'llamacpp')
+    // a llama-server started by hand holds the port: nothing from here closes it
+    var blocked = s.running && !s.by_app && s.kind === 'llamacpp'
     var o = launchData.ours
     var note = blocked ? t('byHandBlocked') : o && o.kind !== s.kind && !busy ? t('willClose').replace('{x}', o.label || o.kind) : ''
     if (note) foot.insertBefore(el('span', 'run-note', note), go)
     go.disabled = busy || same || !w0 || (builtin && !p.model) || blocked
-    go.title = !w0 ? t('wayNone') : builtin ? '' : w0.type === 'preset' ? t('wayPresetHint') : t('runScriptHint')
+    go.title = !w0 ? t('wayNone') : builtin ? '' : t('runScriptHint')
     go.onclick = function () {
       launchAct({ do: 'start', kind: s.kind, way: p.way, model: builtin && p.model ? p.model.id : null, ctx: builtin ? p.ctx : null, opts: builtin ? p.opts : null })
     }
@@ -4166,7 +4182,7 @@
     notRunning: ['установлен, не запущен', 'installed, not running'],
     notRunningSub: ['Запустите его как обычно (или во вкладке «Запуск моделей») — агент подключится сам', 'Start it as usual (or on the Start models tab): the agent connects by itself'],
     findPrograms: ['Найти программы', 'Find programs'], findBusy: ['Ищу на дисках…', 'Looking…'],
-    findSub: ['Поискать llama-server, Ollama, LM Studio, Strata и KoboldCpp на дисках этого компьютера (несколько секунд)', 'Look for llama-server, Ollama, LM Studio, Strata and KoboldCpp on this computer\'s disks (a few seconds)'],
+    findSub: ['Поискать llama-server, Ollama, LM Studio и KoboldCpp на дисках этого компьютера (несколько секунд)', 'Look for llama-server, Ollama, LM Studio and KoboldCpp on this computer\'s disks (a few seconds)'],
     findFound: ['Найдено', 'Found'], findNone: ['Новых программ не найдено', 'No new programs found'],
     runNoProgram: ['{x} работает, но сама программа не найдена на этом ПК (запущена из своей папки). Чтобы запускать её отсюда, укажите её файл или добавьте свой способ запуска.', '{x} runs, but its program is not found on this PC (started from a folder of its own). To start it from here, point to its file or add your own way to start it.'],
     whereIs: ['Указать, где она…', 'Where is it…'], whereWrong: ['Это не файл этой программы', 'This is not this program\'s file'],
@@ -4199,14 +4215,11 @@
     answersIntro: ['Как модель отвечает. Пустое поле — значение по умолчанию для этой модели.', 'How the model answers. An empty field keeps this model\'s default.'],
     runHow: ['Как запускать', 'How to start'],
     otherKind: ['Другое', 'Other'],
-    about_strata: ['Быстрый движок для больших MoE-моделей на одной видеокарте', 'A fast engine for big MoE models on one GPU'],
     about_lmstudio: ['Программа с каталогом моделей — самый простой старт', 'An app with a model catalog: the easiest start'],
     about_ollama: ['Маленькая фоновая служба: модели качаются командой ollama pull', 'A small background service: models come with ollama pull'],
     about_llamacpp: ['llama-server и файл .gguf', 'llama-server and a .gguf file'],
     about_other: ['KoboldCpp, vLLM, Jan, text-generation-webui или любой сервер с OpenAI-совместимым API', 'KoboldCpp, vLLM, Jan, text-generation-webui or any server with an OpenAI-compatible API'],
     wayBuiltin: ['Встроенный запуск', 'Builtin start'], wayBuiltinSub: ['Выбрать модель и контекст здесь', 'Pick a model and a context here'],
-    wayPresetSub: ['пресет, сохранённый в Strata', 'a preset saved in Strata'], wayPreset: ['пресет', 'preset'],
-    wayPresetHint: ['Пресет хранит модель, контекст и все флаги — как вы его сохранили в Strata.', 'The preset keeps the model, the context and every flag, as you saved it in Strata.'],
     wayFound: ['найден', 'found'], wayOwn: ['ваш', 'yours'],
     wayAdd: ['Свой способ запуска', 'Own way to start'], wayAddShort: ['Он стоит не там? Свой способ запуска', 'Somewhere else? Own way to start'],
     wayNew: ['Свой способ запуска', 'Own way to start'], wayEdit: ['Изменить способ запуска', 'Edit the way to start'],
@@ -4535,10 +4548,31 @@
       var box = el('div', 'set-card')
       body.appendChild(box)
       ;(g[3] || []).forEach(function (x) {
-        var r = listRow(box, g[4](x), clipText(x.description || x.command || '', 160), null, x.path || '')
+        var del = x.command ? iconBtn('x', t('remove'), function () { cliAct({ do: 'agent-remove', name: x.name }) }) : null
+        var r = listRow(box, g[4](x), clipText(x.description || x.command || '', 160), del, x.path || '')
         if (x.path) { r.classList.add('link'); r.onclick = function () { $('modal').hidden = true; openPreview(x.path) } }
       })
       if (!(g[3] || []).length) listRow(box, t('none'), '')
+      if (key === 'agents') {
+        body.appendChild(el('p', 'set-hint', t('extAgentsSub')))
+        var aName = inputEl(t('extAgentName'), '', 'short'), aCmd = inputEl(t('extAgentCmd'))
+        addRow(body, [aName, aCmd, smallBtn(t('add'), function () {
+          if (aName.value.trim() && aCmd.value.trim()) cliAct({ do: 'agent-add', name: aName.value.trim(), command: aCmd.value.trim() })
+        })])
+        // ready-made programs: the message arrives through {message} (or as the last argument when absent)
+        body.appendChild(el('p', 'set-hint', t('presetsHead')))
+        addRow(body, [['Claude Code', 'claude', 'claude -p {message}'],
+          ['Codex', 'codex', 'codex exec {message}'],
+          ['Gemini CLI', 'gemini', 'gemini -p {message}']].map(function (pr) {
+          return smallBtn(pr[0], function () { cliAct({ do: 'agent-add', name: pr[1], command: pr[2] }) })
+        }))
+        body.appendChild(el('p', 'set-hint', t('agentLimits')))
+        var aTo = inputEl(t('agentTimeoutPh'), d.agent_timeout == null ? '' : String(d.agent_timeout), 'short')
+        var aOut = inputEl(t('agentOutPh'), d.agent_out == null ? '' : String(d.agent_out), 'short')
+        addRow(body, [aTo, aOut, smallBtn(t('save'), function () {
+          cliAct({ do: 'agent-limits', timeout: aTo.value.trim(), out: aOut.value.trim() })
+        })])
+      }
     }
     tabsDef.forEach(function (g) {
       var b = el('button', '', splitCmd(g[1])[0])

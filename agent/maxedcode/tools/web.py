@@ -16,7 +16,12 @@ import urllib.request
 import zlib
 from contextlib import suppress
 
-from ddgs import DDGS
+# A failed pip step during install must not kill the whole program: without the library only web_search
+# stops working, with a clear message telling what to install.
+try:
+    from ddgs import DDGS
+except ImportError:
+    DDGS = None
 
 from ..config import FETCH_MAX_CHARS, FETCH_TIMEOUT, NO_FETCH_TIMEOUT
 from ..shelltool import POSIX
@@ -141,6 +146,9 @@ def _hf_model(repo, get):
 
 
 async def search(query):
+    if DDGS is None:
+        return ("Error: web search is unavailable - the ddgs library is not installed in this Python. "
+                "Fix: pip install ddgs (or run install.py again), then restart the program.")
     # The search engine sometimes answers with an error/rate limit: other engines, then a clear error
     # instead of a traceback — otherwise a weak model gives up searching and goes looking on the disk.
     # "auto" often answers "No results found" for a query another engine answers at once (measured:

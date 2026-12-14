@@ -116,7 +116,11 @@ BUILTIN = [
       {"name": s("Skill name"), "args": s("Arguments substituted into $ARGUMENTS")}, ["name"]),
     T("exit_plan_mode", "Finish planning: show the plan and ask the user to confirm it before implementing",
       {"plan": s("The plan")}, ["plan"]),
-]
+    T("agent_chat", "Send a message to another named agent and receive its reply; the agent keeps its own "
+      "conversation, so several exchanges are possible. An agent is a .maxedcode/agents/<name>.md definition "
+      "or an external program (e.g. the Claude Code CLI) configured in settings.json under \"agents\"",
+      {"agent": s("Agent name"), "message": s("Message to send")}, ["agent", "message"]),
+    ]
 if FINISH_TOOL_ENABLED:
     BUILTIN.append(T("finish", "Close this turn immediately and provide its final response in text. Call this alone, after all work and verification are complete; it prevents an extra model generation.",
                      {"text": s("Final answer to show the user")}, ["text"]))

@@ -184,7 +184,7 @@ agent/
    ├─ launch.py          run a model on this PC the way each user starts it (window Settings -> Models, the model menu
    │                     under the input; CLI /local, /local stop). Every program has ways to start: builtin (a model
    │                     + a context + the program's own settings, OPTIONS: GPU, cache format, slots, own flags, env),
-   │                     preset (Strata's `--list-presets`), script (found: <strata>/launcher/bat; own: any .bat/.sh/
+   │                     script (found: KoboldCpp on the disks; own: any .bat/.sh/
    │                     .ps1 or command line + its address, for any program incl. "other": KoboldCpp, vLLM, Jan …),
    │                     run in a console of its own. The last way/model/context/settings per program and own ways:
    │                     ~/.maxedcode/launch.json. A started server becomes the agent's; a dead local server is followed

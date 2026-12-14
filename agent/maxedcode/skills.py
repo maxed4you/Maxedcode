@@ -12,7 +12,7 @@ import subprocess
 from contextlib import suppress
 from pathlib import Path
 from . import shelltool
-from .config import HOME
+from .config import HOME, SETTINGS
 from .util import frontmatter
 
 TIMEOUT = int(os.environ.get("AGENT_SKILL_TIMEOUT", "30"))
@@ -93,6 +93,21 @@ def commands():
 def command_text(name, args=""):
     c = commands().get(name)
     return (c[0], render(c[1], args)) if c else (None, None)
+
+def settings_agents():
+    """External agents from settings.json ("agents": {name: {"command": ..., "args": [...], "cwd": ..., "description": ...}}):
+    programs like the Claude Code CLI that agent_chat talks to. A bare string value is the command."""
+    out = {}
+    for name, cfg in (SETTINGS.get("agents") or {}).items():
+        if isinstance(cfg, str):
+            cfg = {"command": cfg}
+        if not isinstance(cfg, dict) or not str(cfg.get("command") or "").strip():
+            continue
+        out[str(name)] = {"name": str(name), "description": str(cfg.get("description") or ""),
+                          "command": str(cfg["command"]).strip(),
+                          "args": [str(a) for a in (cfg.get("args") or [])],
+                          "cwd": str(cfg.get("cwd") or ""), "external": True}
+    return out
 
 def agents():
     out = {}

@@ -2179,11 +2179,14 @@ def main():
     if select("Ready", ["Install" if not ARGS.configure else "Save", "Cancel"], 0, hot={"i": 0, "s": 0, "c": 1}) == 1:
         sys.exit("Cancelled, nothing was changed")
     section("Installing" if not ARGS.configure else "Saving")
-    run_install(dest, cur, base, key, models, kind, model, ctx, want)
-    section("Done")
-    finish_hints(dest, models, kind, want)
+    ok = run_install(dest, cur, base, key, models, kind, model, ctx, want)
+    if ok:
+        section("Done")
+        finish_hints(dest, models, kind, want)
     if os.environ.get("MX_SETUP_BAT") and not ARGS.yes and not ARGS.first_run:
         ask("Press Enter to close")
+    if not ok:
+        sys.exit(1)
 
 
 def deps_ok(dest=None):
@@ -2222,8 +2225,9 @@ def run_update():
     for old in legacy_installs(dest):
         stale += move_legacy(old, dest)
     rehost(dest)
-    if not deps_ok(dest):
-        install_deps(dest)
+    if not deps_ok(dest) and not install_deps(dest):
+        say("the update finished but Python packages are missing: maxedcode will not start until they are "
+            "installed - connect to the internet and run install.py --configure again", "err")
     write_launchers(dest)
     app = dest / "desktop" / "app"
     if before is not None and before == app_sources(dest) and (app / "maxedcode.exe").exists():
@@ -2248,8 +2252,10 @@ def run_install(dest, cur, base, key, models, kind, model, ctx, want):
         for old in legacy_installs(dest):
             stale += move_legacy(old, dest)
         rehost(dest)
-    if want.get("deps"):
-        install_deps(dest)
+    if want.get("deps") and not install_deps(dest):
+        say("install stopped here: the Python packages did not install, so the program cannot start yet. "
+            "Connect to the internet (proxy? set HTTPS_PROXY) and run the setup again; details are in the log", "err")
+        return False
     write_config(dest, cur, base, key, model, ctx, kind)
     if kind == "strata":
         write_strata_settings()
@@ -2272,6 +2278,7 @@ def run_install(dest, cur, base, key, models, kind, model, ctx, want):
     for v in ("AGENT_BASE_URL", "AGENT_MODEL", "AGENT_API_KEY", "AGENT_CTX"):
         if os.environ.get(v):
             say(f"environment variable {v}={os.environ[v]} overrides config.json", "warn")
+    return True
 
 
 def finish_hints(dest, models, kind, want):

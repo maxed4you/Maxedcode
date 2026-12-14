@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.0
+
+### Terminal
+- The plan (Pick) shows its whole body and scrolls: PgUp/PgDown scroll the dialog and then the chat; the
+  dialog sits centred over a light veil, so the history stays readable around it.
+- Path autocomplete in the input: a path-like word shows candidates in a line above the input; Up/Down pick
+  one (highlighted), Tab inserts it and cycles through the rest, Esc hides the line; quoted paths with
+  spaces work.
+- Chat between agents: the agent_chat tool talks to another agent and keeps the conversation. Agents are
+  definitions in .maxedcode/agents/<name>.md or external programs in settings.json "agents" (e.g. the
+  Claude Code CLI); /agents lists them; the answer limits (time, reply size) are settings.
+- Alt+P / Alt+G join Ctrl+P / Ctrl+G (open the plan / the editor).
+- Scrolling up during a turn stays put: new steps no longer drag the view down.
+- Files dropped onto the input show as short chips (📎N name); the model still gets the full path, an image
+  attached as a picture.
+
+### App window
+- Settings → CLI → "Agents": the agent list, one-click presets (Claude Code, Codex, Gemini CLI), an add/remove
+  form and the external agent answer limits (seconds, characters).
+- Files picked with "Add → File…" show as short chips in the input and in the chat; the model gets full paths.
+
 ## 1.1.16
 
 ### App window

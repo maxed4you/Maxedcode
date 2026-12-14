@@ -42,7 +42,7 @@ from ..tools.mcp import MCP
 from ..tools.pysrc import tool_pysrc
 from ..shelltool import NAME as SHELL_TOOL
 from ..ui.screens import BtwScreen, CloudApprovalScreen, CloudSetupScreen, CommandPalette, EditorScreen, EffortScreen, HistoryScreen, LinkScreen, Pick
-from ..ui.widgets import Card, ChangeCard, Chat, Chrome, Prompt, SelStatic, TaskProgress, TodoPanel
+from ..ui.widgets import PATH_HINT_MAX, IMAGE_EXT, Card, ChangeCard, Chat, Chrome, Prompt, SelStatic, TaskProgress, TodoPanel
 from ..ui.links import chat_md, open_url
 from ..filewatch import KEEP_TEXT, FileWatch, saved_changes, scratch_note, watched_files
 from ..loopguard import LoopGuard, PROMISE_NUDGE, collapse as collapse_loop, judge_stalled, needs_judge, stalled_promise
@@ -92,7 +92,10 @@ def key_label(key):
 
 
 # Key cheat sheet: on the home screen under the input, in the chat — on the right of the mode line
-HOTKEYS = (("shift+tab", "modes"), (PALETTE_KEY, "commands"), (EDITOR_KEY, "editor"))
+# Alt variants always work too (they are bound separately); shown when the main key is not already Alt
+HOTKEYS = (("shift+tab", "modes"),
+           (PALETTE_KEY if PALETTE_KEY == "alt+p" else PALETTE_KEY + "/alt+p", "commands"),
+           (EDITOR_KEY if EDITOR_KEY == "alt+g" else EDITOR_KEY + "/alt+g", "editor"))
 
 HOME_PLACEHOLDER = 'Ask anything… "Fix a TODO in the codebase"'
 
@@ -348,6 +351,8 @@ class AgentApp(App):
        under an active mouse selection. Keep it to one line so it cannot reflow. */
     #copied { height: 1; max-height: 1; margin: 0 2; background: #121519; color: #7ec69a; }
     #slash { display: none; height: auto; max-height: 9; margin: 0 2; border: round #33383f; background: #0b0d10; }
+#path-hint { display: none; height: 1; margin: 0 2; padding: 0 1; background: #0b0d10; color: #9aa0a8; }
+Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
     #inrow { height: auto; margin: 0 2; border-top: solid #33383f; border-bottom: solid #33383f; }
     #arrow { width: 2; color: #d97757; text-style: bold; }
     #inp { border: none; background: transparent; height: auto; min-height: 2; max-height: 10; padding: 0; }
@@ -357,14 +362,18 @@ class AgentApp(App):
     #modes { height: 1; padding: 0 2; }
     /* Modal windows: one frame for all (like Ctrl+P), window type at the top left, keys at the bottom right */
     ModalScreen { align: center middle; background: #000000 65%; }
+    /* Pick (questions and approvals) sits in the centre over a light veil instead of a dark
+       full-screen wall: the chat history stays readable around it, so the context can be
+       checked before choosing */
+    Pick { align: center middle; background: #000000 30%; }
     .dialog { width: 92; max-width: 95%; height: auto; max-height: 92%; padding: 1 2; background: #0e1013;
               border: round #3a3f47; border-title-align: left; border-subtitle-align: right; }
     .dialog.wide { width: 120; }
     .dialog-title { margin-bottom: 1; }
     .dialog-body { margin-bottom: 1; }
     .dialog-label { margin-top: 1; }
-    .dialog-scroll { height: auto; max-height: 24; margin-bottom: 1; scrollbar-size-vertical: 1;
-                     scrollbar-color: #3a3f47; scrollbar-background: #0e1013; }
+    .dialog-scroll { height: auto; max-height: 40; margin-bottom: 1; scrollbar-size-vertical: 1;
+     scrollbar-color: #3a3f47; scrollbar-background: #0e1013; }
     #monitor-scroll { max-height: 40; }
     .dialog Input { height: 3; border: round #2c3138; background: #0e1013; padding: 0 1; }
     .dialog Input:focus { border: round #d97757; }
@@ -417,6 +426,8 @@ class AgentApp(App):
                 Binding("ctrl+shift+c", "copy_selection", "Copy selection / chat", show=False),
                 Binding("ctrl+p", "command_palette", "Command palette", show=False),
                 Binding("alt+p", "command_palette", show=False),   # Ctrl+P never reaches us in VS Code
+                Binding("ctrl+g", "open_editor", show=False),      # and Ctrl+G: Alt+G works everywhere, too
+                Binding("alt+g", "open_editor", show=False),
                 # not priority: modal screens (Pick, /btw, /history) keep their own Escape
                 Binding("escape", "back", "Back / interrupt", show=False)]
 
@@ -539,6 +550,7 @@ class AgentApp(App):
             yield Chat(id="peek")
         yield Chrome("", id="copied")
         yield OptionList(id="slash")
+        yield Static("", id="path-hint")
         yield Chrome("", id="busy")
         yield Chrome("", id="status")
         yield TaskProgress(id="task-progress")
@@ -703,7 +715,7 @@ class AgentApp(App):
     def center_home(self):
         """Centers the input on the home screen. Screen align centers the block of all widgets as a whole,
         and the tabs there span the full width, so we set the left padding of narrow rows ourselves."""
-        ids = ("#inrow", "#modes", "#home-hint", "#slash")
+        ids = ("#inrow", "#modes", "#home-hint", "#slash", "#path-hint")
         # width of the screen with the input, not App.size: the terminal doesn't report its size right away at start
         # (Windows Terminal maximizes the window after launch) — hence also once a second from refresh_status
         width = 0
@@ -1606,6 +1618,28 @@ class AgentApp(App):
                 sl.highlighted = 0
         else:
             sl.display = False
+        self.update_path_hint()
+
+    def update_path_hint(self):
+        """The completion line above the input: candidates for the path-like word under the cursor.
+        Tab in the input completes it (Prompt.complete_path); nothing else about typing changes."""
+        hint = self.query_one("#path-hint", Static)
+        try:
+            p = self.query_one(Prompt)
+            info = None if (self.slash_open() or p.read_only) else p.path_hint()
+        except Exception:
+            info = None
+        if not info:
+            hint.display = False
+            return
+        _start, _tok, cands = info
+        shown = cands[:PATH_HINT_MAX]
+        sel = p.selected_hint()
+        parts = [("»" + c + "«" if i == sel else c, "#d97757" if i == sel else "#9aa0a8")
+                 for i, c in enumerate(shown)]
+        more = f"  (+{len(cands) - len(shown)})" if len(cands) > len(shown) else ""
+        hint.update(Text.assemble(*parts, ("   ↑↓ choose · ⇥ complete" + more, "#9aa0a8")))
+        hint.display = True
 
     async def slash_accept(self, submit):
         sl, p = self.query_one("#slash", OptionList), self.query_one(Prompt)
@@ -1679,6 +1713,7 @@ class AgentApp(App):
                 await self.note(f"{line}\n→ {f}", "cyan")
             return
         original_text = text
+        text = self.resolve_drops(text)      # 📎 chips -> full paths; the chat keeps showing the chips
         text = await self.expand_attachments(text)
         h = await hooks.run("UserPromptSubmit", {"session_id": self.sid, "cwd": os.getcwd(),
                                                  "event": "UserPromptSubmit", "prompt": text})
@@ -1710,6 +1745,10 @@ class AgentApp(App):
         # turn() echoes the message itself: echoing here too would show it twice
         self.worker = self.run_worker(self.turn(text, shown=original_text if text != original_text else None,
                                                 retract=original_text), exclusive=True)
+
+    def action_open_editor(self):
+        # a Binding action: the editor opens with Ctrl+G or Alt+G from any focus, as Alt+P opens the deck
+        self.open_editor()
 
     def open_editor(self):
         """Ctrl+G / Alt+G in the input: a large editor with the text typed so far; Ctrl+S returns it to the input."""
@@ -1839,6 +1878,28 @@ class AgentApp(App):
     async def expand_attachments(self, text):
         """Resolve @path and @path#start-end references into bounded read-only attachments (tools.fs.attach_files)."""
         return await asyncio.to_thread(attach_files, text)
+
+    def register_drop(self, path):
+        """A file dropped onto the window: the input shows a short chip (📎N name) instead of the
+        long path; resolve_drops() puts the full reference back when the message is sent — an image
+        as a quoted path (build_content attaches the picture), anything else as an @path attachment."""
+        from pathlib import Path
+        name = Path(path).name
+        n = getattr(self, "_drop_n", 0) + 1
+        self._drop_n = n
+        ref = f'"{path}"' if IMAGE_EXT.search(path) else (f'@"{path}"' if " " in path else "@" + path)
+        self._drops = getattr(self, "_drops", {})
+        token = f"📎{n} {name}"
+        self._drops[n] = (token, ref)
+        return token
+
+    def resolve_drops(self, text):
+        """📎 chips back to their full references; longest registered token first, so 📎1 x.png
+        never eats part of 📎11 y.png."""
+        for n in sorted(getattr(self, "_drops", {}), reverse=True):
+            token, ref = self._drops[n]
+            text = text.replace(token, ref)
+        return text
 
     def action_cancel_or_quit(self):
         if self.busy:
@@ -2196,8 +2257,13 @@ class AgentApp(App):
                             or "no custom commands (.maxedcode/commands/*.md)", "cyan")
         elif cmd == "/agents":
             a = skills.agents()
-            await self.note("\n".join(f"{k} — {v['description']} (tools: {', '.join(v['tools']) or 'all'})" for k, v in a.items())
-                            or "no custom agents (.maxedcode/agents/*.md)", "cyan")
+            lines = [f"{k} — {v['description']} (tools: {', '.join(v['tools']) or 'all'})" for k, v in a.items()]
+            lines += [f"{k} — {v['description'] or 'external program'} (runs: {v['command']})"
+                      for k, v in skills.settings_agents().items()]
+            await self.note("\n".join(lines) or
+                            'no agents. Files: .maxedcode/agents/*.md (the subagent and agent_chat tools pick them). '
+                            'An external program (e.g. the Claude Code CLI) goes in settings.json: '
+                            '"agents": {"claude": {"command": "claude", "args": ["-p", "{message}"]}}', "cyan")
         elif cmd == "/hooks":
             s = []
             for e, hs in (SETTINGS.get("hooks") or {}).items():
@@ -2665,8 +2731,8 @@ class AgentApp(App):
             scr.show()
 
     async def local_cmd(self, arg):
-        """/local: run a model on this PC the way this user starts it - the program (Strata, LM Studio, Ollama,
-        llama.cpp, other), the way (the builtin start with a model and a context, a preset, a found script, an
+        """/local: run a model on this PC the way this user starts it - the program (LM Studio, Ollama,
+        llama.cpp, any other engine), the way (the builtin start with a model and a context, a found script, an
         own way), then the agent uses it. /local stop stops the one that runs. maxedcode/launch.py does the work,
         the same as Settings -> Models in the window (the same ways and settings, launch.json)."""
         from .. import launch
@@ -2707,8 +2773,8 @@ class AgentApp(App):
             return f"not running · {len(x['models'])} models" + (f" · {len(x['ways']) - 1} own ways" if len(x["ways"]) > 1 else "")
         labels = [f"{name(x)} · {state(x)}" for x in progs]
         choice = await self.push_screen(Pick("Run a model on this computer: which program?", labels, False,
-                                             body="maxedcode starts it the way you start it (its builtin start, your "
-                                                  "script or preset) and switches the agent to it. /local stop stops it."),
+                                             body="maxedcode starts it the way you start it (its builtin start or "
+                                                    "your script) and switches the agent to it. /local stop stops it."),
                                         wait_for_dismiss=True)
         if not choice:
             return
@@ -2717,22 +2783,22 @@ class AgentApp(App):
         if not x["installed"] and not ways:
             return await self.note(f"{name(x)} is not installed: download it from {x['download']}, then /local again",
                                    "yellow")
-        # the way: the one started last, else the user's own, a found script, a preset, the builtin start
+        # the way: the one started last, else the user's own, a found script, the builtin start
         add = "+ add your own way (a script or a command line)"
         order = sorted(ways, key=lambda w: (w["id"] != x.get("last_way"),
-                                            ["own", "found", "program", "builtin"].index(w.get("source", "builtin"))))
+                                            ["own", "found", "builtin"].index(w.get("source", "builtin"))))
 
         def way_label(w):
             if w["type"] == "builtin":
                 return "builtin start - pick a model and a context here"
-            kind = {"own": "yours", "found": "found", "program": "preset"}.get(w.get("source"), "")
-            return f"{w['name']} ({kind}) · {w.get('command') or 'a preset saved in Strata'}"
+            kind = {"own": "yours", "found": "found"}.get(w.get("source"), "")
+            return f"{w['name']} ({kind})" + (f" · {w['command']}" if w.get("command") else "")
         names = [way_label(w) for w in order]
         way = order[0] if len(order) == 1 else None
         if len(order) != 1:
             pick = await self.push_screen(Pick(f"{name(x)}: how to start it", names + [add], False,
-                                               body="A script or a preset carries its own model, context and flags; "
-                                                    "the builtin start asks for them."), wait_for_dismiss=True)
+                                               body="A script carries its own model, context and flags; "
+                                                     "the builtin start asks for them."), wait_for_dismiss=True)
             if not pick:
                 return
             if pick == add:
@@ -2822,7 +2888,7 @@ class AgentApp(App):
         command). The window's Settings edit the same files."""
         from .. import servers
         from .screens import SettingsDeck, command_badge
-        rows = [("model", "/local", "Run a model on this PC", "Pick a program (Strata, LM Studio, Ollama, llama.cpp), a model and a context: maxedcode starts it and switches to it."),
+        rows = [("model", "/local", "Run a model on this PC", "Pick a program (LM Studio, Ollama, llama.cpp), a model and a context: maxedcode starts it and switches to it."),
                 ("model", "/server", "Model server", "Where the agent's model runs: this PC, another PC on the network (an IP is enough) or a cloud API with a key."),
                 ("model", "/models", "Model", "The model the server serves; /model <name> switches to another one."),
                 ("model", "/effort", "Reasoning effort", "Faster or smarter answers: off, low, medium, high, ultra."),
@@ -3898,7 +3964,7 @@ class AgentApp(App):
             return True   # explicit ask rules override allow rules and AUTO mode
         if k == "allow":
             return False
-        if name in ("ask_user", "read_file", "grep", "web_search", "fetch_url", "py_source", "subagent", "bg_output", "bg_kill", "todo_write", "finish", "tool_search"):
+        if name in ("ask_user", "read_file", "grep", "web_search", "fetch_url", "py_source", "subagent", "agent_chat", "bg_output", "bg_kill", "todo_write", "finish", "tool_search"):
             return False
         if name == SHELL_TOOL and ps_readonly(a.get("command") or ""):
             return False
@@ -4229,6 +4295,8 @@ class AgentApp(App):
                     # instruction, which is needed for the parent-driven next step.
                     return out
                 return subagent.limit_report(out, a.get("report_chars"))
+            if name == "agent_chat":
+                return await subagent.agent_chat(a.get("agent"), a.get("message"), parent_sid=self.sid)
             if name == "remember":
                 f, line = memory.note(a["note"], a.get("type") or "project", a.get("why") or "",
                                       a.get("apply") or "", a.get("scope") or "project")

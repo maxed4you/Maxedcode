@@ -58,6 +58,7 @@ TITLES = {"powershell": "PowerShell", "bash": "Bash", "read_file": "Reading file
           "tool_search": "MCP tool schema", "grep": "Searching files",
           "py_run": "Python", "py_source": "Library source", "web_search": "Web search", "fetch_url": "Opening page", "browser": "Browser", "ask_user": "Question",
           "todo_write": "Plan", "remember": "Memory note", "skill": "Skill", "exit_plan_mode": "Plan",
+ "agent_chat": "Agent chat",
           "subagent": "Subagent", "cloud_code": "Cloud code draft", "bg_output": "Background task", "bg_kill": "Background task"}
 COMPACT_PROMPT = ("Summarize the conversation for continuation by the same coding agent. "
                   "Return only the summary; do not answer the user or perform new work.\n\n"

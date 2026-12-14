@@ -58,19 +58,24 @@ def dialog(label, *keys, wide=False):
 
 
 class Pick(ModalScreen):
-    """Choose from options (+ a custom answer). Digits 1-9 — quick pick. Esc — cancel."""
-    BINDINGS = [Binding("escape", "cancel", "Cancel")]
+    """Choose from options (+ a custom answer). Digits 1-9 — quick pick. PgUp/PgDn — scroll the body
+    (or the chat behind, so the context stays readable before choosing). Esc — cancel."""
+    BINDINGS = [Binding("escape", "cancel", "Cancel"),
+                Binding("pageup", "page(-1)", show=False, priority=True),
+                Binding("pagedown", "page(1)", show=False, priority=True)]
 
     def __init__(self, title, options, custom=True, body=""):
         super().__init__()
         self.title_, self.opts, self.custom, self.body = title, options, custom, body
 
     def compose(self):
-        with dialog("question", ("↑↓", "select"), ("1-9", "quick pick"), ("⏎", "choose"), ("esc", "cancel")):
+        with dialog("question", ("↑↓", "select"), ("1-9", "quick pick"),
+                    *( ("PgUp/PgDn", "scroll"), ) if self.body else (), ("⏎", "choose"), ("esc", "cancel")):
             yield Static(Text(self.title_, style="bold #e8e8e8"), id="ptitle", classes="dialog-title")
             if self.body:
                 with VerticalScroll(classes="dialog-scroll"):
-                    yield Static(Text(self.body[:900], style="#9aa0a8"), id="pbody")
+                    # the whole body: it scrolls (the dialog-scroll CSS caps its height)
+                    yield Static(Text(self.body[:20000], style="#9aa0a8"), id="pbody")
             items = [Option(Text.assemble((f"{i + 1}  ", "grey50"), (str(o), "#d4d4d4")), id=str(i))
                      for i, o in enumerate(self.opts)]
             if self.custom:
@@ -95,6 +100,23 @@ class Pick(ModalScreen):
     def on_key(self, e):
         if e.character and e.character.isdigit() and 0 < int(e.character) <= len(self.opts) and self.query_one("#plist").display:
             self.dismiss(self.opts[int(e.character) - 1])
+
+    def action_page(self, direction):
+        """PgUp/PgDn: scroll the question body; when it fits (or there is none) — the chat behind,
+        which stays visible under the bottom-docked dialog."""
+        try:
+            wrap = self.query_one(".dialog-scroll", VerticalScroll)
+            if wrap.max_scroll_y > 0:
+                wrap.scroll_to(y=max(0, min(wrap.max_scroll_y, wrap.scroll_y + direction * max(2, wrap.size.height - 2))),
+                               animate=False)
+                return
+        except Exception:
+            pass
+        try:
+            chat = self.app.shown_chat
+            chat.scroll_page_up(animate=False) if direction < 0 else chat.scroll_page_down(animate=False)
+        except Exception:
+            pass
 
     def action_cancel(self):
         # Esc while the model is waiting for a decision: interrupt the turn, not just close the pick

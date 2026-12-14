@@ -744,8 +744,10 @@ class Setup:
         self.live = True
 
         def work():
-            self.m.run_install(self.dest, self.cur, base, key, models, kind, model, ctx, want)
-            self.m.finish_hints(self.dest, models, kind, want)
+            # run_install returns False when the Python packages did not install: no "Done" hints then,
+            # the error it printed says what to fix and what to run again.
+            if self.m.run_install(self.dest, self.cur, base, key, models, kind, model, ctx, want):
+                self.m.finish_hints(self.dest, models, kind, want)
 
         self.want = want
         self.bg(work, self.finished)

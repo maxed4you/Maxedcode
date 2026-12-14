@@ -234,7 +234,7 @@ async def exec(name, a, allow_write=False, tool_specs=None, browser=None):
     if name == "cloud_code":
         # The cloud receives only this explicit task; the shared UI approval callback shows the exact text.
         return await cloud.run_tool(a, source="subagent")
-    if name in {"subagent", "code_mode", "ask_user", "remember", "todo_write", "bg_output", "bg_kill", "finish", "tool_search", "skill", "exit_plan_mode"}:
+    if name in {"subagent", "agent_chat", "code_mode", "ask_user", "remember", "todo_write", "bg_output", "bg_kill", "finish", "tool_search", "skill", "exit_plan_mode"}:
         return f"subagent: tool {name} is not available inside read-only subagent execution"
     if name.startswith("mcp__"):
         return "subagent: MCP tools are not executed by read-only subagents"
@@ -488,10 +488,12 @@ async def run_child(prompt, parent_sid=None, prefix=None, tools=None, report_cha
 async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, parent_session=None,
               prefix=None, parent_sid=None, tools=None, report_chars=None, model=None,
               session_id=None, session_title=None, session_index=None, max_steps=None, activity=None,
-              ctx=None, browser=None):
+              ctx=None, browser=None, history=None):
     """Run one focused task. `activity` (async, optional) gets a short line per step and tool batch.
     ctx — tokens the child's own history may take before old tool results are trimmed (default SUB_CTX);
     every trim rewrites cached history, so long staged parts get the room the window leaves.
+    history — earlier messages of an ongoing conversation (agent_chat): they go between the child's
+    system turn and the new prompt, so the child remembers what was exchanged before.
 
     When `prefix` is supplied by the parent, its message bytes, model, and tool schemas are reused
     unchanged. Delegation instructions live in the first new user message, not in system/schema
@@ -558,7 +560,7 @@ async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, 
         prefix_for_budget = cache_prefix
         head = len(cache_prefix)
         report_limit = _report_limit(report_chars)
-        msgs = [*cache_prefix, {"role": "user", "content": str(prompt or "")}]
+        msgs = [*cache_prefix, *list(history or []), {"role": "user", "content": str(prompt or "")}]
         eb = {"top_k": top_k_for(active_model), "min_p": min_p_for(active_model),
               **cachekey.extra_body(os.getcwd(), f"standalone-{parent_sid or id(msgs)}"), **config.effort_body(state.S.get("effort"))}
 
@@ -762,6 +764,102 @@ async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, 
             _update_child_session(session_id, title, parent_sid, prompt, msgs, head, "failed", 0,
                                   "failed", report=result, index=session_index)
         raise
+
+
+# agent_chat: conversations between agents. Key (caller session, agent name) -> the last messages of
+# that conversation, so two agents can exchange several messages and remember the exchange.
+AGENT_CHATS = {}
+AGENT_CHAT_KEEP = 12      # messages kept per conversation (user+assistant pairs)
+AGENT_CHAT_REPORT = 4000  # a reply to another agent may be longer than a subagent report
+
+
+EXTERNAL_CHAT_TIMEOUT = _env_int("AGENT_CHAT_TIMEOUT", 300, 10, 3600)
+EXTERNAL_CHAT_OUT = 8000      # what comes back from an external agent at most
+
+
+def _ext_limits():
+    """(timeout s, output chars) for an external agent: settings.json "agent_chat_timeout" /
+    "agent_chat_out" win over the AGENT_CHAT_TIMEOUT env and the defaults. Read per call, so a
+    restart after editing settings.json applies the new numbers."""
+    s = config.SETTINGS or {}
+
+    def pick(key, default, lo, hi):
+        try:
+            v = int(s.get(key) or 0)
+        except (TypeError, ValueError):
+            v = 0
+        return v if lo <= v <= hi else default
+
+    return (pick("agent_chat_timeout", EXTERNAL_CHAT_TIMEOUT, 10, 3600),
+            pick("agent_chat_out", EXTERNAL_CHAT_OUT, 500, 200000))
+
+
+def _run_external_agent(ext, text):
+    """Run an external agent program (settings.json "agents": e.g. the Claude Code CLI) on one message.
+    The command is the user's own setting; the message goes through {message} or as the last argument.
+    Runs with no window and a hard timeout: a hung program must not hold the turn."""
+    import subprocess
+    timeout, out_limit = _ext_limits()
+    args = [a.replace("{message}", text) for a in ext["args"]]
+    if not any("{message}" in a for a in ext["args"]):
+        args.append(text)
+    try:
+        p = subprocess.run([ext["command"]] + args, capture_output=True, text=True,
+                           timeout=timeout, encoding="utf-8", errors="replace",
+                           cwd=ext["cwd"] or None, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        return f"Error: {ext['command']} did not answer within {timeout} s and was stopped."
+    except OSError as exc:
+        return f"Error: {ext['command']} could not start: {exc}"
+    out = (p.stdout or "").strip()
+    err = (p.stderr or "").strip()
+    if p.returncode != 0 and not out:
+        return f"Error: {ext['command']} exited with {p.returncode}: {(err[:500] or 'no output').strip()}"
+    return (out or err[:500] or "(the agent said nothing)")[:out_limit]
+
+
+async def agent_chat(agent, message, parent_sid=None):
+    """Send a message to a named agent and get its reply. Two kinds of agent:
+
+    - a definition in .maxedcode/agents/<name>.md: it runs here, read-only, on the configured model;
+    - an external program from settings.json "agents" (e.g. the Claude Code CLI): its command runs
+      on the message; the conversation so far is handed to it as context, since it is called fresh.
+
+    Each agent keeps its own conversation per caller: a later agent_chat to the same agent sees the
+    previous messages. The file-defined target runs read-only: agent_chat is communication between
+    agents, not a way to make another agent change the disk without the user's approval."""
+    message = str(message or "").strip()
+    if not message:
+        return "Error: agent_chat needs a non-empty message."
+    ext = skills.settings_agents().get(str(agent or "")) if not (agent and skills.agents().get(agent)) else None
+    if ext:
+        key = (str(parent_sid or ""), "ext:" + str(agent).lower())
+        hist = AGENT_CHATS.setdefault(key, [])
+        text = message
+        if hist:
+            text = ("Previous conversation (for context):\n"
+                    + "\n".join(f"{m['role']}: {m['content']}" for m in hist[-AGENT_CHAT_KEEP:])
+                    + f"\n\nNow: {message}")
+        reply = await asyncio.to_thread(_run_external_agent, ext, text)
+        hist.append({"role": "user", "content": message})
+        hist.append({"role": "assistant", "content": str(reply)})
+        del hist[:-AGENT_CHAT_KEEP]
+        return reply
+    d = skills.agents().get(agent) if agent else None
+    if not d:
+        known = ", ".join(sorted(list(skills.agents()) + list(skills.settings_agents()))) \
+            or "none defined yet (.maxedcode/agents/<name>.md, or settings.json \"agents\")"
+        return (f"Error: no agent named {agent!r}. Defined agents: {known}. "
+                'An external program (e.g. the Claude Code CLI) is added in settings.json under "agents": '
+                '{"claude": {"command": "claude", "args": ["-p", "{message}"]}}')
+    key = (str(parent_sid or ""), str(agent).lower())
+    hist = AGENT_CHATS.setdefault(key, [])
+    reply = await run(prompt=message, agent=agent, force_readonly=True, parent_sid=parent_sid,
+                      history=hist, report_chars=AGENT_CHAT_REPORT)
+    hist.append({"role": "user", "content": message})
+    hist.append({"role": "assistant", "content": str(reply)})
+    del hist[:-AGENT_CHAT_KEEP]
+    return reply
 
 
 async def fan_out(tasks, parent_sid=None, prefix=None, tools=None, report_chars=None, model=None, agent=None,

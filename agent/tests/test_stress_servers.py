@@ -167,13 +167,11 @@ class ChaosServers(unittest.TestCase):
                 self.bounded(lambda: servers.loaded_model(base, kind=kind, timeout=0.3), 6, "loaded_model")
                 self.bounded(lambda: servers.context(base, kind=kind, model="m", timeout=0.3), 6, "context")
 
-    def test_strata_health_and_the_lm_studio_wait_survive_junk(self):
+    def test_the_ready_check_and_the_lm_studio_wait_survive_junk(self):
         base = self.chaos.base
         for _ in range(10 * ROUNDS):
-            h = launch.strata_health(base)
-            self.assertTrue(h is None or isinstance(h, dict))
             with self.subTest(seed=SEED):
-                launch._ready("strata", base)
+                launch._ready("llamacpp", base)
         log = Path(_HOME.name) / "lms-stress.log"
         log.write_text("Model loaded successfully", encoding="utf-8")
 
@@ -263,7 +261,7 @@ class LaunchState(unittest.TestCase):
                     elif pick == 2:
                         launch.remember_quiet(lms_models=[{"id": f"m{n}-{i}"}])
                     elif pick == 3:
-                        launch.keep_ours({"kind": "strata", "server": "strata", "base": "http://127.0.0.1:8080/v1"})
+                        launch.keep_ours({"kind": "llamacpp", "server": "llamacpp", "base": "http://127.0.0.1:8080/v1"})
                     else:
                         launch.load_state()
                         launch.ways("other")
@@ -293,7 +291,7 @@ class LaunchState(unittest.TestCase):
                 launch.own_ways()
                 launch.ours()
                 launch.ways("other")
-                launch.ways("strata", cli=True)
+                launch.ways("llamacpp", cli=True)
                 launch.saved_path("llamacpp")
                 launch.remember("ollama", model="m", ctx=32768)
                 self.assertIsInstance(json.loads(launch.state_file().read_text(encoding="utf-8")), dict)
