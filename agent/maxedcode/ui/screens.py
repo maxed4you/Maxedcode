@@ -12,6 +12,7 @@ from textual.widgets import Static
 from textual.widgets.option_list import Option
 from textual.widgets import OptionList
 from ..util import ago, delete_session, list_sessions
+from .widgets import SelStatic
 from ..state import CMDS
 from .. import state
 
@@ -433,10 +434,10 @@ class BtwScreen(ModalScreen):
         self.status = "Thinking…"   # shown until the first token; a /btw asked mid-step waits for the step
 
     def compose(self):
-        with dialog("btw · not saved to history", ("esc/⏎", "close"), wide=True):
+        with dialog("btw · not saved to history", ("esc/⏎", "close"), ("drag", "copy"), wide=True):
             yield Static(Text(self.q[:200], style="bold #e8e8e8"), id="ptitle", classes="dialog-title")
             with VerticalScroll(classes="dialog-scroll"):
-                yield Static("", id="pbody")
+                yield SelStatic("", id="pbody")   # selectable: the answer can be copied with the mouse, as in the chat
 
     def on_mount(self):
         self.show()
