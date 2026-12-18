@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1
+
+### Terminal
+- The chat always follows the output to the bottom: only the reader's own scroll up lets go of it (a
+  collapsing reasoning block used to disarm following by accident, and new output stopped scrolling in).
+- /btw: the answer can be selected and copied with the mouse, like the chat.
+
+### Browser panel
+- The reasoning level is a pill next to the mode buttons: default / none / low / medium / high / ultra,
+  a click cycles it; the choice is remembered and passed to the agent.
+
 ## 1.2.0
 
 ### Terminal
