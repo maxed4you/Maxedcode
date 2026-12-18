@@ -68,6 +68,9 @@
   "autoSub": {
     "message": "acts without asking"
   },
+  "effortTitle": {
+    "message": "How much the agent thinks before answering — click to cycle: default, none, low, medium, high, ultra"
+  },
   "thinking": {
     "message": "Thinking"
   },

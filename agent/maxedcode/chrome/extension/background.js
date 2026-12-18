@@ -79,7 +79,7 @@ async function fromPanel(p, msg) {
   if (tab && !blocked(tab.url)) setAgentTab(tab.id)
   current = { run: msg.run, session: msg.session, events: [], done: false }
   port.postMessage({ type: 'run', run: msg.run, session: msg.session, prompt: msg.prompt, mode: msg.mode,
-    first: msg.first, tab: tab ? { id: tab.id, title: tab.title, url: tab.url } : null })
+    effort: msg.effort, first: msg.first, tab: tab ? { id: tab.id, title: tab.title, url: tab.url } : null })
 }
 
 // ── connection to maxedcode ──

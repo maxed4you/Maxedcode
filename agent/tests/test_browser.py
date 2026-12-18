@@ -250,6 +250,18 @@ class PanelTests(unittest.TestCase):
         self.assertEqual(events[-1]["code"], 0)
         self.assertTrue(all(m["run"] == "p1" for m in self.sent))
 
+    def test_effort_reaches_the_agent_only_when_it_is_a_known_level(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / "agent.py"
+            fake.write_text('import json, os\nprint(json.dumps({"type": "result", "result": os.environ.get("AGENT_EFFORT", "-")}))\n',
+                            encoding="utf-8")
+            with patch.object(host, "shared_folder", return_value=Path(d)), patch.object(host, "APPROVALS", Path(d) / "a"):
+                runs = host.Runs(SimpleNamespace(send=self.sent.append), agent=fake)
+                runs.run({"type": "run", "run": "p1", "session": "app-1", "prompt": "x", "effort": "high"})
+                runs.run({"type": "run", "run": "p2", "session": "app-1", "prompt": "x", "effort": "xhigh"})
+        results = [m["event"].get("result") for m in self.sent if m["event"].get("type") == "result"]
+        self.assertEqual(results, ["high", "-"])   # a known level is sent, an unknown word is not
+
     def test_approvals_are_written_only_for_real_ids(self):
         with tempfile.TemporaryDirectory() as d, patch.object(host, "APPROVALS", Path(d)):
             self.runs.approve("a123", "allow")
@@ -296,7 +308,7 @@ class LangTests(unittest.TestCase):
         for name in ("panel.js", "background.js", "page.js"):
             used |= set(re.findall(r"\b(?:t|w|getMessage)\('(\w+)'\)", read(name)))
         # the panel also names keys in tables (modes, scroll directions, approval reasons); its storage keys are not texts
-        used |= set(re.findall(r"'([a-z]+[A-Z]\w*)'", read("panel.js"))) - {"appLang", "panelChat", "panelMode", "panelSession"}
+        used |= set(re.findall(r"'([a-z]+[A-Z]\w*)'", read("panel.js"))) - {"appLang", "panelChat", "panelMode", "panelSession", "panelEffort"}
         self.assertGreater(len(used), 40)
         self.assertEqual(used - keys["en"], set())
         self.assertNotIn("lang", keys["en"])                   # panel.js keeps the chosen language under dict.lang

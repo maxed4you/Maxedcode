@@ -68,6 +68,9 @@
   "autoSub": {
     "message": "действует без вопросов"
   },
+  "effortTitle": {
+    "message": "Сколько агент думает перед ответом — нажми, чтобы переключить: default, none, low, medium, high, ultra"
+  },
   "thinking": {
     "message": "Думает"
   },

@@ -758,6 +758,8 @@ class Prompt(TextArea):
         elif k in ("pageup", "pagedown"):
             e.stop(); e.prevent_default()
             chat = app.shown_chat
+            if k == "pageup":
+                chat.follow = False   # the reader takes over at once, not when the scroll event lands
             chat.scroll_page_up(animate=False) if k == "pageup" else chat.scroll_page_down(animate=False)
         elif k in ("up", "down") and self.hint_step(-1 if k == "up" else 1):
             e.stop(); e.prevent_default()   # the completion hint is open: arrows pick a candidate
@@ -775,13 +777,36 @@ class Chat(VerticalScroll):
         super().__init__(*a, **kw)
         self.follow = True
 
+    def stick(self):
+        """Pin the view to the bottom once the layout has settled. Following is checked again when
+        the scroll runs: one scheduled before the reader scrolled up must not drag them back."""
+        if self.follow:
+            self.call_after_refresh(self._stick_now)
+
+    def _stick_now(self):
+        if self.follow:
+            self.scroll_end(animate=False)
+
+    def _on_mouse_scroll_up(self, event) -> None:
+        # A wheel up is the reader taking over: stop following at once, before a scroll already
+        # scheduled by the stream could pull the view back to the bottom.
+        if self.max_scroll_y:   # nothing above to read: the wheel changed nothing
+            self.follow = False
+        super()._on_mouse_scroll_up(event)
+
+    def _on_mouse_scroll_down(self, event) -> None:
+        super()._on_mouse_scroll_down(event)
+        if self.is_vertical_scroll_end:   # the reader came back to the bottom themselves
+            self.follow = True
+
     def watch_scroll_y(self, old, new):
         super().watch_scroll_y(old, new)
-        # Follow again only on a real scroll DOWN to the bottom. Before, any event that landed
-        # on max_scroll_y re-armed following (a layout clamp, a refresh, a resize), so reading
-        # above during a turn could still be dragged down by the next step. Scrolling up now
-        # stays put until the reader scrolls back down themselves.
+        # Follow again only on a real scroll DOWN to the bottom. Scrolling up stops following and
+        # the view stays exactly where the reader put it. A layout clamp also moves scroll_y down
+        # with no user action (content shrinking under the view: a collapsed reasoning block,
+        # removed widgets, a resize) and lands ON the new bottom — so only a change ending
+        # strictly above the bottom counts as the reader scrolling up.
         if new > old and new == self.max_scroll_y:
             self.follow = True
-        elif new < old:
+        elif new < old and new < self.max_scroll_y:
             self.follow = False

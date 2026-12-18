@@ -17,7 +17,8 @@ _TEST_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-tests-")
 os.environ["AGENT_HOME"] = _TEST_HOME.name
 
 from textual.app import App, ComposeResult
-from maxedcode.ui.widgets import Prompt, TaskProgress
+from textual.widgets import Static
+from maxedcode.ui.widgets import Chat, Prompt, TaskProgress
 
 
 class _ProgressHarness(App):
@@ -877,6 +878,73 @@ class SessionTabTitleTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("Add dark mode", agent.query_one("#inp").text)
                 saved = json.loads(app_module.session_path(queued_sid).read_text(encoding="utf-8"))
                 self.assertEqual(saved.get("queued"), [])
+
+
+class _ChatHarness(App):
+    def compose(self) -> ComposeResult:
+        yield Chat(id="chat")
+
+
+class ChatFollowTests(unittest.IsolatedAsyncioTestCase):
+    """The chat follows the agent's output to the bottom; the reader scrolling up stops it and
+    the view stays exactly where they put it until they scroll back down themselves."""
+
+    async def test_new_output_is_scrolled_into_view(self):
+        app = _ChatHarness()
+        async with app.run_test(size=(40, 10)) as pilot:
+            chat = app.query_one("#chat", Chat)
+            await chat.mount_all([Static(f"line {i}") for i in range(80)])
+            chat.stick()
+            await pilot.pause()
+            self.assertTrue(chat.follow)
+            self.assertGreater(chat.max_scroll_y, 0)
+            self.assertEqual(chat.scroll_y, chat.max_scroll_y)
+            # more output while the agent works: still pinned to the bottom
+            await chat.mount_all([Static(f"more {i}") for i in range(20)])
+            chat.stick()
+            await pilot.pause()
+            self.assertEqual(chat.scroll_y, chat.max_scroll_y)
+
+    async def test_scroll_up_stops_following_and_the_view_stays_put(self):
+        app = _ChatHarness()
+        async with app.run_test(size=(40, 10)) as pilot:
+            chat = app.query_one("#chat", Chat)
+            await chat.mount_all([Static(f"line {i}") for i in range(80)])
+            chat.stick()
+            await pilot.pause()
+            chat._on_mouse_scroll_up(SimpleNamespace(ctrl=False, shift=False, stop=lambda: None))
+            await pilot.pause()
+            self.assertFalse(chat.follow)
+            where = chat.scroll_y
+            self.assertLess(where, chat.max_scroll_y)
+            # the agent keeps producing output: the view must not move
+            await chat.mount_all([Static(f"more {i}") for i in range(20)])
+            chat.stick()
+            await pilot.pause()
+            self.assertEqual(chat.scroll_y, where)
+            # the reader scrolls back to the bottom: following is re-armed
+            chat.scroll_end(animate=False)
+            await pilot.pause()
+            self.assertTrue(chat.follow)
+            self.assertEqual(chat.scroll_y, chat.max_scroll_y)
+
+    async def test_content_shrinking_does_not_stop_following(self):
+        # Regression: a collapsed reasoning block or removed widgets clamp scroll_y down with no
+        # user action; that used to disarm following, so new output stopped being scrolled into view.
+        app = _ChatHarness()
+        async with app.run_test(size=(40, 10)) as pilot:
+            chat = app.query_one("#chat", Chat)
+            await chat.mount_all([Static(f"line {i}") for i in range(80)])
+            chat.stick()
+            await pilot.pause()
+            self.assertEqual(chat.scroll_y, chat.max_scroll_y)
+            await chat.remove_children()   # content shrinks under the view: a layout clamp
+            await pilot.pause()
+            self.assertTrue(chat.follow)
+            await chat.mount_all([Static(f"line {i}") for i in range(80)])
+            chat.stick()
+            await pilot.pause()
+            self.assertEqual(chat.scroll_y, chat.max_scroll_y)
 
 
 if __name__ == "__main__":

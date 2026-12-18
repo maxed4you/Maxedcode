@@ -41,6 +41,7 @@ SHARED_DEFAULT = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode"
 LANG_FILE = Path.home() / ".maxedcode-app" / "lang.txt"          # the window's language (webapp/server.py /api/lang)
 EVENT_MAX = 200_000          # characters of one event's text fields sent to the panel (Chrome's limit is 1 MB)
 MODES = {"plan", "manual", "auto"}
+EFFORTS = {"off", "low", "medium", "high", "ultra"}   # reasoning depths (the agent's state.EFFORTS)
 
 # The first message of a panel chat carries how to work there (in the user message, so the cached system turn and
 # tool list stay the same as the CLI's and the window's).
@@ -234,6 +235,9 @@ class Runs:
                    AGENT_BROWSER_HOST=str(os.getpid()),
                    AGENT_MODE=mode if mode in MODES else "plan", AGENT_APPROVAL_DIR=str(APPROVALS))
         env.pop("PYTHONSAFEPATH", None)
+        effort = str(message.get("effort") or "")
+        if effort in EFFORTS:
+            env["AGENT_EFFORT"] = effort     # an unknown word is simply not sent: the agent keeps its own saved default
         APPROVALS.mkdir(parents=True, exist_ok=True)
         session = str(message.get("session") or "")
         try:

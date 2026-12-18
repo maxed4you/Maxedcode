@@ -16,6 +16,7 @@ let status = { on: true, ready: false }
 let session = null             // maxedcode session id of this chat
 let chat = []                  // [{prompt, run, events}] — what a reopened panel draws again
 let mode = 'manual'
+let effort = ''                // reasoning depth of the turns ('' = maxedcode's own saved default)
 let turn = null                // the running turn (Turn)
 let windowId = null
 
@@ -60,10 +61,11 @@ translate()
 chrome.storage.local.get('appLang').then(function (s) { if (s.appLang) useLang(s.appLang) })
 chrome.windows.getCurrent().then(function (w) { windowId = w.id })
 
-chrome.storage.local.get(['panelSession', 'panelChat', 'panelMode']).then(function (s) {
+chrome.storage.local.get(['panelSession', 'panelChat', 'panelMode', 'panelEffort']).then(function (s) {
   session = s.panelSession || null
   chat = Array.isArray(s.panelChat) ? s.panelChat : []
   setMode(s.panelMode || 'manual')
+  setEffort(s.panelEffort || '')
   chat.forEach(function (c) { drawStored(c) })
   connect()
 })
@@ -139,6 +141,19 @@ function setMode(m) {
   chrome.storage.local.set({ panelMode: mode })
 }
 
+// Reasoning depth of the agent's turns, like the CLI's /effort: the pill shows the level in English
+// (off reads as "none", as the CLI's picker does) and a click cycles to the next one;
+// '' = maxedcode's own saved default
+const EFFORTS = ['', 'off', 'low', 'medium', 'high', 'ultra']
+function setEffort(e) {
+  effort = EFFORTS.indexOf(e) >= 0 ? e : ''
+  var pill = $('effort')
+  pill.textContent = effort ? (effort === 'off' ? 'none' : effort) : 'default'
+  pill.classList.toggle('set', !!effort)
+  chrome.storage.local.set({ panelEffort: effort })
+}
+$('effort').onclick = function () { setEffort(EFFORTS[(EFFORTS.indexOf(effort) + 1) % EFFORTS.length]) }
+
 // ── sending ──
 
 const input = $('input')
@@ -170,7 +185,7 @@ function send() {
   turn = new Turn(text, id)
   entry.el = turn.box
   save()
-  port.postMessage({ type: 'run', run: id, session: session, prompt: text, mode: mode, first: first, windowId: windowId })
+  port.postMessage({ type: 'run', run: id, session: session, prompt: text, mode: mode, effort: effort, first: first, windowId: windowId })
   input.value = ''
   input.style.height = 'auto'
   busy(true)

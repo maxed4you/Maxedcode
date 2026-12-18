@@ -1213,10 +1213,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             if self._peek_live is not None:   # the reply being written stays below the saved ones
                 live_w, self._peek_live = self._peek_live, None
                 await live_w.remove()
-            follow = peek.follow
             await peek.mount_all(ws)
-            if follow:
-                peek.scroll_end(animate=False)
+            peek.stick()
         await self._peek_live_view(meta if running else {})
 
     async def _peek_live_view(self, meta):
@@ -1236,14 +1234,11 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             inner = SelStatic(body)
             w = self._peek_live = Collapsible(inner, title="✻ Reasoning · live", collapsed=False, classes="sub")
             w.inner = inner
-            follow = peek.follow
             await peek.mount_all([w])
-            if follow:
-                peek.scroll_end(animate=False)
+            peek.stick()
         else:
             w.inner.update(body)
-            if peek.follow:
-                peek.scroll_end(animate=False)
+            peek.stick()
 
     def _queued_echo(self, text):
         return [SelStatic(Text("❯ " + text), classes="user"),
@@ -1575,10 +1570,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
 
     async def put(self, w):
         self.show_home(False)
-        follow = self.chat.follow
         await self.chat.mount(w)
-        if follow:
-            self.chat.scroll_end(animate=False)
+        self.chat.stick()
         return w
 
     def update_notes(self):
@@ -2447,8 +2440,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             self._summary_w = await self.put(self.summary_view(body, "✻ Context summary — writing…"))
         else:
             self._summary_w.inner.update(Markdown(chat_md(body or "…")))
-        if self.chat.follow:
-            self.chat.scroll_end(animate=False)
+        self.chat.stick()
 
     async def summarize(self, old):
         """Ask the model for the summary; a prose answer (no section headings) gets one nudge.
@@ -3930,8 +3922,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 think_w.collapsed, collapsed = True, True
         if final and think_w is not None:
             think_w.collapsed = True
-        if self.chat.follow:
-            self.chat.scroll_end(animate=False)
+        self.chat.stick()
         return think_w, text_w, collapsed
 
     # ── tools ──
