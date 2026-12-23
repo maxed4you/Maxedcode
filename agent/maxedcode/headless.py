@@ -18,7 +18,7 @@ from contextlib import suppress
 from pathlib import Path
 from openai import AsyncOpenAI, BadRequestError
 from . import cloud, compact, hooks, memory, permissions, skills, subagent, state
-from . import config, instruction_state, llmretry, trust, ultra
+from . import batch, config, instruction_state, llmretry, trust, ultra
 from .config import API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, CTX_SIZE_RE, ENV_BLOCK, FINISH_TOOL_ENABLED, MIN_THINK, MODEL, SETTINGS, SYSTEM, cost_text, edit_format_for, effort_body, summary_effort, max_turns_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, top_k_for, min_p_for, usage_cost
 from .util import archive_messages, attach_late, build_content, cached_tokens, tool_content, clip, last_session, load_session, normalize_tool_output, repair_json, save_session, server_ctx, session_file, split_think, wire
 from .tools import BUILTIN, WRITE_PS, WRITE_PY, last_assistant_has_tool_calls, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, py_reads, shell_reads
@@ -235,7 +235,7 @@ async def compact_history(client, msgs, sid, fallback=False):
     a = compact.anchor(msgs) or f"{sid}-summary"
     tail = [m for m in msgs[cut:] if not (m.get("role") == "user"
             and str(m.get("content") or "").startswith("<pending_work>"))]
-    body = compact.anchor_body(summary, msgs[HEAD:cut])
+    body = compact.anchor_body(summary, msgs[HEAD:cut], tail)
     archive_messages(sid, msgs[HEAD:cut])     # the window and /history still show them
     msgs[:] = PREFIX + [{"role": "user", "content": f'<compact id="{a}">\n{body}\n</compact>'}] + tail
     GUARD.forget_reads()   # what it read before is gone from its context: reading again is allowed
@@ -1465,19 +1465,17 @@ async def _run_impl(prompt, as_json=False, sid=None):
             for c, n, a in zip(calls, names, args_list):
                 out({"type": "tool_event", "event": "started", "id": c["id"], "tool": n, "input": a})
         GUARD.batch = len(calls)
-        if len(calls) > 1 and all(parallel_safe(n, a) for n, a in zip(names, args_list)):
-            outs = await asyncio.gather(*(timed_exec(
-                n, a, sid, validation_errors.get(c["id"]), call_id=c["id"],
-                result_prefix=normalization_notices.get(c["id"], ""))
-                for c, n, a in zip(calls, names, args_list)))
-        else:
-            # Preserve the model's call order whenever a batch contains an operation that may
-            # change state or require interaction. Concurrent writes/runs can race each other.
-            outs = []
-            for c, n, a in zip(calls, names, args_list):
-                outs.append(await timed_exec(
-                    n, a, sid, validation_errors.get(c["id"]), call_id=c["id"],
-                    result_prefix=normalization_notices.get(c["id"], "")))
+        # The model's call order is kept: writes and commands run alone, neighbouring reads together (batch.py).
+        outs, barrier = [], batch.Barrier()
+        for group in batch.groups([parallel_safe(n, a) for n, a in zip(names, args_list)]):
+            skipped = barrier.skip(names[group[0]]) if len(group) == 1 else None
+            if skipped:
+                outs.append((skipped, 0))
+                continue
+            outs += await asyncio.gather(*(timed_exec(
+                names[i], args_list[i], sid, validation_errors.get(calls[i]["id"]), call_id=calls[i]["id"],
+                result_prefix=normalization_notices.get(calls[i]["id"], "")) for i in group))
+            barrier.done(names[group[0]], args_list[group[0]], outs[-1][0])
         if any(n in {"edit_file", "write_file", "patch", "apply_diff", "py_run", SHELL_TOOL} for n in names):
             repo_map_dirty = True
         for c, a, (o, ms) in zip(calls, args_list, outs):

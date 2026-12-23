@@ -215,7 +215,8 @@ def summary_text(m):
     c = m.get("content") if isinstance(m, dict) and m.get("role") == "user" else None
     if not isinstance(c, str) or not ANCHOR_RE.match(c):
         return ""
-    return re.sub(r'^<compact id="[^"]*">\s*|\s*</compact>\s*$', "", c).strip()
+    c = re.sub(r"\n*# Files in work[^\n]*\n(?=<open_files>)", "", OPEN_RE.sub("<open_files></open_files>", c))
+    return re.sub(r'^<compact id="[^"]*">\s*|<open_files></open_files>|\s*</compact>\s*$', "", c).strip()
 
 
 def prefix_cost(system, tools, mem):
@@ -387,12 +388,27 @@ def _edge_cut(text, cap):
 REQUESTS_RE = re.compile(r"<user_requests>\n?(.*?)\n?</user_requests>", re.S)
 _SERVICE_USER = re.compile(r"<(env|repo_map|direct_shell|compact|pending_work|btw|finish_tool_feedback|hook|"
                            r"thinking_cut|injected|tool_response)\b")
-REQUEST_CAP, REQUESTS_CAP = 1200, 4000
+REQUEST_CAP, REQUESTS_CAP = 1200, 4000      # characters, on a small window
+
+
+def request_caps(window=None):
+    """(one request, all of them) in characters: about 5% of the window. With 1200 characters a long task description
+    lost its second half at the first compaction, whatever the window."""
+    total = max(REQUESTS_CAP, min(60_000, int(window or config.CTX_WINDOW) * 15 // 100))
+    return max(REQUEST_CAP, total // 2), total
+
+
+def _request_cut(text, cap):
+    """The start of a request and its end: the conditions often stand last."""
+    if len(text) <= cap:
+        return text
+    head = cap * 2 // 3
+    return text[:head].rstrip() + " […] " + text[-(cap - head):].lstrip()
 
 
 def user_requests(msgs):
     """Real user messages from the compacted part, plus those already stored in the old anchor."""
-    out = []
+    out, (one, total) = [], request_caps()
     for m in msgs:
         c = m.get("content") or ""
         if m.get("role") != "user":
@@ -408,12 +424,12 @@ def user_requests(msgs):
         c = re.sub(r"<(edit_strategy|mode_notice|skill)\b[^>]*>.*?</\1>", "", c, flags=re.S)
         c = re.sub(r"</?user_input[^>]*>", "", c).strip()
         if c and not _SERVICE_USER.match(c):
-            out.append(c if len(c) <= REQUEST_CAP else c[:REQUEST_CAP] + "…")
+            out.append(_request_cut(c, one))
     out = [x.replace("\n- ", "\n  ") for x in out]
     # The first request (the original goal) always stays; after that the most recent ones, while they fit.
     keep, used = [], 0
     for x in ([out[0]] + out[:0:-1]) if out else []:
-        if used + len(x) > REQUESTS_CAP and keep:
+        if used + len(x) > total and keep:
             break
         keep.append(x)
         used += len(x)
@@ -460,16 +476,53 @@ def files_touched(msgs):
     return "\n".join(f"{kind}: {path}" for path, kind in items)
 
 
-def anchor_body(summary, msgs):
+OPEN_RE = re.compile(r"<open_files>\n?(.*?)\n?</open_files>", re.S)
+OPEN_FILES = 5             # files at most
+OPEN_MIN_WINDOW = 48_000   # a small window has no room for them
+
+
+def open_files(files, kept=()):
+    """The files the task was last working on, as they are on disk now, for the text after a compaction.
+
+    Without them the first steps after it read the same files again, each a full model step. The newest ones first,
+    changed before only read, within about 8% of the window; a file that does not fit whole is left to read_file.
+    files: files_touched() text; kept: messages that stay, whose own reads are not repeated."""
+    window = int(config.CTX_WINDOW)
+    if not files or window < OPEN_MIN_WINDOW:
+        return ""
+    from . import permissions
+    from .tools.fs import tool_read
+    room = min(40_000, window * 28 // 100)
+    there = {os.path.abspath(str(_call_args(c).get("path") or "")) for m in kept for c in m.get("tool_calls") or []}
+    rows = [line.partition(": ")[::2] for line in reversed(files.splitlines())][:12]      # touched long ago: done with
+    out = []
+    for _, path in sorted(rows, key=lambda r: r[0] != "changed"):
+        full = os.path.abspath(path)
+        with suppress(OSError, ValueError):
+            if len(out) == OPEN_FILES or full in there or os.path.getsize(full) > room or permissions.leaks(full) \
+                    or permissions.check("read_file", full) in ("deny", "ask"):
+                continue
+            text = tool_read(full)
+            if isinstance(text, str) and not text.startswith(("Error", "[image")) and len(text) <= room and "</open_files>" not in text:
+                out.append(text)
+                room -= len(text)
+    return "\n\n".join(out)
+
+
+def anchor_body(summary, msgs, kept=()):
     """Anchor text: summary + verbatim user requests (carried over from the previous anchor) + the files
-    read/changed according to the tool calls."""
-    summary = FILES_RE.sub("", REQUESTS_RE.sub("", str(summary or ""))).strip()
+    read/changed according to the tool calls + the text of those in work (kept: the messages that stay)."""
+    summary = OPEN_RE.sub("", FILES_RE.sub("", REQUESTS_RE.sub("", str(summary or "")))).strip()
     reqs = user_requests(msgs)
     files = files_touched(msgs)
     if reqs:
         summary += "\n\n# User Requests (verbatim, oldest first)\n<user_requests>\n- " + "\n- ".join(reqs) + "\n</user_requests>"
     if files:
         summary += "\n\n# Files (from the tool calls)\n<files_touched>\n" + files + "\n</files_touched>"
+    texts = open_files(files, kept)
+    if texts:
+        summary += ("\n\n# Files in work, read from disk just now (current: do not read them again)\n<open_files>\n" + texts +
+                    "\n</open_files>")
     return summary
 
 
@@ -571,6 +624,7 @@ def transcript(msgs, window=None, reserve_tok=None, shrink=1.0):
             for t in m.get("tool_calls", []))
         body = c.strip()
         if m.get("role") == "user" and body.startswith("<compact"):
+            body = OPEN_RE.sub("", body)        # the next summary gets them from disk again
             keep = body[:max(cap_line, int(8000 * shrink))]
         elif m.get("role") == "tool":
             keep = _edge_cut(body, cap_line)

@@ -216,6 +216,7 @@ agent/
    ├─ bundled_skills/    built-in skills (<name>/SKILL.md); only name+description in context, body loaded by the skill tool
    ├─ permissions.py     allow/deny/ask rules, protected paths, kind(), dangerous(), dangerous_python()
    ├─ loopguard.py       anti-loop: duplicate calls, nudge and block when there is nothing new
+   ├─ batch.py           how the calls of one reply run: order kept, neighbouring reads together, no command after a failed edit
    ├─ text_calls.py      tool calls a server left in the reply text, in each model family's own format; examples in code
    │                     blocks never run, a value's end is found by what follows it, types come from the schema
    ├─ efforts.py         which reasoning levels a model has: asks each server its own way, chat template, name table, a

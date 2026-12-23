@@ -726,7 +726,7 @@ def apply_edits_dry_run(original, edits, filename="<memory>", normalized=False):
     Only CRLF becomes LF: a lone CR inside a line (a progress-bar log, a stray byte) is file content, and
     turning it into a line break changed lines the edit never touched. normalized=True: original already
     has LF line ends (a second pass made "\\r\\r\\n" lose its first CR)."""
-    text = str(original) if normalized else str(original).replace("\r\n", "\n")
+    text = before = str(original) if normalized else str(original).replace("\r\n", "\n")
     for index, edit in enumerate(edits or [], 1):
         if not isinstance(edit, dict):
             return None, f"Error: edit {index} must be an object"
@@ -745,13 +745,27 @@ def apply_edits_dry_run(original, edits, filename="<memory>", normalized=False):
     conflict = _conflict_error(text)
     if conflict:
         return None, conflict
-    if str(filename).lower().endswith(".py"):
-        try:
-            ast.parse(text, filename=str(filename))
-        except SyntaxError as exc:
-            where = f"line {exc.lineno}" if exc.lineno else "unknown line"
-            return None, f"Error: dry-run Python validation failed at {where}: {exc.msg}. File was not changed."
-    return text, ""
+    error = _breaks_python(filename, before, text)
+    return (None, error) if error else (text, "")
+
+
+def _breaks_python(path, before, after):
+    """An error when the change breaks a .py file that parsed. A file that is broken already may stay so: with two
+    syntax errors no single edit could fix it, every one was refused (the result still names what is left)."""
+    if not str(path).lower().endswith(".py"):
+        return ""
+    try:
+        ast.parse(after, filename=str(path))
+        return ""
+    except (SyntaxError, ValueError) as exc:
+        error = exc
+    try:
+        ast.parse(before, filename=str(path))
+    except (SyntaxError, ValueError):
+        return ""
+    line = getattr(error, "lineno", None)
+    return (f"Error: dry-run Python validation failed at {f'line {line}' if line else 'unknown line'}: "
+            f"{getattr(error, 'msg', error)}. File was not changed.")
 
 
 # An edit that leaves the file as it was must not report "OK": the model would believe the fix landed.
@@ -963,12 +977,9 @@ def tool_patch(path, blocks):
     conflict = _conflict_error(text)
     if conflict:
         return conflict
-    if p.suffix.lower() == ".py":
-        try:
-            ast.parse(text, filename=str(p))
-        except SyntaxError as exc:
-            where = f"line {exc.lineno}" if exc.lineno else "unknown line"
-            return f"Error: dry-run Python validation failed at {where}: {exc.msg}. File was not changed."
+    broken = _breaks_python(p, raw, text)
+    if broken:
+        return broken
     out, error = encode_text(path, text.replace("\n", "\r\n") if crlf else text, enc)
     if error:
         return error
@@ -1128,23 +1139,60 @@ def diff_text(path, old, new, limit=None, show=True):
 _RG_LINE = re.compile(r"(\d+)([:-])(.*)")
 
 
-def _rg_grouped(lines, cap):
-    """rg --heading output -> each file path once, then "N: match" / "N- context" lines.
+GREP_MATCHES = 100        # matches shown of one search
+GREP_PER_FILE = 20        # ...and of one file when several matched: a noisy one (a lock file, a log) filled the whole result
+GREP_LINES = 300          # lines with their context
+CODE_EXTS = {".py", ".js", ".ts", ".tsx", ".jsx", ".mjs", ".cs", ".java", ".go", ".rs", ".c", ".h", ".cpp", ".hpp", ".kt", ".php", ".rb",
+             ".swift", ".ps1", ".sh", ".vue", ".svelte", ".lua"}
 
-    A path repeated on every line was a third of a grep result; the header keeps the absolute
-    path the model needs for read_file."""
-    out, shown = [], 0
+
+def _rg_files(lines):
+    """rg --heading output -> [(path, [(line number, is a match, text)])]."""
+    files = []
     for line in lines:
         m = _RG_LINE.match(line)
-        if not m:
-            if line and line != "--":
-                out.append(line)            # file header
+        if m and files:
+            files[-1][1].append((int(m.group(1)), m.group(2) == ":", m.group(3)))
+        elif line and line != "--" and not m:
+            files.append((line, []))
+    return sorted(files, key=lambda f: f[0])       # rg searches in parallel: the same search listed its files differently each time
+
+
+def _grouped(files, cap=GREP_MATCHES, per_file=GREP_PER_FILE):
+    """A search result: each path once, then "N: match" / "N- context" lines with their indentation (old_text is copied
+    from here). Only matches count towards the caps, and what is left out is named with its number."""
+    out, shown, left = [], 0, []
+    several = len(files) > 1
+    for path, rows in files:
+        total = sum(1 for r in rows if r[1])
+        room = min(cap - shown, per_file if several else cap)
+        if room <= 0 or len(out) >= GREP_LINES:
+            left.append(f"{path}: {total}")
             continue
-        if shown >= cap:
-            return "\n".join(out) + f"\n...[first {cap} matches, refine the query]"
-        out.append(f"{m.group(1)}{m.group(2)} {m.group(3)[:240]}")
-        shown += 1
+        if path:
+            out.append(path)            # a path on every line was a third of the result
+        here, last = 0, 0
+        for number, hit, text in rows:
+            if hit and (here >= room or len(out) >= GREP_LINES):
+                break
+            here += hit
+            last = number
+            out.append(f"{number}{':' if hit else '-'} {text.rstrip()[:240]}")
+        shown += here
+        if here < total:
+            out.append(f"...{total - here} more matches in this file after line {last} (search the file itself to see them)")
+    if left:
+        out.append(f"...[first {shown} matches; not shown: {', '.join(left[:10])}{' …' if len(left) > 10 else ''}. Refine the query]")
     return "\n".join(out)
+
+
+def _wide_context(files, asked):
+    """Lines of context for a search that found its place: 1 match shows the whole function, 2-3 a good part, so the
+    read_file that always followed is not needed. 0 = leave the result as it is."""
+    hits = sum(1 for _, rows in files for r in rows if r[1])
+    if asked is not None or not 1 <= hits <= 3 or any(p and Path(p).suffix.lower() not in CODE_EXTS for p, _ in files):
+        return 0
+    return 20 if hits == 1 else 8
 
 
 GREP_WALK_MAX = 2_000_000      # per file while walking a folder
@@ -1159,11 +1207,12 @@ def tool_grep(pattern, path=".", glob=None, context=None, output_mode="content")
         rx = re.compile(pattern, re.I)
     except re.error:
         rx = re.compile(re.escape(pattern), re.I)
-    root, out, seen = Path(path or "."), [], 0
+    root, seen = Path(path or "."), 0
     if not root.exists():
         return f"Error: path not found: {root}"
     if blocked(root, allow_tool_output_read=True, read=True):
         return deny(root)
+    asked = context
     if context is None:
         is_code_search = (root.suffix.lower() in {".py", ".js", ".ts", ".tsx", ".jsx", ".cs", ".java", ".go", ".rs"}
                           or bool(glob and glob.lower() in {"*.py", "*.js", "*.ts", "*.tsx", "*.jsx", "*.cs", "*.java", "*.go", "*.rs"}))
@@ -1178,20 +1227,24 @@ def tool_grep(pattern, path=".", glob=None, context=None, output_mode="content")
         flags = {"content": ["-i", "--heading", "--line-number"],
                  "files_with_matches": ["-i", "--files-with-matches"],
                  "count": ["-i", "--count"]}[mode]
-        cmd = [rg] + flags
+        cmd = [rg] + flags + (["--with-filename"] if mode == "content" else [])
         for g in RG_EXCLUDE:
             cmd += ["--glob", g]
         for g in name_patterns(glob) if glob else ():
             cmd += ["--glob", g]
-        if context and mode == "content":
-            cmd += ["-C", str(context)]
         # -e / --: a pattern or a path that starts with "-" is never read as an option (`--pre=prog` runs prog)
         cmd += ["-e", pattern, "--", str(root)]
+        def search(around):
+            extra = ["-C", str(around)] if around and mode == "content" else []
+            return subprocess.run(cmd[:1] + extra + cmd[1:], capture_output=True, timeout=30, text=True, encoding="utf-8", errors="replace")
         try:
-            r = subprocess.run(cmd, capture_output=True, timeout=30, text=True, encoding="utf-8")
+            r = search(context)
             lines = r.stdout.splitlines()
             if lines and mode == "content":
-                return _rg_grouped(lines, cap)
+                files = _rg_files(lines)
+                wide = _wide_context(files, asked)
+                files = _rg_files(search(wide).stdout.splitlines()) if wide else files
+                return _grouped([("" if root.is_file() else p, rows) for p, rows in files], cap)
             if lines:
                 preview = []
                 for line in lines[:cap]:
@@ -1217,7 +1270,7 @@ def tool_grep(pattern, path=".", glob=None, context=None, output_mode="content")
 
     # A file named explicitly is searched whatever its size; in a folder walk big files are skipped, but
     # named in the result: "No matches." for a 15 MB log that had 1234 hits sent the model off guessing.
-    per, shown, skipped, stop = {}, 0, [], ""
+    per, skipped, stop, found, texts = {}, [], "", [], {}
     masks = name_patterns(glob) if glob else None
     started = time.monotonic()
     for f in files():
@@ -1253,20 +1306,12 @@ def tool_grep(pattern, path=".", glob=None, context=None, output_mode="content")
         per[str(f)] = len(hits)
         if mode != "content":
             continue
-        filecap = len(hits) if glob else 5
-        if not root.is_file():
-            out.append(str(f))                  # file header once, as with rg --heading
-        hitset, last = set(hits), 0
-        for i in hits[:filecap]:
-            lo, hi = max(last + 1, i - context), min(len(lines), i + context)    # overlapping context once
-            for j in range(lo, hi + 1):
-                out.append(f"{j}{':' if j in hitset else '-'} {lines[j - 1].strip()[:240]}")
-                shown += 1
-                if shown >= cap:
-                    return "\n".join(out) + f"\n...[first {cap} matches, refine the query]"
-            last = max(last, hi)
-        if len(hits) > filecap:
-            out.append(f"...{len(hits) - filecap} more matches in this file (pass glob to see all)")
+        found.append((str(f), _around(lines, hits, context)))
+        if len(per) <= 3:
+            texts[str(f)] = (lines, hits)       # a result this small may be shown with more around it
+        if sum(per.values()) >= GREP_MATCHES * 20:
+            stop = "too many matches"           # nothing more of it would be shown
+            break
     note = ""
     if skipped:
         note = (f"\n[skipped {len(skipped)} big file(s): {', '.join(skipped[:5])}"
@@ -1276,14 +1321,26 @@ def tool_grep(pattern, path=".", glob=None, context=None, output_mode="content")
                  "Narrow path or glob to search the rest]")
     if not per:
         return ("No matches in the files searched." if stop else "No matches.") + note
-    out = out if not note else out + [note.strip()]
+    if mode == "content":
+        wide = _wide_context(found, asked)
+        if wide:
+            found = [(p, _around(*texts[p], wide)) for p, _ in found]
+        return _grouped([("" if root.is_file() else p, rows) for p, rows in found], cap) + note
     if mode == "count":
         shown = list(per.items())[:cap]
         return "\n".join(f"{p}: {n}" for p, n in shown) + (f"\n...[first {cap} files, refine the query]" if len(per) > cap else "") + note
-    if mode == "files_with_matches":
-        shown = list(per)[:cap]
-        return "\n".join(shown) + (f"\n...[first {cap} files, refine the query]" if len(per) > cap else "") + note
-    return "\n".join(out)
+    shown = list(per)[:cap]
+    return "\n".join(shown) + (f"\n...[first {cap} files, refine the query]" if len(per) > cap else "") + note
+
+
+def _around(lines, hits, context):
+    """The rows of _grouped for one file: the matches with `context` lines around each, shared ones once."""
+    hitset, rows, last = set(hits), [], 0
+    for i in hits:
+        for j in range(max(last + 1, i - context), min(len(lines), i + context) + 1):
+            rows.append((j, j in hitset, lines[j - 1]))
+            last = j
+    return rows
 
 
 def name_patterns(mask):
@@ -1517,12 +1574,9 @@ def tool_apply_diff(path, diff_text):
     conflict = _conflict_error(updated)
     if conflict:
         return conflict
-    if p.suffix.lower() == ".py":
-        try:
-            ast.parse(updated, filename=str(p))
-        except SyntaxError as exc:
-            where = f"line {exc.lineno}" if exc.lineno else "unknown line"
-            return f"Error: dry-run Python validation failed at {where}: {exc.msg}. File was not changed."
+    broken = _breaks_python(p, raw, updated)
+    if broken:
+        return broken
     out, error = encode_text(path, updated.replace("\n", "\r\n") if crlf else updated, enc)
     if error:
         return error

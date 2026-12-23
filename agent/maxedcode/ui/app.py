@@ -25,7 +25,7 @@ from textual.css.query import NoMatches
 from textual.widgets import Button, Collapsible, Input, OptionList, Static, TextArea
 from textual.widgets.option_list import Option
 from .. import hooks, memory, permissions, skills, subagent, state, cloud
-from .. import compact, config, ultra
+from .. import batch, compact, config, ultra
 from .. import instruction_state
 from .. import llmretry
 from ..config import LOOP_RETRY_THINK, CACHE_DEBUG, PROMISE_CHECK, TOOL_CHOICE_NONE,API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, COMPACT_KEEP, COMPACT_KEEP_TOKENS, COMPACT_MAX_CHARS, CTX_SIZE_RE, CTX_SRC, CTX_WINDOW, ENV_BLOCK, FINISH_TOOL_ENABLED, HIST_FILE, RUNTIME, HOME, MCP_FILE, MIN_THINK, PERMS_FILE, SESS, SETTINGS, SYSTEM, ANSWER_ROOM, THINK_BUDGET, THINK_CAP, answer_room, cost_text, effort_body, summary_effort, edit_format_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, LENGTH_CONTINUES, length_continue, top_k_for, min_p_for, usage_cost
@@ -2650,7 +2650,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                          if not (m.get("role") == "user" and str(m.get("content") or "").startswith("<pending_work>"))]
         # Recompaction updates the same anchor id rather than accumulating summary messages.
         compact_id = compact_anchor(self.msgs) or f"{self.sid}-summary"
-        anchor = {"role": "user", "content": f"<compact id=\"{compact_id}\">\n{compact.anchor_body(summary, old)}\n({len(old)} messages compressed)</compact>"}
+        anchor = {"role": "user", "content": f"<compact id=\"{compact_id}\">\n{compact.anchor_body(summary, old, original_tail)}\n({len(old)} messages compressed)</compact>"}
         rebuilt = [self.msgs[0]] + self.mem + [anchor]
         self.archive += old   # the model loses them, the saved session (and /history) keeps them
         self.msgs = rebuilt + original_tail
@@ -3623,19 +3623,24 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                                 skipped.finish(False, out)
                             self.msgs.append({"role": "tool", "tool_call_id": c["id"], "content": out})
                             pending.remove(c)
-                    elif len(calls) > 1 and all(
-                        parallel_safe(c["name"], repair_json(c.get("args") or "{}") or {}) for c in calls
-                    ):
-                        self.set_busy(f"{len(calls)} tools in parallel")
-                        outs = await asyncio.gather(*[self.run_call(c) for c in calls])
-                        for c, out in zip(calls, outs):
-                            self.msgs.append({"role": "tool", "tool_call_id": c["id"], "content": self.tool_content(c, out)})
-                            pending.remove(c)
                     else:
-                        for c in calls:
-                            out = await self.run_call(c)
-                            self.msgs.append({"role": "tool", "tool_call_id": c["id"], "content": self.tool_content(c, out)})
-                            pending.remove(c)
+                        # The model's order; neighbouring reads together, no command after a failed edit (batch.py)
+                        call_args = [repair_json(c.get("args") or "{}") or {} for c in calls]
+                        barrier = batch.Barrier()
+                        for group in batch.groups([parallel_safe(c["name"], a) for c, a in zip(calls, call_args)]):
+                            first = calls[group[0]]
+                            skipped = barrier.skip(first["name"]) if len(group) == 1 else None
+                            if skipped:
+                                (await self.put(Card(first["name"], call_args[group[0]]))).finish(False, skipped)
+                                outs = [skipped]
+                            else:
+                                if len(group) > 1:
+                                    self.set_busy(f"{len(group)} tools in parallel")
+                                outs = await asyncio.gather(*[self.run_call(calls[i]) for i in group])
+                                barrier.done(first["name"], call_args[group[0]], outs[0])
+                            for i, out in zip(group, outs):
+                                self.msgs.append({"role": "tool", "tool_call_id": calls[i]["id"], "content": self.tool_content(calls[i], out)})
+                                pending.remove(calls[i])
                             self.set_busy("Thinking…")
                 finally:
                     for c in pending:

@@ -8,6 +8,17 @@
 - With a cloud model, reading `.env`, private keys and similar files asks first; a search leaves them out.
 - Windows: programs the agent started end with it even when it is killed.
 
+### Fewer steps
+- The check of an edit runs in the same reply as the edit; when the edit fails, the command after it is not run.
+- A search that finds one place shows the code around it with its indentation, so the file need not be read next. One
+  noisy file no longer fills the whole result, and files left out are named.
+- When a check of the last change passes, the agent is told to answer instead of checking again.
+- A Python file with several syntax errors can be repaired one edit at a time.
+
+### Long tasks
+- After a compaction the agent keeps your requests whole (as far as about 5% of the context) and the current text of the
+  files it was working on, so it does not read them again.
+
 ### Tool calls
 - A call the server left in the text is read in every common format (Qwen, Hermes, GLM, DeepSeek, Mistral, Kimi, Gemma,
   gpt-oss, `<invoke>`), not only two. A call shown as an example in a code block is no longer run, a file that contains

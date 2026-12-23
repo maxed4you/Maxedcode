@@ -92,9 +92,9 @@ class CompactToolOutputTests(unittest.TestCase):
 
     def test_rg_heading_output_is_grouped(self):
         lines = ["C:\\p\\a.py", "1:import x", "2-ctx", "--", "9:import y", "", "C:\\p\\b.py", "3:import z"]
-        self.assertEqual(fs._rg_grouped(lines, 100),
+        self.assertEqual(fs._grouped(fs._rg_files(lines)),
                          "C:\\p\\a.py\n1: import x\n2- ctx\n9: import y\nC:\\p\\b.py\n3: import z")
-        self.assertIn("first 2 matches", fs._rg_grouped(lines, 2))
+        self.assertIn("first 2 matches", fs._grouped(fs._rg_files(lines), 2))
 
     def test_image_read_attaches_the_picture(self):
         img = self.root / "shot.png"

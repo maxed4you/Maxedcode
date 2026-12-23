@@ -78,6 +78,8 @@ COLLAPSE_RECENT = 3
 LOOP_TOOLS = RUN | CACHEABLE | {"code_mode"}
 _WAITING = re.compile(r"Start-Sleep|\bsleep\b|Wait-(?:Process|Job|Event)|timeout\s+/t", re.I)   # polling is not a loop
 _DIGITS = re.compile(r"\d+")
+# A failure printed with exit code 0 (a pipe, a script that only prints it); "0 failed" is none
+_BAD_RESULT = re.compile(r"(?<!\b0 )\b(?:fail\w*|errors?|mismatch\w*|wrong)\b(?!\s*[=:]\s*0\b)|\w*(?:Error|Exception)\b|Traceback", re.I)
 _NOOP = re.compile(r"nothing changed on disk|byte-for-byte the same as before")   # an edit that changed nothing
 _ERR_WORD = re.compile(r"error|exception|cannot|failed|not found|denied|unexpected|missing", re.I)
 _EXC_LINE = re.compile(r"^[\w.]*(?:Error|Exception)\b")
@@ -263,6 +265,8 @@ class LoopGuard:
         self.errors = {}        # error signature -> times seen since the last real edit
         self.blocked_err = ""   # signature that reached ERR_BLOCK_AT: commands are refused until an edit
         self.runs = 0           # commands since the last successful edit
+        self.files = set()      # names of the files it wrote or edited in this turn
+        self.passed = False     # a check of the last change has passed and the model was told so
         self.wrote = False      # the model wrote or edited a file in this turn: later runs check its own work
         self._new_file = False  # write_file target did not exist: a scratch/probe file, not a fix
         self.missing = ""       # program from the last "is not recognized" error
@@ -399,7 +403,8 @@ class LoopGuard:
         if name in MUTATING and ok:
             self.explore = 0
             self.runs = 0
-            self.wrote = True
+            self.wrote, self.passed = True, False
+            self.files.add(os.path.basename(str(a.get("path") or "").replace("\\", "/")).lower())
             if not (name == "write_file" and self._new_file):   # a real fix: the old error may be gone now
                 self.errors.clear()
                 self.blocked_err = ""
@@ -410,7 +415,7 @@ class LoopGuard:
         if name in MUTATING:
             self._new_file = False
         elif name in RUN:
-            tail += self._run_streak(out, ok)
+            tail += self._run_streak(out, ok, name, a)
         elif name in WEB:
             self.web += 1
             over = self.web - WEB_NUDGE_AT
@@ -469,7 +474,7 @@ class LoopGuard:
                     "choice is the user's.")
         return ""
 
-    def _run_streak(self, out, ok):
+    def _run_streak(self, out, ok, name="", a=None):
         """The same error repeated and a long run of commands without an edit — a hint, then commands are blocked."""
         self.runs += 1
         # A script error can come back with exit code 0 ("& x.ps1; 'done'"): the error record still counts.
@@ -485,6 +490,11 @@ class LoopGuard:
                 return (f"\n[CLI] The same error came back {seen} times in different experiments: they are not narrowing "
                         "the cause. Stop probing. Read the code on the failing path (the script and every file it imports or "
                         "dot-sources) and look there for what produces this error; then fix it or report it to the user.")
+        if self.wrote and ok and not self.passed and self._checks_work(name, a or {}) and not _BAD_RESULT.search(str(out or "")):
+            # Right at the first pass: later notes came after 3 more checks, each a full model step.
+            self.passed = True
+            return ("\n[CLI] This check of your last change ran without an error. If its output is what the task asks for, "
+                    "answer now. Another check only for one part of the request it does not cover; name that part first.")
         over = self.runs - VERIFY_NUDGE_AT
         if self.wrote and ok and self.runs < RUN_STREAK_NUDGE_AT and over >= 0 and over % VERIFY_REPEAT == 0:
             return (f"\n[CLI] {self.runs} checks in a row since your last change, and nothing was changed. If the given "
@@ -496,6 +506,12 @@ class LoopGuard:
                     "with the evidence you have (what you ran, what you saw, the likely cause). Run another command only "
                     "for a specific missing fact you can name.")
         return ""
+
+    def _checks_work(self, name, a):
+        """The command runs a test tool, or a file the model wrote or edited in this turn."""
+        from .tools.todo import is_verification_tool
+        text = str(a.get("command") or a.get("code") or "").lower()
+        return is_verification_tool(name, a) or any(len(f) > 3 and f in text for f in self.files)
 
     def _after(self, name, a, out, ok=True):
         if name in NEUTRAL:

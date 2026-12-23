@@ -11,7 +11,7 @@ from pathlib import Path
 from copy import deepcopy
 from openai import AsyncOpenAI
 from .config import API_KEY, BASE_URL, SUBAGENT_MAX_CONCURRENT, SYSTEM, CTX_WINDOW, sampling_for, top_k_for, min_p_for
-from . import compact, config, hooks, permissions, skills, state
+from . import batch, compact, config, hooks, permissions, skills, state
 from .tools import READONLY, WRITE_PY, WRITE_PS, BUILTIN, parallel_safe
 from .tools import runners, web
 from .tools.fs import disk_text, tool_apply_diff, tool_edit, tool_grep, tool_patch, tool_read, tool_write
@@ -730,13 +730,13 @@ async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, 
                                       "running: " + ", ".join(c["name"] for c in calls), index=session_index)
             # Use the exact schemas that were sent to the model for validation, but refuse unsupported
             # actions and destructive operations even when file writes are enabled for this task.
-            if len(calls) > 1 and all(parallel_safe(c["name"], a) for c, a in zip(calls, args_list)):
-                outs = await asyncio.gather(*(_exec_call(c, a, effective_write, tool_specs, browser)
-                                              for c, a in zip(calls, args_list)))
-            else:
-                outs = []
-                for c, a in zip(calls, args_list):
-                    outs.append(await _exec_call(c, a, effective_write, tool_specs, browser))
+            outs, barrier = [], batch.Barrier()        # as in the main loop
+            for group in batch.groups([parallel_safe(c["name"], a) for c, a in zip(calls, args_list)]):
+                first = group[0]
+                skipped = barrier.skip(calls[first]["name"]) if len(group) == 1 else None
+                outs += [skipped] if skipped else await asyncio.gather(*(
+                    _exec_call(calls[i], args_list[i], effective_write, tool_specs, browser) for i in group))
+                barrier.done(calls[first]["name"], args_list[first], outs[-1])
             for c, a, out in zip(calls, args_list, outs):
                 if c["name"] in SUBAGENT_WRITERS and isinstance(a, dict) and a.get("path") \
                         and not str(out).startswith(("Error", "subagent:")) and a["path"] not in changed:

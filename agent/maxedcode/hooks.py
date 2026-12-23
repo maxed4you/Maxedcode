@@ -107,7 +107,7 @@ async def run_pending_auto_tests(session_id=None, cwd=None):
         output, _ = await asyncio.wait_for(p.communicate(), _test_timeout())
         text = output.decode("utf-8", "replace").strip()
         status = "PASS" if p.returncode == 0 else f"FAIL (exit {p.returncode})"
-        return f"[automatic tests {status}] command: {command}\n{text[:5000] or '(no output)'}"
+        return f"[automatic tests {status}] command: {command}\n{_ends(text) or '(no output)'}"
     except asyncio.TimeoutError:
         if p is not None and p.returncode is None:
             p.kill()
@@ -116,6 +116,11 @@ async def run_pending_auto_tests(session_id=None, cwd=None):
         return f"[automatic tests TIMEOUT] command exceeded {_test_timeout()} s: {command}"
     except Exception as e:
         return f"[automatic tests ERROR] {type(e).__name__}: {e}"
+
+
+def _ends(text, head=1500, tail=3500):
+    """The start and the end of a long test run: the summary with the failures is at the end (only the start was kept)."""
+    return text if len(text) <= head + tail else f"{text[:head]}\n...[{len(text) - head - tail} characters left out]...\n{text[-tail:]}"
 
 
 async def run(event, payload):
