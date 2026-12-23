@@ -12,6 +12,8 @@ from pathlib import Path
 from types import SimpleNamespace as N
 from unittest.mock import AsyncMock, patch
 
+from textual.pilot import WaitForScreenTimeout
+
 _TMP = tempfile.TemporaryDirectory(prefix="mx-cli-audit-", ignore_cleanup_errors=True)
 TMP = Path(_TMP.name)
 for _name in ("home", "profile", "proj"):
@@ -80,7 +82,8 @@ class AppCase(unittest.TestCase):
                 finally:
                     for w in list(app.workers):
                         w.cancel()
-                    await pilot.pause(0.1)      # messages still on their way must not meet a closed screen
+                    with suppress(WaitForScreenTimeout):     # only tidying up: a slow PC is no failure of the test
+                        await pilot.pause(0.1)      # messages still on their way must not meet a closed screen
         S.update(mode="act", auto=True, last_mode=None)
         with patch.object(appmod, "to_clip", lambda t: None):
             asyncio.run(main())
@@ -253,6 +256,10 @@ class InputTests(AppCase):
             await app.load(sid)
             self.assertNotIn("second", app.query_one(Prompt).text)
             app._session_queue = []
+            # as another process left it: on a slow PC this one has saved the chat again meanwhile, with nothing queued
+            path = appmod.session_path(sid)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            path.write_text(json.dumps({**data, "queued": ["second"]}), encoding="utf-8")
             await app.load(sid)               # nothing waits any more: the file's copy comes back to the input
             self.assertIn("second", app.query_one(Prompt).text)
         self.drive(body)

@@ -787,8 +787,10 @@ class Chat(VerticalScroll):
             self.call_after_refresh(self._stick_now)
 
     def _stick_now(self):
+        # immediate: the layout has settled (stick() waited for it). Without it Textual puts the scroll off once more,
+        # past the check above: a wheel up in between was undone, and the view jumped back to the bottom.
         if self.follow:
-            self.scroll_end(animate=False)
+            self.scroll_end(animate=False, immediate=True)
 
     def _on_mouse_scroll_up(self, event) -> None:
         # A wheel up is the reader taking over: stop following at once, before a scroll already

@@ -75,6 +75,7 @@
   click. The tab now shows at once that a start or a stop has ended.
 
 ### Terminal
+- Scrolling up while the agent writes stays where you put it; on a slow PC the view could jump back to the bottom.
 - `/local add <file or folder>` adds an engine; `/local` lists it with the others.
 - `/paths on|off`: short file chips (📎N name) or full paths in the input.
 - `/undo` brings back files of a deleted folder and the whole of a big turn; a message typed at the very end of a turn is

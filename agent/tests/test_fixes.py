@@ -890,20 +890,47 @@ class ChatFollowTests(unittest.IsolatedAsyncioTestCase):
     """The chat follows the agent's output to the bottom; the reader scrolling up stops it and
     the view stays exactly where they put it until they scroll back down themselves."""
 
+    @staticmethod
+    async def at_bottom(pilot, chat):
+        """Waits for the layout and the scroll after it: a busy PC needs more than one pause()."""
+        for _ in range(100):
+            await pilot.pause(0.02)
+            if chat.max_scroll_y and chat.scroll_y == chat.max_scroll_y:
+                return
+
+    async def test_a_scroll_on_its_way_does_not_undo_the_wheel(self):
+        # The wheel up right after the check in _stick_now: the scroll used to come later and win (12 of 12 times).
+        app = _ChatHarness()
+        async with app.run_test(size=(40, 10)) as pilot:
+            chat = app.query_one("#chat", Chat)
+            await chat.mount_all([Static(f"line {i}") for i in range(80)])
+            chat.stick()
+            await self.at_bottom(pilot, chat)
+            chat._stick_now()
+            chat._on_mouse_scroll_up(SimpleNamespace(ctrl=False, shift=False, stop=lambda: None))
+            await pilot.pause(0.1)
+            self.assertFalse(chat.follow)
+            self.assertLess(chat.scroll_y, chat.max_scroll_y)
+
     async def test_new_output_is_scrolled_into_view(self):
         app = _ChatHarness()
         async with app.run_test(size=(40, 10)) as pilot:
             chat = app.query_one("#chat", Chat)
             await chat.mount_all([Static(f"line {i}") for i in range(80)])
             chat.stick()
-            await pilot.pause()
+            await self.at_bottom(pilot, chat)
             self.assertTrue(chat.follow)
             self.assertGreater(chat.max_scroll_y, 0)
             self.assertEqual(chat.scroll_y, chat.max_scroll_y)
             # more output while the agent works: still pinned to the bottom
+            before = chat.max_scroll_y
             await chat.mount_all([Static(f"more {i}") for i in range(20)])
             chat.stick()
-            await pilot.pause()
+            for _ in range(100):
+                await pilot.pause(0.02)
+                if chat.max_scroll_y > before and chat.scroll_y == chat.max_scroll_y:
+                    break
+            self.assertGreater(chat.max_scroll_y, before)
             self.assertEqual(chat.scroll_y, chat.max_scroll_y)
 
     async def test_scroll_up_stops_following_and_the_view_stays_put(self):
@@ -912,7 +939,7 @@ class ChatFollowTests(unittest.IsolatedAsyncioTestCase):
             chat = app.query_one("#chat", Chat)
             await chat.mount_all([Static(f"line {i}") for i in range(80)])
             chat.stick()
-            await pilot.pause()
+            await self.at_bottom(pilot, chat)
             chat._on_mouse_scroll_up(SimpleNamespace(ctrl=False, shift=False, stop=lambda: None))
             await pilot.pause()
             self.assertFalse(chat.follow)
@@ -925,7 +952,7 @@ class ChatFollowTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(chat.scroll_y, where)
             # the reader scrolls back to the bottom: following is re-armed
             chat.scroll_end(animate=False)
-            await pilot.pause()
+            await self.at_bottom(pilot, chat)
             self.assertTrue(chat.follow)
             self.assertEqual(chat.scroll_y, chat.max_scroll_y)
 
