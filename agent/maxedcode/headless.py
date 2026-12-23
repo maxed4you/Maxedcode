@@ -42,7 +42,7 @@ from .events import EventEmitter, EventMetrics
 from .tool_validation import (canonical_tool_name, normalize_tool_arguments, sanitize_tool_history,
                               validate_required_arguments, validate_tool_arguments, normalization_notice,
                               repair_tool_arguments, name_did_you_mean, unknown_tool_error, text_tool_calls,
-                              broken_text_call, BROKEN_CALL_FEEDBACK, arguments_text, content_text)
+                              broken_text_call, BROKEN_CALL_FEEDBACK, arguments_text, content_text, last_only)
 
 MAX_TURNS = 50
 ALLOWED = set()
@@ -1262,17 +1262,17 @@ async def _run_impl(prompt, as_json=False, sid=None):
             # Qwen3 sometimes emits the call before </think>; a server that splits reasoning out
             # then returns an empty reply, and the retry for it costs a whole model step.
             thought = getattr(m, "reasoning_content", None) or (getattr(m, "model_extra", None) or {}).get("reasoning_content") or ""
-            if "<tool_call>" in thought:
-                calls = text_tool_calls(thought, f"thinkcall_{T['model_calls']}")[0]
+            if broken_text_call(thought):
+                calls = text_tool_calls(thought, f"thinkcall_{T['model_calls']}", tools)[0]
         validation_errors = {}
         normalization_notices = {}
-        for call in calls:
+        for number, call in enumerate(calls):
             fn = call["function"]
             fn["name"] = canonical_tool_name(fn["name"], tools, repair_json(fn["arguments"] or "{}"))
             raw_args = fn["arguments"]
             original_args = repair_json(raw_args)
             _parsed, canonical, arg_error = normalize_tool_arguments(
-                fn["name"], raw_args, tools, getattr(r.choices[0], "finish_reason", None))
+                fn["name"], raw_args, tools, last_only(getattr(r.choices[0], "finish_reason", None), number, len(calls)))
             if config.CACHE_DEBUG and canonical != raw_args:
                 # The history then differs from what the model generated: the server may re-read this reply.
                 print(f"cache-debug: {fn['name']} arguments rewritten for the history: "

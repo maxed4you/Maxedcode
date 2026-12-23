@@ -237,7 +237,7 @@
     commands: ['Команды', 'Commands'], filesHead: ['Файлы и папки', 'Files and folders'], sessionsHead: ['Сессии', 'Sessions'],
     start: ['Старт', 'Start'], files: ['Файлы', 'Files'], terminal: ['Терминал', 'Terminal'],
     wsFiles: ['Файлы рабочей области', 'Workspace files'], wsFilesSub: ['Просмотр файлов в рабочей области этого сеанса', "Browse the files of this session's workspace"],
-    voiceTab: ['Голос', 'Voice'], voiceTalk: ['Говорить с агентом', 'Talk to the agent'], voiceDictate: ['Диктовать в поле ввода', 'Dictate into the input'],
+    voiceTab: ['Голос', 'Voice'], voiceSide: ['Разговор во время работы', 'Said while it works'], voiceTalk: ['Говорить с агентом', 'Talk to the agent'], voiceDictate: ['Диктовать в поле ввода', 'Dictate into the input'],
     browser: ['Браузер', 'Browser'], browserSub: ['Просмотр веб-страниц', 'Browse web pages'],
     bAddress: ['Введите адрес HTTP(S)', 'Enter an HTTP(S) address'], bBack: ['Назад', 'Back'], bForward: ['Вперёд', 'Forward'],
     bReload: ['Перезагрузить', 'Reload'], bGo: ['Перейти', 'Go'], bExternal: ['Открыть в системном браузере', 'Open in system browser'],
@@ -2301,7 +2301,7 @@
   var voiceHook = function () {}          // voice.js: a turn's lines, to be read aloud while the voice is connected
   function run(chat, text, shown) {
     if (!shown && command(chat, text)) return
-    voiceHook(chat, { type: '_start' })
+    voiceHook(chat, { type: '_start', text: shown || text })
     var body = { session: chat.id, cwd: chat.cwd || state.folder, prompt: text, mode: chat.mode, effort: chat.effort || null }
     follow(chat, shown || text, clock(), null, function () {
       return fetch('/api/turn', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -2364,7 +2364,7 @@
       .then(function () {
         var stopped = chat.run && chat.run.stopping
         chat.run = null
-        voiceHook(chat, { type: '_end', error: lost ? t('failed') : '' })
+        voiceHook(chat, { type: '_end', error: lost ? t('failed') : '', stopped: stopped })
         if (chat.deleted) { chat.early = []; chat.steers = []; chat.queue = [] }
         if (chat.early.length) { chat.queue = chat.early.concat(chat.queue); chat.early = [] }
         if (lost && chat.queue.length) { toInput(chat, chat.queue); chat.queue = [] }      // the server did not take the turn: nor would it take these
@@ -2389,7 +2389,7 @@
       })
 
     function handle(ev) {
-      voiceHook(chat, ev)
+      if (voiceHook(chat, ev)) return          // the answer to something said aloud: voice.js shows it
       if (ev.type === 'session') {
         if (!chat.id) {
           delete live[chat.key]
@@ -5997,6 +5997,15 @@
     hook: function (fn) { voiceHook = fn },
     say: function (chat, message, shown) { if (chat.run) deliver(chat, { text: message, shown: shown }); else run(chat, message, shown) },
     stop: stop,
+    // what was said while the turn runs, answered by the second voice: shown like a side question, not in the history
+    side: function (chat, question, answer) {
+      var box = el('div', 'side-q')
+      box.appendChild(el('div', 'label', t('voiceSide')))
+      box.appendChild(el('div', 'muted', question))
+      box.appendChild(el('div', '', answer))
+      chat.view.appendChild(box)
+      if (visible(chat)) scrollDown()
+    },
     insert: function (text) {
       var i = $('input'), a = i.selectionStart, b = i.selectionEnd, before = i.value.slice(0, a)
       if (before && !/\s$/.test(before)) text = ' ' + text

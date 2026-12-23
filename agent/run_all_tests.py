@@ -40,6 +40,7 @@ SUITES = [
     ("Ultra effort: levels, staged run, bounded review/fix rounds", "test_ultra.py"),
     ("Reasoning levels are the model's own: every server's format, chat templates, refusals", "test_efforts.py"),
     ("Effort levels: menus, wire values, budgets", "test_effort_levels.py"),
+    ("Tool calls left in the text: every model's format, examples never run, files never cut, argument repairs", "test_text_calls.py"),
     ("Safety: a project's own settings need trust, secrets and a cloud model, no program outlives a killed agent", "test_trust_and_secrets.py"),
     ("Tool argument semantics and unknown-tool hints", "test_arg_semantics.py"),
     ("Undo and checkpoint boundaries", "test_checkpoints.py"),

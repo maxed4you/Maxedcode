@@ -10,8 +10,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from maxedcode import voice
-from maxedcode.voice import brain, install, text as tx
+from maxedcode import slots, voice
+from maxedcode.voice import brain, install, talker, text as tx
 from maxedcode.voice.service import Events, Service
 from maxedcode.voice.talk import SPOKEN_LIMIT, Talk
 
@@ -160,15 +160,22 @@ class FakeBrain:
     def __init__(self):
         self.busy, self.did, self.seen = False, [], time.monotonic()
 
-    def start(self, text):
-        self.busy = True
+    def start(self, text, asides=()):
+        self.busy, self.asides = True, list(asides)
         self.did.append(("start", text))
 
-    def steer(self, text):
+    def steer(self, text, asides=()):
+        self.asides = list(asides)
         self.did.append(("steer", text))
 
     def stop(self):
         self.did.append(("stop",))
+
+    asks = True
+
+    def question(self, text):
+        self.did.append(("question", text))
+        return self.asks
 
     def approve(self, rid, ok):
         self.did.append(("approve", rid, ok))
@@ -190,6 +197,26 @@ class Conversation(unittest.TestCase):
         self.speaker, self.events = FakeSpeaker(), []
         self.talk = Talk(cfg, mic, self.ear, None, self.speaker, lambda kind, **d: self.events.append((kind, d)))
         self.talk.local = self.talk.brain = self.brain = FakeBrain()
+        self.talk.talker = types.SimpleNamespace(room=lambda ours=1: False, refresh=lambda: None, ask=None)
+
+    def meanwhile(self, text, reply=None):
+        """Said while a turn runs; reply: what the second voice writes in a free slot (None: no slot is free)."""
+        self.asked = []
+        if reply is not None:
+            def ask(heard, status, before=()):
+                self.asked.append((heard, status, list(before)))
+                yield from (reply[i:i + 3] for i in range(0, len(reply), 3))
+            self.talk.talker.room, self.talk.talker.ask = (lambda ours=1: True), ask
+        n = len([e for e in self.events if e[0] == "side"])
+        self.talk.submit(text)
+        until = time.monotonic() + 5
+        while len([e for e in self.events if e[0] == "side"]) == n and time.monotonic() < until:
+            time.sleep(0.005)
+
+    def wait_side(self):
+        until = time.monotonic() + 5
+        while not any(e[0] == "side" for e in self.events) and time.monotonic() < until:
+            time.sleep(0.005)
 
     def queued(self):
         return [t for g, t in self.talk.queue if g == self.talk.gen]
@@ -256,8 +283,11 @@ class Conversation(unittest.TestCase):
         self.talk.submit("погода")
         self.talk.on_delta("Сегодня облачно. Завтра ")
         self.speaker.now = "Сегодня облачно."
+        self.brain.asks = False
         self.talk.on_text("А в Кракове какая?")
         self.talk.step(None)
+        self.wait_side()
+        self.talk.hush()                                  # "got it, ..." is not what is looked at here
         self.assertIn(("steer", "А в Кракове какая?"), self.brain.did)
         self.talk.on_delta("дождь. ")
         self.assertEqual(self.queued(), [])               # the old answer is over
@@ -292,11 +322,155 @@ class Conversation(unittest.TestCase):
         self.talk.on_text("Спасибо.")
         self.assertFalse(self.talk.awake)
 
+    def test_talk_in_a_free_slot_does_not_disturb_the_job(self):
+        self.talk.submit("сделай сайт")
+        self.talk.on_think("сначала нужна структура страниц")
+        self.meanwhile("Ну как там?", "TALK Продумываю структуру страниц. Скоро начну писать.")
+        self.assertEqual(self.queued(), ["Продумываю структуру страниц.", "Скоро начну писать."])
+        self.assertEqual([x for x in self.did() if x[0] == "steer"], [])
+        self.assertIn("структура страниц", self.asked[0][1])          # it knows what the job is about
+        self.meanwhile("А сколько будет дважды два?", "TALK Четыре.")
+        self.assertEqual(self.asked[0][2], [("Ну как там?", "Продумываю структуру страниц. Скоро начну писать.")])
+
+    def test_words_for_the_job_are_passed_on(self):
+        self.talk.submit("сделай сайт")
+        self.meanwhile("Как дела?", "TALK Работаю.")
+        self.meanwhile("И сделай его синим", "PASS Хорошо, будет синим.")
+        self.assertIn(("steer", "И сделай его синим"), self.did())
+        self.assertEqual(self.brain.asides, [("Как дела?", "Работаю.")])    # the job learns what was said meanwhile
+        self.assertEqual(self.talk.asides, [])
+
+    def test_nothing_is_lost_without_a_slot_or_a_word(self):
+        self.talk.submit("сделай сайт")
+        self.talk.on_message("", [{"name": "web_search", "arguments": "{}"}])
+        self.brain.asks = False                                        # the terminal: its turn cannot be asked unseen
+        self.meanwhile("И добавь меню")
+        self.assertIn(("steer", "И добавь меню"), self.did())
+        self.assertTrue(self.queued()[-1].endswith(("Ищу в интернете.", "Searching the web.")))
+        self.meanwhile("И подвал", "Хорошо, добавлю.")                  # the model forgot TALK / PASS
+        self.assertIn(("steer", "И подвал"), self.did())
+
+    def ask_turn(self, text):
+        self.talk.submit(text)
+        until = time.monotonic() + 5
+        while not any(x[0] == "question" for x in self.brain.did) and time.monotonic() < until:
+            time.sleep(0.005)
+        time.sleep(0.02)
+        return next(x[1] for x in self.brain.did if x[0] == "question")
+
+    def test_one_slot_the_turn_answers_after_its_step(self):
+        self.talk.submit("сделай сайт")
+        self.talk.on_message("", [{"name": "read_file"}])
+        q = self.ask_turn("Ну как там?")
+        self.assertTrue(self.queued()[0].endswith(("Читаю файлы.", "Reading files.")))      # at once, without the model
+        self.talk.on_aside(q, "TALK Прочитал три файла.")
+        self.assertEqual(self.queued()[-1], "Прочитал три файла.")
+        self.assertEqual([x for x in self.did() if x[0] == "steer"], [])                    # nothing entered the job
+        self.talk.on_aside(q, "TALK Ещё раз.")                                              # a late double is nobody's
+        self.assertEqual(self.queued()[-1], "Прочитал три файла.")
+
+    def test_one_slot_an_addition_becomes_part_of_the_job(self):
+        self.talk.submit("сделай сайт")
+        self.talk.on_aside(self.ask_turn("Сделай его синим"), "PASS Хорошо, будет синим.")
+        self.assertIn(("steer", "Сделай его синим"), self.did())
+        self.assertEqual(self.queued()[-1], "Хорошо, будет синим.")
+
+    def test_one_slot_a_failed_question_is_not_lost_nor_read_out(self):
+        self.talk.submit("сделай сайт")
+        self.talk.on_aside(self.ask_turn("Сделай его синим"), "Side question failed: HTTP 500")
+        self.assertIn(("steer", "Сделай его синим"), self.did())
+        self.assertFalse(any("failed" in x for x in self.queued()))
+
+    def test_one_slot_the_turn_ended_first(self):
+        self.talk.submit("сделай сайт")
+        self.ask_turn("Сделай его синим")
+        self.assertEqual(self.talk.unanswered(), ["Сделай его синим"])                      # the brain asks it as the next request
+        self.assertEqual(self.talk.unanswered(), [])
+
+    def test_a_full_server_falls_back(self):
+        self.talk.submit("сделай сайт")
+        self.brain.asks = False
+
+        def ask(*a):
+            raise TimeoutError("queued")
+            yield
+        self.talk.talker.room, self.talk.talker.ask = (lambda ours=1: True), ask
+        self.talk.submit("И добавь меню")
+        self.wait_side()
+        self.assertIn(("steer", "И добавь меню"), self.did())
+
+    def test_silence_is_broken(self):
+        self.talk.submit("сделай сайт")
+        now = self.talk.sound_at
+        self.talk.keep_company(now + 0.5)
+        self.assertEqual(self.queued(), [])
+        self.talk.keep_company(now + 2)
+        self.assertEqual(len(self.queued()), 1)                        # "one second", once
+        self.talk.hush()
+        self.talk.keep_company(now + 3)
+        self.assertEqual(self.queued(), [])
+        self.talk.on_message("", [{"name": "read_file"}])
+        self.talk.keep_company(now + 20)
+        self.assertIn(self.queued(), (["Читаю файлы."], ["Reading files."]))
+
+    def test_a_quick_answer_needs_no_one_second(self):
+        self.talk.submit("привет")
+        self.talk.on_delta("Привет! Чем ")
+        self.talk.hush()
+        self.talk.keep_company(self.talk.sound_at + 3)
+        self.assertEqual(self.queued(), [])
+
+    def test_stop_over_the_second_voice_keeps_the_job(self):
+        self.talk.submit("сделай сайт")
+        self.meanwhile("Как дела?", "TALK Всё идёт хорошо, я читаю файлы.")
+        self.talk.on_text("Стоп.")
+        self.assertEqual((self.queued(), ("stop",) in self.brain.did), ([], False))
+        self.talk.on_text("Стоп.")                                     # in silence: the job itself
+        self.assertIn(("stop",), self.brain.did)
+
     def test_a_window_that_went_away_is_let_go(self):
         self.talk.attach(brain.Remote("window", lambda *a, **k: None))
         self.talk.brain.seen -= 60
         self.talk.step(None)
         self.assertIs(self.talk.brain, self.talk.local)
+
+
+class Slots(unittest.TestCase):
+    """slots.look on what the servers answer (LM Studio's as seen live 2026-12-23, the others as documented)."""
+
+    def look(self, kind, answers, model="m", base="http://127.0.0.1:8080/v1"):
+        with patch.object(slots.servers, "get", lambda url, key="", timeout=0: answers.get(url.rsplit("8080", 1)[-1])):
+            return slots.look(base, "", kind, model)
+
+    def test_each_server(self):
+        busy, idle = {"id": 0, "is_processing": True}, {"id": 1, "is_processing": False}
+        self.assertEqual(self.look("strata", {"/slots": [busy, idle]}), {"total": 2, "busy": 1, "known": True})
+        self.assertEqual(self.look("llamacpp", {"/slots": {"error": "disabled"}, "/props": {"total_slots": 4}}), {"total": 4, "busy": None, "known": True})
+        lms = {"models": [{"loaded_instances": [{"id": "m", "config": {"parallel": 2}}]}, {"loaded_instances": []}]}
+        self.assertEqual(self.look("lmstudio", {"/api/v1/models": lms}), {"total": 2, "busy": None, "known": True})
+        self.assertEqual(self.look("koboldcpp", {"/api/extra/perf": {"idle": 0, "queue": 1}}), {"total": 1, "busy": 1, "known": False})
+        self.assertEqual(self.look("vllm", {"/metrics": 'vllm:num_requests_running{model="m"} 3.0'})["busy"], 3)
+        self.assertGreater(self.look("", {}, base="https://api.openai.com/v1")["total"], 2)
+
+    def test_unsure_is_one_slot(self):
+        for kind in ("", "strata", "lmstudio", "koboldcpp", "ollama"):
+            with patch.object(slots.servers, "env_value", lambda n: ""):
+                seen = self.look(kind, {})
+                self.assertEqual((seen["total"], seen["known"]), (1, False), kind)
+
+    def test_the_users_number_wins(self):
+        seen = {"total": 1, "busy": 1, "known": False}
+        self.assertEqual(slots.free(slots.told(seen, 3), 1), 2)
+        self.assertEqual(slots.told(seen, 0), seen)
+
+    def test_the_turns_own_slot_is_never_free(self):
+        for total, busy, ours, want in ((1, 0, 1, 0), (2, 0, 1, 1), (2, 1, 1, 1), (2, 2, 1, 0), (4, 2, 1, 2), (2, None, 1, 1), (2, None, 2, 0)):
+            self.assertEqual(slots.free({"total": total, "busy": busy}, ours), want, (total, busy, ours))
+
+    def test_talk_or_pass(self):
+        for text, want in (("TALK Да.", ("TALK", "Да.")), ("**PASS** - Понял.", ("PASS", "Понял.")), ("TA", ("", "")), ("TALK", ("", "")),
+                           ("talk: ок", ("TALK", "ок")), ("Хорошо", ("PASS", "Хорошо"))):
+            self.assertEqual(talker.split(text), want, text)
 
 
 class Files(unittest.TestCase):

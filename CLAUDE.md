@@ -216,6 +216,12 @@ agent/
    ├─ bundled_skills/    built-in skills (<name>/SKILL.md); only name+description in context, body loaded by the skill tool
    ├─ permissions.py     allow/deny/ask rules, protected paths, kind(), dangerous(), dangerous_python()
    ├─ loopguard.py       anti-loop: duplicate calls, nudge and block when there is nothing new
+   ├─ text_calls.py      tool calls a server left in the reply text, in each model family's own format; examples in code
+   │                     blocks never run, a value's end is found by what follows it, types come from the schema
+   ├─ efforts.py         which reasoning levels a model has: asks each server its own way, chat template, name table, a
+   │                     refusal's text; fit() = the closest level. config.server_efforts / wire_effort use it
+   ├─ trust.py           a project's own .maxedcode/settings.json: only harmless keys until the folder is trusted
+   │                     (`maxed --trust`, trusted_folders.json); also !`commands` in its skills
    ├─ tool_validation.py normalization of tool-call arguments, required check, history cleanup, paste merging
    ├─ subagent.py        subagent (up to 12 steps), read-only by default; model/tools come from the agent definition
    ├─ ultra.py           effort `ultra` = high + staged run before the turn's first request: plan (read-only subagent) →
@@ -236,7 +242,11 @@ agent/
    │                     (pure, tested); talk.py — the conversation; engine.py/audio.py/echo.py — sound; brain.py — Local (its own
    │                     headless turns, project ~/.maxedcode/projects/Jarvis, one process started ahead: MAXEDCODE_STANDBY) or
    │                     Remote (the attached window / terminal runs the turn; web.py + static/voice.js, tui.py). A yes to an
-   │                     approval counts only as a plain "да"/"yes" in silence. Settings: ~/.maxedcode/voice/settings.json
+   │                     approval counts only as a plain "да"/"yes" in silence. While a turn runs, talker.py answers what is said
+   │                     in a free slot of the model server (TALK) or passes it to the turn (PASS); without a free slot a ready
+   │                     phrase comes at once and the turn is asked the same after its step, as a /btw (<voice-aside>). Settings: ~/.maxedcode/voice/settings.json
+   ├─ slots.py           how many requests the model server takes at once and how many run now (/slots, /props, LM Studio's
+   │                     api/v1/models ...); a turn's own slot is never free: between steps it holds the cached prompt
    ├─ chrome/            the user's own browser: extension/ (MV3, trimmed-down OpenSidekick), host.py (native messaging,
    │                     port for the agent), `python -m maxedcode.chrome on|off|status`; tool — tools/browser.py
    ├─ tools/
@@ -245,6 +255,7 @@ agent/
    │  ├─ schemas.py      JSON schemas of the built-in tools (what the model sees)
    │  ├─ catalog.py      fixed catalog order, compact-mode descriptions, session_catalog()
    │  ├─ shell.py        persistent PowerShell per session, protocol with an exit-code marker
+   │  ├─ winjob.py       Windows job object: children end with the agent even when it is killed
    │  ├─ psprep.py       preparing a powershell command: auto-fixes ($env.X, "$d:", &&), one base64 line,
    │  │                  pre-check (syntax, unknown cmdlets/parameters → do not run, hint)
    │  ├─ readonly.py     which shell pipelines / Python snippets clearly only read (Plan mode runs those, asks the rest)

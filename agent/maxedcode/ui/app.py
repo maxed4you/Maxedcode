@@ -37,7 +37,7 @@ from ..tools import browser as browser_tool, computer, runners, undo, web
 from ..tools.fs import attach_files, disk_text, tool_apply_diff, tool_edit, tool_glob, tool_grep, tool_read, tool_write
 from ..tool_validation import (text_tool_calls, canonical_tool_name, normalize_tool_arguments, sanitize_tool_history,
                                 validate_required_arguments, validate_tool_arguments, normalization_notice,
-                                broken_text_call, BROKEN_CALL_FEEDBACK, content_text)
+                                broken_text_call, BROKEN_CALL_FEEDBACK, content_text, last_only)
 from ..tools.mcp import MCP
 from ..tools.pysrc import tool_pysrc
 from ..shelltool import NAME as SHELL_TOOL
@@ -54,7 +54,7 @@ from .. import cachekey
 from ..cachekey import extra_body as cache_extra_body
 from ..request_compat import adapt_client, unsupported_optional_fields
 from .. import cachedebug
-from ..streaming import OneChunkStream, call_slot
+from ..streaming import OneChunkStream, add_name, call_slot
 
 def key_of(a):
     """Main argument for permission rules: command / code / path."""
@@ -3423,10 +3423,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 if not calls and content:
                     # The server left the call in the text: run it instead of showing raw XML/JSON as the answer.
                     parsed, content = text_tool_calls(content, f"textcall_{time.monotonic_ns()}", self.tools())
-                if not calls and not parsed and "<tool_call>" in (reasoning or "") and not split_think(content or "")[1].strip():
+                if not calls and not parsed and broken_text_call(reasoning) and not split_think(content or "")[1].strip():
                     # Qwen3 sometimes emits the call before </think>; a server that splits reasoning out
                     # then returns an empty reply, and the retry for it costs a whole model step.
-                    parsed = text_tool_calls(reasoning, f"thinkcall_{time.monotonic_ns()}")[0]
+                    parsed = text_tool_calls(reasoning, f"thinkcall_{time.monotonic_ns()}", self.tools())[0]
                 if parsed:
                     # Same name/argument repair as parsed calls: "Read" -> read_file, not an unknown tool.
                     calls = self._canon_calls([{"id": x["id"], "name": x["function"]["name"], "args": x["function"]["arguments"]}
@@ -3950,7 +3950,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                         # arguments as an object (Ollama-style) come whole: their JSON text, as the window's loop
                         piece = tc.function.arguments
                         piece = piece if isinstance(piece, str) else "" if piece is None else json.dumps(piece, ensure_ascii=False)
-                        c["name"] += tc.function.name or ""
+                        c["name"] = add_name(c["name"], tc.function.name)
                         c["args"] += piece
                         track_tool_call(c, piece)
                     self.set_busy(tool_call_status(c, len(calls), TITLES))
@@ -4001,7 +4001,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             c["name"] = canonical_tool_name(c["name"], tool_specs, repair_json(c["args"] or "{}"))
             raw_args = c["args"] or "{}"
             original_args = repair_json(raw_args)
-            _parsed, canonical, arg_error = normalize_tool_arguments(c["name"], raw_args, tool_specs, finish)
+            _parsed, canonical, arg_error = normalize_tool_arguments(c["name"], raw_args, tool_specs, last_only(finish, i, len(out)))
             c["args"] = canonical
             if original_args != _parsed:
                 c["raw_args"] = raw_args   # lets the result explain path/type/alias repairs to the model

@@ -16,6 +16,12 @@ def call_extra(tc):
     return getattr(tc, "extra_content", None) or (getattr(tc, "model_extra", None) or {}).get("extra_content")
 
 
+def add_name(name, piece):
+    """A streamed tool name with its next piece; a server that repeats the whole name with every piece of the
+    arguments made it "read_fileread_file"."""
+    return name if not piece or piece == name else name + piece
+
+
 def call_slot(calls, tc):
     """The entry of `calls` this piece of a streamed tool call belongs to. The index decides; a server that sends
     whole calls without one, or every call with index 0, is told apart by the call id (they were glued into one)."""
@@ -105,7 +111,7 @@ async def stream_completion(client, on_delta=None, **kw):
             for tc in d.tool_calls or []:
                 c = call_slot(calls, tc)
                 if tc.function:
-                    c["name"] += tc.function.name or ""
+                    c["name"] = add_name(c["name"], tc.function.name)
                     a = tc.function.arguments or ""        # an object from some servers, not a JSON string
                     c["args"] += a if isinstance(a, str) else json.dumps(a, ensure_ascii=False)
             if on_delta and (r or d.content):

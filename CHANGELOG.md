@@ -8,6 +8,14 @@
 - With a cloud model, reading `.env`, private keys and similar files asks first; a search leaves them out.
 - Windows: programs the agent started end with it even when it is killed.
 
+### Tool calls
+- A call the server left in the text is read in every common format (Qwen, Hermes, GLM, DeepSeek, Mistral, Kimi, Gemma,
+  gpt-oss, `<invoke>`), not only two. A call shown as an example in a code block is no longer run, a file that contains
+  `</parameter>` is no longer cut there, and a .json file can be written that way.
+- A reply cut by the output limit loses only its last call, not the complete ones before it.
+- `old_string` / `new_string` and other agents' argument names, edits sent as text and undoubled backslashes in paths
+  are understood instead of costing a step.
+
 ### Files
 - A model with a big context reads up to 48,000 characters of a file at once (24,000 before).
 
@@ -17,6 +25,10 @@
   processor, no recording leaves it. The first start downloads about 320 MB.
 - Answers are read aloud while they are written, can be interrupted by voice without headphones, and an action that
   needs a permission is answered with "yes" or "no". Settings → Voice.
+- It talks while it works: "how is it going?" or a quick question is answered in about two seconds by a second request
+  in a free slot of the model server, and "make it blue" goes to the job. The number of slots is found by itself
+  (Strata, llama.cpp, LM Studio, vLLM, KoboldCpp, Ollama) or set in Settings → Voice. With one slot it says at
+  once what it is doing and answers after the current step; small talk never enters the job's history.
 - Control of the computer (Windows, Settings → Voice, off by default): the agent opens programs, reads their windows,
   presses buttons, types and sets the volume. It never touches maxedcode's own window, terminals or password fields.
 

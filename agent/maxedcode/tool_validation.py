@@ -15,6 +15,7 @@ import ntpath
 from typing import Any
 
 from .shelltool import NAME as SHELL_TOOL, POSIX
+from . import text_calls
 from .util import repair_json
 
 
@@ -29,48 +30,14 @@ _NAME_ALIASES = {
     **dict.fromkeys(("read", "readfiles", "view", "cat", "openfile"), "read_file"),
     **dict.fromkeys(("search", "searchfiles", "grepsearch", "ripgrep", "rg"), "grep"),
     **dict.fromkeys(("runpython", "python", "pythonexec", "executepython"), "py_run"),
+    **dict.fromkeys(("edit", "strreplace", "replaceinfile", "searchreplace"), "edit_file"),
+    **dict.fromkeys(("write", "createfile", "writetofile"), "write_file"),
+    "multiedit": "patch",
 }
 
 
-# A call the server did not parse stays in the text in the chat template's own format (Qwen XML).
-# Without recovery the loop takes that text for the final answer and the user gets raw XML.
-_TEXT_CALL = re.compile(r"<tool_call>\s*<function=([^>\s]+)>(.*?)</function>\s*(?:</tool_call>|$)", re.S)
 _TEXT_PARAM = re.compile(r"<parameter=([^>\s]+)>\n?(.*?)\n?</parameter>", re.S)
-# Hermes JSON inside the same tags: the native format of Qwen2.5/Qwen3/Qwen3-Next and most fine-tunes.
-_TEXT_JSON_CALL = re.compile(r"<tool_call>\s*(\{.*?\})\s*(?:</tool_call>|$)", re.S)
 _FENCE = re.compile(r"^```(?:json)?\s*\n?(.*?)\n?\s*```$", re.S)
-
-
-def _json_call(obj: Any) -> tuple[str, dict] | None:
-    """{"name", "arguments"|"parameters"} or {"function": {...}} -> (name, args); None for other JSON."""
-    if not isinstance(obj, dict):
-        return None
-    if isinstance(obj.get("function"), dict):
-        obj = obj["function"]
-    name, args = obj.get("name"), obj.get("arguments", obj.get("parameters", {}))
-    if isinstance(args, str):
-        args = repair_json(args) if args.strip() else {}
-    if not isinstance(name, str) or not name or not isinstance(args, dict):
-        return None
-    return name, args
-
-
-def _xml_calls(content: str) -> list[tuple[str, dict]]:
-    out = []
-    for match in _TEXT_CALL.finditer(content):
-        args: dict[str, Any] = {}
-        for param in _TEXT_PARAM.finditer(match.group(2)):
-            args[param.group(1)] = _param_value(param.group(2))
-        out.append((match.group(1), args))
-    return out
-
-
-def _param_value(value: str) -> Any:
-    """A parameter's text; JSON-looking values (patch blocks, flags) as the JSON they are."""
-    if value.strip()[:1] in ("{", "[") or value.strip() in ("true", "false", "null"):
-        with suppress(ValueError):
-            return json.loads(value)
-    return value
 
 
 # The same call with the tool name lost: `<2>` or `<=pack>` where `<function=powershell>` belongs (live
@@ -83,10 +50,10 @@ def _garbled_calls(content: str, tool_specs: list[dict] | None) -> list[tuple[st
     Only an advertised tool counts, and only when at least one parameter was read: no guessing."""
     names = {s.get("function", {}).get("name") for s in tool_specs or []}
     out = []
-    for match in _GARBLED_CALL.finditer(content):
+    for match in _GARBLED_CALL.finditer(text_calls.outside_code(content)):
         args: dict[str, Any] = {}
         for param in _TEXT_PARAM.finditer(match.group(2)):
-            args[param.group(1)] = _param_value(param.group(2))
+            args[param.group(1)] = text_calls.typed(param.group(2))
         raw = match.group(1).strip().lstrip("=").strip()
         name = canonical_tool_name(raw, tool_specs, args) if args else ""
         if name not in names:
@@ -108,14 +75,13 @@ def _bare_calls(content: str, tool_specs: list[dict] | None) -> list[tuple[str, 
     with suppress(ValueError):
         data = json.loads(text)
         items = data if isinstance(data, list) else [data]
-        found = [_json_call(x) for x in items]
+        found = [text_calls._named(x) for x in items]
         names = {s.get("function", {}).get("name") for s in tool_specs}
         if found and all(f and canonical_tool_name(f[0], tool_specs) in names for f in found):
             return found  # type: ignore[return-value]
     return []
 
 
-_BROKEN_CALL = re.compile(r"<tool_call\b|<function=|</function>|<parameter=", re.I)
 BROKEN_CALL_FEEDBACK = ("<tool_validation_feedback>Your last reply contained a tool call that could not be read "
                         "(malformed tags or no tool name), so nothing ran. Make the call again as a normal tool call "
                         "with the tool name and every required argument. If you meant to answer, answer in plain "
@@ -127,26 +93,24 @@ def broken_text_call(visible: str) -> bool:
 
     Real X3 run: `<tool_call><=powerShell><parameter=command></function></tool_call>` came back as the
     "answer"; only the self-check request (another ~13 s) noticed it. The markup is the same in every
-    language, so this is a structural check, not a phrase list.
+    language, so this is a structural check, not a phrase list. Markup shown as code is an explanation.
     """
-    return bool(_BROKEN_CALL.search(visible or ""))
+    return text_calls.has_markup(visible or "")
 
 
 def text_tool_calls(content: str, id_prefix: str = "textcall",
                     tool_specs: list[dict] | None = None) -> tuple[list[dict], str]:
     """Tool calls left in the reply text -> (OpenAI-shaped calls, the text without them).
 
-    Qwen XML and Hermes JSON inside <tool_call> tags; with tool_specs also a reply that is only
-    a JSON call. Cheap when there is nothing to find, so callers run it on every reply without calls.
+    The model's own format when the server did not parse it (text_calls.py: Qwen, Hermes, GLM, DeepSeek, Mistral,
+    Gemma ...); with tool_specs also a garbled tool name and a reply that is only a JSON call. Without it the loop
+    takes that text for the final answer. Cheap when there is nothing to find, so callers run it on every reply.
     """
     content = content or ""
-    found, pattern = _xml_calls(content), _TEXT_CALL
+    found, rest = text_calls.read(content, tool_specs, lambda name: canonical_tool_name(name, tool_specs))
     if not found and tool_specs:
-        found, pattern = _garbled_calls(content, tool_specs), _GARBLED_CALL
-    if not found:
-        found = [c for c in (_json_call(repair_json(m.group(1))) for m in _TEXT_JSON_CALL.finditer(content)) if c]
-        pattern = _TEXT_JSON_CALL
-    rest = pattern.sub("", content).strip() if found else content
+        found = _garbled_calls(content, tool_specs)
+        rest = _GARBLED_CALL.sub("", content).strip() if found else content
     if not found:
         found = _bare_calls(content, tool_specs)
         rest = "" if found else content
@@ -383,8 +347,10 @@ def bad_args_hint(raw: str | None, limit: int = 600) -> str:
 
 
 
-_ALIASES = {
-    "path": ("file_path",), "file_path": ("path",),
+_ALIASES = {      # what other agents call the same argument (Claude Code, Cline, Gemini CLI): the model learned it there
+    "path": ("file_path", "filepath", "filename", "file_name", "target_file"), "file_path": ("path",),
+    "old_text": ("old_string", "old_str", "oldText"), "new_text": ("new_string", "new_str", "newText"),
+    "content": ("file_text", "contents"),
     "command": ("cmd",), "cmd": ("command",),
     "pattern": ("regex",), "regex": ("pattern",),
 }
@@ -439,7 +405,8 @@ def _decode_json_if_possible(value: Any) -> Any:
     if not isinstance(value, str):
         return value
     try:
-        return json.loads(value)
+        # strict=False: a list of edits sent as text holds real line breaks, and was refused as "not an array"
+        return json.loads(value, strict=False)
     except (ValueError, TypeError):
         return value
 
@@ -622,14 +589,9 @@ def _normalize_path(value: Any) -> Any:
     return path
 
 
-def repair_tool_arguments(tool_name: str, args: dict[str, Any], tool_specs: list[dict] | None = None) -> dict[str, Any]:
-    """Repair aliases, types, unknown keys, and common path artifacts against the advertised schema."""
-    schema = _schema_for(tool_name, tool_specs)
-    if not schema:
-        return dict(args)
-    properties = schema.get("properties", {})
-    value = dict(args)
-    # Correct common model-generated aliases only when the schema has the destination field.
+def _rename(value: dict[str, Any], properties: dict) -> dict[str, Any]:
+    """Another agent's argument names as ours, only when the schema has the wanted field and not the alias."""
+    value = dict(value)
     for target, aliases in _ALIASES.items():
         if target in properties and target not in value:
             source = next((alias for alias in aliases if alias in value), None)
@@ -639,6 +601,21 @@ def repair_tool_arguments(tool_name: str, args: dict[str, Any], tool_specs: list
         for alias in aliases:
             if alias not in properties:
                 value.pop(alias, None)
+    return value
+
+
+def repair_tool_arguments(tool_name: str, args: dict[str, Any], tool_specs: list[dict] | None = None) -> dict[str, Any]:
+    """Repair aliases, types, unknown keys, and common path artifacts against the advertised schema."""
+    schema = _schema_for(tool_name, tool_specs)
+    if not schema:
+        return dict(args)
+    properties = schema.get("properties", {})
+    value = _rename(args, properties)
+    for key, prop in properties.items():        # the same names inside a list of objects (patch blocks)
+        inner = (prop.get("items") or {}).get("properties") if isinstance(prop, dict) and isinstance(prop.get("items"), dict) else None
+        items = _decode_json_if_possible(value.get(key)) if inner else None
+        if isinstance(items, list) and any(isinstance(x, dict) and set(x) - set(inner) for x in items):
+            value[key] = [_rename(x, inner) if isinstance(x, dict) else x for x in items]
     # Tool arguments are top-level JSON objects. Pass the entire root schema so $defs and
     # definitions refs resolve just as they do in OpenCode's plugin.
     effective_schema = dict(schema)
@@ -726,7 +703,7 @@ def cut_off_error(tool_name: str, raw: str | None, finish_reason: str | None = N
     if tool_name not in CUT_TOOLS:
         return None
     if finish_reason == "length":
-        return _cut_message(tool_name, raw)
+        return _cut_message(tool_name, raw, True)
     if not raw:
         return None
     try:
@@ -747,12 +724,19 @@ def _cut_target(raw):
     return m.group(1) if m else ""
 
 
-def _cut_message(tool_name: str, raw: str | None = None) -> str:
+def last_only(finish_reason: str | None, index: int, count: int) -> str | None:
+    """The finish_reason that concerns one call of a reply: the output limit cut only the last one. The calls before
+    it are complete; refusing them too made the model write the same files again."""
+    return finish_reason if finish_reason != "length" or index == count - 1 else None
+
+
+def _cut_message(tool_name: str, raw: str | None = None, limit: bool = False) -> str:
     target = _cut_target(raw)
     key = f"{tool_name}:{target.lower()}"
     CUT_COUNT[key] = n = CUT_COUNT.get(key, 0) + 1
-    base = (f"Error: the arguments of {tool_name} were cut off inside a text value (the reply hit the output "
-            f"limit); nothing was run, so no half-written file or half command.")
+    why = "the reply hit the output limit" if limit else 'the reply ended there, or a " inside the text is not written as \\"'
+    base = (f"Error: the arguments of {tool_name} were cut off inside a text value ({why}); "
+            f"nothing was run, so no half-written file or half command.")
     if n == 1:
         return base + " Send the call again; split a large file into a first write_file and further edit_file/patch calls."
     where = f" for {target}" if target else ""

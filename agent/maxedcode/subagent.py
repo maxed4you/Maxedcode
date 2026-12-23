@@ -21,7 +21,7 @@ from .config import BUDGET_RE, LOOP_RETRY_THINK, MIN_THINK, THINK_CAP, THINK_CUT
 from .request_compat import adapt_client, unsupported_optional_fields
 from .streaming import STREAM_USAGE, call_extra, stream_completion
 from .util import attach_late, cached_tokens, normalize_tool_output, repair_json, split_think, wire, session_file, index_session, tool_content
-from .tool_validation import (broken_text_call, canonical_tool_name, cut_off_error, sanitize_tool_history,
+from .tool_validation import (broken_text_call, last_only, canonical_tool_name, cut_off_error, sanitize_tool_history,
                               text_tool_calls, validate_tool_arguments, unknown_tool_error, arguments_text,
                               content_text)
 from . import cachekey
@@ -656,13 +656,14 @@ async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, 
                 # The server left the call in the text (Qwen XML / Hermes JSON): run it, as the main loop does.
                 found, content = text_tool_calls(content, f"subcall_{step}", tool_specs)
                 calls = [{"id": c["id"], "name": c["function"]["name"], "arguments": c["function"]["arguments"]} for c in found]
-            if not calls and "<tool_call>" in (reasoning or "") and not split_think(content)[1].strip():
-                found = text_tool_calls(reasoning, f"subthink_{step}")[0]
+            if not calls and broken_text_call(reasoning) and not split_think(content)[1].strip():
+                found = text_tool_calls(reasoning, f"subthink_{step}", tool_specs)[0]
                 calls = [{"id": c["id"], "name": c["function"]["name"], "arguments": c["function"]["arguments"]} for c in found]
-            for c in calls:
+            for number, c in enumerate(calls):
                 c["name"] = canonical_tool_name(c["name"], tool_specs, repair_json(c.get("arguments") or "{}"))
                 # A reply cut by the output limit: a half-sent file or command must not run (as in the main loop).
-                c["cut"] = cut_off_error(c["name"], c.get("arguments"), getattr(r.choices[0], "finish_reason", None))
+                c["cut"] = cut_off_error(c["name"], c.get("arguments"),
+                                         last_only(getattr(r.choices[0], "finish_reason", None), number, len(calls)))
             wanted = ""
             if last and calls:
                 # The wrap-up step asked for tools again: they do not run; its text (if any) is the report.

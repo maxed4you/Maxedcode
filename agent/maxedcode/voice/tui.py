@@ -43,8 +43,10 @@ async def listen(app, mark):
         at = got["next"]
         for ev in got["events"]:
             if ev["type"] == "command":
-                await asyncio.to_thread(client.call, "turn", phase="start")
+                await asyncio.to_thread(client.call, "turn", phase="start", prompt=ev["text"], steps=False)
                 await app.on_prompt_submitted(None, queued=ev["text"])
+            elif ev["type"] == "side" and not ev.get("passed"):
+                await app.note(f"voice: {ev['text']} → {ev['answer']}")
             elif ev["type"] == "stop":
                 app.action_cancel()
             elif ev["type"] == "attached" and ev.get("name") != "terminal":

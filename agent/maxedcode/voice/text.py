@@ -210,8 +210,8 @@ def cyrillic(text):
 def decide(text, *, names, awake, busy, speaking="", approval=False, barge="any"):
     """What one heard phrase means: (what, the words).
 
-    speaking: what the program is saying right now ("" = silent). busy: a turn runs. awake: it was called or has
-    just answered, so no name is needed. What: ignore, wake, command, stop, hush (only the voice), sleep, yes, no.
+    speaking: what the program is saying right now ("" = silent). busy: a turn runs. awake: it was called, or has
+    just answered or got its job, so no name is needed. What: ignore, wake, command, stop, hush (only the voice), sleep, yes, no.
     """
     if not words(text):
         return "ignore", ""
@@ -235,7 +235,7 @@ def decide(text, *, names, awake, busy, speaking="", approval=False, barge="any"
         if len(words(text)) < 2:
             return "hush", ""            # one word it did not make out: quiet, and listen on
         return "command", said
-    if busy and not called:
+    if busy and not called and not awake:
         return "ignore", ""              # someone in the room talks while it works
     if is_bye(said) and (called or awake):
         return "sleep", said

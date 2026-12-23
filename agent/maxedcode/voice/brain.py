@@ -35,9 +35,12 @@ behaves.
 """
 
 
-def spoken(text):
-    """The message for the model. The chat shows only the words (util.visible_user_text drops the <voice> block)."""
-    return f"{HINT}\n{text}"
+def spoken(text, aside=()):
+    """The message for the model. The chat shows only the words (util.visible_user_text drops the <voice> block).
+    aside: what the user and the fast voice (talker.py) said to each other meanwhile."""
+    said = "".join(f"\nUser: {q}\nYou: {a}" for q, a in aside)
+    hint = HINT.replace("</voice>", f"\nSaid aloud between you while you worked:{said}</voice>") if said else HINT
+    return f"{hint}\n{text}"
 
 
 def kill_tree(proc):
@@ -56,7 +59,7 @@ def kill_tree(proc):
 
 
 class Local:
-    """talk: on_delta(text), on_reset(), on_message(text, calls), on_approval(id, tool, input), on_end(error)."""
+    """talk: on_delta(text), on_think(text), on_reset(), on_message(text, calls), on_approval(id, tool, input), on_end(error)."""
 
     def __init__(self, cfg, talk):
         self.cfg, self.talk = cfg, talk
@@ -125,7 +128,7 @@ class Local:
             self.checked = time.monotonic()
             self.warm()
 
-    def start(self, text):
+    def start(self, text, aside=()):
         with self.lock:
             self.warm()
             proc, self.warmed = self.warmed, None
@@ -133,7 +136,7 @@ class Local:
                 return self.talk.on_end("maxedcode did not start")
             self.proc, self.stopped, self.last = proc, False, time.monotonic()
             try:
-                proc.stdin.write(spoken(text).encode("utf-8"))
+                proc.stdin.write(spoken(text, aside).encode("utf-8"))
                 proc.stdin.close()
             except OSError as e:
                 self.proc = None
@@ -155,19 +158,25 @@ class Local:
             if kind == "delta":
                 if ev.get("reset"):
                     self.talk.on_reset()
-                elif ev.get("text"):
+                    continue
+                if ev.get("reasoning"):
+                    self.talk.on_think(ev["reasoning"])
+                if ev.get("text"):
                     self.talk.on_delta(ev["text"])
             elif kind == "assistant":
                 msg = ev.get("message") or {}
                 self.talk.on_message(str(msg.get("content") or ""), [c.get("function") or {} for c in msg.get("tool_calls") or []])
             elif kind == "approval":
                 self.talk.on_approval(ev.get("id"), ev.get("tool"), ev.get("input") or {})
+            elif kind == "btw":
+                self.talk.on_aside(str(ev.get("question") or ""), str(ev.get("text") or ""))
             elif kind == "result":
                 result = True
                 self.talk.on_result(str(ev.get("result") or ""))
         proc.wait()
         reader.join(timeout=2)
-        left = [] if self.stopped else self._unread()
+        asked = self.talk.unanswered()                   # questions the turn ended before
+        left = [] if self.stopped else self._unread() + asked
         with self.lock:
             self.proc, self.last = None, time.monotonic()
         self.warm()
@@ -185,12 +194,19 @@ class Local:
                 f.unlink()
         return out
 
-    def steer(self, text):
-        rid = f"steer-{time.time_ns()}"
+    def steer(self, text, aside=()):
+        self._put(f"steer-{time.time_ns()}", {"text": spoken(text, aside), "shown": text})
+
+    def question(self, text):
+        """Asked between two steps of the turn, with its history but outside of it (headless control_btw)."""
+        self._put(f"btw-{time.time_ns()}", {"question": text})
+        return True
+
+    def _put(self, rid, data):
         path = self.dirs / "control" / f"{rid}.json"
         tmp = path.with_suffix(".tmp")
         with suppress(OSError):
-            tmp.write_text(json.dumps({"id": rid, "text": spoken(text), "shown": text}), encoding="utf-8")
+            tmp.write_text(json.dumps({"id": rid, **data}), encoding="utf-8")
             os.replace(tmp, path)
 
     def approve(self, rid, ok):
@@ -217,10 +233,17 @@ class Remote:
         self.name, self.emit = name, emit
         self.busy, self.seen = False, time.monotonic()
 
-    def start(self, text):
-        self.emit("command", text=text, message=spoken(text))
+    def start(self, text, aside=()):
+        self.emit("command", text=text, message=spoken(text, aside))
 
     steer = start
+
+    def question(self, text):
+        """The window asks its turn as /btw does; the terminal has no way to do it unseen."""
+        if self.name != "window":
+            return False
+        self.emit("question", question=text)
+        return True
 
     def warm(self):
         pass

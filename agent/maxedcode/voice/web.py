@@ -5,7 +5,7 @@ from . import client, install
 
 JOB = {"what": "", "part": 0.0, "error": "", "busy": False}
 LOCK = threading.Lock()
-PASS = {"press", "listen", "stop", "dictate", "say", "mute", "approve", "new_chat", "devices", "attach", "detach", "turn"}
+PASS = {"slots", "press", "listen", "stop", "dictate", "say", "mute", "approve", "new_chat", "devices", "attach", "detach", "turn"}
 
 
 def status():

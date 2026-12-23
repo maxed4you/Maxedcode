@@ -167,8 +167,10 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
 class Mouth:
     """The chosen voice; the Windows one steps in when the other fails."""
 
+    KEEP = 60                            # short phrases that are said again and again ("one second"): made once
+
     def __init__(self, cfg):
-        self.made = {}
+        self.made, self.ready = {}, {}
         with suppress(Exception):
             self.say("Да.", cfg)         # warmed up before the first answer
 
@@ -178,6 +180,15 @@ class Mouth:
         return self.made[kind]
 
     def say(self, text, cfg):
+        key = (text, cfg["voice"], cfg["speed"], cfg["steps"])
+        if key in self.ready:
+            return self.ready[key]
+        got = self._say(text, cfg)
+        if len(text) <= 45 and len(self.ready) < self.KEEP:
+            self.ready[key] = got
+        return got
+
+    def _say(self, text, cfg):
         kinds = [Supertonic] + ([WindowsVoice] if sys.platform == "win32" else [])
         if cfg["voice"] < 0:
             kinds.reverse()

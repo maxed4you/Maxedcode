@@ -150,6 +150,8 @@ class Service:
             t.answer_approval(bool(a.get("ok")))
         elif what == "new_chat":
             t.local.new_chat()
+        elif what == "slots":
+            return t.talker.report(int(t.brain.busy))
         elif what == "devices":
             from .audio import devices
             return devices()
@@ -189,12 +191,18 @@ class Service:
         if phase == "start":
             t.brain.busy = True
             t.count, t.answer = 0, ""
+            t.begin(str(a.get("prompt") or t.heard))
+            if a.get("steps") is False:                  # the terminal does not tell its steps
+                t.job.now = "work"
         elif phase == "delta":
             t.on_delta(str(a.get("text") or ""))
         elif phase == "reset":
             t.on_reset()
         elif phase == "message":
-            t.on_message(str(a.get("text") or ""), [])
+            calls = a.get("calls")
+            t.on_message(str(a.get("text") or ""), [c for c in calls if isinstance(c, dict)] if isinstance(calls, list) else [])
+        elif phase == "think":
+            t.on_think(str(a.get("text") or "")[-2000:])
         elif phase == "result":
             t.on_result(str(a.get("text") or ""))
         elif phase == "approval":
@@ -203,7 +211,12 @@ class Service:
             t.approval = None
         elif phase == "end":
             t.brain.busy = False
+            left = t.unanswered()
             t.on_end(str(a.get("error") or ""))
+            if left and not a.get("stopped"):
+                t.submit(" ".join(left))
+        elif phase == "aside":
+            t.on_aside(str(a.get("question") or ""), str(a.get("text") or ""), bool(a.get("stopped")))
         else:
             raise ValueError(f"unknown phase {phase!r}")
 

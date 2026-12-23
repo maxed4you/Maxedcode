@@ -2,6 +2,10 @@
 
 asleep -> (its name, the hotkey, a button) -> listening -> thinking -> speaking -> listening for a while -> asleep
 
+A job may take minutes, and the user is not left in silence: a ready phrase comes when the answer does not start at
+once, what is said meanwhile is answered by a second request in a free slot (talker.py), and a long silence is broken
+by what it is doing now.
+
 A phrase is recognized during the pause after it; the pause then only has to reach its full length before the phrase
 counts as finished, longer when it does not sound complete. While it speaks, any other voice makes it quieter at
 once, and it stops when what was heard is not its own echo.
@@ -15,9 +19,13 @@ import traceback
 from . import language, text as words
 from .audio import chime
 from .brain import Local
+from .talker import ASIDE, Talker, split, tagged
 
 SPOKEN_LIMIT = 1100                      # characters of one answer said aloud; the rest is on the screen
 CALLED = 8                               # seconds to start talking after being called
+ACK_AFTER = 1.4                          # seconds of silence after a request before "one second"
+PROGRESS = (18, 35, 60, 120)             # ... before it says what it is doing: ever more rarely, the last one repeats
+SIDE_FOLLOW = 8                          # seconds the name is not needed while it works
 MORE = 1.1                               # seconds of silence when the phrase sounds unfinished
 
 SAY = {
@@ -25,14 +33,57 @@ SAY = {
            "ask": "Разрешаешь {what}?", "shell": "выполнить команду", "powershell": "выполнить команду",
            "bash": "выполнить команду", "py_run": "запустить код", "edit": "изменить файл {path}",
            "browser": "поработать в твоём браузере", "computer": "действие на экране", "cloud_code": "отправить задание в облако",
-           "other": "использовать инструмент {tool}", "ready": "Я здесь.", "nomodel": "Сервер модели не отвечает."},
+           "other": "использовать инструмент {tool}", "ready": "Я здесь.",
+           "ack": ("Сейчас.", "Секунду.", "Сейчас посмотрю.", "Делаю."), "passed": "Понял, учту.", "wait": "Секунду.", "nomodel": "Сервер модели не отвечает."},
     "en": {"rest": "The rest is on the screen.", "failed": "It did not work. ", "yesno": "Say yes or no.",
            "ask": "May I {what}?", "shell": "run a command", "powershell": "run a command", "bash": "run a command",
            "py_run": "run some code", "edit": "change the file {path}", "browser": "work in your browser",
            "computer": "act on the screen", "cloud_code": "send a task to the cloud", "other": "use the tool {tool}",
+           "ack": ("One second.", "On it.", "Let me see.", "Working on it."), "passed": "Got it.", "wait": "One second.",
            "ready": "I'm here.", "nomodel": "The model server does not answer."},
 }
 EDITS = ("edit_file", "write_file", "patch", "apply_diff")
+# What it is doing, as one says it: [ru, en]. Any other tool: "working".
+DOING = {"think": ("Думаю.", "Thinking."), "work": ("Ещё работаю.", "Still working."), "write": ("Пишу ответ.", "Writing the answer."),
+         "powershell": ("Выполняю команду.", "Running a command."), "bash": ("Выполняю команду.", "Running a command."),
+         "py_run": ("Запускаю код.", "Running some code."), "read_file": ("Читаю файлы.", "Reading files."),
+         "grep": ("Ищу по файлам.", "Searching the files."), "glob": ("Ищу файлы.", "Looking for files."),
+         "web_search": ("Ищу в интернете.", "Searching the web."), "fetch_url": ("Читаю страницу.", "Reading a page."),
+         "browser": ("Работаю в браузере.", "Working in the browser."), "computer": ("Работаю с программой на экране.", "Working in a program on the screen."),
+         "subagent": ("Помощник изучает вопрос.", "A helper is looking into it."), **{k: ("Правлю файлы.", "Editing files.") for k in EDITS}}
+
+
+class Job:
+    """What the running turn does, for the second voice and for the phrases about progress."""
+
+    def __init__(self, text):
+        self.text, self.began = text, time.monotonic()
+        self.steps, self.now, self.log, self.wrote, self.thought = 0, "think", [], "", ""
+
+    def step(self, content, calls):
+        self.steps += 1
+        self.thought = ""
+        if content.strip():
+            self.wrote = words.to_speech(content)[:400]
+        for c in calls:
+            self.now = str(c.get("name") or "work")
+            self.log.append(f"{self.now} {str(c.get('arguments') or '')[:140]}")
+        del self.log[:-8]
+
+    def doing(self):
+        return DOING.get(self.now, DOING["work"])[0 if language() == "ru" else 1]
+
+    def status(self):
+        """In words, for the model of the second voice."""
+        lines = [f"The job: {self.text[:600]}", f"Running for {int(time.monotonic() - self.began)} s, steps done: {self.steps}.",
+                 f"Now: {self.doing()}"]
+        if self.log:
+            lines.append("Last actions:\n" + "\n".join("- " + x for x in self.log))
+        if self.wrote:
+            lines.append("It wrote last: " + self.wrote)
+        if self.thought.strip():
+            lines.append("What it is thinking about: ..." + " ".join(self.thought.split())[-500:])
+        return "\n".join(lines)
 
 
 class Talk:
@@ -40,6 +91,11 @@ class Talk:
         self.cfg, self.mic, self.ear, self.mouth, self.speaker, self.emit = cfg, mic, ear, mouth, speaker, emit
         self.local = Local(cfg, self)
         self.brain = self.local
+        self.talker = Talker(cfg)
+        self.job, self.asides, self.siding = None, [], 0
+        self.waiting, self.asked = {}, 0          # asked of the turn itself, answered after its step: {id: words}
+        self.acked, self.told, self.sound_at = True, 0, 0.0      # "one second" said; progress phrases said; last heard from
+        self.by_side = False                      # what is being said comes from the second voice, not from the turn
         self.lock = threading.RLock()
         self.awake_until = 0.0
         self.said, self.deadline = "", None       # words waiting for the pause to end
@@ -118,9 +174,16 @@ class Talk:
         self.cut = words.Sentences()
 
     # ── the answer comes in (from the brain's thread) ──
+    def on_think(self, piece):
+        if self.job:
+            self.job.now = "think"
+            self.job.thought = (self.job.thought + piece)[-2000:]
+
     def on_delta(self, piece):
         with self.lock:
             self.streamed += piece
+            if self.job:
+                self.job.now = "write"
             if not self.gag:
                 for s in self.cut.feed(piece):
                     self._speak_part(s)
@@ -129,7 +192,7 @@ class Talk:
         if self.count > SPOKEN_LIMIT:
             return
         self.count += len(s)
-        self.answered = True
+        self.answered, self.by_side = True, False
         self.say(SAY[language()]["rest"] if self.count > SPOKEN_LIMIT else s)
 
     def on_reset(self):
@@ -142,6 +205,8 @@ class Talk:
     def on_message(self, content, calls):
         """A step is whole. A server that does not stream sent no deltas: its text is said now."""
         with self.lock:
+            if self.job:
+                self.job.step(content, calls)
             if not self.gag:
                 if not self.streamed:
                     for s in self.cut.feed(content):
@@ -186,7 +251,7 @@ class Talk:
 
     def on_end(self, error=""):
         with self.lock:
-            self.approval = None
+            self.approval, self.job = None, None
             for s in self.cut.end():
                 if not self.gag:
                     self._speak_part(s)
@@ -218,15 +283,144 @@ class Talk:
             if self.brain.busy:
                 self.gag = bool(self.streamed)           # the step being written answers the old words
                 self.count = 0
-                self.brain.steer(text)
+                self.awake_until = time.monotonic() + SIDE_FOLLOW
+                threading.Thread(target=self.side, args=(text, self.gen), daemon=True).start()
                 return
+            asides, self.asides = self.asides, []
+            self.begin(text)
+            self.awake_until = time.monotonic() + SIDE_FOLLOW
             self.count, self.answered, self.answer, self.gag, self.streamed = 0, False, "", False, ""
             self.cut = words.Sentences()
-        self.brain.start(text)
+        self.brain.start(text, asides)
+
+    def begin(self, text):
+        """A turn starts (its own, or the attached window's)."""
+        self.job, self.acked, self.told, self.sound_at = Job(text), False, 0, time.monotonic()
+        self.answered = False
+
+    def side(self, text, gen):
+        """Said while a turn runs. With a free slot the second voice answers and decides whom the words are for.
+        Without one a ready phrase tells what it is doing, and the turn decides and answers after its step."""
+        kind = reply = ""
+        self.siding += 1
+        try:
+            job = self.job
+            if self.cfg["side"] and job and self.talker.room():
+                cut, said = words.Sentences(), 0
+                for piece in self.talker.ask(text, job.status(), self.asides):
+                    reply += piece
+                    kind, rest = split(reply)
+                    if gen != self.gen:                  # interrupted, or something newer was said
+                        break
+                    if kind:
+                        self.by_side = True
+                        for s in cut.feed(rest[said:]):
+                            self.say(s)
+                        said = len(rest)
+                for s in cut.end() if gen == self.gen else ():
+                    self.say(s)
+                kind, reply = split(reply)
+        except (OSError, ValueError, KeyError) as e:     # queued behind the turn after all, or refused
+            self.emit("side_failed", text=str(e))
+        finally:
+            self.siding -= 1
+        if kind == "TALK" and reply.strip():
+            with self.lock:
+                self.asides = (self.asides + [(text, reply.strip())])[-6:]
+        elif not reply.strip() and self.ask_turn(text):
+            return None
+        else:
+            if not self.pass_on(text):
+                return None
+            if not reply.strip():
+                reply = self.ready("passed")
+        self.emit("side", text=text, answer=reply.strip(), passed=kind != "TALK")
+
+    def ready(self, what):
+        """A phrase that needs no model, with what the turn does now."""
+        phrase = (SAY[language()][what] + " " + (self.job.doing() if self.job else "")).strip()
+        self.by_side = True
+        self.say(phrase)
+        return phrase
+
+    def pass_on(self, text):
+        """The words become part of the job. False: the turn ended meanwhile, they are a request of their own now."""
+        with self.lock:
+            asides, self.asides = self.asides, []
+            busy = self.brain.busy
+        if busy:
+            self.brain.steer(text, asides)
+        else:
+            self.submit(text)
+        return busy
+
+    def ask_turn(self, text):
+        """No slot is free: the turn itself is asked after the step it is in. False when that is not possible."""
+        if not self.cfg["side"]:
+            return False
+        with self.lock:
+            if not self.brain.busy:
+                return False
+            self.asked += 1
+            rid = f"v{self.asked}"
+            self.waiting[rid] = text
+        if not self.brain.question(ASIDE.format(id=rid, text=text)):
+            self.waiting.pop(rid, None)
+            return False
+        self.ready("wait")
+        self.emit("side_wait", text=text)
+        return True
+
+    def on_aside(self, question, answer, stopped=False):
+        """The turn's answer to ask_turn()."""
+        found = re.search(r'<voice-aside id="(\w+)">', question)
+        text = self.waiting.pop(found.group(1), None) if found else None
+        if text is None or stopped:
+            return
+        kind, reply = split(answer) if tagged(answer) else ("PASS", "")       # an error or no answer: the words still count
+        if kind == "TALK" and reply.strip():
+            with self.lock:
+                self.asides = (self.asides + [(text, reply.strip())])[-6:]
+        elif not self.pass_on(text):
+            return
+        if reply.strip():
+            self.by_side = True
+            cut = words.Sentences()
+            for s in cut.feed(reply) + cut.end():
+                self.say(s)
+        self.awake_until = max(self.awake_until, time.monotonic() + SIDE_FOLLOW)
+        self.emit("side", text=text, answer=reply.strip(), passed=kind != "TALK")
+
+    def unanswered(self):
+        with self.lock:
+            left, self.waiting = list(self.waiting.values()), {}
+        return left
+
+    def keep_company(self, now):
+        """A turn that is silent for long: "one second" first, then what it is doing."""
+        if self.speaking or self.siding or self.ear.talking or self.said or self.approval or self.dictating:
+            self.sound_at = now
+            return
+        if not self.job or not self.brain.busy or not self.cfg["progress"]:
+            return
+        quiet = now - self.sound_at
+        if not self.acked and not self.answered and quiet > ACK_AFTER:
+            self.acked = self.by_side = True
+            ready = SAY[language()]["ack"]
+            self.say(ready[int(now * 10) % len(ready)])
+        elif quiet > PROGRESS[min(self.told, len(PROGRESS) - 1)]:
+            self.told, self.by_side = self.told + 1, True
+            self.say(self.job.doing())
 
     def stop(self):
-        """"Stop": the voice first; a running turn; if neither, back to sleep."""
+        """"Stop": the voice and the running turn; if neither, back to sleep. Said over the second voice it only
+        silences that one: the job goes on, a "stop" in silence ends it."""
         was = self.speaking
+        if was and self.by_side and self.brain.busy and not self.approval:
+            self.said, self.deadline = "", None
+            self.hush()
+            self.awake_until = time.monotonic() + SIDE_FOLLOW
+            return None
         self.said, self.deadline = "", None
         self.hush()
         if self.approval:
@@ -310,8 +504,9 @@ class Talk:
         elif self.ear.talking and now < self.awake_until:
             self.awake_until = max(self.awake_until, now + 2)      # still talking: do not fall asleep
         speaking = self.speaking
-        if self.was_speaking and not speaking and not self.brain.busy and self.awake_until:
-            self.awake_until = max(self.awake_until, now + self.cfg["follow"])
+        if self.was_speaking and not speaking and self.awake_until:
+            self.awake_until = max(self.awake_until, now + (SIDE_FOLLOW if self.brain.busy else self.cfg["follow"]))
+        self.keep_company(now)
         self.was_speaking = speaking
         if self.dictating and now > self.dictating:
             self.dictating = 0.0
@@ -319,6 +514,8 @@ class Talk:
             self.attach(None)
             self.emit("attached", name="")
         self.brain.tick()
+        if self.cfg["side"] and self.awake and not self.brain.busy:
+            self.talker.refresh()                        # who answers is known before the first job
         self.speaker.tick()
         self.show()
 

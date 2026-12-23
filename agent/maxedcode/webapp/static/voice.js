@@ -7,6 +7,7 @@
   var talk = document.getElementById('voice-talk'), dict = document.getElementById('voice-dictate')
   var info = null                          // /api/voice
   var attached = false, dictating = false, state = '', at = -1, following = false
+  var think = '', thinkAt = 0
   var turnChat = null, buf = '', timer = null, chain = Promise.resolve()
 
   var TEXT = {
@@ -22,6 +23,14 @@
     speed: ['Скорость речи', 'Speed'], speak: ['Отвечать вслух', 'Answer aloud'],
     barge: ['Перебивать', 'Interrupting'], bargeSub: ['Что останавливает его речь', 'What stops it while it speaks'],
     bargeAny: ['Любая речь', 'Any speech'], bargeWord: ['Только имя', 'Only its name'], bargeOff: ['Нельзя', 'Nothing'],
+    side: ['Говорить во время работы', 'Talk while it works'], progress: ['Сообщать, чем занят', 'Say what it is doing'],
+    progressSub: ['Когда долго работает молча', 'When it works silently for long'],
+    slotsWait: ['Смотрю, сколько запросов сразу принимает модель…', 'Looking how many requests the model takes at once…'],
+    slotsOff: ['Модель сейчас не отвечает', 'The model does not answer now'],
+    slotsHow: ['Запросов сразу', 'Requests at once'], slotsHowSub: ['Сколько слотов у модели. Авто: спросить у сервера', 'How many slots the model has. Auto: ask the server'],
+    slotsAuto: ['Авто', 'Auto'], slotsUnknown: ['Сервер не сообщил, сколько запросов принимает сразу: считаю, что один. Если больше, укажи ниже', 'The server did not say how many requests it takes at once: one is assumed. If it takes more, set it below'],
+    slotsOne: ['Модель принимает один запрос: пока она работает, сразу звучит готовая фраза, а ответ приходит после текущего шага. Для живого разговора запусти её на 2 запроса сразу', 'The model takes one request: while it works a ready phrase comes at once and the answer after the current step. For a real talk start it with 2 requests at once'],
+    slotsMany: ['Запросов сразу: {n}, свободно сейчас: {f}', 'Requests at once: {n}, free now: {f}'],
     follow: ['Слушать после ответа', 'Listen after an answer'], followSub: ['Сколько можно продолжать без имени', 'How long the name is not needed'], sec: ['с', 's'],
     mode: ['Что можно без спроса', 'Without asking'], modeSub: ['Для разговора без окна. В чате действует режим чата', 'When no window is connected. In a chat, the chat\'s own mode applies'],
     modeAuto: ['Всё, кроме необратимого', 'All but the irreversible'], modeManual: ['Спрашивать голосом', 'Ask aloud'], modePlan: ['Только смотреть', 'Only look'],
@@ -54,20 +63,34 @@
     if (ev.type === '_start') {
       if (!attached || chat !== mx.chat()) return
       turnChat = chat
-      turn('start')
+      turn('start', { prompt: ev.text })
       return
+    }
+    if (ev.type === 'btw' && /<voice-aside /.test(ev.question || '')) {
+      if (chat === turnChat) turn('aside', { question: ev.question, text: String(ev.text || ''), stopped: !!ev.stopped })
+      return true
     }
     if (chat !== turnChat) return
     if (ev.type === 'delta') {
       if (ev.reset) { buf = ''; turn('reset') }
-      else if (ev.text) { buf += ev.text; if (!timer) timer = setTimeout(flush, 120) }
+      if (ev.reasoning) {                    // the second voice knows what the turn is thinking about
+        think = (think + ev.reasoning).slice(-1500)
+        if (Date.now() - thinkAt > 2500) { thinkAt = Date.now(); turn('think', { text: think }); think = '' }
+      }
+      if (ev.text && !ev.reset) { buf += ev.text; if (!timer) timer = setTimeout(flush, 120) }
       return
     }
-    if (ev.type === 'assistant') { flush(); turn('message', { text: String((ev.message || {}).content || '') }) }
+    if (ev.type === 'assistant') {
+      flush()
+      var msg = ev.message || {}
+      turn('message', { text: String(msg.content || ''), calls: (msg.tool_calls || []).map(function (c) {
+        return { name: (c.function || {}).name, arguments: String((c.function || {}).arguments || '').slice(0, 200) }
+      }) })
+    }
     else if (ev.type === 'result') turn('result', { text: String(ev.result || '') })
     else if (ev.type === 'approval') { flush(); turn('approval', { id: ev.id, tool: ev.tool, input: ev.input || {} }) }
     else if (ev.type === 'approval_result') turn('approved')
-    else if (ev.type === '_end') { flush(); turn('end', { error: ev.error || '' }); turnChat = null }
+    else if (ev.type === '_end') { flush(); turn('end', { error: ev.error || '', stopped: !!ev.stopped }); turnChat = null }
   })
 
   // ── events of the voice ──
@@ -88,6 +111,12 @@
     var chat = turnChat || mx.chat()
     if (ev.type === 'command') mx.say(mx.chat(), ev.message, ev.text)
     else if (ev.type === 'stop') mx.stop(chat)
+    else if (ev.type === 'question') {       // no free slot: the turn answers it after its step, as /btw
+      api('/api/btw', { session: chat.id, question: ev.question, cwd: chat.cwd }).then(function (r) {
+        if (!r.queued) turn('aside', { question: ev.question, text: r.text || '' })
+      }).catch(function () { turn('aside', { question: ev.question, text: '' }) })
+    }
+    else if (ev.type === 'side') { if (!ev.passed) mx.side(chat, ev.text, ev.answer) }
     else if (ev.type === 'approve') api('/api/approve', { id: ev.id, decision: ev.ok ? 'allow' : 'deny' })
     else if (ev.type === 'dictation') mx.insert(ev.text)
     else if (ev.type === 'state') { state = ev.state; if (dictating && state !== 'dictate' && state !== 'speak') dictating = false; draw() }
@@ -153,7 +182,7 @@
   }
 
   // ── Settings -> Voice ──
-  var devices = null, computer = null
+  var devices = null, computer = null, slots = null
   function load() { return api('/api/voice').then(function (r) { info = r; return r }, function () { info = null }) }
   function set(values) {
     return post({ do: 'settings', values: values }).then(function (r) {
@@ -164,6 +193,7 @@
   function refresh() {
     load().then(function () {
       if (info && info.running) post({ do: 'devices' }).then(function (d) { if (d && d.in) { devices = d; render() } })
+      if (info && info.running) post({ do: 'slots' }).then(function (r) { slots = r && r.total !== undefined ? r : null; render() })
       render()
       if (info && info.job && info.job.busy) setTimeout(refresh, 700)
     })
@@ -221,6 +251,17 @@
     add('speed', choice('speed', [[0.9, '0.9×'], [1.05, '1×'], [1.2, '1.15×'], [1.35, '1.3×'], [1.5, '1.5×']]))
     add('speak', flag('speak'))
     add('barge', choice('barge', [['any', t('bargeAny')], ['word', t('bargeWord')], ['off', t('bargeOff')]]), t('bargeSub'))
+    var many = !info.running ? '' : !slots ? t('slotsWait') : !slots.up ? t('slotsOff') : !slots.known ? t('slotsUnknown') : slots.total < 2 ? t('slotsOne')
+      : t('slotsMany').replace('{n}', slots.total).replace('{f}', slots.free)
+    add('side', flag('side'), many)
+    if (s.side) {
+      var counts = [0, 1, 2, 3, 4, 6, 8]
+      if (counts.indexOf(s.slots) < 0) counts.push(s.slots)
+      add('slotsHow', mx.pick(counts.map(function (n) { return [n, n ? String(n) : t('slotsAuto') + (slots && slots.up && slots.known && !s.slots ? ': ' + slots.total : '')] }), s.slots, function (n) {
+        set({ slots: n }).then(refresh)
+      }), t('slotsHowSub'))
+    }
+    add('progress', flag('progress'), t('progressSub'))
     add('follow', choice('follow', [0, 6, 12, 20, 40].map(function (n) { return [n, n + ' ' + t('sec')] })), t('followSub'))
     if (devices) {
       ;[['mic', 'in'], ['speaker', 'out']].forEach(function (x) {

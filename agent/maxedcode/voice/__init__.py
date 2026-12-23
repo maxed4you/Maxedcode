@@ -12,6 +12,7 @@ the app window or the terminal while one of them is attached.
     engine.py    Silero VAD + GigaAM (recognition), Supertonic or the Windows voice (speech); CPU only
     audio.py     microphone and speakers, echo cancellation, ducking
     talk.py      the conversation: asleep -> listening -> thinking -> speaking, interruptions, approvals by voice
+    talker.py    a second, fast voice for the time a turn runs: answers in a free slot or passes the words on
     brain.py     who answers: a headless turn of its own, or the attached window / terminal
     service.py   the process: a local port for the window and the terminal, the global hotkey, the orb
     client.py    how the rest of maxedcode talks to it (stdlib only, imports nothing heavy)
@@ -38,6 +39,9 @@ DEFAULTS = {
     "volume": 1.0,
     "steps": 5,                          # Supertonic quality: more is cleaner and slower
     "speak": True,                       # answer aloud
+    "side": True,                        # talk while it works: a second request in a free slot of the model server
+    "slots": 0,                          # requests the model server takes at once; 0 = ask the server (maxedcode/slots.py)
+    "progress": True,                    # say what it is doing when it works silently
     "barge": "any",                      # what interrupts it: "any" speech, only the "word", or "off"
     "pause": 0.55,                       # seconds of silence that end a finished sentence
     "follow": 12,                        # seconds it keeps listening after an answer, without the word
@@ -54,7 +58,7 @@ DEFAULTS = {
 CHOICES = {"barge": ("any", "word", "off"), "mode": ("auto", "manual", "accept-edits", "plan"),
            "effort": ("off", "low", "medium", "high"), "device": ("cpu", "openvino", "cuda", "coreml", "directml")}
 RANGES = {"voice": (-1, 9), "speed": (0.6, 1.8), "volume": (0.0, 1.0), "steps": (2, 12), "pause": (0.3, 2.0),
-          "follow": (0, 120), "threads": (1, 16)}
+          "follow": (0, 120), "threads": (1, 16), "slots": (0, 64)}
 
 
 def settings():

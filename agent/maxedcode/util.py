@@ -121,6 +121,30 @@ def normalize_tool_output(value, limit=None):
     if tail:
         return head + "\n…[middle omitted]…\n" + tail + marker
     return head + marker
+_PATH_VALUE = re.compile(r'"([A-Za-z]:\\(?!\\)[^"\n]*)"')
+_BAD_ESCAPE = re.compile(r"\\(?:u(?![0-9a-fA-F]{4})|[^\"\\/bfnrtu])")
+
+
+def _fix_backslashes(s):
+    """Backslashes a model forgot to double in JSON: "C:\\Users" and "\\d+" are no JSON escapes, and the call was lost.
+    A value that is a Windows path is doubled whole (its \\n and \\t are folder names), elsewhere only what is no escape."""
+    def path(m):
+        text = m.group(1)
+        return '"' + re.sub(r"(?<!\\)\\(?!\\)", r"\\\\", text) + '"' if _BAD_ESCAPE.search(text) else m.group()
+    out, i = [], 0
+    s = _PATH_VALUE.sub(path, s)
+    while i < len(s):
+        if s[i] == "\\":
+            out.append("\\" + s[i:i + 2] if _BAD_ESCAPE.match(s, i) else s[i:i + 2])
+            i += 2
+        else:
+            j = s.find("\\", i)
+            j = len(s) if j < 0 else j
+            out.append(s[i:j])
+            i = j
+    return "".join(out)
+
+
 def repair_json(s):
     """Parse tool-call JSON from the model, fixing typical local-model breakage: trailing commas,
     raw control chars, truncated/unbalanced brackets, python-style dicts. None if unfixable."""
@@ -128,6 +152,8 @@ def repair_json(s):
         return s if isinstance(s, dict) else None
     with suppress(Exception):
         return json.loads(s)
+    if isinstance(s, str) and _BAD_ESCAPE.search(s):
+        s = _fix_backslashes(s)
     t = re.sub(r",\s*([}\]])", r"\1", s)
     out, stack, in_str, esc = [], [], False, False
     for ch in t:
@@ -178,8 +204,17 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "bu
 TEXT_EXT = {".py", ".md", ".txt", ".json", ".toml", ".ini", ".cfg", ".yaml", ".yml", ".js", ".ts", ".html", ".css",
             ".bat", ".cmd", ".ps1", ".sh", ".xml", ".sql", ".php", ".java", ".cs", ".go", ".rs", ".c", ".h", ".cpp", ".bak",
             ".csv", ".tsv", ".log", ""}
+# </think> without its <think>: the chat template opened it in the prompt, and a server that does not split reasoning
+# sends the thoughts, the closing tag and the answer as one text. "the </think> tag" inside a sentence is no such end.
+_LONE_THINK_END = re.compile(r"(?<![ `])</think>|</think>(?=\s*\n|\s*$)")
+
+
 def split_think(raw):
     th = []
+    end = _LONE_THINK_END.search(raw) if "</think>" in raw else None
+    if end and "<think>" not in raw[:end.start()]:
+        th.append(raw[:end.start()])
+        raw = raw[end.end():]
     vis = re.sub(r"<think>([\s\S]*?)(</think>|$)", lambda m: th.append(m.group(1)) or "", raw)
     return "".join(th), vis
 # A quantized model's reasoning can collapse into "Hmm, hmm. Hmm." until the thinking budget runs out.
