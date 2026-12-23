@@ -238,9 +238,10 @@ agent/
    ├─ webapp/            app window (--app): server.py (stdlib HTTP, turns via headless) + static/ (index.html, app.css, app.js)
    ├─ voice/             talk to it ("Jarvis", `maxed voice`, `/voice`, the two buttons by the input, Settings → Voice): a process of
    │                     its own that owns microphone and speakers (service.py: local port + token, hotkey, orb.py). Packages
-   │                     (sherpa-onnx, sounddevice, pywebrtc-audio) and models (GigaAM v4, Supertonic 3, Silero VAD, ~320 MB) go to
+   │                     (sherpa-onnx, sounddevice, pywebrtc-audio) and models (Supertonic 3, Silero VAD and the recognizer of the spoken
+   │                     language: languages.py — GigaAM / Parakeet v3 / SenseVoice / Qwen3-ASR, 320 MB to 1 GB) go to
    │                     ~/.maxedcode/voice on first use, never into install.py's DEPS. text.py — every decision about a phrase
-   │                     (pure, tested); talk.py — the conversation; engine.py/audio.py/echo.py — sound; brain.py — Local (its own
+   │                     (pure, tested; the words stop / yes / no and the ready phrases of 32 languages: phrases.json); talk.py — the conversation; engine.py/audio.py/echo.py — sound; brain.py — Local (its own
    │                     headless turns, project ~/.maxedcode/projects/Jarvis, one process started ahead: MAXEDCODE_STANDBY) or
    │                     Remote (the attached window / terminal runs the turn; web.py + static/voice.js, tui.py). A yes to an
    │                     approval counts only as a plain "да"/"yes" in silence. While a turn runs, talker.py answers what is said

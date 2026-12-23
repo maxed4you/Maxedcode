@@ -16,7 +16,7 @@ import threading
 import time
 import traceback
 
-from . import language, text as words
+from . import languages, text as words
 from .audio import chime
 from .brain import Local
 from .talker import ASIDE, Talker, split, tagged
@@ -28,36 +28,20 @@ PROGRESS = (18, 35, 60, 120)             # ... before it says what it is doing: 
 SIDE_FOLLOW = 8                          # seconds the name is not needed while it works
 MORE = 1.1                               # seconds of silence when the phrase sounds unfinished
 
-SAY = {
-    "ru": {"rest": "Остальное на экране.", "failed": "Не получилось. ", "yesno": "Скажи: да или нет.",
-           "ask": "Разрешаешь {what}?", "shell": "выполнить команду", "powershell": "выполнить команду",
-           "bash": "выполнить команду", "py_run": "запустить код", "edit": "изменить файл {path}",
-           "browser": "поработать в твоём браузере", "computer": "действие на экране", "cloud_code": "отправить задание в облако",
-           "other": "использовать инструмент {tool}", "ready": "Я здесь.",
-           "ack": ("Сейчас.", "Секунду.", "Сейчас посмотрю.", "Делаю."), "passed": "Понял, учту.", "wait": "Секунду.", "nomodel": "Сервер модели не отвечает."},
-    "en": {"rest": "The rest is on the screen.", "failed": "It did not work. ", "yesno": "Say yes or no.",
-           "ask": "May I {what}?", "shell": "run a command", "powershell": "run a command", "bash": "run a command",
-           "py_run": "run some code", "edit": "change the file {path}", "browser": "work in your browser",
-           "computer": "act on the screen", "cloud_code": "send a task to the cloud", "other": "use the tool {tool}",
-           "ack": ("One second.", "On it.", "Let me see.", "Working on it."), "passed": "Got it.", "wait": "One second.",
-           "ready": "I'm here.", "nomodel": "The model server does not answer."},
-}
 EDITS = ("edit_file", "write_file", "patch", "apply_diff")
-# What it is doing, as one says it: [ru, en]. Any other tool: "working".
-DOING = {"think": ("Думаю.", "Thinking."), "work": ("Ещё работаю.", "Still working."), "write": ("Пишу ответ.", "Writing the answer."),
-         "powershell": ("Выполняю команду.", "Running a command."), "bash": ("Выполняю команду.", "Running a command."),
-         "py_run": ("Запускаю код.", "Running some code."), "read_file": ("Читаю файлы.", "Reading files."),
-         "grep": ("Ищу по файлам.", "Searching the files."), "glob": ("Ищу файлы.", "Looking for files."),
-         "web_search": ("Ищу в интернете.", "Searching the web."), "fetch_url": ("Читаю страницу.", "Reading a page."),
-         "browser": ("Работаю в браузере.", "Working in the browser."), "computer": ("Работаю с программой на экране.", "Working in a program on the screen."),
-         "subagent": ("Помощник изучает вопрос.", "A helper is looking into it."), **{k: ("Правлю файлы.", "Editing files.") for k in EDITS}}
+# what a turn does now -> its phrase in phrases.json; any other tool: "still working"
+DOING = {"think": "think", "write": "write", "powershell": "now_command", "bash": "now_command", "py_run": "now_code",
+         "read_file": "now_read", "grep": "now_search", "glob": "now_search", "web_search": "now_web", "fetch_url": "now_page",
+         "browser": "now_browser", "computer": "now_computer", "subagent": "now_helper", **{k: "now_edit" for k in EDITS}}
+ASKS = {"powershell": "command", "bash": "command", "py_run": "code", "browser": "browser", "computer": "computer",
+        "cloud_code": "cloud_code", **{k: "edit" for k in EDITS}}
 
 
 class Job:
     """What the running turn does, for the second voice and for the phrases about progress."""
 
-    def __init__(self, text):
-        self.text, self.began = text, time.monotonic()
+    def __init__(self, text, phrases):
+        self.text, self.phrases, self.began = text, phrases, time.monotonic()
         self.steps, self.now, self.log, self.wrote, self.thought = 0, "think", [], "", ""
 
     def step(self, content, calls):
@@ -71,7 +55,7 @@ class Job:
         del self.log[:-8]
 
     def doing(self):
-        return DOING.get(self.now, DOING["work"])[0 if language() == "ru" else 1]
+        return self.phrases[DOING.get(self.now, "work")]
 
     def status(self):
         """In words, for the model of the second voice."""
@@ -91,6 +75,7 @@ class Talk:
         self.cfg, self.mic, self.ear, self.mouth, self.speaker, self.emit = cfg, mic, ear, mouth, speaker, emit
         self.local = Local(cfg, self)
         self.brain = self.local
+        self.speak()
         self.talker = Talker(cfg)
         self.job, self.asides, self.siding = None, [], 0
         self.waiting, self.asked = {}, 0          # asked of the turn itself, answered after its step: {id: words}
@@ -109,6 +94,14 @@ class Talk:
         self.was_speaking = False
         self.muted, self.running, self.state = False, True, ""
         self.heard = self.answer = ""
+
+    def speak(self):
+        """The spoken language's words and phrases (again when the setting changes)."""
+        lang = languages.chosen(self.cfg)
+        self.phrases, self.lex = languages.pack(lang)["say"], words.lexicon(lang)
+
+    def names(self):
+        return self.cfg["word"] or ",".join(self.lex.names)
 
     # ── state ──
     @property
@@ -193,7 +186,7 @@ class Talk:
             return
         self.count += len(s)
         self.answered, self.by_side = True, False
-        self.say(SAY[language()]["rest"] if self.count > SPOKEN_LIMIT else s)
+        self.say(self.phrases["rest"] if self.count > SPOKEN_LIMIT else s)
 
     def on_reset(self):
         """The model's reply is started again: what was not said yet of the first try is not said."""
@@ -229,11 +222,8 @@ class Talk:
                 self.answer = text
 
     def on_approval(self, rid, tool, data):
-        t = SAY[language()]
-        if tool in EDITS:
-            what = t["edit"].format(path=re.split(r"[\\/]", str(data.get("path") or ""))[-1])
-        else:
-            what = t.get(tool) or t["other"].format(tool=tool)
+        t = self.phrases
+        what = t[ASKS.get(tool, "other")].format(path=re.split(r"[\\/]", str(data.get("path") or ""))[-1], tool=tool)
         detail = str(data.get("command") or data.get("code") or data.get("path") or data.get("task") or
                      " ".join(str(v) for v in data.values()))[:600]
         with self.lock:
@@ -257,11 +247,11 @@ class Talk:
                     self._speak_part(s)
             self.gag, self.streamed = False, ""
             if error:
-                t = SAY[language()]
+                t = self.phrases
                 self.sound("error")
                 self.emit("error", text=error)
                 down = re.search(r"connect|refused|10061|timed? ?out", error, re.I)
-                self.say(t["failed"] + (t["nomodel"] if down else ""))
+                self.say(t["failed"] + (" " + t["nomodel"] if down else ""))
             self.awake_until = time.monotonic() + self.cfg["follow"]
         self.emit("end", error=error)
 
@@ -295,7 +285,7 @@ class Talk:
 
     def begin(self, text):
         """A turn starts (its own, or the attached window's)."""
-        self.job, self.acked, self.told, self.sound_at = Job(text), False, 0, time.monotonic()
+        self.job, self.acked, self.told, self.sound_at = Job(text, self.phrases), False, 0, time.monotonic()
         self.answered = False
 
     def side(self, text, gen):
@@ -338,7 +328,7 @@ class Talk:
 
     def ready(self, what):
         """A phrase that needs no model, with what the turn does now."""
-        phrase = (SAY[language()][what] + " " + (self.job.doing() if self.job else "")).strip()
+        phrase = (self.phrases[what] + " " + (self.job.doing() if self.job else "")).strip()
         self.by_side = True
         self.say(phrase)
         return phrase
@@ -406,7 +396,7 @@ class Talk:
         quiet = now - self.sound_at
         if not self.acked and not self.answered and quiet > ACK_AFTER:
             self.acked = self.by_side = True
-            ready = SAY[language()]["ack"]
+            ready = self.phrases["ack"]
             self.say(ready[int(now * 10) % len(ready)])
         elif quiet > PROGRESS[min(self.told, len(PROGRESS) - 1)]:
             self.told, self.by_side = self.told + 1, True
@@ -457,7 +447,7 @@ class Talk:
         if self.dictating:
             self.dictating = time.monotonic() + 60
             return self.emit("dictation", text=text)
-        what, said = words.decide(text, names=self.cfg["word"] if self.cfg["wake"] or self.awake else "\0",
+        what, said = words.decide(text, names=self.names() if self.cfg["wake"] or self.awake else "\0", lex=self.lex,
                                   awake=self.awake, busy=self.brain.busy, approval=bool(self.approval),
                                   speaking=self.speaker.saying(), barge=self.cfg["barge"])
         if what == "ignore":
@@ -478,13 +468,14 @@ class Talk:
             return None
         if self.approval:                        # neither yes nor no: asked once more, nothing is approved
             self.hush()
-            return self.say(SAY[language()]["yesno"])
+            return self.say(self.phrases["yesno"])
         self.hush()
         if not self.said:
             self.brain.warm()
         self.said = (self.said + " " + said).strip()
-        # the recognizer needed 0.25 s of silence and its own time already
-        self.deadline = time.monotonic() + (max(0.0, self.cfg["pause"] - 0.4) if words.finished(said) else MORE)
+        # 0.25 s of silence and the recognizer's own time have passed already
+        gone = 0.25 + getattr(self.ear, "took", 0.15)
+        self.deadline = time.monotonic() + max(0.0, (self.cfg["pause"] if words.finished(said) else MORE + 0.4) - gone)
 
     def step(self, frame):
         """20 ms of sound, as Mic.read gives them (None: none came)."""

@@ -9,12 +9,13 @@ import io
 import subprocess
 import sys
 import threading
+import time
 import wave
 from contextlib import suppress
 
 from . import LIB, MODELS
 from .install import ASR, TTS
-from .text import cyrillic
+from .languages import LANGS, UNSPOKEN, chosen, of_text, pack
 
 RATE = 16000
 
@@ -33,8 +34,9 @@ class Ear:
 
     def __init__(self, cfg):
         self.np, so = libs()
-        d = MODELS / ASR
-        self.asr = self._recognizer(so, d, cfg)
+        self.lang = chosen(cfg)
+        self.asr = self._recognizer(so, cfg)
+        self.took = 0.0                               # seconds the last phrase took
         v = so.VadModelConfig()
         v.silero_vad.model = str(MODELS / "silero_vad.onnx")
         v.silero_vad.threshold = 0.35                 # 0.5 missed one-word commands said over the voice
@@ -48,20 +50,35 @@ class Ear:
         self.talking = False
         self.hear(self.np.zeros(RATE, dtype=self.np.float32))       # the first run is slower: not on the user's time
 
-    @staticmethod
-    def _recognizer(so, d, cfg):
-        args = {"encoder": str(d / "encoder.int8.onnx"), "decoder": str(d / "decoder.onnx"),
-                "joiner": str(d / "joiner.onnx"), "tokens": str(d / "tokens.txt"), "num_threads": cfg["threads"],
-                "model_type": "nemo_transducer"}
+    def _recognizer(self, so, cfg):
+        kind = LANGS[self.lang][1]
+        d, make = MODELS / ASR[kind][0], so.OfflineRecognizer
+        args = {"tokens": str(d / "tokens.txt"), "num_threads": cfg["threads"]}
+        if kind == "sense":
+            make = make.from_sense_voice
+            args.update(model=str(d / "model.int8.onnx"), language=self.lang, use_itn=True)
+        elif kind == "qwen":
+            make = make.from_qwen3_asr
+            args.update(conv_frontend=str(d / "conv_frontend.onnx"), encoder=str(d / "encoder.int8.onnx"),
+                        decoder=str(d / "decoder.int8.onnx"), tokenizer=str(d / "tokenizer"))
+            del args["tokens"]
+        else:
+            make, small = make.from_transducer, ".int8" if kind == "parakeet" else ""
+            args.update(encoder=str(d / "encoder.int8.onnx"), decoder=str(d / f"decoder{small}.onnx"),
+                        joiner=str(d / f"joiner{small}.onnx"), model_type="nemo_transducer")
         if cfg["device"] != "cpu":
             with suppress(Exception):
-                return so.OfflineRecognizer.from_transducer(**args, provider=cfg["device"])
-        return so.OfflineRecognizer.from_transducer(**args)
+                return make(**args, provider=cfg["device"])
+        return make(**args)
 
     def hear(self, samples):
+        began = time.monotonic()
         s = self.asr.create_stream()
+        if len(LANGS[self.lang]) > 2:
+            s.set_option("language", LANGS[self.lang][2])
         s.accept_waveform(RATE, samples)
         self.asr.decode_stream(s)
+        self.took = time.monotonic() - began
         return s.result.text.strip()
 
     KEEP = 1600                                       # blocks of 320 samples: 32 s
@@ -116,7 +133,7 @@ class Supertonic:
         """(samples, rate)"""
         g = self.so.GenerationConfig()
         g.sid, g.speed, g.num_steps = max(0, cfg["voice"]), cfg["speed"], cfg["steps"]
-        g.extra = {"lang": "ru" if cyrillic(text) else "en"}
+        g.extra = {"lang": of_text(text, chosen(cfg))}
         with self.lock:
             a = self.tts.generate(text, g)
         return self.np.array(a.samples, dtype=self.np.float32), a.sample_rate
@@ -133,7 +150,8 @@ $names = @{}; foreach ($v in $s.GetInstalledVoices()) { if ($v.Enabled) { $c = $
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   try {
     $a = $line.Split('|'); $text = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a[2]))
-    if ($names[$a[0]]) { $s.SelectVoice($names[$a[0]]) }
+    if (-not $names[$a[0]]) { throw 'no voice' }
+    $s.SelectVoice($names[$a[0]])
     $s.Rate = [int]$a[1]; $m = New-Object IO.MemoryStream
     $s.SetOutputToWaveStream($m); $s.Speak($text); $s.SetOutputToNull()
     [Console]::Out.WriteLine([Convert]::ToBase64String($m.ToArray()))
@@ -153,12 +171,12 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             rate = max(-5, min(8, round((cfg["speed"] - 1) * 10)))
-            line = f"{'ru' if cyrillic(text) else 'en'}|{rate}|{base64.b64encode(text.encode()).decode()}\n"
+            line = f"{of_text(text, chosen(cfg))}|{rate}|{base64.b64encode(text.encode()).decode()}\n"
             self.proc.stdin.write(line.encode("ascii"))
             self.proc.stdin.flush()
             data = base64.b64decode(self.proc.stdout.readline().strip())
         if not data:
-            raise RuntimeError("the Windows voice did not answer")
+            raise RuntimeError("no voice for this language is installed in Windows")
         with wave.open(io.BytesIO(data)) as w:
             pcm = self.np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(self.np.float32) / 32768
             return pcm, w.getframerate()
@@ -172,7 +190,7 @@ class Mouth:
     def __init__(self, cfg):
         self.made, self.ready = {}, {}
         with suppress(Exception):
-            self.say("Да.", cfg)         # warmed up before the first answer
+            self.say(pack(chosen(cfg))["say"]["wait"], cfg)      # warmed up before the first answer
 
     def _get(self, kind, cfg):
         if kind not in self.made:
@@ -180,7 +198,7 @@ class Mouth:
         return self.made[kind]
 
     def say(self, text, cfg):
-        key = (text, cfg["voice"], cfg["speed"], cfg["steps"])
+        key = (text, cfg["voice"], cfg["speed"], cfg["steps"], chosen(cfg))
         if key in self.ready:
             return self.ready[key]
         got = self._say(text, cfg)
@@ -190,8 +208,12 @@ class Mouth:
 
     def _say(self, text, cfg):
         kinds = [Supertonic] + ([WindowsVoice] if sys.platform == "win32" else [])
-        if cfg["voice"] < 0:
+        if of_text(text, chosen(cfg)) in UNSPOKEN:
+            kinds.remove(Supertonic)
+        elif cfg["voice"] < 0:
             kinds.reverse()
+        if not kinds:
+            raise RuntimeError("there is no voice for this language")
         for i, kind in enumerate(kinds):
             try:
                 samples, rate = self._get(kind, cfg).say(text, cfg)

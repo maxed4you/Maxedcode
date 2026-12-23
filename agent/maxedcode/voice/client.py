@@ -10,6 +10,7 @@ from contextlib import suppress
 from pathlib import Path
 
 from . import HOME, LOG, STATE, install, settings
+from .languages import LANGS, chosen, pack
 
 AGENT_DIR = Path(__file__).resolve().parents[2]
 
@@ -57,7 +58,9 @@ def running():
 
 def status():
     live = _ask("/do", {"do": "status"}, timeout=2) or {}
-    return {"running": bool(live), "ready": install.ready(), "need_mb": install.need(), "settings": settings(), **live}
+    return {"running": bool(live), "ready": install.ready(), "need_mb": install.need(), "settings": settings(),
+            "chosen": chosen(settings()), "sample": pack(chosen(settings()))["say"]["sample"],
+            "names": ", ".join(pack(chosen(settings()))["names"]), "languages": [[k, v[0]] for k, v in LANGS.items()], **live}
 
 
 def start(wait=40):

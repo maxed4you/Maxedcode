@@ -13,13 +13,12 @@
   var TEXT = {
     intro: ['Разговор с агентом голосом. Распознавание речи и голос работают на этом компьютере, запись никуда не отправляется.', 'Talk to the agent. Speech recognition and the voice run on this PC; no recording leaves it.'],
     install: ['Скачать и включить', 'Download and turn on'], needs: ['Нужно скачать один раз', 'One download'], mb: ['МБ', 'MB'],
-    service: ['Джарвис', 'Jarvis'], serviceOn: ['Работает: скажи «Джарвис» из любой программы', 'Running: say "Jarvis" from any program'], serviceOff: ['Выключен', 'Off'],
+    service: ['Джарвис', 'Jarvis'], serviceOn: ['Работает: позови по имени из любой программы', 'Running: call it by name from any program'], serviceOff: ['Выключен', 'Off'],
     auto: ['Включать вместе с окном', 'Start with the window'],
     wake: ['Отзываться на имя', 'Wake up to its name'], wakeSub: ['Микрофон слушает постоянно. Выключено: только по кнопке и клавишам', 'The microphone listens all the time. Off: only buttons and the hotkey'],
     word: ['Имя', 'Name'], wordSub: ['Несколько вариантов через запятую', 'Several, separated by commas'],
     hotkey: ['Клавиши вызова', 'Hotkey'], hotkeySub: ['Работают в любой программе', 'Works in any program'],
     voice: ['Голос', 'Voice'], voiceN: ['Голос', 'Voice'], voiceWin: ['Голос Windows', 'Windows voice'], sample: ['Послушать', 'Listen'],
-    sampleText: ['Привет! Я твой помощник. Открою программу, найду файл или отвечу на вопрос.', 'Hi! I am your assistant. I can open a program, find a file or answer a question.'],
     speed: ['Скорость речи', 'Speed'], speak: ['Отвечать вслух', 'Answer aloud'],
     barge: ['Перебивать', 'Interrupting'], bargeSub: ['Что останавливает его речь', 'What stops it while it speaks'],
     bargeAny: ['Любая речь', 'Any speech'], bargeWord: ['Только имя', 'Only its name'], bargeOff: ['Нельзя', 'Nothing'],
@@ -39,8 +38,11 @@
     orb: ['Значок на экране', 'Mark on the screen'], orbSub: ['Показывает, слушает ли он. После перезапуска голоса', 'Shows whether it listens. After the voice restarts'], sounds: ['Звуковые сигналы', 'Sounds'],
     connected: ['Говори, я слушаю', 'Go ahead, I am listening'], starting: ['Включаю голос…', 'Starting the voice…'], off: ['Голос отключён', 'Voice disconnected'],
     busy: ['Джарвис сейчас занят другим делом', 'Jarvis is busy with something else'], failed: ['Голос не включился', 'The voice did not start'],
-    st: { packages: ['Пакеты', 'Packages'], vad: ['Детектор речи', 'Speech detector'], asr: ['Распознавание речи', 'Speech recognition'], tts: ['Голос', 'Voice'],
-      'asr unpack': ['Распаковка распознавания', 'Unpacking recognition'], 'tts unpack': ['Распаковка голоса', 'Unpacking the voice'] },
+    st: { packages: ['Пакеты', 'Packages'], vad: ['Детектор речи', 'Speech detector'], tts: ['Голос', 'Voice'], unpack: ['распаковка', 'unpacking'],
+      giga: ['Распознавание речи', 'Speech recognition'], parakeet: ['Распознавание речи', 'Speech recognition'], sense: ['Распознавание речи', 'Speech recognition'], qwen: ['Распознавание речи', 'Speech recognition'] },
+    lang: ['На каком языке говорим', 'Spoken language'], langSub: ['Распознавание, голос и команды «стоп», «да», «нет»', 'Recognition, the voice and the words stop, yes, no'], langAuto: ['Авто', 'Auto'],
+    langNeed: ['Для этого языка нужно своё распознавание', 'This language needs its own recognizer'],
+    zhVoice: ['Для китайского нужен голос Windows: Параметры → Время и язык → Речь', 'Chinese needs a Windows voice: Settings → Time & language → Speech'],
   }
   function pickLang(x) { return x ? x[mx.lang() === 'ru' ? 0 : 1] : '' }
   function t(k) { return pickLang(TEXT[k]) }
@@ -197,10 +199,10 @@
       render()
       if (info && info.job && info.job.busy) setTimeout(refresh, 700)
     })
-    api('/api/settings').then(function (d) { computer = !!(d.values && d.values.computer_tool); render() })
+    api('/api/settings').then(function (d) { computer = !!(d.values && d.values.computer_tool); render() }, function () {})
   }
-  function field(key, value) {
-    var i = mx.inputEl('', value)
+  function field(key, value, hint) {
+    var i = mx.inputEl(hint || '', value)
     i.onchange = function () { var v = {}; v[key] = i.value; set(v) }
     return i
   }
@@ -215,9 +217,15 @@
     if (!info) { tab.appendChild(el('p', 'muted', '…')); return }
     var s = info.settings, job = info.job || {}
     if (job.error) tab.appendChild(el('div', 'error-box', job.error))
+    var names = {}
+    info.languages.forEach(function (x) { names[x[0]] = x[1] })
+    tab.appendChild(el('div', 'set-rows flat')).appendChild(mx.row(t('lang'), t('langSub') + (info.chosen === 'zh' ? '. ' + t('zhVoice') : ''),
+      mx.pick([['', t('langAuto') + (s.language ? '' : ': ' + names[info.chosen])]].concat(info.languages), s.language, function (x) { set({ language: x }).then(refresh) })))
     if (!info.ready) {
+      if (info.running) tab.appendChild(el('p', 'muted', t('langNeed')))
       if (job.busy) {
-        tab.appendChild(el('div', '', pickLang(TEXT.st[job.what]) + ' ' + Math.round(job.part * 100) + '%'))
+        var part = job.what.split(' ')
+        tab.appendChild(el('div', '', pickLang(TEXT.st[part[0]]) + (part[1] ? ', ' + pickLang(TEXT.st[part[1]]) : '') + ' ' + Math.round(job.part * 100) + '%'))
         var bar = tab.appendChild(el('div', 'voice-bar')), fill = bar.appendChild(el('i'))
         fill.style.width = Math.round(job.part * 100) + '%'
       } else {
@@ -235,7 +243,7 @@
     })))
     add('auto', mx.toggle(mx.pref('voiceAuto', false), function (on) { mx.setPref('voiceAuto', on) }))
     add('wake', flag('wake'), t('wakeSub'))
-    add('word', field('word', s.word), t('wordSub'))
+    add('word', field('word', s.word, info.names), t('wordSub'))
     add('hotkey', field('hotkey', s.hotkey), t('hotkeySub'))
     if (computer !== null) add('computer', mx.toggle(computer, function (on) {
       computer = on
@@ -246,7 +254,7 @@
     for (var i = 0; i < 10; i++) voices.push([i, t('voiceN') + ' ' + (i + 1)])
     voices.push([-1, t('voiceWin')])
     box.appendChild(choice('voice', voices))
-    if (info.running) box.appendChild(mx.button(t('sample'), function () { post({ do: 'say', text: t('sampleText') }) }))
+    if (info.running) box.appendChild(mx.button(t('sample'), function () { post({ do: 'say', text: info.sample }) }))
     add('voice', box)
     add('speed', choice('speed', [[0.9, '0.9×'], [1.05, '1×'], [1.2, '1.15×'], [1.35, '1.3×'], [1.5, '1.5×']]))
     add('speak', flag('speak'))

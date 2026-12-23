@@ -1,25 +1,82 @@
 """What was said and what to say: pure functions, no audio, no models (tests/test_voice.py).
 
-The recognizer writes Russian and English, so the few fixed words here (stop, yes, no) are in these two languages.
-They are only for what must work without a model: stopping it and answering an approval. Everything else is the
-agent's to understand.
+The few fixed words here (stop, yes, no) come from the spoken language's own list plus the English one
+(languages.py, phrases.json). They are only for what must work at once and without a model: stopping it and answering
+an approval. Everything else is the agent's to understand, whatever the language.
 """
 import re
+import unicodedata
 from difflib import SequenceMatcher
+from functools import lru_cache
 
-STOP = {"стоп", "стой", "хватит", "отмена", "отмени", "замолчи", "тихо", "остановись", "прекрати", "достаточно",
-        "stop", "cancel", "quiet", "enough", "abort", "топ", "top"}      # "топ": how "стоп" is heard over the voice
-BYE = {"спасибо", "все", "всё", "пока", "свободен", "спи", "отбой", "thanks", "bye", "goodbye", "sleep"}
-# no "okay" and "yeah": the recognizer writes them for a cough or a word it could not make out
-YES = {"да", "давай", "разрешаю", "можно", "подтверждаю", "yes", "allow", "approve"}
-NODS = YES | {"ага", "угу", "ок", "окей", "ok", "okay", "yeah", "yep", "mhm", "понятно", "ясно", "хорошо"}      # said along, not to stop it
-NO = {"нет", "неа", "не", "нельзя", "запрещаю", "no", "nope", "deny", "don't", "dont"}
-FILLER = {"ну", "а", "э", "эм", "мм", "эй", "так", "вот", "хей", "please", "пожалуйста", "hey", "uh", "um", "oh", "ой",
-          "большое", "very", "much", "you", "thank", "на", "этом", "сегодня", "конечно", "sure", "надо", "it", "that"}
+from . import languages
+
+_CJK = "\u3005-\u30ff\u3400-\u9fff"           # written without spaces: every sign counts as a word
+_MARKS = "\u0300-\u036f\u064b-\u065f\u0900-\u0903\u093a-\u094f\u0962\u0963"      # vowel signs: part of the word, not \\w for Python
+_WORD = re.compile(f"[{_CJK}]|(?:[^\\W_{_CJK}]|[{_MARKS}])+(?:'[^\\W_]+)?")
+_LATIN = {**dict(zip("абвгдезийклмнопрстуфхыэіґ", "abvgdezijklmnoprstufhyeig")), "ё": "e", "ж": "zh", "ц": "c", "ч": "ch", "ш": "sh",
+          "щ": "sch", "ъ": "", "ь": "", "ю": "ju", "я": "ja", "є": "je", "ї": "ji"}
 
 
 def words(text):
-    return re.findall(r"[^\W_]+(?:'[^\W_]+)?", str(text or "").lower().replace("’", "'"))
+    return _WORD.findall(str(text or "").lower().replace("’", "'"))
+
+
+def _plain(word):
+    """Cyrillic as Latin and no accents: Parakeet writes a short Polish "tak" as "так", a Slovak "áno" as "ano"."""
+    latin = "".join(_LATIN.get(c, c) for c in word)
+    return unicodedata.normalize("NFC", re.sub("[\u0300-\u036f]", "", unicodedata.normalize("NFD", latin)))
+
+
+def _sound(word):
+    """A name as it sounds: "Jaarwis", "Jarwis" and "Ja wiss" are Jarvis."""
+    return re.sub(r"(.)\1+", r"\1", _plain(word).replace("w", "v").replace("z", "s"))
+
+
+class Lexicon:
+    """The fixed words of the spoken language and of English."""
+
+    def __init__(self, lang):
+        packs = [languages.pack(lang), languages.pack("en")]
+        heard = languages.HEARD.get(lang, {})
+        self.stop, self.bye, self.yes, self.nod, self.no = (
+            self._set([w for p in packs for w in p[k]] + heard.get(k, [])) for k in ("stop", "bye", "yes", "nod", "no"))
+        self.fill = {_plain(w) for p in packs for f in p["fill"] for w in words(f)}
+        self.names = [n for p in packs for n in p["names"]]
+        self.nod |= self.yes
+
+    @staticmethod
+    def _set(phrases):
+        return {tuple(_plain(w) for w in words(p)) for p in phrases} - {()}
+
+    def split(self, text, *sets):
+        """The text as phrases of these sets, fillers skipped: a list with the index of the set each is from, None when
+        anything else is in it."""
+        w, out, i = [_plain(x) for x in words(text)], [], 0
+        longest = max((len(p) for s in sets for p in s), default=1)
+        while i < len(w):
+            for n in range(min(longest, len(w) - i), 0, -1):
+                part = tuple(w[i:i + n])
+                at = next((k for k, s in enumerate(sets) if part in s), None)
+                if at is not None:
+                    out.append(at)
+                    i += n
+                    break
+            else:
+                if w[i] not in self.fill:
+                    return None
+                i += 1
+        return out
+
+    def only(self, text, phrases):
+        """The whole text is one of these phrases (up to three, with fillers): "стоп" yes, "стоп кадр сохрани" no."""
+        got = self.split(text, phrases)
+        return bool(got) and len(got) <= 3
+
+
+@lru_cache(maxsize=8)
+def lexicon(lang="ru"):
+    return Lexicon(lang)
 
 
 def _near(a, b):
@@ -31,54 +88,53 @@ def _near(a, b):
     return SequenceMatcher(None, a, b).ratio() >= 0.8
 
 
-def wake(text, names):
+def wake(text, names, lex=None):
     """(called, the rest): was it called by name in the first words, and what was said besides the name."""
-    said = list(re.finditer(r"[^\W_]+", str(text or "")))
+    lex, text = lex or lexicon(), str(text or "")
+    said = list(_WORD.finditer(text.lower().replace("’", "'")))
     wanted = [words(n) for n in str(names).split(",") if words(n)]
-    for i in range(min(4, len(said))):
+
+    def named(i, name, n):
+        part = [m.group() for m in said[i:i + n]]
+        return len(part) == n and _near(_sound("".join(part)), _sound("".join(name)))
+    for i in range(min(6, len(said))):
         for name in wanted:
-            part = [m.group().lower() for m in said[i:i + len(name)]]
-            if len(part) == len(name) and all(_near(a, b) for a, b in zip(part, name)):
-                before = [m.group().lower() for m in said[:i]]
-                if any(w not in FILLER for w in before):     # "я смотрел про Джарвис": spoken about, not to
-                    continue
-                rest = text[said[i + len(name) - 1].end():]
-                return True, rest.lstrip(" ,.!?:;-—…").strip()
-    # "Открой браузер, Джарвис": the name closes the sentence
-    for name in wanted:
-        tail = [m.group().lower() for m in said[-len(name):]]
-        if len(said) > len(name) and len(tail) == len(name) and all(_near(a, b) for a, b in zip(tail, name)):
-            head = text[:said[-len(name)].start()]
-            if head.rstrip().endswith(","):
-                return True, head.rstrip(" ,").strip()
+            # the name itself, or cut in two: "Ja vis, ..."
+            n = next((n for n in (len(name), len(name) + 1) if named(i, name, n) and (n == len(name) or len(name) == 1)), 0)
+            if n and all(_plain(m.group()) in lex.fill for m in said[:i]):    # else spoken about, not to
+                return True, text[said[i + n - 1].end():].lstrip(" ,.!?:;-—…、。，！？،؟।").strip()
+    for name in wanted:                  # "Открой браузер, Джарвис": the name closes the sentence
+        if len(said) > len(name) and named(len(said) - len(name), name, len(name)):
+            head = text[:said[-len(name)].start()].rstrip()
+            if head.endswith((",", "、", "，", "،")):
+                return True, head.rstrip(" ,、，،").strip()
     return False, text
 
 
-def _only(text, wanted):
-    """The whole phrase is one of these words (with fillers): "стоп" yes, "стоп кадр из видео сохрани" no."""
-    w = [x for x in words(text) if x not in FILLER]
-    return bool(w) and len(w) <= 3 and all(x in wanted for x in w)
+def is_stop(text, lex=None):
+    lex = lex or lexicon()
+    return lex.only(text, lex.stop)
 
 
-def is_stop(text):
-    return _only(text, STOP)
+def is_bye(text, lex=None):
+    lex = lex or lexicon()
+    return lex.only(text, lex.bye)
 
 
-def is_bye(text):
-    return _only(text, BYE)
-
-
-def yes_no(text):
+def yes_no(text, lex=None):
     """True / False for a clear yes or no, None for anything else. A phrase with both, or a longer sentence, is
     neither: an action is approved only by a plain yes."""
-    w = words(text)
-    if not w or len(w) > 4:
+    lex = lex or lexicon()
+    w = [_plain(x) for x in words(text)]
+    if not w or len(w) > (4 if not re.search(f"[{_CJK}]", str(text)) else 12):
         return None
-    yes, no = any(x in YES for x in w), any(x in NO or x in STOP for x in w)
-    if no:
+    got = lex.split(text, lex.yes, lex.no, lex.stop)
+    if got and all(k == 0 for k in got):
+        return True
+    no = lex.no | lex.stop
+    if any(tuple(w[i:i + n]) in no for n in range(1, max(map(len, no)) + 1) for i in range(len(w) - n + 1)):
         return False
-    rest = [x for x in w if x not in YES and x not in FILLER]
-    return True if yes and not rest else None
+    return None
 
 
 def is_echo(heard, spoken):
@@ -99,7 +155,7 @@ def is_echo(heard, spoken):
 def finished(text):
     """Does the phrase sound complete? The recognizer writes punctuation: no mark at the end, or a comma, means the
     speaker is still thinking."""
-    return bool(re.search(r"[.!?…]\s*$", str(text or ""))) and not str(text).rstrip().endswith("...")
+    return bool(re.search(r"[.!?…。！？।؟;]\s*$", str(text or ""))) and not str(text).rstrip().endswith("...")
 
 
 # ── The answer as speech ──
@@ -119,7 +175,7 @@ def to_speech(md):
             continue
         s = re.sub(r"^(?:#{1,6}|>+|[-*+]|\d{1,2}[.)])\s+", "", s)
         s = re.sub(r"^\[[ xX]\]\s*", "", s)
-        if s and not re.search(r"[.!?…:;,]$", s):
+        if s and not re.search(r"[.!?…:;,。！？、，।؟،]$", s):
             s += "."
         lines.append(s)
     t = " ".join(lines)
@@ -140,6 +196,8 @@ def to_speech(md):
 class Sentences:
     """Cuts a streamed answer into pieces to say as soon as they are whole. The first piece may end at a comma:
     the voice starts sooner. Code blocks and tool calls written as text are never said."""
+
+    END = re.compile(r"(?:[.!?…]+[\"»)*_]*(?=\s)|[。！？।؟]+[」』”)]*|\n)\s*")
 
     def __init__(self, first=28, size=220):
         self.first, self.size, self.buf, self.said = first, size, "", 0
@@ -178,17 +236,19 @@ class Sentences:
         return self._sentence(b)
 
     def _sentence(self, b):
-        m = re.search(r"(?:[.!?…]+[\"»)*_]*(?=\s)|\n)\s*", b)
+        m = self.END.search(b)
         if m:
             # "1. ", "т. е.", "v. 2": a point after one or two signs does not end a sentence
             while m and re.search(r"(?:^|[\s(])[^\W_]{1,2}\.\s*$", b[:m.end()]) and "\n" not in m.group():
-                m = re.compile(r"(?:[.!?…]+[\"»)*_]*(?=\s)|\n)\s*").search(b, m.end())
+                m = self.END.search(b, m.end())
             if m:
                 return m.end()
         if not self.said:
-            m = re.search(r"[,;:—]\s", b[self.first:])
+            dense = re.search(f"[{_CJK}]", b)              # Japanese and Chinese say more in fewer signs
+            first = self.first // 3 if dense else self.first
+            m = re.search(r"[,;:—]\s|[、，،]", b[first:])
             if m:
-                return self.first + m.end()
+                return first + m.end()
         if len(b) > self.size:
             at = max(b.rfind(", ", 0, self.size), b.rfind(" ", 0, self.size))
             return at + 1 if at > 40 else self.size
@@ -202,42 +262,38 @@ class Sentences:
         return out
 
 
-def cyrillic(text):
-    ru, en = len(re.findall(r"[а-яё]", text, re.I)), len(re.findall(r"[a-z]", text, re.I))
-    return ru >= en * 0.3 and ru > 0
-
-
-def decide(text, *, names, awake, busy, speaking="", approval=False, barge="any"):
+def decide(text, *, names, awake, busy, speaking="", approval=False, barge="any", lex=None):
     """What one heard phrase means: (what, the words).
 
     speaking: what the program is saying right now ("" = silent). busy: a turn runs. awake: it was called, or has
     just answered or got its job, so no name is needed. What: ignore, wake, command, stop, hush (only the voice), sleep, yes, no.
     """
+    lex = lex or lexicon()
     if not words(text):
         return "ignore", ""
     if speaking and is_echo(text, speaking):
         return "ignore", ""
-    called, rest = wake(text, names)
+    called, rest = wake(text, names, lex)
     said = rest if called else text
     if called and not words(rest):
         return "wake", ""
     if approval:
-        answer = yes_no(said)
+        answer = yes_no(said, lex)
         if answer and speaking:
             return "ignore", ""          # only in silence: over the voice a word is easily misheard
         if answer is not None:
             return ("yes" if answer else "no"), said
-    if is_stop(said) and (called or awake or busy or speaking):
+    if is_stop(said, lex) and (called or awake or busy or speaking):
         return "stop", said
     if speaking and not called:
-        if barge != "any" or _only(text, NODS):
+        if barge != "any" or lex.only(text, lex.nod):
             return "ignore", ""
         if len(words(text)) < 2:
             return "hush", ""            # one word it did not make out: quiet, and listen on
         return "command", said
     if busy and not called and not awake:
         return "ignore", ""              # someone in the room talks while it works
-    if is_bye(said) and (called or awake):
+    if is_bye(said, lex) and (called or awake):
         return "sleep", said
     if called or awake:
         return "command", said

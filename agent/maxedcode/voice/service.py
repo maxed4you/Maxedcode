@@ -123,7 +123,7 @@ class Service:
     def status(self):
         t = self.talk
         return {"state": t.state, "attached": getattr(t.brain, "name", ""), "error": t.mic.error, "muted": t.muted,
-                "approval": t.approval, "heard": t.heard, "answer": t.answer, "language": language(),
+                "approval": t.approval, "heard": t.heard, "answer": t.answer, "language": language(), "speech": getattr(t.ear, "lang", ""),
                 "level": round(t.mic.level, 6)}
 
     def do(self, a):
@@ -174,12 +174,34 @@ class Service:
                 t.speaker.close()
                 if not t.muted:
                     t.mic.open()
+            if before["language"] != self.cfg["language"]:
+                self.relearn()
             return {"settings": self.cfg, "restart": any(before[k] != self.cfg[k] for k in ("threads", "device", "orb"))}
+        elif what == "relearn":                          # the recognizer of another language has been downloaded
+            self.relearn()
         elif what == "quit":
             threading.Timer(0.1, self.quit.set).start()
         else:
             raise ValueError(f"unknown command {what!r}")
         return {"ok": True}
+
+    def relearn(self):
+        """Another spoken language: its words at once, its recognizer as soon as it is loaded (seconds; until then the
+        old one listens). Not downloaded yet: the window offers it, then sends "relearn"."""
+        from . import install
+        self.talk.speak()
+        if not install.ready():
+            return
+
+        def load():
+            from .engine import Ear
+            try:
+                ear = Ear(dict(self.cfg))
+            except Exception as e:
+                return self.events.add("error", text=f"speech recognition: {e}")
+            self.talk.ear = ear
+            self.events.add("language", language=ear.lang)
+        threading.Thread(target=load, daemon=True).start()
 
     def turn(self, a):
         """The attached client's turn: start, delta, message, approval, end."""

@@ -4,13 +4,13 @@ import sys
 
 from . import client, install, language
 
-RU = {"packages": "Пакеты", "vad": "Детектор речи", "asr": "Распознавание речи", "tts": "Голос",
-      "asr unpack": "Распаковка распознавания", "tts unpack": "Распаковка голоса",
+RU = {"packages": "Пакеты", "vad": "Детектор речи", "tts": "Голос",
+      **{k: "Распознавание речи" for k in install.ASR}, "unpack": "распаковка",
       "first": "Первый запуск: скачаю распознавание и голос, около {mb} МБ. Всё работает на этом компьютере.",
       "on": "Джарвис слушает. Скажи «Джарвис» или нажми {key}. Остановить: maxed voice stop", "off": "Остановлен.",
       "none": "Не запущен.", "gone": "Пакеты и модели удалены."}
-EN = {"packages": "Packages", "vad": "Speech detector", "asr": "Speech recognition", "tts": "Voice",
-      "asr unpack": "Unpacking recognition", "tts unpack": "Unpacking the voice",
+EN = {"packages": "Packages", "vad": "Speech detector", "tts": "Voice",
+      **{k: "Speech recognition" for k in install.ASR}, "unpack": "unpacking",
       "first": "First start: downloading recognition and the voice, about {mb} MB. Everything runs on this PC.",
       "on": "Jarvis is listening. Say \"Jarvis\" or press {key}. To stop: maxed voice stop", "off": "Stopped.",
       "none": "Not running.", "gone": "Packages and models removed."}
@@ -27,7 +27,8 @@ def do_install(as_json):
         if as_json:
             print(json.dumps({"what": what, "part": round(part, 3)}), flush=True)
         else:
-            print(f"\r{t.get(what, what)}: {step[1]:3}%   ", end="" if part < 1 else "\n", flush=True)
+            name, _, more = what.partition(" ")
+            print(f"\r{t.get(name, name)}{', ' + t[more] if more else ''}: {step[1]:3}%   ", end="" if part < 1 else "\n", flush=True)
     install.install(say)
 
 

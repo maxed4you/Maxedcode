@@ -1,0 +1,2936 @@
+{
+ "en": {
+  "stop": [
+   "stop",
+   "cancel",
+   "quiet",
+   "enough",
+   "abort",
+   "be quiet",
+   "shut up"
+  ],
+  "bye": [
+   "thanks",
+   "thank you",
+   "bye",
+   "goodbye",
+   "sleep",
+   "go to sleep",
+   "that's all"
+  ],
+  "yes": [
+   "yes",
+   "allow",
+   "approve",
+   "go ahead",
+   "yes please"
+  ],
+  "nod": [
+   "ok",
+   "okay",
+   "yeah",
+   "yep",
+   "mhm",
+   "right",
+   "i see",
+   "good"
+  ],
+  "no": [
+   "no",
+   "nope",
+   "deny",
+   "don't",
+   "do not",
+   "not"
+  ],
+  "fill": [
+   "please",
+   "hey",
+   "uh",
+   "um",
+   "oh",
+   "well",
+   "so",
+   "sure",
+   "very",
+   "much",
+   "it",
+   "that"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "One second.",
+   "passed": "Got it.",
+   "rest": "The rest is on the screen.",
+   "failed": "It did not work.",
+   "yesno": "Say yes or no.",
+   "nomodel": "The model server does not answer.",
+   "ask": "May I {what}?",
+   "command": "run a command",
+   "code": "run some code",
+   "edit": "change the file {path}",
+   "browser": "work in your browser",
+   "computer": "act on the screen",
+   "cloud_code": "send a task to the cloud",
+   "other": "use the tool {tool}",
+   "think": "Thinking.",
+   "work": "Still working.",
+   "write": "Writing the answer.",
+   "now_command": "Running a command.",
+   "now_code": "Running some code.",
+   "now_read": "Reading files.",
+   "now_search": "Searching the files.",
+   "now_web": "Searching the web.",
+   "now_page": "Reading a page.",
+   "now_browser": "Working in the browser.",
+   "now_computer": "Working in a program on the screen.",
+   "now_helper": "A helper is looking into it.",
+   "now_edit": "Editing files.",
+   "sample": "Hi! I am your assistant. I can open a program, find a file or answer a question.",
+   "ack": [
+    "One second.",
+    "On it.",
+    "Let me see."
+   ]
+  }
+ },
+ "ru": {
+  "stop": [
+   "стоп",
+   "стой",
+   "хватит",
+   "отмена",
+   "отмени",
+   "замолчи",
+   "тихо",
+   "остановись",
+   "прекрати",
+   "достаточно",
+   "топ",
+   "top"
+  ],
+  "bye": [
+   "спасибо",
+   "большое спасибо",
+   "всё",
+   "все",
+   "пока",
+   "свободен",
+   "спи",
+   "отбой",
+   "на этом всё",
+   "на сегодня всё"
+  ],
+  "yes": [
+   "да",
+   "давай",
+   "разрешаю",
+   "можно",
+   "подтверждаю",
+   "да конечно"
+  ],
+  "nod": [
+   "ага",
+   "угу",
+   "ок",
+   "окей",
+   "понятно",
+   "ясно",
+   "хорошо"
+  ],
+  "no": [
+   "нет",
+   "неа",
+   "не",
+   "не надо",
+   "нельзя",
+   "запрещаю"
+  ],
+  "fill": [
+   "ну",
+   "а",
+   "э",
+   "эм",
+   "мм",
+   "эй",
+   "так",
+   "вот",
+   "хей",
+   "пожалуйста",
+   "ой",
+   "конечно",
+   "надо"
+  ],
+  "names": [
+   "джарвис"
+  ],
+  "say": {
+   "wait": "Секунду.",
+   "passed": "Понял, учту.",
+   "rest": "Остальное на экране.",
+   "failed": "Не получилось.",
+   "yesno": "Скажи: да или нет.",
+   "nomodel": "Сервер модели не отвечает.",
+   "ask": "Разрешаешь {what}?",
+   "command": "выполнить команду",
+   "code": "запустить код",
+   "edit": "изменить файл {path}",
+   "browser": "поработать в твоём браузере",
+   "computer": "действие на экране",
+   "cloud_code": "отправить задание в облако",
+   "other": "использовать инструмент {tool}",
+   "think": "Думаю.",
+   "work": "Ещё работаю.",
+   "write": "Пишу ответ.",
+   "now_command": "Выполняю команду.",
+   "now_code": "Запускаю код.",
+   "now_read": "Читаю файлы.",
+   "now_search": "Ищу по файлам.",
+   "now_web": "Ищу в интернете.",
+   "now_page": "Читаю страницу.",
+   "now_browser": "Работаю в браузере.",
+   "now_computer": "Работаю с программой на экране.",
+   "now_helper": "Помощник изучает вопрос.",
+   "now_edit": "Правлю файлы.",
+   "sample": "Привет! Я твой помощник. Открою программу, найду файл или отвечу на вопрос.",
+   "ack": [
+    "Сейчас.",
+    "Секунду.",
+    "Сейчас посмотрю."
+   ]
+  }
+ },
+ "uk": {
+  "stop": [
+   "стоп",
+   "стій",
+   "досить",
+   "скасуй",
+   "замовкни",
+   "тихо",
+   "зупинись",
+   "припини",
+   "годі"
+  ],
+  "bye": [
+   "дякую",
+   "дуже дякую",
+   "бувай",
+   "це все",
+   "спи"
+  ],
+  "yes": [
+   "так",
+   "дозволяю",
+   "можна",
+   "підтверджую",
+   "давай"
+  ],
+  "nod": [
+   "ага",
+   "угу",
+   "ок",
+   "окей",
+   "зрозуміло",
+   "ясно",
+   "добре"
+  ],
+  "no": [
+   "ні",
+   "не",
+   "не треба",
+   "не можна",
+   "забороняю"
+  ],
+  "fill": [
+   "ну",
+   "а",
+   "е",
+   "ем",
+   "гей",
+   "ось",
+   "будь ласка",
+   "ой",
+   "звичайно"
+  ],
+  "names": [
+   "джарвіс",
+   "джарвис"
+  ],
+  "say": {
+   "wait": "Секунду.",
+   "passed": "Зрозумів, врахую.",
+   "rest": "Решта на екрані.",
+   "failed": "Не вийшло.",
+   "yesno": "Скажи: так чи ні.",
+   "nomodel": "Сервер моделі не відповідає.",
+   "ask": "Дозволяєш {what}?",
+   "command": "виконати команду",
+   "code": "запустити код",
+   "edit": "змінити файл {path}",
+   "browser": "попрацювати у твоєму браузері",
+   "computer": "дію на екрані",
+   "cloud_code": "надіслати завдання в хмару",
+   "other": "використати інструмент {tool}",
+   "think": "Думаю.",
+   "work": "Ще працюю.",
+   "write": "Пишу відповідь.",
+   "now_command": "Виконую команду.",
+   "now_code": "Запускаю код.",
+   "now_read": "Читаю файли.",
+   "now_search": "Шукаю у файлах.",
+   "now_web": "Шукаю в інтернеті.",
+   "now_page": "Читаю сторінку.",
+   "now_browser": "Працюю в браузері.",
+   "now_computer": "Працюю з програмою на екрані.",
+   "now_helper": "Помічник вивчає питання.",
+   "now_edit": "Редагую файли.",
+   "sample": "Привіт! Я твій помічник. Відкрию програму, знайду файл або відповім на запитання.",
+   "ack": [
+    "Зараз.",
+    "Секунду.",
+    "Зараз подивлюся."
+   ]
+  }
+ },
+ "pl": {
+  "stop": [
+   "stop",
+   "stój",
+   "dość",
+   "wystarczy",
+   "anuluj",
+   "cicho",
+   "przestań",
+   "zatrzymaj się",
+   "przerwij"
+  ],
+  "bye": [
+   "dzięki",
+   "dziękuję",
+   "na razie",
+   "to wszystko",
+   "śpij"
+  ],
+  "yes": [
+   "tak",
+   "zgoda",
+   "pozwalam",
+   "możesz",
+   "potwierdzam",
+   "tak proszę"
+  ],
+  "nod": [
+   "ok",
+   "okej",
+   "aha",
+   "jasne",
+   "rozumiem",
+   "dobrze",
+   "no"
+  ],
+  "no": [
+   "nie",
+   "nie rób",
+   "nie wolno",
+   "zabraniam"
+  ],
+  "fill": [
+   "no",
+   "a",
+   "e",
+   "em",
+   "hej",
+   "proszę",
+   "więc",
+   "och"
+  ],
+  "names": [
+   "jarvis",
+   "dżarwis"
+  ],
+  "say": {
+   "wait": "Chwileczkę.",
+   "passed": "Rozumiem, uwzględnię to.",
+   "rest": "Reszta jest na ekranie.",
+   "failed": "Nie udało się.",
+   "yesno": "Powiedz: tak albo nie.",
+   "nomodel": "Serwer modelu nie odpowiada.",
+   "ask": "Czy mogę {what}?",
+   "command": "wykonać polecenie",
+   "code": "uruchomić kod",
+   "edit": "zmienić plik {path}",
+   "browser": "popracować w twojej przeglądarce",
+   "computer": "działać na ekranie",
+   "cloud_code": "wysłać zadanie do chmury",
+   "other": "użyć narzędzia {tool}",
+   "think": "Myślę.",
+   "work": "Nadal pracuję.",
+   "write": "Piszę odpowiedź.",
+   "now_command": "Wykonuję polecenie.",
+   "now_code": "Uruchamiam kod.",
+   "now_read": "Czytam pliki.",
+   "now_search": "Szukam w plikach.",
+   "now_web": "Szukam w internecie.",
+   "now_page": "Czytam stronę.",
+   "now_browser": "Pracuję w przeglądarce.",
+   "now_computer": "Pracuję z programem na ekranie.",
+   "now_helper": "Pomocnik bada sprawę.",
+   "now_edit": "Edytuję pliki.",
+   "sample": "Cześć! Jestem twoim asystentem. Otworzę program, znajdę plik albo odpowiem na pytanie.",
+   "ack": [
+    "Już.",
+    "Chwileczkę.",
+    "Zaraz sprawdzę."
+   ]
+  }
+ },
+ "cs": {
+  "stop": [
+   "stop",
+   "stůj",
+   "dost",
+   "stačí",
+   "zruš",
+   "zrušit",
+   "ticho",
+   "přestaň",
+   "zastav"
+  ],
+  "bye": [
+   "díky",
+   "děkuji",
+   "ahoj",
+   "to je vše",
+   "spi"
+  ],
+  "yes": [
+   "ano",
+   "povoluji",
+   "můžeš",
+   "potvrzuji",
+   "ano prosím"
+  ],
+  "nod": [
+   "ok",
+   "jo",
+   "jasně",
+   "dobře",
+   "rozumím",
+   "aha",
+   "no"
+  ],
+  "no": [
+   "ne",
+   "nedělej",
+   "nesmíš",
+   "zakazuji"
+  ],
+  "fill": [
+   "no",
+   "a",
+   "e",
+   "em",
+   "hej",
+   "prosím",
+   "tak"
+  ],
+  "names": [
+   "jarvis",
+   "jarvisi",
+   "džárvis"
+  ],
+  "say": {
+   "wait": "Vteřinku.",
+   "passed": "Rozumím, vezmu to v úvahu.",
+   "rest": "Zbytek je na obrazovce.",
+   "failed": "Nepovedlo se.",
+   "yesno": "Řekni ano nebo ne.",
+   "nomodel": "Server modelu neodpovídá.",
+   "ask": "Mohu {what}?",
+   "command": "spustit příkaz",
+   "code": "spustit kód",
+   "edit": "změnit soubor {path}",
+   "browser": "pracovat ve tvém prohlížeči",
+   "computer": "něco udělat na obrazovce",
+   "cloud_code": "poslat úkol do cloudu",
+   "other": "použít nástroj {tool}",
+   "think": "Přemýšlím.",
+   "work": "Stále pracuji.",
+   "write": "Píšu odpověď.",
+   "now_command": "Spouštím příkaz.",
+   "now_code": "Spouštím kód.",
+   "now_read": "Čtu soubory.",
+   "now_search": "Hledám v souborech.",
+   "now_web": "Hledám na internetu.",
+   "now_page": "Čtu stránku.",
+   "now_browser": "Pracuji v prohlížeči.",
+   "now_computer": "Pracuji s programem na obrazovce.",
+   "now_helper": "Pomocník to zkoumá.",
+   "now_edit": "Upravuji soubory.",
+   "sample": "Ahoj! Jsem tvůj asistent. Otevřu program, najdu soubor nebo odpovím na otázku.",
+   "ack": [
+    "Hned.",
+    "Vteřinku.",
+    "Podívám se."
+   ]
+  }
+ },
+ "sk": {
+  "stop": [
+   "stop",
+   "stoj",
+   "dosť",
+   "stačí",
+   "zruš",
+   "zrušiť",
+   "ticho",
+   "prestaň",
+   "zastav"
+  ],
+  "bye": [
+   "vďaka",
+   "ďakujem",
+   "ahoj",
+   "to je všetko",
+   "spi"
+  ],
+  "yes": [
+   "áno",
+   "povoľujem",
+   "môžeš",
+   "potvrdzujem",
+   "áno prosím"
+  ],
+  "nod": [
+   "ok",
+   "hej",
+   "jasné",
+   "dobre",
+   "rozumiem",
+   "aha",
+   "no"
+  ],
+  "no": [
+   "nie",
+   "nerob",
+   "nesmieš",
+   "zakazujem"
+  ],
+  "fill": [
+   "no",
+   "a",
+   "e",
+   "em",
+   "prosím",
+   "tak"
+  ],
+  "names": [
+   "jarvis",
+   "džarvis"
+  ],
+  "say": {
+   "wait": "Sekundu.",
+   "passed": "Rozumiem, zohľadním to.",
+   "rest": "Zvyšok je na obrazovke.",
+   "failed": "Nepodarilo sa.",
+   "yesno": "Povedz áno alebo nie.",
+   "nomodel": "Server modelu neodpovedá.",
+   "ask": "Môžem {what}?",
+   "command": "spustiť príkaz",
+   "code": "spustiť kód",
+   "edit": "zmeniť súbor {path}",
+   "browser": "pracovať v tvojom prehliadači",
+   "computer": "niečo urobiť na obrazovke",
+   "cloud_code": "poslať úlohu do cloudu",
+   "other": "použiť nástroj {tool}",
+   "think": "Premýšľam.",
+   "work": "Stále pracujem.",
+   "write": "Píšem odpoveď.",
+   "now_command": "Spúšťam príkaz.",
+   "now_code": "Spúšťam kód.",
+   "now_read": "Čítam súbory.",
+   "now_search": "Hľadám v súboroch.",
+   "now_web": "Hľadám na internete.",
+   "now_page": "Čítam stránku.",
+   "now_browser": "Pracujem v prehliadači.",
+   "now_computer": "Pracujem s programom na obrazovke.",
+   "now_helper": "Pomocník to skúma.",
+   "now_edit": "Upravujem súbory.",
+   "sample": "Ahoj! Som tvoj asistent. Otvorím program, nájdem súbor alebo odpoviem na otázku.",
+   "ack": [
+    "Hneď.",
+    "Sekundu.",
+    "Pozriem sa."
+   ]
+  }
+ },
+ "sl": {
+  "stop": [
+   "stop",
+   "stoj",
+   "dovolj",
+   "prekliči",
+   "tiho",
+   "nehaj",
+   "ustavi se"
+  ],
+  "bye": [
+   "hvala",
+   "adijo",
+   "to je vse",
+   "spi"
+  ],
+  "yes": [
+   "da",
+   "ja",
+   "dovolim",
+   "lahko",
+   "potrjujem",
+   "da prosim"
+  ],
+  "nod": [
+   "ok",
+   "aha",
+   "jasno",
+   "dobro",
+   "razumem"
+  ],
+  "no": [
+   "ne",
+   "nikar",
+   "ne smeš",
+   "prepovedujem"
+  ],
+  "fill": [
+   "no",
+   "a",
+   "e",
+   "em",
+   "hej",
+   "prosim",
+   "torej"
+  ],
+  "names": [
+   "jarvis",
+   "džarvis"
+  ],
+  "say": {
+   "wait": "Trenutek.",
+   "passed": "Razumem, upošteval bom.",
+   "rest": "Ostalo je na zaslonu.",
+   "failed": "Ni uspelo.",
+   "yesno": "Reci da ali ne.",
+   "nomodel": "Strežnik modela se ne odziva.",
+   "ask": "Ali smem {what}?",
+   "command": "zagnati ukaz",
+   "code": "zagnati kodo",
+   "edit": "spremeniti datoteko {path}",
+   "browser": "delati v tvojem brskalniku",
+   "computer": "nekaj narediti na zaslonu",
+   "cloud_code": "poslati nalogo v oblak",
+   "other": "uporabiti orodje {tool}",
+   "think": "Razmišljam.",
+   "work": "Še delam.",
+   "write": "Pišem odgovor.",
+   "now_command": "Izvajam ukaz.",
+   "now_code": "Zaganjam kodo.",
+   "now_read": "Berem datoteke.",
+   "now_search": "Iščem po datotekah.",
+   "now_web": "Iščem po spletu.",
+   "now_page": "Berem stran.",
+   "now_browser": "Delam v brskalniku.",
+   "now_computer": "Delam s programom na zaslonu.",
+   "now_helper": "Pomočnik to preučuje.",
+   "now_edit": "Urejam datoteke.",
+   "sample": "Živjo! Sem tvoj pomočnik. Odprem program, najdem datoteko ali odgovorim na vprašanje.",
+   "ack": [
+    "Takoj.",
+    "Trenutek.",
+    "Bom pogledal."
+   ]
+  }
+ },
+ "hr": {
+  "stop": [
+   "stop",
+   "stani",
+   "dosta",
+   "dovoljno",
+   "otkaži",
+   "tiho",
+   "prestani",
+   "prekini"
+  ],
+  "bye": [
+   "hvala",
+   "bok",
+   "doviđenja",
+   "to je sve",
+   "spavaj"
+  ],
+  "yes": [
+   "da",
+   "dopuštam",
+   "možeš",
+   "potvrđujem",
+   "da molim"
+  ],
+  "nod": [
+   "ok",
+   "aha",
+   "jasno",
+   "dobro",
+   "razumijem"
+  ],
+  "no": [
+   "ne",
+   "nemoj",
+   "ne smiješ",
+   "zabranjujem"
+  ],
+  "fill": [
+   "no",
+   "a",
+   "e",
+   "em",
+   "hej",
+   "molim",
+   "dakle"
+  ],
+  "names": [
+   "jarvis",
+   "džarvis"
+  ],
+  "say": {
+   "wait": "Trenutak.",
+   "passed": "Razumijem, uzet ću u obzir.",
+   "rest": "Ostalo je na zaslonu.",
+   "failed": "Nije uspjelo.",
+   "yesno": "Reci da ili ne.",
+   "nomodel": "Poslužitelj modela ne odgovara.",
+   "ask": "Smijem li {what}?",
+   "command": "pokrenuti naredbu",
+   "code": "pokrenuti kod",
+   "edit": "promijeniti datoteku {path}",
+   "browser": "raditi u tvom pregledniku",
+   "computer": "nešto napraviti na zaslonu",
+   "cloud_code": "poslati zadatak u oblak",
+   "other": "upotrijebiti alat {tool}",
+   "think": "Razmišljam.",
+   "work": "Još radim.",
+   "write": "Pišem odgovor.",
+   "now_command": "Izvršavam naredbu.",
+   "now_code": "Pokrećem kod.",
+   "now_read": "Čitam datoteke.",
+   "now_search": "Tražim po datotekama.",
+   "now_web": "Tražim na internetu.",
+   "now_page": "Čitam stranicu.",
+   "now_browser": "Radim u pregledniku.",
+   "now_computer": "Radim s programom na zaslonu.",
+   "now_helper": "Pomoćnik to istražuje.",
+   "now_edit": "Uređujem datoteke.",
+   "sample": "Bok! Ja sam tvoj asistent. Otvorit ću program, naći datoteku ili odgovoriti na pitanje.",
+   "ack": [
+    "Odmah.",
+    "Trenutak.",
+    "Pogledat ću."
+   ]
+  }
+ },
+ "bg": {
+  "stop": [
+   "стоп",
+   "спри",
+   "стига",
+   "достатъчно",
+   "отмени",
+   "отказ",
+   "тихо",
+   "млъкни",
+   "престани"
+  ],
+  "bye": [
+   "благодаря",
+   "мерси",
+   "чао",
+   "довиждане",
+   "това е всичко",
+   "спи"
+  ],
+  "yes": [
+   "да",
+   "разрешавам",
+   "можеш",
+   "може",
+   "потвърждавам",
+   "да моля"
+  ],
+  "nod": [
+   "ок",
+   "окей",
+   "аха",
+   "ясно",
+   "добре",
+   "разбирам"
+  ],
+  "no": [
+   "не",
+   "недей",
+   "не може",
+   "забранявам"
+  ],
+  "fill": [
+   "ами",
+   "а",
+   "е",
+   "ем",
+   "хей",
+   "моля",
+   "значи"
+  ],
+  "names": [
+   "джарвис"
+  ],
+  "say": {
+   "wait": "Секунда.",
+   "passed": "Разбрах, ще го взема предвид.",
+   "rest": "Останалото е на екрана.",
+   "failed": "Не се получи.",
+   "yesno": "Кажи да или не.",
+   "nomodel": "Сървърът на модела не отговаря.",
+   "ask": "Разрешаваш ли {what}?",
+   "command": "да изпълня команда",
+   "code": "да стартирам код",
+   "edit": "да променя файла {path}",
+   "browser": "да работя в твоя браузър",
+   "computer": "действие на екрана",
+   "cloud_code": "да изпратя задача в облака",
+   "other": "да използвам инструмента {tool}",
+   "think": "Мисля.",
+   "work": "Още работя.",
+   "write": "Пиша отговора.",
+   "now_command": "Изпълнявам команда.",
+   "now_code": "Стартирам код.",
+   "now_read": "Чета файлове.",
+   "now_search": "Търся във файловете.",
+   "now_web": "Търся в интернет.",
+   "now_page": "Чета страница.",
+   "now_browser": "Работя в браузъра.",
+   "now_computer": "Работя с програма на екрана.",
+   "now_helper": "Помощник проучва въпроса.",
+   "now_edit": "Редактирам файлове.",
+   "sample": "Здравей! Аз съм твоят помощник. Ще отворя програма, ще намеря файл или ще отговоря на въпрос.",
+   "ack": [
+    "Сега.",
+    "Секунда.",
+    "Сега ще погледна."
+   ]
+  }
+ },
+ "ro": {
+  "stop": [
+   "stop",
+   "oprește",
+   "oprește-te",
+   "ajunge",
+   "destul",
+   "anulează",
+   "liniște",
+   "taci",
+   "gata"
+  ],
+  "bye": [
+   "mulțumesc",
+   "mersi",
+   "pa",
+   "la revedere",
+   "asta e tot",
+   "dormi"
+  ],
+  "yes": [
+   "da",
+   "permit",
+   "poți",
+   "confirm",
+   "da te rog"
+  ],
+  "nod": [
+   "ok",
+   "aha",
+   "bine",
+   "clar",
+   "înțeleg"
+  ],
+  "no": [
+   "nu",
+   "nu face",
+   "interzis",
+   "refuz"
+  ],
+  "fill": [
+   "păi",
+   "a",
+   "ă",
+   "ăm",
+   "hei",
+   "te rog",
+   "deci"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "O secundă.",
+   "passed": "Am înțeles, țin cont.",
+   "rest": "Restul este pe ecran.",
+   "failed": "Nu a mers.",
+   "yesno": "Spune da sau nu.",
+   "nomodel": "Serverul modelului nu răspunde.",
+   "ask": "Îmi permiți {what}?",
+   "command": "să rulez o comandă",
+   "code": "să rulez cod",
+   "edit": "să modific fișierul {path}",
+   "browser": "să lucrez în browserul tău",
+   "computer": "să fac ceva pe ecran",
+   "cloud_code": "să trimit o sarcină în cloud",
+   "other": "să folosesc unealta {tool}",
+   "think": "Mă gândesc.",
+   "work": "Încă lucrez.",
+   "write": "Scriu răspunsul.",
+   "now_command": "Rulez o comandă.",
+   "now_code": "Rulez cod.",
+   "now_read": "Citesc fișiere.",
+   "now_search": "Caut în fișiere.",
+   "now_web": "Caut pe internet.",
+   "now_page": "Citesc o pagină.",
+   "now_browser": "Lucrez în browser.",
+   "now_computer": "Lucrez într-un program de pe ecran.",
+   "now_helper": "Un ajutor cercetează problema.",
+   "now_edit": "Modific fișiere.",
+   "sample": "Bună! Sunt asistentul tău. Pot deschide un program, găsi un fișier sau răspunde la o întrebare.",
+   "ack": [
+    "Imediat.",
+    "O secundă.",
+    "Mă uit acum."
+   ]
+  }
+ },
+ "hu": {
+  "stop": [
+   "stop",
+   "állj",
+   "elég",
+   "mégse",
+   "csend",
+   "hallgass",
+   "hagyd abba"
+  ],
+  "bye": [
+   "köszönöm",
+   "köszi",
+   "szia",
+   "viszlát",
+   "ennyi volt",
+   "aludj"
+  ],
+  "yes": [
+   "igen",
+   "engedélyezem",
+   "lehet",
+   "szabad",
+   "megerősítem",
+   "igen kérlek"
+  ],
+  "nod": [
+   "ok",
+   "oké",
+   "aha",
+   "értem",
+   "jó",
+   "rendben"
+  ],
+  "no": [
+   "nem",
+   "ne",
+   "ne tedd",
+   "tilos",
+   "nem szabad"
+  ],
+  "fill": [
+   "hát",
+   "na",
+   "ö",
+   "hé",
+   "kérlek",
+   "szóval",
+   "a"
+  ],
+  "names": [
+   "jarvis",
+   "dzsárvisz"
+  ],
+  "say": {
+   "wait": "Egy pillanat.",
+   "passed": "Értem, figyelembe veszem.",
+   "rest": "A többi a képernyőn van.",
+   "failed": "Nem sikerült.",
+   "yesno": "Mondd: igen vagy nem.",
+   "nomodel": "A modell szervere nem válaszol.",
+   "ask": "Engedélyezed: {what}?",
+   "command": "parancs futtatása",
+   "code": "kód futtatása",
+   "edit": "a {path} fájl módosítása",
+   "browser": "munka a böngésződben",
+   "computer": "művelet a képernyőn",
+   "cloud_code": "feladat küldése a felhőbe",
+   "other": "a {tool} eszköz használata",
+   "think": "Gondolkodom.",
+   "work": "Még dolgozom.",
+   "write": "Írom a választ.",
+   "now_command": "Parancsot futtatok.",
+   "now_code": "Kódot futtatok.",
+   "now_read": "Fájlokat olvasok.",
+   "now_search": "Keresek a fájlokban.",
+   "now_web": "Keresek az interneten.",
+   "now_page": "Egy oldalt olvasok.",
+   "now_browser": "A böngészőben dolgozom.",
+   "now_computer": "Egy programban dolgozom a képernyőn.",
+   "now_helper": "Egy segítő vizsgálja.",
+   "now_edit": "Fájlokat szerkesztek.",
+   "sample": "Szia! Az asszisztensed vagyok. Megnyitok egy programot, megkeresek egy fájlt, vagy válaszolok egy kérdésre.",
+   "ack": [
+    "Máris.",
+    "Egy pillanat.",
+    "Megnézem."
+   ]
+  }
+ },
+ "de": {
+  "stop": [
+   "stopp",
+   "stop",
+   "halt",
+   "genug",
+   "abbrechen",
+   "abbruch",
+   "ruhe",
+   "sei still",
+   "hör auf",
+   "aufhören"
+  ],
+  "bye": [
+   "danke",
+   "danke schön",
+   "tschüss",
+   "das war's",
+   "das war alles",
+   "schlaf"
+  ],
+  "yes": [
+   "ja",
+   "erlaubt",
+   "erlauben",
+   "mach das",
+   "bestätigt",
+   "ja bitte",
+   "ja klar"
+  ],
+  "nod": [
+   "ok",
+   "okay",
+   "aha",
+   "klar",
+   "gut",
+   "verstehe",
+   "genau"
+  ],
+  "no": [
+   "nein",
+   "nee",
+   "nicht",
+   "verboten",
+   "lass das"
+  ],
+  "fill": [
+   "also",
+   "na",
+   "äh",
+   "ähm",
+   "hey",
+   "bitte",
+   "so",
+   "mal",
+   "doch"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Moment.",
+   "passed": "Verstanden, ich berücksichtige das.",
+   "rest": "Der Rest steht auf dem Bildschirm.",
+   "failed": "Das hat nicht geklappt.",
+   "yesno": "Sag bitte: ja, mach das. Oder nein.",
+   "nomodel": "Der Modellserver antwortet nicht.",
+   "ask": "Darf ich {what}?",
+   "command": "einen Befehl ausführen",
+   "code": "Code ausführen",
+   "edit": "die Datei {path} ändern",
+   "browser": "in deinem Browser arbeiten",
+   "computer": "auf dem Bildschirm etwas tun",
+   "cloud_code": "eine Aufgabe in die Cloud senden",
+   "other": "das Werkzeug {tool} benutzen",
+   "think": "Ich denke nach.",
+   "work": "Ich arbeite noch.",
+   "write": "Ich schreibe die Antwort.",
+   "now_command": "Ich führe einen Befehl aus.",
+   "now_code": "Ich führe Code aus.",
+   "now_read": "Ich lese Dateien.",
+   "now_search": "Ich durchsuche die Dateien.",
+   "now_web": "Ich suche im Internet.",
+   "now_page": "Ich lese eine Seite.",
+   "now_browser": "Ich arbeite im Browser.",
+   "now_computer": "Ich arbeite in einem Programm auf dem Bildschirm.",
+   "now_helper": "Ein Helfer sieht sich das an.",
+   "now_edit": "Ich bearbeite Dateien.",
+   "sample": "Hallo! Ich bin dein Assistent. Ich öffne ein Programm, finde eine Datei oder beantworte eine Frage.",
+   "ack": [
+    "Moment.",
+    "Bin dran.",
+    "Ich sehe nach."
+   ]
+  }
+ },
+ "nl": {
+  "stop": [
+   "stop",
+   "halt",
+   "genoeg",
+   "annuleer",
+   "annuleren",
+   "stil",
+   "wees stil",
+   "hou op"
+  ],
+  "bye": [
+   "bedankt",
+   "dank je",
+   "dankjewel",
+   "doei",
+   "tot ziens",
+   "dat was alles",
+   "slaap"
+  ],
+  "yes": [
+   "ja",
+   "toegestaan",
+   "doe maar",
+   "bevestigd",
+   "ja graag"
+  ],
+  "nod": [
+   "ok",
+   "oké",
+   "aha",
+   "duidelijk",
+   "goed",
+   "ik snap het"
+  ],
+  "no": [
+   "nee",
+   "niet",
+   "niet doen",
+   "verboden"
+  ],
+  "fill": [
+   "nou",
+   "eh",
+   "ehm",
+   "hé",
+   "alsjeblieft",
+   "dus",
+   "even"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Momentje.",
+   "passed": "Begrepen, ik neem het mee.",
+   "rest": "De rest staat op het scherm.",
+   "failed": "Het is niet gelukt.",
+   "yesno": "Zeg: ja, doe maar. Of nee.",
+   "nomodel": "De modelserver antwoordt niet.",
+   "ask": "Mag ik {what}?",
+   "command": "een opdracht uitvoeren",
+   "code": "code uitvoeren",
+   "edit": "het bestand {path} wijzigen",
+   "browser": "in je browser werken",
+   "computer": "iets op het scherm doen",
+   "cloud_code": "een taak naar de cloud sturen",
+   "other": "het hulpmiddel {tool} gebruiken",
+   "think": "Ik denk na.",
+   "work": "Ik ben nog bezig.",
+   "write": "Ik schrijf het antwoord.",
+   "now_command": "Ik voer een opdracht uit.",
+   "now_code": "Ik voer code uit.",
+   "now_read": "Ik lees bestanden.",
+   "now_search": "Ik zoek in de bestanden.",
+   "now_web": "Ik zoek op internet.",
+   "now_page": "Ik lees een pagina.",
+   "now_browser": "Ik werk in de browser.",
+   "now_computer": "Ik werk in een programma op het scherm.",
+   "now_helper": "Een helper zoekt het uit.",
+   "now_edit": "Ik bewerk bestanden.",
+   "sample": "Hoi! Ik ben je assistent. Ik open een programma, zoek een bestand of beantwoord een vraag.",
+   "ack": [
+    "Momentje.",
+    "Ik ben ermee bezig.",
+    "Ik kijk even."
+   ]
+  }
+ },
+ "sv": {
+  "stop": [
+   "stopp",
+   "stop",
+   "sluta",
+   "räcker",
+   "det räcker",
+   "avbryt",
+   "tyst",
+   "var tyst"
+  ],
+  "bye": [
+   "tack",
+   "tack så mycket",
+   "hej då",
+   "det var allt",
+   "sov"
+  ],
+  "yes": [
+   "ja",
+   "tillåt",
+   "okej gör det",
+   "gör det",
+   "bekräftar",
+   "ja tack",
+   "jag tillåter det"
+  ],
+  "nod": [
+   "ok",
+   "okej",
+   "aha",
+   "mm",
+   "bra",
+   "jag förstår",
+   "precis"
+  ],
+  "no": [
+   "nej",
+   "inte",
+   "gör inte det",
+   "förbjudet",
+   "nej tack",
+   "jag tillåter inte det"
+  ],
+  "fill": [
+   "alltså",
+   "eh",
+   "öh",
+   "hej",
+   "snälla",
+   "så",
+   "ju"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Ett ögonblick.",
+   "passed": "Uppfattat, jag tar med det.",
+   "rest": "Resten står på skärmen.",
+   "failed": "Det gick inte.",
+   "yesno": "Säg: ja tack. Eller: nej tack.",
+   "nomodel": "Modellservern svarar inte.",
+   "ask": "Får jag {what}?",
+   "command": "köra ett kommando",
+   "code": "köra kod",
+   "edit": "ändra filen {path}",
+   "browser": "arbeta i din webbläsare",
+   "computer": "göra något på skärmen",
+   "cloud_code": "skicka en uppgift till molnet",
+   "other": "använda verktyget {tool}",
+   "think": "Jag tänker.",
+   "work": "Jag arbetar fortfarande.",
+   "write": "Jag skriver svaret.",
+   "now_command": "Jag kör ett kommando.",
+   "now_code": "Jag kör kod.",
+   "now_read": "Jag läser filer.",
+   "now_search": "Jag söker i filerna.",
+   "now_web": "Jag söker på nätet.",
+   "now_page": "Jag läser en sida.",
+   "now_browser": "Jag arbetar i webbläsaren.",
+   "now_computer": "Jag arbetar i ett program på skärmen.",
+   "now_helper": "En hjälpare undersöker det.",
+   "now_edit": "Jag redigerar filer.",
+   "sample": "Hej! Jag är din assistent. Jag kan öppna ett program, hitta en fil eller svara på en fråga.",
+   "ack": [
+    "Ett ögonblick.",
+    "Jag är på det.",
+    "Jag kollar."
+   ]
+  }
+ },
+ "da": {
+  "stop": [
+   "stop",
+   "stands",
+   "nok",
+   "det er nok",
+   "annuller",
+   "afbryd",
+   "stille",
+   "ti stille",
+   "hold op"
+  ],
+  "bye": [
+   "tak",
+   "mange tak",
+   "farvel",
+   "hej hej",
+   "det var alt",
+   "sov"
+  ],
+  "yes": [
+   "ja",
+   "tillad",
+   "gør det",
+   "bekræfter",
+   "ja tak",
+   "jeg tillader det",
+   "det tillader jeg"
+  ],
+  "nod": [
+   "ok",
+   "okay",
+   "aha",
+   "godt",
+   "forstået",
+   "præcis"
+  ],
+  "no": [
+   "nej",
+   "ikke",
+   "lad være",
+   "forbudt",
+   "nej tak",
+   "jeg tillader det ikke"
+  ],
+  "fill": [
+   "altså",
+   "øh",
+   "øhm",
+   "hej",
+   "venligst",
+   "så",
+   "jo"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Et øjeblik.",
+   "passed": "Forstået, det tager jeg med.",
+   "rest": "Resten står på skærmen.",
+   "failed": "Det lykkedes ikke.",
+   "yesno": "Sig: jeg tillader det. Eller: jeg tillader det ikke.",
+   "nomodel": "Modelserveren svarer ikke.",
+   "ask": "Må jeg {what}?",
+   "command": "køre en kommando",
+   "code": "køre kode",
+   "edit": "ændre filen {path}",
+   "browser": "arbejde i din browser",
+   "computer": "gøre noget på skærmen",
+   "cloud_code": "sende en opgave til skyen",
+   "other": "bruge værktøjet {tool}",
+   "think": "Jeg tænker.",
+   "work": "Jeg arbejder stadig.",
+   "write": "Jeg skriver svaret.",
+   "now_command": "Jeg kører en kommando.",
+   "now_code": "Jeg kører kode.",
+   "now_read": "Jeg læser filer.",
+   "now_search": "Jeg søger i filerne.",
+   "now_web": "Jeg søger på nettet.",
+   "now_page": "Jeg læser en side.",
+   "now_browser": "Jeg arbejder i browseren.",
+   "now_computer": "Jeg arbejder i et program på skærmen.",
+   "now_helper": "En hjælper undersøger det.",
+   "now_edit": "Jeg redigerer filer.",
+   "sample": "Hej! Jeg er din assistent. Jeg kan åbne et program, finde en fil eller svare på et spørgsmål.",
+   "ack": [
+    "Et øjeblik.",
+    "Jeg er i gang.",
+    "Jeg kigger på det."
+   ]
+  }
+ },
+ "fi": {
+  "stop": [
+   "stop",
+   "seis",
+   "lopeta",
+   "riittää",
+   "peruuta",
+   "peru",
+   "hiljaa",
+   "ole hiljaa"
+  ],
+  "bye": [
+   "kiitos",
+   "kiitti",
+   "hei hei",
+   "näkemiin",
+   "siinä kaikki",
+   "nuku"
+  ],
+  "yes": [
+   "kyllä",
+   "joo",
+   "sallin",
+   "saat",
+   "vahvistan",
+   "kyllä kiitos"
+  ],
+  "nod": [
+   "ok",
+   "okei",
+   "aha",
+   "selvä",
+   "hyvä",
+   "ymmärrän"
+  ],
+  "no": [
+   "ei",
+   "älä",
+   "ei saa",
+   "kielletty"
+  ],
+  "fill": [
+   "no",
+   "niin",
+   "öö",
+   "hei",
+   "ole hyvä",
+   "siis"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Hetki.",
+   "passed": "Selvä, otan huomioon.",
+   "rest": "Loput ovat näytöllä.",
+   "failed": "Se ei onnistunut.",
+   "yesno": "Sano kyllä tai ei.",
+   "nomodel": "Mallipalvelin ei vastaa.",
+   "ask": "Annatko luvan: {what}?",
+   "command": "suorittaa komennon",
+   "code": "suorittaa koodia",
+   "edit": "muuttaa tiedostoa {path}",
+   "browser": "toimia selaimessasi",
+   "computer": "tehdä jotain näytöllä",
+   "cloud_code": "lähettää tehtävän pilveen",
+   "other": "käyttää työkalua {tool}",
+   "think": "Mietin.",
+   "work": "Työskentelen vielä.",
+   "write": "Kirjoitan vastausta.",
+   "now_command": "Suoritan komentoa.",
+   "now_code": "Suoritan koodia.",
+   "now_read": "Luen tiedostoja.",
+   "now_search": "Etsin tiedostoista.",
+   "now_web": "Etsin verkosta.",
+   "now_page": "Luen sivua.",
+   "now_browser": "Työskentelen selaimessa.",
+   "now_computer": "Työskentelen ohjelmassa näytöllä.",
+   "now_helper": "Apulainen tutkii asiaa.",
+   "now_edit": "Muokkaan tiedostoja.",
+   "sample": "Hei! Olen avustajasi. Voin avata ohjelman, etsiä tiedoston tai vastata kysymykseen.",
+   "ack": [
+    "Hetki.",
+    "Teen sen.",
+    "Katson."
+   ]
+  }
+ },
+ "et": {
+  "stop": [
+   "stopp",
+   "stop",
+   "peatu",
+   "aitab",
+   "küllalt",
+   "tühista",
+   "vaikust",
+   "ole vait",
+   "lõpeta"
+  ],
+  "bye": [
+   "aitäh",
+   "tänan",
+   "nägemist",
+   "see on kõik",
+   "maga"
+  ],
+  "yes": [
+   "jah",
+   "luban",
+   "võid",
+   "kinnitan",
+   "jah palun",
+   "ma luban seda",
+   "luban seda"
+  ],
+  "nod": [
+   "ok",
+   "okei",
+   "ahah",
+   "selge",
+   "hästi",
+   "saan aru"
+  ],
+  "no": [
+   "ei",
+   "ära",
+   "ei tohi",
+   "keelan",
+   "ei aitäh",
+   "ära tee",
+   "ma ei luba seda",
+   "ei luba"
+  ],
+  "fill": [
+   "no",
+   "noh",
+   "ee",
+   "hei",
+   "palun",
+   "siis"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Üks hetk.",
+   "passed": "Selge, arvestan sellega.",
+   "rest": "Ülejäänu on ekraanil.",
+   "failed": "See ei õnnestunud.",
+   "yesno": "Ütle: ma luban seda. Või: ma ei luba seda.",
+   "nomodel": "Mudeli server ei vasta.",
+   "ask": "Kas tohin {what}?",
+   "command": "käivitada käsu",
+   "code": "käivitada koodi",
+   "edit": "muuta faili {path}",
+   "browser": "töötada sinu brauseris",
+   "computer": "teha midagi ekraanil",
+   "cloud_code": "saata ülesande pilve",
+   "other": "kasutada tööriista {tool}",
+   "think": "Mõtlen.",
+   "work": "Töötan veel.",
+   "write": "Kirjutan vastust.",
+   "now_command": "Käivitan käsku.",
+   "now_code": "Käivitan koodi.",
+   "now_read": "Loen faile.",
+   "now_search": "Otsin failidest.",
+   "now_web": "Otsin internetist.",
+   "now_page": "Loen lehte.",
+   "now_browser": "Töötan brauseris.",
+   "now_computer": "Töötan programmiga ekraanil.",
+   "now_helper": "Abiline uurib seda.",
+   "now_edit": "Muudan faile.",
+   "sample": "Tere! Olen sinu abiline. Avan programmi, leian faili või vastan küsimusele.",
+   "ack": [
+    "Kohe.",
+    "Üks hetk.",
+    "Ma vaatan."
+   ]
+  }
+ },
+ "lv": {
+  "stop": [
+   "stop",
+   "stāt",
+   "pietiek",
+   "atcelt",
+   "atcel",
+   "klusu",
+   "apstājies",
+   "beidz"
+  ],
+  "bye": [
+   "paldies",
+   "liels paldies",
+   "atā",
+   "uz redzēšanos",
+   "tas ir viss",
+   "guli"
+  ],
+  "yes": [
+   "jā",
+   "atļauju",
+   "drīksti",
+   "vari",
+   "apstiprinu",
+   "jā lūdzu",
+   "es to atļauju"
+  ],
+  "nod": [
+   "ok",
+   "labi",
+   "skaidrs",
+   "aha",
+   "saprotu"
+  ],
+  "no": [
+   "nē",
+   "ne",
+   "nedari",
+   "nedrīkst",
+   "aizliedzu",
+   "nē paldies",
+   "es to neatļauju",
+   "neatļauju"
+  ],
+  "fill": [
+   "nu",
+   "ē",
+   "em",
+   "hei",
+   "lūdzu",
+   "tātad"
+  ],
+  "names": [
+   "jarvis",
+   "džārvis"
+  ],
+  "say": {
+   "wait": "Vienu mirkli.",
+   "passed": "Sapratu, ņemšu vērā.",
+   "rest": "Pārējais ir ekrānā.",
+   "failed": "Neizdevās.",
+   "yesno": "Saki: jā vai nē.",
+   "nomodel": "Modeļa serveris neatbild.",
+   "ask": "Vai drīkstu {what}?",
+   "command": "izpildīt komandu",
+   "code": "palaist kodu",
+   "edit": "mainīt failu {path}",
+   "browser": "strādāt tavā pārlūkā",
+   "computer": "kaut ko izdarīt ekrānā",
+   "cloud_code": "nosūtīt uzdevumu uz mākoni",
+   "other": "izmantot rīku {tool}",
+   "think": "Domāju.",
+   "work": "Joprojām strādāju.",
+   "write": "Rakstu atbildi.",
+   "now_command": "Izpildu komandu.",
+   "now_code": "Palaižu kodu.",
+   "now_read": "Lasu failus.",
+   "now_search": "Meklēju failos.",
+   "now_web": "Meklēju internetā.",
+   "now_page": "Lasu lapu.",
+   "now_browser": "Strādāju pārlūkā.",
+   "now_computer": "Strādāju ar programmu ekrānā.",
+   "now_helper": "Palīgs to pēta.",
+   "now_edit": "Laboju failus.",
+   "sample": "Sveiks! Es esmu tavs palīgs. Atvēršu programmu, atradīšu failu vai atbildēšu uz jautājumu.",
+   "ack": [
+    "Tūlīt.",
+    "Vienu mirkli.",
+    "Es paskatīšos."
+   ]
+  }
+ },
+ "lt": {
+  "stop": [
+   "stop",
+   "stok",
+   "gana",
+   "užtenka",
+   "atšaukti",
+   "atšauk",
+   "tyliai",
+   "nutilk",
+   "sustok",
+   "baik"
+  ],
+  "bye": [
+   "ačiū",
+   "dėkui",
+   "iki",
+   "viso gero",
+   "tai viskas",
+   "miegok"
+  ],
+  "yes": [
+   "taip",
+   "leidžiu",
+   "gali",
+   "patvirtinu",
+   "taip prašau"
+  ],
+  "nod": [
+   "ok",
+   "gerai",
+   "aišku",
+   "aha",
+   "suprantu"
+  ],
+  "no": [
+   "ne",
+   "nedaryk",
+   "negalima",
+   "draudžiu"
+  ],
+  "fill": [
+   "na",
+   "nu",
+   "e",
+   "em",
+   "ei",
+   "prašau",
+   "taigi"
+  ],
+  "names": [
+   "jarvis",
+   "džarvis"
+  ],
+  "say": {
+   "wait": "Sekundėlę.",
+   "passed": "Supratau, atsižvelgsiu.",
+   "rest": "Visa kita ekrane.",
+   "failed": "Nepavyko.",
+   "yesno": "Sakyk: taip, leidžiu. Arba ne.",
+   "nomodel": "Modelio serveris neatsako.",
+   "ask": "Ar galiu {what}?",
+   "command": "įvykdyti komandą",
+   "code": "paleisti kodą",
+   "edit": "pakeisti failą {path}",
+   "browser": "dirbti tavo naršyklėje",
+   "computer": "ką nors padaryti ekrane",
+   "cloud_code": "nusiųsti užduotį į debesį",
+   "other": "naudoti įrankį {tool}",
+   "think": "Galvoju.",
+   "work": "Dar dirbu.",
+   "write": "Rašau atsakymą.",
+   "now_command": "Vykdau komandą.",
+   "now_code": "Paleidžiu kodą.",
+   "now_read": "Skaitau failus.",
+   "now_search": "Ieškau failuose.",
+   "now_web": "Ieškau internete.",
+   "now_page": "Skaitau puslapį.",
+   "now_browser": "Dirbu naršyklėje.",
+   "now_computer": "Dirbu su programa ekrane.",
+   "now_helper": "Pagalbininkas tai tiria.",
+   "now_edit": "Redaguoju failus.",
+   "sample": "Labas! Aš tavo pagalbininkas. Atidarysiu programą, rasiu failą arba atsakysiu į klausimą.",
+   "ack": [
+    "Tuoj.",
+    "Sekundėlę.",
+    "Pažiūrėsiu."
+   ]
+  }
+ },
+ "fr": {
+  "stop": [
+   "stop",
+   "arrête",
+   "arrête-toi",
+   "assez",
+   "ça suffit",
+   "annule",
+   "annuler",
+   "silence",
+   "tais-toi"
+  ],
+  "bye": [
+   "merci",
+   "merci beaucoup",
+   "au revoir",
+   "salut",
+   "c'est tout",
+   "dors"
+  ],
+  "yes": [
+   "oui",
+   "autorisé",
+   "j'autorise",
+   "vas-y",
+   "je confirme",
+   "oui bien sûr",
+   "oui s'il te plaît"
+  ],
+  "nod": [
+   "ok",
+   "d'accord",
+   "ouais",
+   "ah",
+   "bien",
+   "je vois",
+   "compris"
+  ],
+  "no": [
+   "non",
+   "pas",
+   "ne fais pas ça",
+   "interdit",
+   "je refuse"
+  ],
+  "fill": [
+   "ben",
+   "bah",
+   "euh",
+   "hé",
+   "s'il te plaît",
+   "alors",
+   "donc"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Un instant.",
+   "passed": "Compris, j'en tiens compte.",
+   "rest": "Le reste est à l'écran.",
+   "failed": "Ça n'a pas marché.",
+   "yesno": "Dis oui ou non.",
+   "nomodel": "Le serveur du modèle ne répond pas.",
+   "ask": "Est-ce que je peux {what} ?",
+   "command": "exécuter une commande",
+   "code": "exécuter du code",
+   "edit": "modifier le fichier {path}",
+   "browser": "travailler dans ton navigateur",
+   "computer": "agir à l'écran",
+   "cloud_code": "envoyer une tâche dans le cloud",
+   "other": "utiliser l'outil {tool}",
+   "think": "Je réfléchis.",
+   "work": "Je travaille encore.",
+   "write": "J'écris la réponse.",
+   "now_command": "J'exécute une commande.",
+   "now_code": "J'exécute du code.",
+   "now_read": "Je lis des fichiers.",
+   "now_search": "Je cherche dans les fichiers.",
+   "now_web": "Je cherche sur Internet.",
+   "now_page": "Je lis une page.",
+   "now_browser": "Je travaille dans le navigateur.",
+   "now_computer": "Je travaille dans un programme à l'écran.",
+   "now_helper": "Un assistant étudie la question.",
+   "now_edit": "Je modifie des fichiers.",
+   "sample": "Bonjour ! Je suis ton assistant. Je peux ouvrir un programme, trouver un fichier ou répondre à une question.",
+   "ack": [
+    "Un instant.",
+    "Je m'en occupe.",
+    "Je regarde."
+   ]
+  }
+ },
+ "es": {
+  "stop": [
+   "para",
+   "parar",
+   "alto",
+   "basta",
+   "stop",
+   "detente",
+   "cancela",
+   "cancelar",
+   "silencio",
+   "cállate",
+   "ya basta"
+  ],
+  "bye": [
+   "gracias",
+   "muchas gracias",
+   "adiós",
+   "hasta luego",
+   "eso es todo",
+   "duerme"
+  ],
+  "yes": [
+   "sí",
+   "permitido",
+   "lo permito",
+   "adelante",
+   "confirmo",
+   "hazlo",
+   "sí claro",
+   "sí por favor"
+  ],
+  "nod": [
+   "ok",
+   "vale",
+   "ajá",
+   "bien",
+   "entiendo",
+   "claro",
+   "ya veo"
+  ],
+  "no": [
+   "no",
+   "no lo hagas",
+   "prohibido",
+   "ni hablar"
+  ],
+  "fill": [
+   "pues",
+   "eh",
+   "em",
+   "oye",
+   "por favor",
+   "bueno",
+   "entonces"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Un momento.",
+   "passed": "Entendido, lo tengo en cuenta.",
+   "rest": "El resto está en la pantalla.",
+   "failed": "No ha funcionado.",
+   "yesno": "Di sí o no.",
+   "nomodel": "El servidor del modelo no responde.",
+   "ask": "¿Puedo {what}?",
+   "command": "ejecutar un comando",
+   "code": "ejecutar código",
+   "edit": "cambiar el archivo {path}",
+   "browser": "trabajar en tu navegador",
+   "computer": "actuar en la pantalla",
+   "cloud_code": "enviar una tarea a la nube",
+   "other": "usar la herramienta {tool}",
+   "think": "Estoy pensando.",
+   "work": "Sigo trabajando.",
+   "write": "Escribo la respuesta.",
+   "now_command": "Ejecuto un comando.",
+   "now_code": "Ejecuto código.",
+   "now_read": "Leo archivos.",
+   "now_search": "Busco en los archivos.",
+   "now_web": "Busco en internet.",
+   "now_page": "Leo una página.",
+   "now_browser": "Trabajo en el navegador.",
+   "now_computer": "Trabajo en un programa de la pantalla.",
+   "now_helper": "Un ayudante lo está estudiando.",
+   "now_edit": "Edito archivos.",
+   "sample": "¡Hola! Soy tu asistente. Puedo abrir un programa, encontrar un archivo o responder a una pregunta.",
+   "ack": [
+    "Un momento.",
+    "Voy.",
+    "Déjame ver."
+   ]
+  }
+ },
+ "it": {
+  "stop": [
+   "stop",
+   "ferma",
+   "fermati",
+   "basta",
+   "annulla",
+   "silenzio",
+   "zitto",
+   "smettila"
+  ],
+  "bye": [
+   "grazie",
+   "grazie mille",
+   "ciao",
+   "arrivederci",
+   "è tutto",
+   "dormi"
+  ],
+  "yes": [
+   "sì",
+   "consento",
+   "permesso",
+   "procedi",
+   "confermo",
+   "fallo",
+   "sì certo",
+   "sì grazie"
+  ],
+  "nod": [
+   "ok",
+   "okay",
+   "va bene",
+   "ah",
+   "bene",
+   "capisco",
+   "certo"
+  ],
+  "no": [
+   "no",
+   "non farlo",
+   "vietato",
+   "non"
+  ],
+  "fill": [
+   "beh",
+   "eh",
+   "ehm",
+   "ehi",
+   "per favore",
+   "allora",
+   "quindi"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Un attimo.",
+   "passed": "Capito, ne tengo conto.",
+   "rest": "Il resto è sullo schermo.",
+   "failed": "Non ha funzionato.",
+   "yesno": "Di' sì o no.",
+   "nomodel": "Il server del modello non risponde.",
+   "ask": "Posso {what}?",
+   "command": "eseguire un comando",
+   "code": "eseguire del codice",
+   "edit": "modificare il file {path}",
+   "browser": "lavorare nel tuo browser",
+   "computer": "agire sullo schermo",
+   "cloud_code": "inviare un compito al cloud",
+   "other": "usare lo strumento {tool}",
+   "think": "Sto pensando.",
+   "work": "Sto ancora lavorando.",
+   "write": "Scrivo la risposta.",
+   "now_command": "Eseguo un comando.",
+   "now_code": "Eseguo del codice.",
+   "now_read": "Leggo i file.",
+   "now_search": "Cerco nei file.",
+   "now_web": "Cerco su internet.",
+   "now_page": "Leggo una pagina.",
+   "now_browser": "Lavoro nel browser.",
+   "now_computer": "Lavoro in un programma sullo schermo.",
+   "now_helper": "Un aiutante sta indagando.",
+   "now_edit": "Modifico i file.",
+   "sample": "Ciao! Sono il tuo assistente. Posso aprire un programma, trovare un file o rispondere a una domanda.",
+   "ack": [
+    "Un attimo.",
+    "Ci penso io.",
+    "Vediamo."
+   ]
+  }
+ },
+ "pt": {
+  "stop": [
+   "para",
+   "pare",
+   "chega",
+   "basta",
+   "stop",
+   "cancela",
+   "cancelar",
+   "silêncio",
+   "cala-te",
+   "cale-se"
+  ],
+  "bye": [
+   "obrigado",
+   "obrigada",
+   "muito obrigado",
+   "tchau",
+   "adeus",
+   "é tudo",
+   "dorme"
+  ],
+  "yes": [
+   "sim",
+   "permito",
+   "permitido",
+   "podes",
+   "pode",
+   "confirmo",
+   "sim claro",
+   "sim por favor"
+  ],
+  "nod": [
+   "ok",
+   "está bem",
+   "aham",
+   "bom",
+   "entendo",
+   "certo",
+   "tá"
+  ],
+  "no": [
+   "não",
+   "não faças",
+   "não faça",
+   "proibido",
+   "nem"
+  ],
+  "fill": [
+   "pois",
+   "é",
+   "hum",
+   "ei",
+   "por favor",
+   "então",
+   "bem"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Um momento.",
+   "passed": "Entendido, vou ter isso em conta.",
+   "rest": "O resto está no ecrã.",
+   "failed": "Não funcionou.",
+   "yesno": "Diz sim ou não.",
+   "nomodel": "O servidor do modelo não responde.",
+   "ask": "Posso {what}?",
+   "command": "executar um comando",
+   "code": "executar código",
+   "edit": "alterar o ficheiro {path}",
+   "browser": "trabalhar no teu navegador",
+   "computer": "agir no ecrã",
+   "cloud_code": "enviar uma tarefa para a nuvem",
+   "other": "usar a ferramenta {tool}",
+   "think": "Estou a pensar.",
+   "work": "Ainda estou a trabalhar.",
+   "write": "Escrevo a resposta.",
+   "now_command": "Executo um comando.",
+   "now_code": "Executo código.",
+   "now_read": "Leio ficheiros.",
+   "now_search": "Procuro nos ficheiros.",
+   "now_web": "Procuro na internet.",
+   "now_page": "Leio uma página.",
+   "now_browser": "Trabalho no navegador.",
+   "now_computer": "Trabalho num programa no ecrã.",
+   "now_helper": "Um ajudante está a investigar.",
+   "now_edit": "Edito ficheiros.",
+   "sample": "Olá! Sou o teu assistente. Posso abrir um programa, encontrar um ficheiro ou responder a uma pergunta.",
+   "ack": [
+    "Um momento.",
+    "É para já.",
+    "Deixa-me ver."
+   ]
+  }
+ },
+ "el": {
+  "stop": [
+   "στοπ",
+   "σταμάτα",
+   "φτάνει",
+   "αρκετά",
+   "ακύρωση",
+   "ακύρωσε",
+   "ησυχία",
+   "σώπα"
+  ],
+  "bye": [
+   "ευχαριστώ",
+   "ευχαριστώ πολύ",
+   "αντίο",
+   "γεια",
+   "αυτά",
+   "κοιμήσου"
+  ],
+  "yes": [
+   "ναι",
+   "επιτρέπω",
+   "μπορείς",
+   "επιβεβαιώνω",
+   "προχώρα",
+   "ναι παρακαλώ"
+  ],
+  "nod": [
+   "οκ",
+   "οκέι",
+   "εντάξει",
+   "α",
+   "καλά",
+   "κατάλαβα",
+   "μάλιστα"
+  ],
+  "no": [
+   "όχι",
+   "μη",
+   "μην",
+   "δεν",
+   "απαγορεύεται"
+  ],
+  "fill": [
+   "λοιπόν",
+   "ε",
+   "εμ",
+   "έι",
+   "παρακαλώ",
+   "ωχ"
+  ],
+  "names": [
+   "τζάρβις",
+   "τζάρβης",
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Μια στιγμή.",
+   "passed": "Κατάλαβα, το λαμβάνω υπόψη.",
+   "rest": "Τα υπόλοιπα είναι στην οθόνη.",
+   "failed": "Δεν πέτυχε.",
+   "yesno": "Πες ναι ή όχι.",
+   "nomodel": "Ο διακομιστής του μοντέλου δεν απαντά.",
+   "ask": "Μπορώ {what};",
+   "command": "να εκτελέσω μια εντολή",
+   "code": "να εκτελέσω κώδικα",
+   "edit": "να αλλάξω το αρχείο {path}",
+   "browser": "να δουλέψω στον περιηγητή σου",
+   "computer": "να κάνω κάτι στην οθόνη",
+   "cloud_code": "να στείλω μια εργασία στο νέφος",
+   "other": "να χρησιμοποιήσω το εργαλείο {tool}",
+   "think": "Σκέφτομαι.",
+   "work": "Δουλεύω ακόμα.",
+   "write": "Γράφω την απάντηση.",
+   "now_command": "Εκτελώ μια εντολή.",
+   "now_code": "Εκτελώ κώδικα.",
+   "now_read": "Διαβάζω αρχεία.",
+   "now_search": "Ψάχνω στα αρχεία.",
+   "now_web": "Ψάχνω στο διαδίκτυο.",
+   "now_page": "Διαβάζω μια σελίδα.",
+   "now_browser": "Δουλεύω στον περιηγητή.",
+   "now_computer": "Δουλεύω σε ένα πρόγραμμα στην οθόνη.",
+   "now_helper": "Ένας βοηθός το ερευνά.",
+   "now_edit": "Επεξεργάζομαι αρχεία.",
+   "sample": "Γεια! Είμαι ο βοηθός σου. Ανοίγω ένα πρόγραμμα, βρίσκω ένα αρχείο ή απαντώ σε μια ερώτηση.",
+   "ack": [
+    "Μια στιγμή.",
+    "Το αναλαμβάνω.",
+    "Κοιτάζω."
+   ]
+  }
+ },
+ "tr": {
+  "stop": [
+   "dur",
+   "durdur",
+   "yeter",
+   "iptal",
+   "iptal et",
+   "sus",
+   "sessiz ol",
+   "kes"
+  ],
+  "bye": [
+   "teşekkürler",
+   "teşekkür ederim",
+   "sağ ol",
+   "hoşça kal",
+   "görüşürüz",
+   "bu kadar",
+   "uyu"
+  ],
+  "yes": [
+   "evet",
+   "izin veriyorum",
+   "olur",
+   "yapabilirsin",
+   "onaylıyorum",
+   "evet lütfen"
+  ],
+  "nod": [
+   "tamam",
+   "ok",
+   "hı hı",
+   "anladım",
+   "iyi",
+   "peki"
+  ],
+  "no": [
+   "hayır",
+   "yok",
+   "yapma",
+   "olmaz",
+   "izin vermiyorum"
+  ],
+  "fill": [
+   "şey",
+   "e",
+   "ee",
+   "hey",
+   "lütfen",
+   "yani",
+   "ya"
+  ],
+  "names": [
+   "jarvis",
+   "carvis"
+  ],
+  "say": {
+   "wait": "Bir saniye.",
+   "passed": "Anladım, dikkate alacağım.",
+   "rest": "Gerisi ekranda.",
+   "failed": "Olmadı.",
+   "yesno": "Evet ya da hayır de.",
+   "nomodel": "Model sunucusu yanıt vermiyor.",
+   "ask": "İzin veriyor musun: {what}?",
+   "command": "bir komut çalıştırmak",
+   "code": "kod çalıştırmak",
+   "edit": "{path} dosyasını değiştirmek",
+   "browser": "tarayıcında çalışmak",
+   "computer": "ekranda işlem yapmak",
+   "cloud_code": "buluta görev göndermek",
+   "other": "{tool} aracını kullanmak",
+   "think": "Düşünüyorum.",
+   "work": "Hâlâ çalışıyorum.",
+   "write": "Yanıtı yazıyorum.",
+   "now_command": "Bir komut çalıştırıyorum.",
+   "now_code": "Kod çalıştırıyorum.",
+   "now_read": "Dosyaları okuyorum.",
+   "now_search": "Dosyalarda arıyorum.",
+   "now_web": "İnternette arıyorum.",
+   "now_page": "Bir sayfa okuyorum.",
+   "now_browser": "Tarayıcıda çalışıyorum.",
+   "now_computer": "Ekrandaki bir programda çalışıyorum.",
+   "now_helper": "Bir yardımcı bunu inceliyor.",
+   "now_edit": "Dosyaları düzenliyorum.",
+   "sample": "Merhaba! Ben senin asistanınım. Bir program açabilir, bir dosya bulabilir ya da bir soruyu yanıtlayabilirim.",
+   "ack": [
+    "Hemen.",
+    "Bir saniye.",
+    "Bakıyorum."
+   ]
+  }
+ },
+ "ar": {
+  "stop": [
+   "توقف",
+   "قف",
+   "كفى",
+   "يكفي",
+   "إلغاء",
+   "ألغ",
+   "اسكت",
+   "صمت",
+   "هدوء"
+  ],
+  "bye": [
+   "شكرا",
+   "شكرا جزيلا",
+   "مع السلامة",
+   "وداعا",
+   "هذا كل شيء",
+   "نم"
+  ],
+  "yes": [
+   "نعم",
+   "أسمح",
+   "موافق",
+   "تفضل",
+   "أؤكد",
+   "نعم من فضلك"
+  ],
+  "nod": [
+   "حسنا",
+   "طيب",
+   "أوكي",
+   "فهمت",
+   "جيد",
+   "تمام"
+  ],
+  "no": [
+   "لا",
+   "لا تفعل",
+   "ممنوع",
+   "أرفض"
+  ],
+  "fill": [
+   "يا",
+   "من فضلك",
+   "إذن",
+   "مم",
+   "آه"
+  ],
+  "names": [
+   "جارفيس",
+   "جارفس",
+   "جارفيز"
+  ],
+  "say": {
+   "wait": "لحظة.",
+   "passed": "فهمت، سآخذ ذلك في الاعتبار.",
+   "rest": "الباقي على الشاشة.",
+   "failed": "لم ينجح الأمر.",
+   "yesno": "قل نعم أو لا.",
+   "nomodel": "خادم النموذج لا يستجيب.",
+   "ask": "هل تسمح لي بهذا: {what}؟",
+   "command": "تنفيذ أمر",
+   "code": "تشغيل شيفرة",
+   "edit": "تغيير الملف {path}",
+   "browser": "العمل في متصفحك",
+   "computer": "إجراء على الشاشة",
+   "cloud_code": "إرسال مهمة إلى السحابة",
+   "other": "استخدام الأداة {tool}",
+   "think": "أفكر.",
+   "work": "ما زلت أعمل.",
+   "write": "أكتب الجواب.",
+   "now_command": "أنفذ أمرا.",
+   "now_code": "أشغل شيفرة.",
+   "now_read": "أقرأ الملفات.",
+   "now_search": "أبحث في الملفات.",
+   "now_web": "أبحث في الإنترنت.",
+   "now_page": "أقرأ صفحة.",
+   "now_browser": "أعمل في المتصفح.",
+   "now_computer": "أعمل في برنامج على الشاشة.",
+   "now_helper": "مساعد يدرس المسألة.",
+   "now_edit": "أعدل الملفات.",
+   "sample": "مرحبا! أنا مساعدك. أستطيع فتح برنامج أو العثور على ملف أو الإجابة عن سؤال.",
+   "ack": [
+    "لحظة.",
+    "حالا.",
+    "سأنظر في الأمر."
+   ]
+  }
+ },
+ "hi": {
+  "stop": [
+   "रुको",
+   "रुक जाओ",
+   "बस",
+   "बंद करो",
+   "रद्द करो",
+   "चुप",
+   "चुप रहो",
+   "स्टॉप"
+  ],
+  "bye": [
+   "धन्यवाद",
+   "शुक्रिया",
+   "अलविदा",
+   "बस इतना ही",
+   "सो जाओ"
+  ],
+  "yes": [
+   "हाँ",
+   "हां",
+   "जी हाँ",
+   "अनुमति है",
+   "कर दो",
+   "ठीक है करो"
+  ],
+  "nod": [
+   "ठीक है",
+   "अच्छा",
+   "ओके",
+   "हम्म",
+   "समझ गया"
+  ],
+  "no": [
+   "नहीं",
+   "ना",
+   "मत करो",
+   "मना है"
+  ],
+  "fill": [
+   "तो",
+   "अरे",
+   "कृपया",
+   "जी",
+   "उम्म"
+  ],
+  "names": [
+   "जार्विस",
+   "जारविस"
+  ],
+  "say": {
+   "wait": "एक सेकंड।",
+   "passed": "समझ गया, ध्यान रखूँगा।",
+   "rest": "बाकी स्क्रीन पर है।",
+   "failed": "यह नहीं हो पाया।",
+   "yesno": "हाँ या नहीं कहो।",
+   "nomodel": "मॉडल सर्वर जवाब नहीं दे रहा।",
+   "ask": "क्या अनुमति है: {what}?",
+   "command": "कमांड चलाना",
+   "code": "कोड चलाना",
+   "edit": "फ़ाइल {path} बदलना",
+   "browser": "तुम्हारे ब्राउज़र में काम करना",
+   "computer": "स्क्रीन पर कुछ करना",
+   "cloud_code": "काम क्लाउड में भेजना",
+   "other": "टूल {tool} का उपयोग",
+   "think": "सोच रहा हूँ।",
+   "work": "अभी काम कर रहा हूँ।",
+   "write": "जवाब लिख रहा हूँ।",
+   "now_command": "कमांड चला रहा हूँ।",
+   "now_code": "कोड चला रहा हूँ।",
+   "now_read": "फ़ाइलें पढ़ रहा हूँ।",
+   "now_search": "फ़ाइलों में खोज रहा हूँ।",
+   "now_web": "इंटरनेट पर खोज रहा हूँ।",
+   "now_page": "एक पेज पढ़ रहा हूँ।",
+   "now_browser": "ब्राउज़र में काम कर रहा हूँ।",
+   "now_computer": "स्क्रीन पर एक प्रोग्राम में काम कर रहा हूँ।",
+   "now_helper": "एक सहायक इसे देख रहा है।",
+   "now_edit": "फ़ाइलें बदल रहा हूँ।",
+   "sample": "नमस्ते! मैं तुम्हारा सहायक हूँ। मैं प्रोग्राम खोल सकता हूँ, फ़ाइल ढूँढ सकता हूँ या सवाल का जवाब दे सकता हूँ।",
+   "ack": [
+    "अभी करता हूँ।",
+    "एक सेकंड।",
+    "देखता हूँ।"
+   ]
+  }
+ },
+ "id": {
+  "stop": [
+   "berhenti",
+   "stop",
+   "cukup",
+   "batal",
+   "batalkan",
+   "diam",
+   "hentikan"
+  ],
+  "bye": [
+   "terima kasih",
+   "makasih",
+   "sampai jumpa",
+   "dadah",
+   "itu saja",
+   "tidur"
+  ],
+  "yes": [
+   "ya",
+   "iya",
+   "izinkan",
+   "boleh",
+   "silakan",
+   "setuju",
+   "ya tolong"
+  ],
+  "nod": [
+   "oke",
+   "ok",
+   "baik",
+   "paham",
+   "mengerti",
+   "hmm"
+  ],
+  "no": [
+   "tidak",
+   "jangan",
+   "nggak",
+   "dilarang",
+   "tidak boleh"
+  ],
+  "fill": [
+   "nah",
+   "eh",
+   "em",
+   "hei",
+   "tolong",
+   "jadi",
+   "dong"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Sebentar.",
+   "passed": "Mengerti, akan saya perhatikan.",
+   "rest": "Sisanya ada di layar.",
+   "failed": "Tidak berhasil.",
+   "yesno": "Katakan ya atau tidak.",
+   "nomodel": "Server model tidak menjawab.",
+   "ask": "Bolehkah saya {what}?",
+   "command": "menjalankan perintah",
+   "code": "menjalankan kode",
+   "edit": "mengubah berkas {path}",
+   "browser": "bekerja di browser kamu",
+   "computer": "melakukan sesuatu di layar",
+   "cloud_code": "mengirim tugas ke cloud",
+   "other": "memakai alat {tool}",
+   "think": "Saya sedang berpikir.",
+   "work": "Masih bekerja.",
+   "write": "Saya menulis jawabannya.",
+   "now_command": "Saya menjalankan perintah.",
+   "now_code": "Saya menjalankan kode.",
+   "now_read": "Saya membaca berkas.",
+   "now_search": "Saya mencari di berkas.",
+   "now_web": "Saya mencari di internet.",
+   "now_page": "Saya membaca halaman.",
+   "now_browser": "Saya bekerja di browser.",
+   "now_computer": "Saya bekerja di program di layar.",
+   "now_helper": "Seorang pembantu sedang memeriksanya.",
+   "now_edit": "Saya mengubah berkas.",
+   "sample": "Hai! Saya asistenmu. Saya bisa membuka program, menemukan berkas, atau menjawab pertanyaan.",
+   "ack": [
+    "Sebentar.",
+    "Segera.",
+    "Saya lihat dulu."
+   ]
+  }
+ },
+ "vi": {
+  "stop": [
+   "dừng",
+   "dừng lại",
+   "thôi",
+   "đủ rồi",
+   "hủy",
+   "hủy bỏ",
+   "im lặng",
+   "im đi"
+  ],
+  "bye": [
+   "cảm ơn",
+   "cám ơn",
+   "tạm biệt",
+   "thế thôi",
+   "ngủ đi"
+  ],
+  "yes": [
+   "có",
+   "vâng",
+   "đồng ý",
+   "cho phép",
+   "được phép",
+   "làm đi"
+  ],
+  "nod": [
+   "ok",
+   "ừ",
+   "được",
+   "hiểu rồi",
+   "tốt"
+  ],
+  "no": [
+   "không",
+   "đừng",
+   "không được",
+   "cấm"
+  ],
+  "fill": [
+   "à",
+   "ờ",
+   "ừm",
+   "này",
+   "làm ơn",
+   "thì"
+  ],
+  "names": [
+   "jarvis"
+  ],
+  "say": {
+   "wait": "Chờ chút.",
+   "passed": "Hiểu rồi, tôi sẽ lưu ý.",
+   "rest": "Phần còn lại ở trên màn hình.",
+   "failed": "Không thành công.",
+   "yesno": "Hãy nói có hoặc không.",
+   "nomodel": "Máy chủ mô hình không trả lời.",
+   "ask": "Tôi có thể {what} không?",
+   "command": "chạy một lệnh",
+   "code": "chạy mã",
+   "edit": "sửa tệp {path}",
+   "browser": "làm việc trong trình duyệt của bạn",
+   "computer": "thao tác trên màn hình",
+   "cloud_code": "gửi nhiệm vụ lên đám mây",
+   "other": "dùng công cụ {tool}",
+   "think": "Tôi đang suy nghĩ.",
+   "work": "Tôi vẫn đang làm.",
+   "write": "Tôi đang viết câu trả lời.",
+   "now_command": "Tôi đang chạy một lệnh.",
+   "now_code": "Tôi đang chạy mã.",
+   "now_read": "Tôi đang đọc tệp.",
+   "now_search": "Tôi đang tìm trong tệp.",
+   "now_web": "Tôi đang tìm trên mạng.",
+   "now_page": "Tôi đang đọc một trang.",
+   "now_browser": "Tôi đang làm việc trong trình duyệt.",
+   "now_computer": "Tôi đang làm việc với một chương trình trên màn hình.",
+   "now_helper": "Một trợ lý đang xem xét.",
+   "now_edit": "Tôi đang sửa tệp.",
+   "sample": "Xin chào! Tôi là trợ lý của bạn. Tôi có thể mở chương trình, tìm tệp hoặc trả lời câu hỏi.",
+   "ack": [
+    "Chờ chút.",
+    "Làm ngay.",
+    "Để tôi xem."
+   ]
+  }
+ },
+ "ja": {
+  "stop": [
+   "止めて",
+   "やめて",
+   "ストップ",
+   "止まって",
+   "キャンセル",
+   "静かに",
+   "黙って",
+   "もういい"
+  ],
+  "bye": [
+   "ありがとう",
+   "ありがとうございます",
+   "さようなら",
+   "じゃあね",
+   "以上",
+   "おやすみ"
+  ],
+  "yes": [
+   "はい",
+   "許可",
+   "許可します",
+   "いいですよ",
+   "お願いします",
+   "はいお願いします"
+  ],
+  "nod": [
+   "うん",
+   "オーケー",
+   "なるほど",
+   "わかった",
+   "了解",
+   "そう"
+  ],
+  "no": [
+   "いいえ",
+   "だめ",
+   "ダメ",
+   "やらないで",
+   "許可しない",
+   "違う"
+  ],
+  "fill": [
+   "ええと",
+   "えっと",
+   "あの",
+   "ねえ",
+   "じゃあ"
+  ],
+  "names": [
+   "ジャービス",
+   "ジャーヴィス",
+   "ジャビス",
+   "jarvis"
+  ],
+  "say": {
+   "wait": "少々お待ちください。",
+   "passed": "わかりました、反映します。",
+   "rest": "残りは画面にあります。",
+   "failed": "うまくいきませんでした。",
+   "yesno": "はい、か、いいえ、で答えてください。",
+   "nomodel": "モデルのサーバーが応答しません。",
+   "ask": "{what}、よろしいですか？",
+   "command": "コマンドを実行しても",
+   "code": "コードを実行しても",
+   "edit": "ファイル{path}を変更しても",
+   "browser": "ブラウザで作業しても",
+   "computer": "画面を操作しても",
+   "cloud_code": "クラウドに作業を送っても",
+   "other": "ツール{tool}を使っても",
+   "think": "考えています。",
+   "work": "まだ作業中です。",
+   "write": "答えを書いています。",
+   "now_command": "コマンドを実行しています。",
+   "now_code": "コードを実行しています。",
+   "now_read": "ファイルを読んでいます。",
+   "now_search": "ファイルを検索しています。",
+   "now_web": "インターネットで調べています。",
+   "now_page": "ページを読んでいます。",
+   "now_browser": "ブラウザで作業しています。",
+   "now_computer": "画面のプログラムで作業しています。",
+   "now_helper": "ヘルパーが調べています。",
+   "now_edit": "ファイルを編集しています。",
+   "sample": "こんにちは！あなたのアシスタントです。プログラムを開いたり、ファイルを探したり、質問に答えたりできます。",
+   "ack": [
+    "すぐにやります。",
+    "少々お待ちください。",
+    "確認します。"
+   ]
+  }
+ },
+ "ko": {
+  "stop": [
+   "그만",
+   "멈춰",
+   "스톱",
+   "취소",
+   "됐어",
+   "조용히",
+   "조용히 해",
+   "정지"
+  ],
+  "bye": [
+   "고마워",
+   "고맙습니다",
+   "감사합니다",
+   "안녕",
+   "끝이야",
+   "잘 자"
+  ],
+  "yes": [
+   "네",
+   "예",
+   "허락해",
+   "허용",
+   "해도 돼",
+   "그렇게 해",
+   "네 해주세요"
+  ],
+  "nod": [
+   "응",
+   "그래",
+   "오케이",
+   "알겠어",
+   "좋아",
+   "음"
+  ],
+  "no": [
+   "아니",
+   "아니요",
+   "안 돼",
+   "하지 마",
+   "금지"
+  ],
+  "fill": [
+   "저기",
+   "음",
+   "어",
+   "야",
+   "그럼",
+   "제발"
+  ],
+  "names": [
+   "자비스",
+   "쟈비스",
+   "jarvis"
+  ],
+  "say": {
+   "wait": "잠시만요.",
+   "passed": "알겠습니다, 반영할게요.",
+   "rest": "나머지는 화면에 있습니다.",
+   "failed": "잘 되지 않았습니다.",
+   "yesno": "네 또는 아니요로 말해 주세요.",
+   "nomodel": "모델 서버가 응답하지 않습니다.",
+   "ask": "{what} 괜찮을까요?",
+   "command": "명령을 실행해도",
+   "code": "코드를 실행해도",
+   "edit": "{path} 파일을 바꿔도",
+   "browser": "브라우저에서 작업해도",
+   "computer": "화면에서 작업해도",
+   "cloud_code": "작업을 클라우드로 보내도",
+   "other": "{tool} 도구를 써도",
+   "think": "생각하고 있습니다.",
+   "work": "아직 작업 중입니다.",
+   "write": "답을 쓰고 있습니다.",
+   "now_command": "명령을 실행하고 있습니다.",
+   "now_code": "코드를 실행하고 있습니다.",
+   "now_read": "파일을 읽고 있습니다.",
+   "now_search": "파일에서 찾고 있습니다.",
+   "now_web": "인터넷에서 찾고 있습니다.",
+   "now_page": "페이지를 읽고 있습니다.",
+   "now_browser": "브라우저에서 작업하고 있습니다.",
+   "now_computer": "화면의 프로그램에서 작업하고 있습니다.",
+   "now_helper": "도우미가 살펴보고 있습니다.",
+   "now_edit": "파일을 고치고 있습니다.",
+   "sample": "안녕하세요! 저는 당신의 비서입니다. 프로그램을 열고, 파일을 찾고, 질문에 답할 수 있습니다.",
+   "ack": [
+    "바로 할게요.",
+    "잠시만요.",
+    "확인해 볼게요."
+   ]
+  }
+ },
+ "zh": {
+  "stop": [
+   "停",
+   "停止",
+   "停下",
+   "够了",
+   "取消",
+   "安静",
+   "闭嘴",
+   "别说了"
+  ],
+  "bye": [
+   "谢谢",
+   "多谢",
+   "再见",
+   "拜拜",
+   "就这样",
+   "睡吧"
+  ],
+  "yes": [
+   "是",
+   "是的",
+   "好的可以",
+   "可以",
+   "允许",
+   "同意",
+   "批准"
+  ],
+  "nod": [
+   "好",
+   "好的",
+   "嗯",
+   "哦",
+   "明白",
+   "知道了",
+   "行"
+  ],
+  "no": [
+   "不",
+   "不要",
+   "不行",
+   "不可以",
+   "别",
+   "禁止",
+   "不允许"
+  ],
+  "fill": [
+   "呃",
+   "那个",
+   "嘿",
+   "请",
+   "那么"
+  ],
+  "names": [
+   "贾维斯",
+   "加维斯",
+   "贾维思",
+   "jarvis"
+  ],
+  "say": {
+   "wait": "稍等。",
+   "passed": "明白，我会考虑进去。",
+   "rest": "其余内容在屏幕上。",
+   "failed": "没有成功。",
+   "yesno": "请说可以或不可以。",
+   "nomodel": "模型服务器没有响应。",
+   "ask": "可以{what}吗？",
+   "command": "运行一条命令",
+   "code": "运行代码",
+   "edit": "修改文件{path}",
+   "browser": "在你的浏览器里操作",
+   "computer": "在屏幕上操作",
+   "cloud_code": "把任务发送到云端",
+   "other": "使用工具{tool}",
+   "think": "我在思考。",
+   "work": "还在处理。",
+   "write": "正在写回答。",
+   "now_command": "正在运行命令。",
+   "now_code": "正在运行代码。",
+   "now_read": "正在读取文件。",
+   "now_search": "正在文件中查找。",
+   "now_web": "正在上网查找。",
+   "now_page": "正在阅读网页。",
+   "now_browser": "正在浏览器中操作。",
+   "now_computer": "正在操作屏幕上的程序。",
+   "now_helper": "助手正在研究。",
+   "now_edit": "正在修改文件。",
+   "sample": "你好！我是你的助手。我可以打开程序、查找文件或回答问题。",
+   "ack": [
+    "马上。",
+    "稍等。",
+    "我看一下。"
+   ]
+  }
+ }
+}

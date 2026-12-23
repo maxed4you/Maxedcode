@@ -2,6 +2,7 @@
 import asyncio
 
 from . import client, install, settings
+from .languages import chosen, pack
 
 
 async def command(app, arg):
@@ -28,7 +29,7 @@ async def command(app, arg):
     app.voice_task = asyncio.create_task(listen(app, mark))      # not a Textual worker: Esc cancels those
     await asyncio.to_thread(client.call, "listen")
     cfg = settings()
-    await app.note(f"voice: listening. Say \"{cfg['word'].split(',')[0]}\" or press {cfg['hotkey'] or 'the orb'}; /voice again disconnects")
+    await app.note(f"voice: listening. Say \"{(cfg['word'] or pack(chosen(cfg))['names'][0]).split(',')[0]}\" or press {cfg['hotkey'] or 'the orb'}; /voice again disconnects")
 
 
 async def listen(app, mark):

@@ -1,4 +1,5 @@
-"""The voice's packages and models, fetched when the user turns the voice on (about 320 MB, once).
+"""The voice's packages and models, fetched when the user turns the voice on (320 MB for Russian, 650 MB to 1 GB for
+another language: only the recognizer of the chosen language is fetched).
 
 Packages go into a folder of their own (~/.maxedcode/voice/lib): the user's Python stays as it was, a system Python
 that refuses pip works too, and `remove` leaves nothing behind. Every model is checked by its SHA-256.
@@ -15,13 +16,31 @@ from . import LIB, MODELS
 
 PACKAGES = ("sherpa-onnx==2.0.4", "sounddevice==0.5.6", "pywebrtc-audio==0.2.0", "numpy>=1.26")
 BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
-ASR = "sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28"     # GigaAM v4 (MIT)
+# recognizers: name -> (folder, bytes, sha256); languages.py says which language uses which
+ASR = {
+    "giga": ("sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28", 166999918,        # GigaAM v4 (MIT)
+             "e4221f872c942dd8b552df3c855eb7a7a01ab11893a0aceae7578bef2b5b2b23"),
+    "parakeet": ("sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8", 488251891,                       # NVIDIA Parakeet v3 (CC-BY-4.0)
+                 "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1"),
+    "sense": ("sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17", 163002883,             # SenseVoice (FunASR model license)
+              "7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e"),
+    "qwen": ("sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25", 878702423,                           # Qwen3-ASR (Apache-2.0)
+             "393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96"),
+}
 TTS = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11"                      # Supertonic 3 (weights: OpenRAIL-M)
-FILES = (
+COMMON = (
     ("vad", "asr-models/silero_vad.onnx", 643854, "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"),
-    ("asr", f"asr-models/{ASR}.tar.bz2", 166999918, "e4221f872c942dd8b552df3c855eb7a7a01ab11893a0aceae7578bef2b5b2b23"),
     ("tts", f"tts-models/{TTS}.tar.bz2", 128774318, "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427"),
 )
+
+
+def files(lang=None):
+    """[(name, address, bytes, sha256)] the voice needs for a language (None: the one in the settings)."""
+    from . import settings
+    from .languages import LANGS, chosen
+    kind = LANGS[lang or chosen(settings())][1]
+    folder, size, sha = ASR[kind]
+    return (*COMMON, (kind, f"asr-models/{folder}.tar.bz2", size, sha))
 
 
 def packages_ready():
@@ -29,17 +48,17 @@ def packages_ready():
 
 
 def model_ready(name):
-    return (MODELS / f"{name}.ready").is_file()
+    return (MODELS / f"{name}.ready").is_file() or name == "giga" and (MODELS / "asr.ready").is_file()    # its first name
 
 
 def ready():
     """Everything recognition and speech need is here."""
-    return packages_ready() and all(model_ready(f[0]) for f in FILES)
+    return packages_ready() and all(model_ready(f[0]) for f in files())
 
 
 def need():
     """Megabytes still to download (the packages are ~40 MB)."""
-    return round((0 if packages_ready() else 40) + sum(f[2] for f in FILES if not model_ready(f[0])) / 1e6)
+    return round((0 if packages_ready() else 40) + sum(f[2] for f in files() if not model_ready(f[0])) / 1e6)
 
 
 def install_packages(say):
@@ -120,7 +139,7 @@ def install_model(name, rel, size, sha, say):
 def install(say=lambda what, part: None):
     """say(what, 0..1) is told how far it is."""
     install_packages(say)
-    for name, rel, size, sha in FILES:
+    for name, rel, size, sha in files():
         install_model(name, rel, size, sha, say)
 
 

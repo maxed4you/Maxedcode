@@ -22,7 +22,8 @@ def _install():
         JOB.update(what=what, part=round(part, 3))
     try:
         install.install(say)
-        JOB.update(error=client.start())
+        # already running (another language was chosen): it only has to load the new recognizer
+        JOB.update(error="" if client.call("relearn") else client.start())
     except Exception as e:                   # no network, a full disk: the page shows it
         JOB.update(error=str(e) or type(e).__name__)
     finally:

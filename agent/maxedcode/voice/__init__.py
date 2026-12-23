@@ -7,9 +7,10 @@ One process owns the microphone and the speakers (service.py), so the window, th
 fight for them. It works alone (its own chat, seen in the window as the project "Jarvis") and hands what it hears to
 the app window or the terminal while one of them is attached.
 
+    languages.py which recognizer and voice each language has; phrases.json: its stop / yes / no and ready phrases
     text.py      what was said and what to say: wake word, stop / yes / no, echo, markdown -> speech, sentences
     install.py   packages into ~/.maxedcode/voice/lib (not into the user's Python), models into voice/models
-    engine.py    Silero VAD + GigaAM (recognition), Supertonic or the Windows voice (speech); CPU only
+    engine.py    Silero VAD + the language's recognizer, Supertonic or the Windows voice (speech); CPU only
     audio.py     microphone and speakers, echo cancellation, ducking
     talk.py      the conversation: asleep -> listening -> thinking -> speaking, interruptions, approvals by voice
     talker.py    a second, fast voice for the time a turn runs: answers in a free slot or passes the words on
@@ -32,7 +33,8 @@ STATE = HOME / "service.json"            # {"port", "token", "pid"} of the runni
 LOG = HOME / "voice.log"
 
 DEFAULTS = {
-    "word": "джарвис, jarvis",           # what it wakes up to; several ways to say it, separated by commas
+    "language": "",                      # what is spoken with it (languages.py); "" = the window's / the system's
+    "word": "",                          # what it wakes up to, several separated by commas; "" = Jarvis, as each language writes it
     "wake": True,                        # listen for the word all the time (off: only the hotkey and the buttons)
     "voice": 0,                          # 0-9: the Supertonic voices; -1: the voice built into Windows
     "speed": 1.05,
@@ -92,8 +94,12 @@ def clean(changes):
             v = str(v).strip()[:200]
             if k in CHOICES and v not in CHOICES[k]:
                 raise ValueError(f"{k} must be one of: {', '.join(CHOICES[k])}")
-            if k == "word" and not v.strip(" ,"):
-                raise ValueError("word must not be empty")
+            if k == "word":
+                v = v.strip(" ,")
+            if k == "language" and v:
+                from .languages import LANGS
+                if v not in LANGS:
+                    raise ValueError(f"language must be one of: {', '.join(LANGS)}")
         out[k] = v
     return out
 

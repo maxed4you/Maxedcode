@@ -11,11 +11,11 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from maxedcode import slots, voice
-from maxedcode.voice import brain, install, talker, text as tx
+from maxedcode.voice import brain, install, languages, talker, text as tx
 from maxedcode.voice.service import Events, Service
 from maxedcode.voice.talk import SPOKEN_LIMIT, Talk
 
-NAMES = voice.DEFAULTS["word"]
+NAMES = "джарвис, jarvis"
 
 
 def decide(text, **kw):
@@ -87,6 +87,67 @@ class Phrases(unittest.TestCase):
         self.assertNotEqual(decide("Да что ты делаешь-то?", awake=True, **ask)[0], "yes")
         # the question itself, heard from the speakers, is never the answer
         self.assertEqual(decide("да или нет", speaking="Скажи: да или нет.", **ask)[0], "ignore")
+
+
+class EveryLanguage(unittest.TestCase):
+    def test_words_and_phrases_are_complete_and_safe(self):
+        en = languages.pack("en")
+        for lang, about in languages.LANGS.items():
+            p, lex = languages.pack(lang), tx.lexicon(lang)
+            self.assertIn(about[1], install.ASR, lang)
+            self.assertIn(lang, languages._shipped(), lang)
+            self.assertEqual({k: type(v) for k, v in p["say"].items()}, {k: type(v) for k, v in en["say"].items()}, lang)
+            for key, want in (("yes", True), ("no", False), ("stop", False)):
+                for w in p[key]:
+                    self.assertIs(tx.yes_no(w, lex), want, (lang, key, w))
+            for w in p["stop"]:
+                self.assertTrue(tx.is_stop(w, lex), (lang, w))
+            for w in p["nod"]:                                    # said along or misheard: never a permission
+                self.assertIsNot(tx.yes_no(w, lex), True, (lang, w))
+            names = ",".join(lex.names)
+            for n in p["names"]:
+                self.assertEqual(tx.decide(n, names=names, awake=False, busy=False, lex=lex)[0], "wake", (lang, n))
+
+    def test_the_name_with_a_request(self):
+        for lang, said, rest in (("de", "Hey Jarvis, öffne den Browser.", "öffne den Browser."), ("ja", "ジャービス、ブラウザを開いて。", "ブラウザを開いて。"),
+                                 ("ar", "جارفيس، افتح المتصفح.", "افتح المتصفح."), ("hi", "जार्विस, ब्राउज़र खोलो।", "ब्राउज़र खोलो।"),
+                                 ("zh", "贾维斯，打开浏览器。", "打开浏览器。"), ("pl", "Jarwis, otwórz pocztę.", "otwórz pocztę."),
+                                 ("ko", "자비스, 브라우저를 열어줘.", "브라우저를 열어줘.")):
+            lex = tx.lexicon(lang)
+            self.assertEqual(tx.wake(said, ",".join(lex.names), lex), (True, rest), lang)
+
+    def test_a_longer_phrase_is_not_a_command(self):
+        for lang, said in (("de", "Stopp den Docker-Container"), ("fr", "arrête le serveur"), ("ja", "サーバーを止めてください"), ("es", "para mañana compra pan")):
+            self.assertFalse(tx.is_stop(said, tx.lexicon(lang)), said)
+
+    def test_cyrillic_for_a_latin_word(self):
+        self.assertIs(tx.yes_no("Так.", tx.lexicon("pl")), True)       # as Parakeet wrote a Polish "tak"
+        self.assertTrue(tx.is_stop("Стоп.", tx.lexicon("cs")))
+
+    def test_sentences_without_spaces(self):
+        s = tx.Sentences()
+        self.assertEqual(s.feed("確認しました。次に進みます。まだ") + s.end(), ["確認しました。", "次に進みます。", "まだ."])
+        self.assertTrue(tx.finished("止めて。") and tx.finished("रुको।"))
+        self.assertTrue(tx.is_echo("次に進みます", "確認しました。次に進みます。"))
+
+    def test_which_language_to_read_in(self):
+        self.assertEqual([languages.of_text(t, lang) for t, lang in (("Привет", "ru"), ("Hello", "ru"), ("Hallo", "de"), ("こんにちは", "ja"))],
+                         ["ru", "en", "de", "ja"])
+
+    def test_choosing(self):
+        with patch.object(voice, "language", lambda: "en"):
+            for own, want in (("pl", "pl"), ("xx", "en"), ("", "en")):
+                with patch.object(languages, "system", lambda own=own: own):
+                    self.assertEqual(languages.chosen({"language": ""}), want)
+            self.assertEqual(languages.chosen({"language": "ja"}), "ja")
+
+    def test_own_phrases_are_laid_over(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(voice, "HOME", Path(d)):
+            (Path(d) / "phrases").mkdir()
+            (Path(d) / "phrases" / "de.json").write_text('{"names": ["computer"], "say": {"wait": "Sofort.", "ack": 5}}', encoding="utf-8")
+            p = languages.pack("de")
+            self.assertEqual((p["names"], p["say"]["wait"], len(p["say"]["ack"])), (["computer"], "Sofort.", 3))
+            self.assertIn("ja", p["yes"])
 
 
 class Speech(unittest.TestCase):
@@ -191,7 +252,7 @@ class FakeBrain:
 
 class Conversation(unittest.TestCase):
     def setUp(self):
-        cfg = {**voice.DEFAULTS, "sounds": False, "pause": 0.4}
+        cfg = {**voice.DEFAULTS, "sounds": False, "pause": 0.4, "language": "ru"}
         mic = types.SimpleNamespace(error="", level=0.0, open=lambda: None, close=lambda: None)
         self.ear = types.SimpleNamespace(talking=False, feed=lambda f: [], reset=lambda: None)
         self.speaker, self.events = FakeSpeaker(), []
@@ -479,7 +540,7 @@ class Files(unittest.TestCase):
                 patch.object(voice, "SETTINGS", Path(d) / "settings.json"):
             self.assertEqual(voice.save({"voice": "3", "wake": False})["voice"], 3)
             self.assertIs(voice.settings()["wake"], False)
-            for bad in ({"voice": 55}, {"mode": "yolo"}, {"nope": 1}, {"word": " , "}, {"speed": "fast"}):
+            for bad in ({"voice": 55}, {"mode": "yolo"}, {"nope": 1}, {"language": "xx"}, {"speed": "fast"}):
                 with self.assertRaises(ValueError):
                     voice.save(bad)
             (Path(d) / "settings.json").write_text('{"voice": 99, "follow": 5, "x": 1}', encoding="utf-8")
