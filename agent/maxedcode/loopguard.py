@@ -78,6 +78,7 @@ COLLAPSE_RECENT = 3
 LOOP_TOOLS = RUN | CACHEABLE | {"code_mode"}
 _WAITING = re.compile(r"Start-Sleep|\bsleep\b|Wait-(?:Process|Job|Event)|timeout\s+/t", re.I)   # polling is not a loop
 _DIGITS = re.compile(r"\d+")
+_FILE_COMMAND = re.compile(r"\s*(?:(?:remove|get|set|copy|move|rename|test|new|clear)-\w+|rm|del|rmdir|ls|dir|cat|type|cp|copy|mv|move|ren|echo)\b", re.I)
 # A failure printed with exit code 0 (a pipe, a script that only prints it); "0 failed" is none
 _BAD_RESULT = re.compile(r"(?<!\b0 )\b(?:fail\w*|errors?|mismatch\w*|wrong)\b(?!\s*[=:]\s*0\b)|\w*(?:Error|Exception)\b|Traceback", re.I)
 _NOOP = re.compile(r"nothing changed on disk|byte-for-byte the same as before")   # an edit that changed nothing
@@ -511,6 +512,8 @@ class LoopGuard:
         """The command runs a test tool, or a file the model wrote or edited in this turn."""
         from .tools.todo import is_verification_tool
         text = str(a.get("command") or a.get("code") or "").lower()
+        # deleting, copying or printing the file is not running it
+        text = " ".join(p for p in re.split(r"[;|&\n]+", text) if not _FILE_COMMAND.match(p))
         return is_verification_tool(name, a) or any(len(f) > 3 and f in text for f in self.files)
 
     def _after(self, name, a, out, ok=True):

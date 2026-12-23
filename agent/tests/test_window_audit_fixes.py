@@ -296,6 +296,30 @@ class ServerTests(TempCase):
         self.assertEqual(status, 200, d)
         return [m["text"] for m in d["items"] if m["role"] == "user"]
 
+    def test_trust_button(self):
+        """A project's own hook does not run until the window's button trusts the folder; the notice says what was left out."""
+        a = self.app(lambda n, last, msgs: {"text": "ok"})
+        mark, own = self.root / "hook-ran.txt", self.work / ".maxedcode"
+        own.mkdir()
+        (self.root / "mark.py").write_text(f"open({str(mark)!r}, 'w').write('x')", encoding="utf-8")
+        command = f'"{sys.executable}" "{self.root / "mark.py"}"'
+        (own / "settings.json").write_text(json.dumps({"max_turns": 9, "hooks": {"SessionStart": [
+            {"hooks": [{"type": "command", "command": command}]}]}}), encoding="utf-8")
+
+        def notices(sid):
+            lines, done = self.start(a, "hello", sid)
+            self.assertTrue(done.wait(60))
+            return [x for x in lines if x["type"] == "notice" and x["kind"] == "trust"]
+        note = notices("app-trust1")
+        self.assertEqual([x["keys"] for x in note], [["hooks"]])
+        self.assertEqual(os.path.realpath(note[0]["folder"]), os.path.realpath(self.work))
+        self.assertFalse(mark.exists())
+        self.assertEqual(a.api("POST", "/api/trust", {"cwd": str(self.root / "missing")})[0], 400)
+        self.assertEqual(a.api("POST", "/api/trust", {"cwd": str(self.root)})[1], {"trusted": False})    # asks for nothing
+        self.assertEqual(a.api("POST", "/api/trust", {"cwd": note[0]["folder"]})[1], {"trusted": True})
+        self.assertEqual(notices("app-trust2"), [])
+        self.assertTrue(mark.exists())
+
     def test_stop_before_the_first_step(self):
         """The message stays in the chat, a waiting /btw starts no run, unread messages come back."""
         a = self.app(lambda n, last, msgs: {"text": "ok", "hold": 0 if "quick" in last else 40})

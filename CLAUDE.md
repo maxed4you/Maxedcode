@@ -222,7 +222,7 @@ agent/
    ├─ efforts.py         which reasoning levels a model has: asks each server its own way, chat template, name table, a
    │                     refusal's text; fit() = the closest level. config.server_efforts / wire_effort use it
    ├─ trust.py           a project's own .maxedcode/settings.json: only harmless keys until the folder is trusted
-   │                     (`maxed --trust`, trusted_folders.json); also !`commands` in its skills
+   │                     (`maxed --trust`, the window's button: `/api/trust`; trusted_folders.json); also !`commands` in its skills
    ├─ tool_validation.py normalization of tool-call arguments, required check, history cleanup, paste merging
    ├─ subagent.py        subagent (up to 12 steps), read-only by default; model/tools come from the agent definition
    ├─ ultra.py           effort `ultra` = high + staged run before the turn's first request: plan (read-only subagent) →
@@ -261,6 +261,7 @@ agent/
    │  ├─ psprep.py       preparing a powershell command: auto-fixes ($env.X, "$d:", &&), one base64 line,
    │  │                  pre-check (syntax, unknown cmdlets/parameters → do not run, hint)
    │  ├─ readonly.py     which shell pipelines / Python snippets clearly only read (Plan mode runs those, asks the rest)
+   │  ├─ writes.py       which files a shell command / Python snippet writes, moves or deletes (permissions.protected_write)
    │  ├─ code_mode.py    restricted AST interpreter of Python over the tool registry (no exec)
    │  ├─ fs.py           read_file (+folder overview, LRU cache), edit_file/patch/apply_diff/write_file, grep, diff; after writing .py — ast.parse + ruff/pyflakes
    │  ├─ runners.py      powershell (120 s timeout), py_run (60 s), background tasks bg_* with auto-notification on completion

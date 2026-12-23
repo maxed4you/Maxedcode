@@ -313,12 +313,13 @@ def live_delta(request_id):
     return on_delta
 
 
-def notice(kind, text):
+def notice(kind, text, **more):
     """A run-level note for the user (stderr), and in stream-json a `notice` event a GUI shows in the work list:
-    cut (the reply hit the output limit and is being continued), empty (asked again), loop (repeats removed)."""
+    cut (the reply hit the output limit and is being continued), empty (asked again), loop (repeats removed), trust (the
+    folder's own settings were left out: `folder` and `keys`, the window offers to trust it)."""
     print(text, file=sys.stderr)
     if FORMAT == "stream-json":
-        out({"type": "notice", "kind": kind, "text": text})
+        out({"type": "notice", "kind": kind, "text": text, **more})
 
 
 def model_notice(note):
@@ -1023,8 +1024,9 @@ async def _run_impl(prompt, as_json=False, sid=None):
     prompt = await asyncio.to_thread(attach_files, expand_command(prompt))
     # Run hooks before any fast path; injected hook context requires the normal model loop.
     MCPS = None
-    if trust.IGNORED and not saved_history:      # once per chat
-        notice("trust", trust.note(trust.IGNORED))
+    left_out = [] if saved_history else trust.wants(os.getcwd())        # said once per chat
+    if left_out:
+        notice("trust", trust.note(left_out), folder=os.getcwd(), keys=left_out)
     startup_hook = await hooks.run("SessionStart", {"session_id": sid, "cwd": os.getcwd(), "event": "SessionStart", "source": "startup"})
     startup_context = bool(startup_hook["context"] or startup_hook["message"])
     if startup_context:

@@ -189,7 +189,8 @@ class Real(Case):
         x = next(s for s in cat["servers"] if s["kind"] == e["id"])
         self.assertTrue(x["running"] and x["by_app"])
         self.assertEqual([m["loaded"] for m in x["models"]], [True])
-        self.assertFalse(next(s for s in cat["servers"] if s["kind"] == "other")["running"])     # listed once
+        other = next(s for s in cat["servers"] if s["kind"] == "other")      # listed once (a real server may run on this PC)
+        self.assertNotIn(r["base"], [s["base"] for s in other["running_list"]])
         self.assertEqual([(c["kind"], c["model"], c["ctx"], c["label"]) for c in cat["recent"]],
                          [(e["id"], str(self.model), 16384, "Fake")])
         old = launch.ours()["pid"]

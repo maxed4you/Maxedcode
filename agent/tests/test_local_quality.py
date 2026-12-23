@@ -214,6 +214,8 @@ class ServerResolveTests(unittest.TestCase):
         # the user's own /sampling (state.json) would win over the profile: not part of this test
         with patch.dict(config.SETTINGS, profiles), patch.object(config, "MODEL", "qwen3.8-flash-next"),                 patch.dict(config.RUNTIME, {}, clear=True):
             self.assertEqual(config.min_p_for(), 0.0)
+            from maxedcode.ui.app import sampling_text
+            self.assertRegex(sampling_text("qwen3.8-flash-next").plain, r"min_p +0 +model_settings")     # /sampling says so too
             self.assertEqual(config.sampling_for()["temperature"], 1.0)
         with patch.dict(config.SETTINGS, profiles), patch.object(config, "MODEL", "local"):
             self.assertEqual(config.min_p_for(), config.MIN_P)

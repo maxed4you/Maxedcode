@@ -3,7 +3,7 @@
 `<folder>/.maxedcode/settings.json` can set hooks (commands run at start), base_url (the user's key goes there), env,
 agents (programs) and permissions, and a skill of the project can hold !`commands`. In a folder nobody has trusted only
 the harmless tuning keys (HARMLESS) count and those commands do not run. The terminal asks once per folder, before the
-interface starts; --print and the window say what was left out. `maxed --trust` in the folder trusts it; so does
+interface starts; --print says what was left out, the window offers a button. `maxed --trust` in the folder trusts it; so does
 MAXEDCODE_TRUST_PROJECT=1 (CI). The answers are in ~/.maxedcode/trusted_folders.json. Stdlib only, no config: config.py
 reads its settings through here."""
 import json

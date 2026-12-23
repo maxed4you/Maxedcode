@@ -119,6 +119,12 @@ class HeadlessBatch(Folder):
         self.assertIn("x = 42", out[4])                          # reads still run
 
 
+def LoopGuardWith(name):
+    g = LoopGuard()
+    g.after("edit_file", {"path": "C:/p/" + name}, "OK", True)
+    return g
+
+
 class Check(unittest.TestCase):
     def after(self, g, name, a, out="ok", ok=True):
         return g.after(name, a, out, ok)
@@ -128,6 +134,8 @@ class Check(unittest.TestCase):
         self.assertNotIn("ran without an error", self.after(g, SHELL, {"command": "pytest -q"}))      # nothing was changed yet
         self.after(g, "edit_file", {"path": "C:/p/solve.py"}, "OK")
         self.assertNotIn("ran without an error", self.after(g, SHELL, {"command": "git status"}))      # not a check
+        for c in ("Remove-Item C:/p/solve.py -Force", "cd C:/p; Get-Content solve.py | Select-Object -First 5", "rm solve.py"):
+            self.assertNotIn("ran without an error", self.after(LoopGuardWith("solve.py"), SHELL, {"command": c}), c)
         self.assertNotIn("ran without an error", self.after(g, SHELL, {"command": "python solve.py"}, "Error: exit code 1", False))
         for bad in ("FAILED (failures=3)", "2 failed, 1 passed", "AssertionError: 1 != 2", "Traceback (most recent call last)", "WRONG on n=3"):
             self.assertNotIn("ran without an error", self.after(g, SHELL, {"command": "pytest -q | tail"}, bad), bad)

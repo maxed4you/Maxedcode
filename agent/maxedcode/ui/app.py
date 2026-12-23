@@ -223,7 +223,7 @@ def sampling_text(model):
     rows = [("temperature", cur.get("temperature"), "AGENT_TEMP", ("temperature", "temp")),
             ("top_p", cur.get("top_p"), "AGENT_TOP_P", ("top_p",)),
             ("top_k", top_k_for(model), "AGENT_TOP_K", ("top_k",)),
-            ("min_p", 0.05, None, ()),
+            ("min_p", min_p_for(model), "AGENT_MIN_P", ("min_p",)),
             ("presence_penalty", cur.get("presence_penalty"), "AGENT_PRESENCE", ("presence_penalty",))]
     if "frequency_penalty" in cur:
         rows.append(("frequency_penalty", cur["frequency_penalty"], None, ("frequency_penalty",)))
@@ -238,8 +238,6 @@ def sampling_text(model):
             src, style = "model_settings in settings.json", "#98c379"
         elif env and os.environ.get(env):
             src, style = f"env {env}", "#c9d1d9"
-        elif key == "min_p":
-            src, style = "fixed in the request", "grey50"
         else:
             src, style = "default", "grey50"
         t.append(f"  {key:<19}", style="#c9d1d9")

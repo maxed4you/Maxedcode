@@ -43,6 +43,35 @@ class DangerousCommandTests(unittest.TestCase):
             self.assertEqual(permissions.check("write_file", "secret.txt"), "deny")
             self.assertEqual(permissions.check("edit_file", "secret.txt"), "deny")
 
+    def test_a_command_or_snippet_that_writes_env_is_denied(self):
+        from maxedcode.shelltool import NAME
+        with patch.object(permissions, "load", return_value={"allow": [], "deny": [], "ask": []}), \
+             patch.object(permissions, "PROTECTED", [r"\.env(?:\.|$)"]):
+            for c in ("Set-Content .env 'A=1'", "Add-Content -Path C:/p/.env -Value x", "'A=1' | Out-File -Encoding utf8 .env", "echo A=1 > .env",
+                      "echo A=1 >> 'my app/.env'", "$f = '.env'; Set-Content $f 'x'", "Remove-Item .env -Force", "Copy-Item a.txt -Destination .env",
+                      "mv .env old.txt", "New-Item -Path . -Name .env -ItemType File", "[IO.File]::WriteAllText('.env', 'x')", "sed -i 's/a/b/' .env",
+                      "cd app; rm .env", "Get-Content a | Set-Content .env -Force"):
+                self.assertEqual(permissions.check(NAME, c), "deny", c)
+                self.assertIn("protected path (", permissions.deny_message(NAME, c), c)
+            for c in ("Get-Content .env -Raw", "Add-Content .gitignore '.env'", "Set-Content -Path .gitignore -Value \"node_modules`n.env\"", "Test-Path .env -PathType Leaf",
+                      "docker compose --env-file .env up -d", "Copy-Item .env -Destination $env:TEMP\\b.txt", "Select-String KEY .env > keys.txt",
+                      "git check-ignore .env -v", "python app.py --env .env 2>$null", "Write-Output 'a -> .env'", "echo '.env' >> .gitignore", "if ($x -gt 3) { ls .env }"):
+                self.assertNotEqual(permissions.check(NAME, c), "deny", c)
+            for c in ("open('.env', 'w').write('x')", "from pathlib import Path\nPath('.env').write_text('x')", "p = 'app/.env'\nwith open(p, mode='a') as f:\n    f.write('x')",
+                      "import os\nos.remove(os.path.join(d, '.env'))", "(Path.cwd() / '.env').unlink()", "import shutil\nshutil.copy('a', '.env')",
+                      "open(f'{root}/.env', 'w')", "Path('.env').open('w')", "Path('a').rename('.env')", "set_key('.env', 'A', '1')"):
+                self.assertEqual(permissions.check("py_run", c), "deny", c)
+            for c in ("print(open('.env').read())", "open('.gitignore', 'a').write('.env')", "import shutil\nshutil.copy('.env', 'backup.txt')", "t = Path('.env').read_text()\nopen('o.txt', 'w').write(t)",
+                      "'.env'.replace('.', '_')", "print('.env' in names)", "def broken(:", "load_dotenv('.env')"):
+                self.assertNotEqual(permissions.check("py_run", c), "deny", c)
+
+    def test_an_environment_variable_in_javascript_is_no_env_file(self):
+        from maxedcode import permissions
+        for ok in ("require('fs').writeFileSync(process.env.TMP + '/o.js')", "const k = import.meta.env.VITE_K", "x = process.env['A']"):
+            self.assertIsNone(permissions.protected(ok), ok)
+        for bad in ("C:/p/.env", "C:/p/.env.local", "writeFileSync('process.env.local')", "cp a prod/.env", "x = process.env.A; cp a prod/.env"):
+            self.assertTrue(permissions.protected(bad), bad)
+
     @unittest.skipUnless(os.name == "nt", "Windows default protected paths (AppData)")
     def test_reads_are_never_protected(self):
         # Local model: a read does not leave the PC. Library source under AppData must be readable.

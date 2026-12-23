@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .. import plat, util
+from .. import plat, trust, util
 from ..voice import web as voice
 from .pty import Pty
 
@@ -1428,6 +1428,13 @@ class Handler(BaseHTTPRequestHandler):
             APPROVALS.mkdir(parents=True, exist_ok=True)
             (APPROVALS / (rid + ".json")).write_text(json.dumps({"decision": decision}), encoding="utf-8")
             return self.send(200, {"ok": True})
+        if path == "/api/trust":            # the button on the "trust" notice: this folder's own settings count from the next turn
+            p = Path(str(data.get("cwd") or ""))
+            if not p.is_absolute() or not p.is_dir():
+                return self.send(400, {"error": "no such folder"})
+            if trust.wants(p):               # nothing to trust in a folder that asks for nothing
+                trust.add(p)
+            return self.send(200, {"trusted": trust.trusted(p)})
         if path == "/api/pty-open":
             return self.send(200, pty_open(data))
         if path in ("/api/pty-write", "/api/pty-resize", "/api/pty-close"):

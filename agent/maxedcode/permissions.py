@@ -321,6 +321,8 @@ _SECRET = re.compile(
     r"(?:^|[\\/\s'\"=(;|&@,])(?:\.env(?:\.(?!(?:example|sample|template|dist|defaults?)\b)[\w-]+)?|\.npmrc|\.pypirc|\.netrc|"
     r"\.git-credentials|id_(?:rsa|dsa|ecdsa|ed25519)|[\w.-]+\.(?:pem|pfx|p12|ppk|kdbx)|\.aws[\\/]credentials)"
     r"(?=$|[\s'\"),;|&:])", re.I)
+# JavaScript that reads an environment variable (process.env.TEMP) names no .env file.
+_ENV_VAR = re.compile(r"(?<![\\/'\"`\w.])(process|import\.meta|Deno|Bun)\.env(?=\.[A-Za-z_$]|\[)")
 SECRET_WHY = "reads a file with passwords or keys, and the model is not on this PC: its text would be sent there"
 
 
@@ -343,6 +345,7 @@ def protected(key, read=False):
     scripts instead). Writing to these paths stays refused."""
     if read:
         return None
+    key = _ENV_VAR.sub(r"\1_env", str(key or ""))
     keys = [key or ""]
     if ".." in keys[0]:      # Temp\..\..\Roaming\... got past the AppData rule
         keys.append(os.path.normpath(keys[0]))
@@ -356,6 +359,14 @@ def protected(key, read=False):
         if any(re.search(str(p), k, re.I) for k in keys):
             return str(p)
     return None
+
+def protected_write(name, key):
+    """The protected file a command or a Python snippet writes, moves or deletes. The rules look at whole paths ("\\.env" at
+    the end), so `open('.env', 'w')` and `Set-Content .env x` went past them; reading .env this way stays allowed."""
+    from .tools.writes import shell_targets, python_targets
+    get = shell_targets if name == shelltool.NAME else python_targets if name == "py_run" else None
+    return next((t for t in get(str(key or "")) if protected(t)), None) if get else None
+
 
 def load():
     r = {"allow": [], "deny": [], "ask": []}
@@ -473,7 +484,7 @@ def check(name, key, k=None):
     """Return deny > ask > allow > no matching rule; protected paths are always denied.
     A rule like tool(pattern) may match either the tool name or its read/write/run kind."""
     k = k or kind(name)
-    if protected(key, read=k == "read" or name in ("glob", "py_source")):
+    if protected(key, read=k == "read" or name in ("glob", "py_source")) or protected_write(name, key):
         return "deny"
     r = load()
     for rule in r["deny"]:
@@ -500,9 +511,9 @@ def check(name, key, k=None):
 
 def deny_message(name, key):
     """Denial text for the model: a protected path and a /deny rule are different reasons and are worked around differently."""
-    p = protected(key)
-    if p:
-        m = re.search(p, key or "", re.I)
+    p, target = protected(key), protected_write(name, key)
+    if p or target:
+        m = re.search(p, key or "", re.I) if p else re.match(r"(?s).+", target)
         return (f"Error: protected path ({m.group(0) if m and m.group(0) else p}): tools never change it (reading is "
                 "allowed). Do not write it through another tool; put the change elsewhere or ask the user.")
     return f"Error: blocked by a permission rule (/deny) for {name}."

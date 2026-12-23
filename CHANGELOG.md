@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.1
+
+- App window: a project's own settings that were left out are shown in the chat with a "Trust this project" button (before, only
+  `maxed --trust` in a terminal could do it). Commands in a project's skills are named there too.
+- `/sampling` shows the `min_p` that is really sent; it always said 0.05, also when the model's profile had another value.
+- A shell command or Python snippet that writes, moves or deletes a protected file (`.env`) is refused like an edit of it; before,
+  `open('.env', 'w')` and `Set-Content .env ...` got past the rule. Reading it still works.
+- Code that reads `process.env.NAME` is no longer refused as a write to a `.env` file.
+- Deleting or printing an edited file no longer counts as its passing check.
+- The prompt no longer asks for the check in the same reply as the edit: in 95 measured replies the model never did it. A model
+  that does so by itself still gets the calls in order, and no command after a failed edit.
+
 ## 1.3.0
 
 ### Safety

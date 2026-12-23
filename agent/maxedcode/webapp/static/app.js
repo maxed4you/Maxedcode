@@ -322,6 +322,11 @@
     notice_cut: ['Ответ упёрся в лимит длины — агент продолжает его', 'The reply hit the length limit; the agent continues it'],
     notice_empty: ['Модель вернула пустой ответ — спрашиваю ещё раз', 'The model returned an empty reply; asking again'],
     notice_loop: ['Агент повторялся — повторы убраны из контекста', 'The agent repeated itself; the repeats were removed from the context'],
+    trustHead: ['У проекта свои настройки maxedcode, они не применены', 'This project has its own maxedcode settings; they were not used'],
+    trustWhy: ['Они могут запускать программы на этом ПК или отправить ваш ключ API на другой адрес. Включайте, только если доверяете проекту.',
+      'They can run programs on this PC or send your API key to another address. Turn them on only if you trust the project.'],
+    trustYes: ['Доверять проекту', 'Trust this project'], trustDone: ['Проект доверенный: настройки сработают со следующего сообщения', 'Trusted: the settings apply from your next message'],
+    trustShow: ['Посмотреть настройки', 'Show the settings'], trustFail: ['Не получилось сохранить', 'Could not save this'], trustSkills: ['команды в навыках проекта', 'commands in its skills'],
     quote: ['Спросить', 'Ask'], selText: ['Выделенный текст', 'Selected text'], editQueued: ['Нажмите, чтобы изменить', 'Click to edit'],
     archive: ['В архив', 'Archive'], unarchive: ['Вернуть из архива', 'Restore from the archive'], archived: ['В архиве', 'Archived'],
     showArchived: ['Показывать архив', 'Show the archive'], inText: ['В тексте чатов', 'In chat text'],
@@ -1273,6 +1278,29 @@
     this.workCount++
     this.boundary()
     scrollDown()
+  }
+  // A project's own settings were left out (maxedcode/trust.py): what they ask for, and the button that trusts the folder.
+  Answer.prototype.trustCard = function (ev, chat) {
+    var box = el('div', 'ask-card approval trust'), row = el('div', 'ask-opts'), said = el('div', 'muted small ap-state', t('trustWhy'))
+    box.appendChild(el('div', 'label', t('trustHead')))
+    box.appendChild(el('div', 'muted small', ev.folder))
+    box.appendChild(el('pre', 'mono ap-body', (ev.keys || []).map(function (k) { return k === 'commands in its skills' ? t('trustSkills') : k }).join('\n')))
+    var yes = button(t('trustYes'), function () {
+      yes.disabled = true
+      api('/api/trust', { cwd: ev.folder }).then(function (r) {
+        if (!r.trusted) throw new Error(r.error || '')
+        row.remove()
+        box.classList.add('done', 'allowed')
+        said.textContent = t('trustDone')
+      }).catch(function () { yes.disabled = false; said.textContent = t('trustFail') })
+    })
+    row.appendChild(yes)
+    if ((ev.keys || []).some(function (k) { return k !== 'commands in its skills' }))
+      row.appendChild(button(t('trustShow'), function () { openPreview(ev.folder.replace(/[\\/]+$/, '') + '/.maxedcode/settings.json') }))
+    box.appendChild(said)
+    box.appendChild(row)
+    this.el.appendChild(box)
+    if (visible(chat)) scrollDown()
   }
   // ask_user ends maxedcode's run (headless): the question is the answer. Its options become buttons that send
   // the chosen one as the next message; a typed answer works too.
@@ -2412,7 +2440,8 @@
       } else if (ev.type === 'ultra' && ev.text) {
         ans.addThink(ev.text + '\n')
       } else if (ev.type === 'notice') {
-        ans.note(ev.kind, ev.text)
+        if (ev.kind === 'trust' && ev.folder) ans.trustCard(ev, chat)
+        else ans.note(ev.kind, ev.text)
       } else if (ev.type === 'assistant') {
         var msg = ev.message || {}
         steps++
