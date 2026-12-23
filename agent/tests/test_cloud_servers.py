@@ -2,12 +2,16 @@
 import argparse
 import io
 import json
+import os
 import tempfile
 import unittest
 import urllib.error
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+
+_TEST_HOME = tempfile.TemporaryDirectory(prefix="mx-cloud-servers-", ignore_cleanup_errors=True)
+os.environ["AGENT_HOME"] = _TEST_HOME.name       # its settings changes went into the user's own recent_servers.json
 
 import install
 from maxedcode import appsettings, servers

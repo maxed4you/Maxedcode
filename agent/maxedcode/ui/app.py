@@ -29,7 +29,7 @@ from .. import compact, config, ultra
 from .. import instruction_state
 from .. import llmretry
 from ..config import LOOP_RETRY_THINK, CACHE_DEBUG, PROMISE_CHECK, TOOL_CHOICE_NONE,API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, COMPACT_KEEP, COMPACT_KEEP_TOKENS, COMPACT_MAX_CHARS, CTX_SIZE_RE, CTX_SRC, CTX_WINDOW, ENV_BLOCK, FINISH_TOOL_ENABLED, HIST_FILE, RUNTIME, HOME, MCP_FILE, MIN_THINK, PERMS_FILE, SESS, SETTINGS, SYSTEM, ANSWER_ROOM, THINK_BUDGET, THINK_CAP, answer_room, cost_text, effort_body, summary_effort, edit_format_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, LENGTH_CONTINUES, length_continue, top_k_for, min_p_for, usage_cost
-from ..state import CMDS, COMPACT_PROMPT, CYCLE, EFFORTS, MODES, MODE_COLORS, S, SPIN, TITLES, VERBS, save_state
+from ..state import CMDS, COMPACT_PROMPT, CYCLE, MODES, MODE_COLORS, S, SPIN, TITLES, VERBS, save_state
 from ..tools import BUILTIN, EDIT_TOOLS, READONLY, WRITE_PS, WRITE_PY, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, py_reads, shell_reads, tool_request_policy
 from ..tools.catalog import session_catalog
 from ..tools.code_mode import run_code
@@ -613,7 +613,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if self._model_note:
             await self.note(self._model_note, "grey50")
         from .. import launch, servers
-        if not info.get("online") and not servers.offline():
+        if not info.get("online") and not servers.offline() and not config.GIVEN_URL:
             # the server here does not answer but another one runs on this PC: follow it (launch.follow_target)
             hit = None
             with suppress(Exception):
@@ -1408,7 +1408,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         used = compact.used_tokens(self.est_tokens(), S["ptok"] or S["ctx"], self.saved_tok, self.est_sent())
         left = (f"{S['model']} · {ktok(used)} / {ktok(CTX_WINDOW)} ctx ({self.fill_pct()}%)"
                 + (f" · MCP {n_mcp}/{len(self.mcp.srv)}" if self.mcp.srv else ""))
-        right = f"● {S['effort'] or 'medium'} · /effort"
+        right = f"● {config.shown_effort(S['effort'])} · /effort"
         self.query_one("#status", Static).update(
             split_row(Text(left, style="grey62"), Text(right, style="grey50"), Text(os.getcwd(), style="grey62")))
         cur = self.cur_mode()
@@ -1421,7 +1421,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             a.append(str(S["model"]), style="bold #e0e0e0")
             a.append(f" {CTX_WINDOW // 1000}k ctx", style="grey50")
             a.append(" · ", style="grey42")
-            a.append(S["effort"] or "medium", style="bold #b69cff" if S["effort"] in ("ultra", "xhigh", "max") else "bold #d97757")
+            level = config.shown_effort(S["effort"])
+            a.append(level, style="bold #b69cff" if level in ("ultra", "xhigh", "max") else "bold #d97757")
             self.query_one("#modes", Static).update(a)
             branch = git_branch()
             place = os.getcwd() + (f":{branch}" if branch else "")
@@ -2086,9 +2087,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         elif cmd == "/effort":
             v = config.norm_effort(arg) if arg.strip() else ""
             levels = config.server_efforts()
-            # a level the server advertised (xhigh, max, ...) counts too, even while offline
-            if v not in EFFORTS and v not in levels:
-                v = await self.push_screen(EffortScreen(levels, S["effort"]), wait_for_dismiss=True)
+            # a level this model lacks opens the picker with the ones it has
+            if not config.known_effort(v):
+                v = await self.push_screen(EffortScreen(levels, config.shown_effort(S["effort"])), wait_for_dismiss=True)
             if v:
                 S["effort"] = v
                 save_state()
@@ -2139,6 +2140,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             report.highlight_regex(r"▮+", "#d97757")
             report.highlight_regex(r"TOTAL.*", "bold #e0e0e0")
             await self.note(report)
+        elif cmd == "/voice":
+            from ..voice import tui as voice_tui
+            await voice_tui.command(self, arg)
         elif cmd == "/undo":
             # Remember the pre-undo bytes of every file in the step so /redo can put them back.
             state_now = {}
@@ -2784,7 +2788,11 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         own way), then the agent uses it. /local stop stops the one that runs. maxedcode/launch.py does the work,
         the same as Settings -> Models in the window (the same ways and settings, launch.json)."""
         from .. import launch
+        if arg.strip().lower() == "add" or arg.strip().lower().startswith("add "):
+            return await self._local_add_engine(arg.strip()[3:].strip())
         await self.note("looking for model servers and models on this computer…", "grey50")
+        if not launch.load_state().get("searched"):         # once: engines and models anywhere on the disks
+            await asyncio.to_thread(launch.find_programs)
         cat = await asyncio.to_thread(launch.catalog)
         progs = cat["servers"]
 
@@ -2833,8 +2841,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                                    "yellow")
         # the way: the one started last, else the user's own, a found script, the builtin start
         add = "+ add your own way (a script or a command line)"
-        order = sorted(ways, key=lambda w: (w["id"] != x.get("last_way"),
-                                            ["own", "found", "builtin"].index(w.get("source", "builtin"))))
+        first = ["own", "engine", "builtin", "found"] if x.get("engine") else ["own", "found", "builtin"]
+        order = sorted(ways, key=lambda w: (w["id"] != x.get("last_way"), first.index(w.get("source", "builtin"))))
 
         def way_label(w):
             if w["type"] == "builtin":
@@ -2910,6 +2918,25 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         await self.use_server(done["base"], done["kind"],
                               done.get("model") if done["kind"] in ("lmstudio", "ollama") else None)
 
+    async def _local_add_engine(self, path):
+        """/local add <file or folder>: an engine of one's own (maxedcode/engines.py), as "+ Engine" in the window."""
+        from .. import engines
+        if not path:
+            return await self.note("/local add <program, start script or folder>: its models, port and address are "
+                                   "found by themselves, then /local starts it", "yellow")
+        got = await asyncio.to_thread(engines.inspect, path)
+        if got.get("choices"):
+            labels = [f"{c['label']} · {c['path']}" for c in got["choices"]]
+            choice = await self.push_screen(Pick("Which one?", labels, False), wait_for_dismiss=True)
+            if not choice:
+                return
+            got = await asyncio.to_thread(engines.inspect, got["choices"][labels.index(choice)]["path"])
+        if not got.get("engine"):
+            return await self.note(got.get("error") or "not recognised", "red")
+        e = await asyncio.to_thread(engines.save, got["engine"])
+        await self.note(f"added: {e['name']} · {e['command']}" + (f" · {got['models']} models" if engines.templated(e) else "") +
+                        " - /local starts it", "green")
+
     async def _local_add_way(self, x):
         """/local: an own way to start a program - a script file or a command line, and the address it serves."""
         from .. import launch
@@ -2920,11 +2947,12 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if not cmd:
             return None
         default = x["base"] if x["kind"] != launch.OTHER else ""
-        base = await self.push_screen(Pick("The address it answers at", [default] if default else [], True,
+        found = "found by itself"
+        base = await self.push_screen(Pick("The address it answers at", [default or found], True,
                                            body="e.g. 127.0.0.1:5001 (KoboldCpp), :8000 (vLLM), :1337 (Jan); the port "
                                                 "and /v1 are enough."), wait_for_dismiss=True)
-        if not base and x["kind"] == launch.OTHER:
-            return None
+        if base == found:
+            base = ""
         if base and base.startswith(":"):
             base = "127.0.0.1" + base
         w = await asyncio.to_thread(launch.save_way, x["kind"], "", cmd, base or "")
@@ -3664,6 +3692,11 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     last["turn_time"] = timing
                     self.save_session(index=False)
                 await self.note(timing, "grey50")
+            if getattr(self, "voice", None):
+                from ..voice import tui as voice_tui
+                said = next((x for x in reversed(self.msgs) if x.get("role") == "assistant"), None)
+                await voice_tui.turn_over(self, split_think(str(said.get("content") or ""))[1]
+                                          if said is not None and said is not prev_answer else "")
             h = await hooks.run("Stop", {"session_id": self.sid, "cwd": os.getcwd(), "event": "Stop"})
             if h["message"]:
                 await self.note(h["message"].strip(), "cyan")

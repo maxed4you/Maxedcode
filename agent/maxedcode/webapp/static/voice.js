@@ -1,0 +1,239 @@
+// Voice in the window (maxedcode/voice): the wave button connects the open chat to the microphone — what is said goes
+// into it, answers are read aloud as they are written; the microphone button dictates into the input. The voice is a
+// process of its own; this page follows its events and passes the turn's text to it.
+(function () {
+  'use strict'
+  var mx = window.mx, el = mx.el, api = mx.api
+  var talk = document.getElementById('voice-talk'), dict = document.getElementById('voice-dictate')
+  var info = null                          // /api/voice
+  var attached = false, dictating = false, state = '', at = -1, following = false
+  var turnChat = null, buf = '', timer = null, chain = Promise.resolve()
+
+  var TEXT = {
+    intro: ['Разговор с агентом голосом. Распознавание речи и голос работают на этом компьютере, запись никуда не отправляется.', 'Talk to the agent. Speech recognition and the voice run on this PC; no recording leaves it.'],
+    install: ['Скачать и включить', 'Download and turn on'], needs: ['Нужно скачать один раз', 'One download'], mb: ['МБ', 'MB'],
+    service: ['Джарвис', 'Jarvis'], serviceOn: ['Работает: скажи «Джарвис» из любой программы', 'Running: say "Jarvis" from any program'], serviceOff: ['Выключен', 'Off'],
+    auto: ['Включать вместе с окном', 'Start with the window'],
+    wake: ['Отзываться на имя', 'Wake up to its name'], wakeSub: ['Микрофон слушает постоянно. Выключено: только по кнопке и клавишам', 'The microphone listens all the time. Off: only buttons and the hotkey'],
+    word: ['Имя', 'Name'], wordSub: ['Несколько вариантов через запятую', 'Several, separated by commas'],
+    hotkey: ['Клавиши вызова', 'Hotkey'], hotkeySub: ['Работают в любой программе', 'Works in any program'],
+    voice: ['Голос', 'Voice'], voiceN: ['Голос', 'Voice'], voiceWin: ['Голос Windows', 'Windows voice'], sample: ['Послушать', 'Listen'],
+    sampleText: ['Привет! Я твой помощник. Открою программу, найду файл или отвечу на вопрос.', 'Hi! I am your assistant. I can open a program, find a file or answer a question.'],
+    speed: ['Скорость речи', 'Speed'], speak: ['Отвечать вслух', 'Answer aloud'],
+    barge: ['Перебивать', 'Interrupting'], bargeSub: ['Что останавливает его речь', 'What stops it while it speaks'],
+    bargeAny: ['Любая речь', 'Any speech'], bargeWord: ['Только имя', 'Only its name'], bargeOff: ['Нельзя', 'Nothing'],
+    follow: ['Слушать после ответа', 'Listen after an answer'], followSub: ['Сколько можно продолжать без имени', 'How long the name is not needed'], sec: ['с', 's'],
+    mode: ['Что можно без спроса', 'Without asking'], modeSub: ['Для разговора без окна. В чате действует режим чата', 'When no window is connected. In a chat, the chat\'s own mode applies'],
+    modeAuto: ['Всё, кроме необратимого', 'All but the irreversible'], modeManual: ['Спрашивать голосом', 'Ask aloud'], modePlan: ['Только смотреть', 'Only look'],
+    computer: ['Управление компьютером', 'Control of the computer'], computerSub: ['Открывать программы, нажимать кнопки, печатать, менять громкость. Со следующего сообщения', 'Open programs, press buttons, type, set the volume. From the next message on'],
+    mic: ['Микрофон', 'Microphone'], speaker: ['Колонки', 'Speakers'], def: ['Как в системе', 'System default'],
+    orb: ['Значок на экране', 'Mark on the screen'], orbSub: ['Показывает, слушает ли он. После перезапуска голоса', 'Shows whether it listens. After the voice restarts'], sounds: ['Звуковые сигналы', 'Sounds'],
+    connected: ['Говори, я слушаю', 'Go ahead, I am listening'], starting: ['Включаю голос…', 'Starting the voice…'], off: ['Голос отключён', 'Voice disconnected'],
+    busy: ['Джарвис сейчас занят другим делом', 'Jarvis is busy with something else'], failed: ['Голос не включился', 'The voice did not start'],
+    st: { packages: ['Пакеты', 'Packages'], vad: ['Детектор речи', 'Speech detector'], asr: ['Распознавание речи', 'Speech recognition'], tts: ['Голос', 'Voice'],
+      'asr unpack': ['Распаковка распознавания', 'Unpacking recognition'], 'tts unpack': ['Распаковка голоса', 'Unpacking the voice'] },
+  }
+  function pickLang(x) { return x ? x[mx.lang() === 'ru' ? 0 : 1] : '' }
+  function t(k) { return pickLang(TEXT[k]) }
+
+  function post(body) { return api('/api/voice', body) }
+  // One after another: a sentence must not overtake the one before it
+  function turn(phase, more) {
+    var body = { do: 'turn', phase: phase }
+    Object.keys(more || {}).forEach(function (k) { body[k] = more[k] })
+    chain = chain.then(function () { return post(body) }).catch(function () {})
+  }
+  function flush() {
+    clearTimeout(timer)
+    timer = null
+    if (buf) { turn('delta', { text: buf }); buf = '' }
+  }
+
+  // ── the chat's turn, read aloud ──
+  mx.hook(function (chat, ev) {
+    if (ev.type === '_start') {
+      if (!attached || chat !== mx.chat()) return
+      turnChat = chat
+      turn('start')
+      return
+    }
+    if (chat !== turnChat) return
+    if (ev.type === 'delta') {
+      if (ev.reset) { buf = ''; turn('reset') }
+      else if (ev.text) { buf += ev.text; if (!timer) timer = setTimeout(flush, 120) }
+      return
+    }
+    if (ev.type === 'assistant') { flush(); turn('message', { text: String((ev.message || {}).content || '') }) }
+    else if (ev.type === 'result') turn('result', { text: String(ev.result || '') })
+    else if (ev.type === 'approval') { flush(); turn('approval', { id: ev.id, tool: ev.tool, input: ev.input || {} }) }
+    else if (ev.type === 'approval_result') turn('approved')
+    else if (ev.type === '_end') { flush(); turn('end', { error: ev.error || '' }); turnChat = null }
+  })
+
+  // ── events of the voice ──
+  function follow() {
+    if (following) return
+    following = true
+    ;(function next() {
+      if (!attached && !dictating) { following = false; return }
+      fetch('/api/voice-events?wait=20&from=' + at).then(function (r) { return r.json() }).then(function (r) {
+        if (r.off) { lost(); following = false; return }
+        at = r.next
+        r.events.forEach(event)
+        next()
+      }).catch(function () { setTimeout(next, 1500) })
+    })()
+  }
+  function event(ev) {
+    var chat = turnChat || mx.chat()
+    if (ev.type === 'command') mx.say(mx.chat(), ev.message, ev.text)
+    else if (ev.type === 'stop') mx.stop(chat)
+    else if (ev.type === 'approve') api('/api/approve', { id: ev.id, decision: ev.ok ? 'allow' : 'deny' })
+    else if (ev.type === 'dictation') mx.insert(ev.text)
+    else if (ev.type === 'state') { state = ev.state; if (dictating && state !== 'dictate' && state !== 'speak') dictating = false; draw() }
+    else if (ev.type === 'attached' && attached && ev.name !== 'window') { attached = false; draw() }
+    else if (ev.type === 'error') mx.toast(String(ev.text).split('\n').pop(), 5000)
+    else if (ev.type === 'quit') lost()
+  }
+  function lost() { attached = dictating = false; state = ''; draw(); load() }
+  function draw() {
+    talk.className = 'round-btn voice-btn' + (attached ? ' on ' + state : '')
+    dict.className = 'round-btn voice-btn' + (dictating ? ' on dictate' : '')
+  }
+
+  // ── buttons ──
+  function ready(then) {
+    load().then(function () {
+      if (!info || !info.ready) { mx.openSection('voice'); return }
+      if (info.running) return then()
+      mx.toast(t('starting'), 8000)
+      post({ do: 'start' }).then(function (r) {
+        if (r.error) return mx.toast(t('failed') + ': ' + r.error, 6000)
+        then()
+      })
+    })
+  }
+  // from now on: the events of before are not this page's
+  function listenFrom(then) {
+    api('/api/voice-events?wait=0&from=-1').then(function (r) { if (!following) at = r.next; then() })
+  }
+  talk.onclick = function () {
+    if (attached) {
+      attached = false
+      draw()
+      post({ do: 'detach', name: 'window' })
+      return mx.toast(t('off'))
+    }
+    ready(function () {
+      listenFrom(function () {
+        post({ do: 'attach', name: 'window' }).then(function (r) {
+          if (r.error) return mx.toast(r.error === 'busy' ? t('busy') : r.error, 4000)
+          attached = true
+          draw()
+          follow()
+          post({ do: 'listen' })
+          mx.toast(t('connected'))
+        })
+      })
+    })
+  }
+  dict.onclick = function () {
+    if (dictating) { dictating = false; draw(); post({ do: 'dictate', on: false }); return }
+    ready(function () {
+      listenFrom(function () {
+        post({ do: 'dictate', on: true }).then(function (r) {
+          if (r.error) return mx.toast(r.error, 4000)
+          dictating = true
+          draw()
+          follow()
+          document.getElementById('input').focus()
+        })
+      })
+    })
+  }
+
+  // ── Settings -> Voice ──
+  var devices = null, computer = null
+  function load() { return api('/api/voice').then(function (r) { info = r; return r }, function () { info = null }) }
+  function set(values) {
+    return post({ do: 'settings', values: values }).then(function (r) {
+      if (r.error) mx.toast(r.error, 4000)
+      else if (info) info.settings = r.settings
+    })
+  }
+  function refresh() {
+    load().then(function () {
+      if (info && info.running) post({ do: 'devices' }).then(function (d) { if (d && d.in) { devices = d; render() } })
+      render()
+      if (info && info.job && info.job.busy) setTimeout(refresh, 700)
+    })
+    api('/api/settings').then(function (d) { computer = !!(d.values && d.values.computer_tool); render() })
+  }
+  function field(key, value) {
+    var i = mx.inputEl('', value)
+    i.onchange = function () { var v = {}; v[key] = i.value; set(v) }
+    return i
+  }
+  function flag(key) { return mx.toggle(!!info.settings[key], function (on) { var v = {}; v[key] = on; set(v) }) }
+  function choice(key, options) {
+    return mx.pick(options, info.settings[key], function (x) { var v = {}; v[key] = x; set(v) })
+  }
+  function render() {
+    var tab = document.getElementById('tab-voice')
+    if (!tab || tab.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return
+    mx.sectionHead(tab, pickLang(['Голос', 'Voice']), t('intro'))
+    if (!info) { tab.appendChild(el('p', 'muted', '…')); return }
+    var s = info.settings, job = info.job || {}
+    if (job.error) tab.appendChild(el('div', 'error-box', job.error))
+    if (!info.ready) {
+      if (job.busy) {
+        tab.appendChild(el('div', '', pickLang(TEXT.st[job.what]) + ' ' + Math.round(job.part * 100) + '%'))
+        var bar = tab.appendChild(el('div', 'voice-bar')), fill = bar.appendChild(el('i'))
+        fill.style.width = Math.round(job.part * 100) + '%'
+      } else {
+        tab.appendChild(el('p', 'muted', t('needs') + ': ~' + info.need_mb + ' ' + t('mb')))
+        var go = tab.appendChild(el('button', 'btn', t('install')))
+        go.onclick = function () { go.disabled = true; post({ do: 'install' }).then(function (r) { info = r; render(); setTimeout(refresh, 700) }) }
+      }
+      return
+    }
+    var rows = tab.appendChild(el('div', 'set-rows flat'))
+    function add(key, control, sub, wide) { rows.appendChild(mx.row(t(key), sub === undefined ? '' : sub, control, wide)) }
+    rows.appendChild(mx.row(t('service'), info.running ? t('serviceOn') : t('serviceOff'), mx.toggle(info.running, function (on) {
+      if (on) mx.toast(t('starting'), 8000)
+      post({ do: on ? 'start' : 'quit' }).then(function (r) { if (r.error) mx.toast(t('failed') + ': ' + r.error, 6000); setTimeout(refresh, on ? 0 : 600) })
+    })))
+    add('auto', mx.toggle(mx.pref('voiceAuto', false), function (on) { mx.setPref('voiceAuto', on) }))
+    add('wake', flag('wake'), t('wakeSub'))
+    add('word', field('word', s.word), t('wordSub'))
+    add('hotkey', field('hotkey', s.hotkey), t('hotkeySub'))
+    if (computer !== null) add('computer', mx.toggle(computer, function (on) {
+      computer = on
+      api('/api/settings', { computer_tool: on ? true : null }).then(function (d) { if (d.error) mx.toast(d.error, 4000) })
+    }), t('computerSub'))
+    add('mode', choice('mode', [['auto', t('modeAuto')], ['manual', t('modeManual')], ['plan', t('modePlan')]]), t('modeSub'))
+    var voices = [], box = el('div', 'pick-row')
+    for (var i = 0; i < 10; i++) voices.push([i, t('voiceN') + ' ' + (i + 1)])
+    voices.push([-1, t('voiceWin')])
+    box.appendChild(choice('voice', voices))
+    if (info.running) box.appendChild(mx.button(t('sample'), function () { post({ do: 'say', text: t('sampleText') }) }))
+    add('voice', box)
+    add('speed', choice('speed', [[0.9, '0.9×'], [1.05, '1×'], [1.2, '1.15×'], [1.35, '1.3×'], [1.5, '1.5×']]))
+    add('speak', flag('speak'))
+    add('barge', choice('barge', [['any', t('bargeAny')], ['word', t('bargeWord')], ['off', t('bargeOff')]]), t('bargeSub'))
+    add('follow', choice('follow', [0, 6, 12, 20, 40].map(function (n) { return [n, n + ' ' + t('sec')] })), t('followSub'))
+    if (devices) {
+      ;[['mic', 'in'], ['speaker', 'out']].forEach(function (x) {
+        add(x[0], choice(x[0], [['', t('def')]].concat(devices[x[1]].map(function (n) { return [n, n] }))))
+      })
+    }
+    add('sounds', flag('sounds'))
+    add('orb', flag('orb'), t('orbSub'))
+  }
+  mx.renderVoice = refresh
+
+  load().then(function () { if (info && info.ready && !info.running && mx.pref('voiceAuto', false)) post({ do: 'start' }) })
+  window.addEventListener('pagehide', function () {
+    if (attached) navigator.sendBeacon('/api/voice', new Blob([JSON.stringify({ do: 'detach', name: 'window' })], { type: 'application/json' }))
+  })
+})()

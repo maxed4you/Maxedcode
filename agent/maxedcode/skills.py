@@ -11,7 +11,7 @@ import re
 import subprocess
 from contextlib import suppress
 from pathlib import Path
-from . import shelltool
+from . import shelltool, trust
 from .config import HOME, SETTINGS
 from .util import frontmatter
 
@@ -56,11 +56,13 @@ def listing():
          "description, load it with the skill tool before taking task actions, and do not follow a skill you "
          "have not loaded. A skill the user already loaded (<skill> in the conversation) is not loaded again.")
 
-def render(body, args=""):
-    """$ARGUMENTS / $1.. and !`command` (dynamic context)."""
+def render(body, args="", path=None):
+    """$ARGUMENTS / $1.. and !`command` (dynamic context; not from a project nobody trusted: trust.py)."""
+    own = path is None or HOME in Path(path).parents or BUNDLED in Path(path).parents or trust.trusted(path)
     parts = body.split("```")
     for i in range(0, len(parts), 2):
-        parts[i] = re.sub(r"!\`([^\`]*)\`", lambda m: run(m.group(1)), parts[i])
+        parts[i] = re.sub(r"!\`([^\`]*)\`", lambda m: run(m.group(1)) if own else
+                          f"[command not run, this project is not trusted (maxed --trust): {m.group(1)}]", parts[i])
     body = "```".join(parts)
     body = body.replace("$ARGUMENTS", args)
     for i, a in enumerate(args.split()[:9], 1):
@@ -78,7 +80,7 @@ def run(cmd):
 def skill(name, args=""):
     for x in skills():
         if x["name"] == name:
-            return x, render(x["body"], args)
+            return x, render(x["body"], args, x["path"])
     return None, None
 
 def commands():
@@ -92,7 +94,7 @@ def commands():
 
 def command_text(name, args=""):
     c = commands().get(name)
-    return (c[0], render(c[1], args)) if c else (None, None)
+    return (c[0], render(c[1], args, c[2])) if c else (None, None)
 
 def settings_agents():
     """External agents from settings.json ("agents": {name: {"command": ..., "args": [...], "cwd": ..., "description": ...}}):

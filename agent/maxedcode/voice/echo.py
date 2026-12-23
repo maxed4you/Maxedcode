@@ -2,8 +2,8 @@
 
 A frequency-domain Kalman filter (partitioned, overlap-save): it learns how the room turns what is played into what
 the microphone hears and subtracts that. Unlike WebRTC's canceller it has no suppressor behind it: some echo is left
-(text.is_echo knows it by its words), but a short "stop" said over the voice stays whole. Measured 2026-12-23 on a
-simulated room: WebRTC lost or garbled most one-word commands said over the voice (tests/test_voice.py has the check).
+(text.is_echo knows it by its words), but a short "stop" said over the voice stays whole. In a simulated room it takes
+25-32 dB off once it has heard a sentence or two (it keeps what it learned from answer to answer).
 """
 BLOCK = 320                              # 20 ms at 16 kHz
 PARTS = 18                               # 360 ms of delay and reverberation

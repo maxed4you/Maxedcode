@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 # Keep test state isolated from the user's real Maxedcode sessions/settings.
 _TEST_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-tests-")
+os.environ["MAXEDCODE_OFFLINE"] = "1"        # run alone too: a terminal under test follows any server of this PC and saves it
 os.environ["AGENT_HOME"] = _TEST_HOME.name
 
 from textual.app import App, ComposeResult

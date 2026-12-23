@@ -44,6 +44,8 @@
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     check: '<path d="m5 12 5 5 9-10"/>',
     terminal: '<path d="m5 8 4 4-4 4M12 16h7"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
+    wave: '<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',
     compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
     pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m14 6 4 4"/>',
@@ -235,6 +237,7 @@
     commands: ['Команды', 'Commands'], filesHead: ['Файлы и папки', 'Files and folders'], sessionsHead: ['Сессии', 'Sessions'],
     start: ['Старт', 'Start'], files: ['Файлы', 'Files'], terminal: ['Терминал', 'Terminal'],
     wsFiles: ['Файлы рабочей области', 'Workspace files'], wsFilesSub: ['Просмотр файлов в рабочей области этого сеанса', "Browse the files of this session's workspace"],
+    voiceTab: ['Голос', 'Voice'], voiceTalk: ['Говорить с агентом', 'Talk to the agent'], voiceDictate: ['Диктовать в поле ввода', 'Dictate into the input'],
     browser: ['Браузер', 'Browser'], browserSub: ['Просмотр веб-страниц', 'Browse web pages'],
     bAddress: ['Введите адрес HTTP(S)', 'Enter an HTTP(S) address'], bBack: ['Назад', 'Back'], bForward: ['Вперёд', 'Forward'],
     bReload: ['Перезагрузить', 'Reload'], bGo: ['Перейти', 'Go'], bExternal: ['Открыть в системном браузере', 'Open in system browser'],
@@ -401,22 +404,32 @@
     bash: ['Команда', 'Command', 'terminal'],
     py_run: ['Запуск Python', 'Ran Python', 'terminal'], code_mode: ['Скрипт', 'Script', 'terminal'],
     web_search: ['Поиск в интернете', 'Web search', 'globe'], fetch_url: ['Открыта страница', 'Fetched a page', 'globe'],
-    browser: ['Браузер', 'Browser', 'globe'],
+    browser: ['Браузер', 'Browser', 'globe'], computer: ['Компьютер', 'Computer', 'monitor'],
     todo_write: ['План задач', 'Task list', 'list'], subagent: ['Подагент', 'Subagent', 'branch'],
     remember: ['Заметка в память', 'Memory note', 'brain'], skill: ['Навык', 'Skill', 'brain'],
     ask_user: ['Вопрос', 'Question', 'list'], py_source: ['Исходник', 'Source', 'file'], tool_search: ['Поиск инструмента', 'Tool search', 'search'],
     bg_output: ['Фоновая задача', 'Background job', 'terminal'], bg_kill: ['Остановлена задача', 'Stopped a job', 'terminal'],
     cloud_code: ['Облачный черновик', 'Cloud draft', 'globe'], exit_plan_mode: ['План готов', 'Plan ready', 'list'], finish: ['Готово', 'Done', 'check'],
   }
-  // The effort slider's levels: the built-ins, replaced by /api/efforts when the server reports its own
-  // (xhigh, max, ...). Changing the model server re-fetches (gotSettings calls loadEfforts).
-  var EFFORTS = ['off', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']
+  // The effort slider's levels: the ones the current model has (/api/efforts asks its server), the usual five until
+  // it answers. Asked again when the server or the model may have changed (gotSettings, the model menu).
+  var EFFORTS = ['off', 'low', 'medium', 'high', 'ultra']
+  var EFFORT_RANK = ['off', 'on', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra']
+  // The level really used for a wanted one: itself, else the next deeper the model has, else its deepest (efforts.fit)
+  function fitEffort(e) {
+    if (!e || EFFORTS.indexOf(e) >= 0 || EFFORT_RANK.indexOf(e) < 0) return e
+    if (e === 'off') return EFFORTS[0]
+    var has = EFFORTS.filter(function (x) { return x !== 'off' && x !== 'ultra' })
+    var deeper = has.filter(function (x) { return x === 'on' || EFFORT_RANK.indexOf(x) > EFFORT_RANK.indexOf(e) })
+    return deeper[0] || has[has.length - 1] || EFFORTS[EFFORTS.length - 1]
+  }
   function loadEfforts() {
     api('/api/efforts').then(function (r) {
-      if (r && r.efforts && r.efforts.length >= 2 && r.efforts.join(',') !== EFFORTS.join(',')) {
+      if (r && r.efforts && r.efforts.length && r.efforts.join(',') !== EFFORTS.join(',')) {
         EFFORTS = r.efforts
-        if (state.chat && state.chat.effort && EFFORTS.indexOf(state.chat.effort) < 0) state.chat.effort = ''
         renderSeats()
+        var open = document.querySelector('.effort-pop')
+        if (open) open.replaceWith(effortPanel())
       }
     }, function () {})
   }
@@ -2285,8 +2298,10 @@
     if (chat.run) return deliver(chat, { text: text })
     run(chat, text)
   }
+  var voiceHook = function () {}          // voice.js: a turn's lines, to be read aloud while the voice is connected
   function run(chat, text, shown) {
     if (!shown && command(chat, text)) return
+    voiceHook(chat, { type: '_start' })
     var body = { session: chat.id, cwd: chat.cwd || state.folder, prompt: text, mode: chat.mode, effort: chat.effort || null }
     follow(chat, shown || text, clock(), null, function () {
       return fetch('/api/turn', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -2349,6 +2364,7 @@
       .then(function () {
         var stopped = chat.run && chat.run.stopping
         chat.run = null
+        voiceHook(chat, { type: '_end', error: lost ? t('failed') : '' })
         if (chat.deleted) { chat.early = []; chat.steers = []; chat.queue = [] }
         if (chat.early.length) { chat.queue = chat.early.concat(chat.queue); chat.early = [] }
         if (lost && chat.queue.length) { toInput(chat, chat.queue); chat.queue = [] }      // the server did not take the turn: nor would it take these
@@ -2373,6 +2389,7 @@
       })
 
     function handle(ev) {
+      voiceHook(chat, ev)
       if (ev.type === 'session') {
         if (!chat.id) {
           delete live[chat.key]
@@ -2639,7 +2656,7 @@
     }
     $('mode-name').textContent = MODE_NAMES[curMode()] || 'Plan'
     $('mode-btn').dataset.mode = curMode()
-    $('effort-name').textContent = tl(effortName(curEffort() || effective()))
+    $('effort-name').textContent = tl(effortName(fitEffort(curEffort() || effective())))
   }
 
   // ── menus ──
@@ -2766,6 +2783,7 @@
   // (a stray click must not load a big model): that is only in Settings -> Models and /local.
   function modelMenu() {
     var eff = (state.settings && state.settings.effective) || {}, server = (state.settings && state.settings.server) || {}
+    loadEfforts()
     var items = [{ node: effortPanel() }, '-']
     var where = [KIND_LABELS[server.kind] || '', server.online && server.ctx ? ctxLabel(server.ctx) : ''].filter(Boolean).join(' · ')
     items.push({ label: eff.model && eff.model !== 'local' ? shortModel(eff.model) : t('model'), sub: where || '',
@@ -2775,7 +2793,8 @@
     items.push({ label: t('runWindow') + '…', icon: 'play', run: function () { openLauncher() } })
     showMenu($('model-btn'), items, { align: 'right' })
   }
-  var EFFORT_NAMES = { off: ['Выкл', 'Off'], low: ['Низкое', 'Low'], medium: ['Среднее', 'Medium'], high: ['Высокое', 'High'], ultra: ['Ultra', 'Ultra'] }
+  var EFFORT_NAMES = { off: ['Выкл', 'Off'], low: ['Низкое', 'Low'], medium: ['Среднее', 'Medium'], high: ['Высокое', 'High'], ultra: ['Ultra', 'Ultra'],
+    on: ['Вкл', 'On'], minimal: ['Минимальное', 'Minimal'], xhigh: ['Очень высокое', 'Extra high'], max: ['Максимум', 'Max'] }
   function effortName(e) { return EFFORT_NAMES[e] || [e, e] }
   // Effort as a "Faster - Smarter" slider (the chat's own; "default" follows Settings -> maxedcode).
   function effortPanel() {
@@ -2801,10 +2820,11 @@
     range.step = 1
     var reset = el('button', 'ef-reset')
     reset.type = 'button'
-    function at() { return Math.max(0, EFFORTS.indexOf(curEffort() || effective())) }
+    range.disabled = EFFORTS.length < 2
+    function at() { return Math.max(0, EFFORTS.indexOf(fitEffort(curEffort() || effective()))) }
     function show() {
       name.textContent = tl(effortName(EFFORTS[+range.value]))
-      reset.textContent = curEffort() ? t('byDefault') + ': ' + tl(effortName(effective())) : t('byDefault')
+      reset.textContent = curEffort() ? t('byDefault') + ': ' + tl(effortName(fitEffort(effective()))) : t('byDefault')
       reset.disabled = !curEffort()
     }
     range.value = at()
@@ -3908,6 +3928,7 @@
     tab.appendChild(row(t('permission'), t('permissionSub'), pick([['manual', 'Manual'], ['accept-edits', 'Accept edits'], ['auto', 'Auto'], ['plan', 'Plan']], pref('mode', 'plan'), function (v) { setPref('mode', v) })))
     tab.appendChild(row(t('language'), '', pick([['ru', 'Русский'], ['en', 'English']], lang, function (v) {
       lang = v; setPref('lang', v); shareLang(); applyLook(); renderGeneral(); renderChat(); renderModelTabs(); renderCli(); renderCloud(); renderBrowser(); renderSide(); renderSeats(); renderStatus()
+      if (window.mx.renderVoice) window.mx.renderVoice()
       relabel()
     })))
     var themes = el('div', 'themes'), cur = pref('theme', 'dark')
@@ -4057,7 +4078,7 @@
     connSub: ['Адрес сервера, который использует агент: этот компьютер, другой компьютер в сети или облачный API по ключу.',
       'The server the agent talks to: this computer, another one on the network, or a cloud API with a key.'],
   })
-  var KIND_LABELS = { strata: 'Strata', lmstudio: 'LM Studio', ollama: 'Ollama', llamacpp: 'llama.cpp', vllm: 'vLLM', koboldcpp: 'KoboldCpp',
+  var KIND_LABELS = { strata: 'Strata', basalt: 'Basalt', lmstudio: 'LM Studio', ollama: 'Ollama', llamacpp: 'llama.cpp', vllm: 'vLLM', koboldcpp: 'KoboldCpp',
     jan: 'Jan', tgwui: 'text-generation-webui', openai: 'OpenAI', anthropic: 'Claude', gemini: 'Gemini', openrouter: 'OpenRouter',
     deepseek: 'DeepSeek', groq: 'Groq', mistral: 'Mistral', xai: 'xAI', together: 'Together AI', cerebras: 'Cerebras' }
   var launchData = null, launchKind = '', launchPick = {}, launchTimer = null
@@ -4088,7 +4109,7 @@
     followedFrom = base
     var x = on[0], jit = x.kind === 'lmstudio' || x.kind === 'ollama'
     if (jit && !(x.loaded && x.loaded.model)) return
-    api('/api/settings', { base_url: x.base, server: x.kind, model: jit ? x.loaded.model : null }).then(function (r) {
+    api('/api/settings', { base_url: x.base, server: x.engine || x.kind === 'other' ? null : x.kind, model: jit ? x.loaded.model : null }).then(function (r) {
       if (r.error) return
       gotSettings(r)
       if (!$('modal').hidden) renderModelTabs()
@@ -4124,7 +4145,7 @@
             else if (j.result.ok) toast(t('runStopped'), 2500)
           }
           foundServers = null
-          return Promise.all([loadLaunch(), api('/api/settings').then(gotSettings)]).then(function () { if (!$('modal').hidden) renderModelTabs(); if ($('launcher') && !$('launcher').hidden) redrawLaunch() })
+          return Promise.all([loadLaunch(), api('/api/settings').then(gotSettings)]).then(function () { if (!$('modal').hidden) renderModelTabs(); redrawLaunch() })
         }
         drawJob()
       }, function () {})
@@ -4153,7 +4174,7 @@
     head.appendChild(busy ? el('span', 'spin') : el('span', 'state-dot ' + (ok ? 'ok' : 'err')))
     // the program's own line (a command, "waiting for…", the log) goes under the bar; the head says it in words
     var raw = String(j.lines[0] || '').replace(/\s*…?\s*\d+ s(?= ·|$)/, '').replace(/^(loading|waiting for) [^·]*(· )?/, '')
-    var what = busy ? (j.do === 'stop' ? t('runStopping') : t('runLoading') + (j.model ? ' ' + String(j.model).split(/[\/]/).pop() : '') +
+    var what = busy ? (j.do === 'stop' ? t('runStopping') : t('runLoading') + (j.model ? ' ' + shortModel(j.model) : '') +
       (j.pct !== null && j.pct !== undefined ? ' · ' + Math.round(j.pct) + '%' : '')) :
       ok ? (j.do === 'stop' ? t('runStopped') : t('runDone') + (j.result.model ? ': ' + j.result.model : '') + (j.result.ctx ? ' · ' + ctxLabel(j.result.ctx) : ''))
         : t('runFailed') + ': ' + (j.result.error || j.result.text || '')
@@ -4171,14 +4192,14 @@
   // ── the launch window: starting models from here is optional and lives apart from the settings, so working
   // with models started by hand is never in its way. Opened by the model menu and /local only. ──
   // "Find programs": the disks are looked through for llama-server, Ollama, LM Studio's lms, KoboldCpp
-  var launchFinding = false
+  var launchFinding = false, findOnce = false
   function findPrograms() {
     launchFinding = true
     redrawLaunch()
     api('/api/launch?find=1').then(function (d) {
       launchFinding = false
       if (d && d.servers) launchData = d
-      var names = Object.keys((d && d.found) || {}).map(function (k) { return KIND_LABELS[k] || k }).concat(((d && d.kobold) || []).length ? ['KoboldCpp'] : [])
+      var names = Object.keys((d && d.found) || {}).map(function (k) { return KIND_LABELS[k] || k }).concat(((d && d.servers) || []).filter(function (s) { return s.engine && s.engine.auto }).map(function (s) { return s.label }))
       toast(names.length ? t('findFound') + ': ' + names.join(', ') : t('findNone'), 4000)
       redrawLaunch()
     }, function () { launchFinding = false; redrawLaunch() })
@@ -4194,6 +4215,111 @@
         redrawLaunch()
       })
     })
+  }
+  // ── own engines (maxedcode/engines.py): a program, a start script or a folder is picked, the server says what it is
+  // (its models, flags, address are found by themselves), the filled-in form is saved as one more program here ──
+  var engineForm = null          // {step: 'pick' | 'choose' | 'edit', path, choices, engine, known, models, error, busy}
+  function launchSet(body) {
+    return api('/api/launch', body).then(function (r) {
+      if (r && r.servers) launchData = Object.assign(r, { job: launchData && launchData.job })
+      return r || {}
+    }, function () { return { error: t('opFailed') } })
+  }
+  function engineInspect(path) {
+    if (!path) return
+    engineForm = { step: 'pick', path: path, busy: true }
+    drawLaunch()
+    launchSet({ do: 'inspect', path: path }).then(function (r) {
+      if (!engineForm) return
+      if (r.choices) engineForm = { step: 'choose', path: path, choices: r.choices }
+      else if (r.engine) engineForm = { step: 'edit', engine: r.engine, known: r.known, models: r.models, guessed: /\{model\}/.test(r.engine.command) }
+      else engineForm = { step: 'pick', path: path, error: r.error || t('opFailed') }
+      drawLaunch()
+    })
+  }
+  function engineAdded(r) {
+    if (r.error || !r.added) { engineForm = Object.assign(engineForm || { step: 'pick' }, { error: r.error || t('opFailed'), busy: false }); drawLaunch(); return }
+    engineForm = null
+    launchKind = r.added
+    delete launchPick[r.added]
+    drawLaunch()
+  }
+  // a server running now that no program here starts: its start is read from its process and kept
+  function rememberRunning(base, b) {
+    b.disabled = true
+    launchSet({ do: 'remember', base: base }).then(engineAdded)
+  }
+  function engineBox(body) {
+    var f = engineForm, box = body.appendChild(el('div', 'way-form engine-form'))
+    var head = box.appendChild(el('div', 'engine-head'))
+    head.appendChild(el('div', 'way-form-title', f.engine && f.engine.id ? t('engEdit') : t('engAdd')))
+    head.appendChild(el('span', 'grow'))
+    head.appendChild(iconBtn('x', t('cancel'), function () { engineForm = null; drawLaunch() }))
+    if (f.error) box.appendChild(el('div', 'error-box', f.error))
+    if (f.step !== 'edit') {
+      box.appendChild(el('p', 'set-hint', f.step === 'choose' ? t('engChoose') : t('engAddSub')))
+      if (f.step === 'choose') {
+        var list = box.appendChild(el('div', 'run-models'))
+        f.choices.forEach(function (c) {
+          var r = list.appendChild(el('button', 'run-model'))
+          var info = r.appendChild(el('span', 'run-model-info'))
+          info.appendChild(el('span', 'run-model-name', c.label))
+          info.appendChild(el('span', 'run-model-sub', c.path))
+          r.title = c.path
+          r.onclick = function () { engineInspect(c.path) }
+        })
+      }
+      var row1 = box.appendChild(el('div', 'pick-row'))
+      var path = row1.appendChild(inputEl(t('engPathPh'), f.path, 'grow'))
+      path.onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); engineInspect(path.value.trim()) } }
+      path.oninput = function () { f.path = path.value }
+      row1.appendChild(smallBtn(f.busy ? t('engLooking') : t('engNext'), function () { engineInspect(path.value.trim()) })).disabled = !!f.busy
+      var acts = box.appendChild(el('div', 'run-actions'))
+      acts.appendChild(smallBtn(t('runPickFile'), function () { askFiles('').then(function (r) { engineInspect(r && r.paths && r.paths[0]) }) }, 'outline'))
+      acts.appendChild(smallBtn(t('engPickDir'), function () { askFolder('', t('engPickDir')).then(function (r) { engineInspect(r && r.path) }) }, 'outline'))
+      var on = ((launchServer('other') || {}).running_list) || []
+      if (on.length && f.step === 'pick') {
+        box.appendChild(el('div', 'run-label', t('engRunning')))
+        on.forEach(function (x) { runningRow(box, x) })
+      }
+      return
+    }
+    var e = f.engine, tpl = /\{model\}/.test(e.command)
+    if (!e.id) box.appendChild(el('p', 'set-hint', f.known ? t('engKnown').replace('{x}', e.name).replace('{n}', f.models) : f.guessed ? t('engGuessed') : tpl ? '' : t('engScript')))
+    function field(label, value, set, tip, node) {
+      var r = box.appendChild(el('div', 'way-field')), inp = inputEl('', value)
+      var l = r.appendChild(el('label', '', label))
+      if (tip) l.title = inp.title = tip
+      inp.oninput = function () { set(inp.value) }
+      if (node) { var line = r.appendChild(el('div', 'pick-row')); line.appendChild(inp); line.appendChild(node(inp)) } else r.appendChild(inp)
+      return inp
+    }
+    field(t('wayNameLbl'), e.name, function (v) { e.name = v })
+    var cmd = field(t('wayCmd'), e.command, function (v) { e.command = v; if (/\{model\}/.test(v) !== tpl) { var at = cmd.selectionStart; drawLaunch(); var n = document.querySelector('.engine-form .eng-cmd'); if (n) { n.focus(); n.setSelectionRange(at, at) } } }, t('engCmdSub'))
+    cmd.classList.add('eng-cmd')
+    box.appendChild(el('p', 'set-hint', t(tpl ? 'engCmdSub' : 'engCmdPlain')))
+    if (tpl) {
+      field(t('engDirs'), (e.dirs || []).join('; '), function (v) { e.dirs = v.split(';').map(function (x) { return x.trim() }).filter(Boolean) }, t('engDirsSub'), function (inp) {
+        return button(t('add'), function () { askFolder('', t('ggufDir')).then(function (r) { if (r && r.path) { e.dirs = (e.dirs || []).concat([r.path]); inp.value = e.dirs.join('; ') } }) })
+      })
+      field(t('engExts'), (e.exts || []).join(', '), function (v) { e.exts = v })
+    }
+    if (!/\{port\}/.test(e.command)) field(t('wayBase'), e.base || '', function (v) { e.base = v }, t('engBaseSub')).placeholder = t('engBasePh')
+    var foot = box.appendChild(el('div', 'run-actions'))
+    var save = foot.appendChild(smallBtn(t('save'), function () {
+      save.disabled = true
+      launchSet(Object.assign({ do: 'engine-save' }, e)).then(engineAdded)
+    }))
+    foot.appendChild(smallBtn(t('cancel'), function () { engineForm = null; drawLaunch() }, 'link'))
+  }
+  function runningRow(box, x) {
+    var r = box.appendChild(el('div', 'found-row')), info
+    r.appendChild(el('span', 'state-dot ok'))
+    info = r.appendChild(el('div', 'found-info'))
+    info.appendChild(el('div', 'found-name', x.label || t('ownServer')))
+    info.appendChild(el('div', 'found-sub', [x.model, shortAddr(x.base)].filter(Boolean).join(' · ')))
+    var b = r.appendChild(smallBtn(t('engRemember'), function () { rememberRunning(x.base, b) }, 'outline'))
+    b.title = t('engRememberSub')
   }
   function openLauncher(kind) {
     var box = $('launcher')
@@ -4235,7 +4361,7 @@
     var p = launchPick[s.kind] || {}, ways = s.ways || []
     var has = function (id) { return ways.some(function (w) { return w.id === id }) }
     var by = function (src) { return (ways.filter(function (w) { return w.source === src })[0] || {}).id }
-    var way = has(p.way) ? p.way : has(s.last_way) ? s.last_way : by('own') || by('found') || by('builtin') || ''
+    var way = has(p.way) ? p.way : has(s.last_way) ? s.last_way : by('own') || (s.engine ? by('builtin') || by('engine') : by('found')) || by('builtin') || ''
     var models = s.models || []
     var m = models.filter(function (x) { return x.id === p.model })[0] || models.filter(function (x) { return x.loaded })[0] ||
       models.filter(function (x) { return x.id === s.last_model })[0] || models[0] || null
@@ -4331,16 +4457,48 @@
     var findB = bar.appendChild(smallBtn(launchFinding ? t('findBusy') : t('findPrograms'), findPrograms, 'link'))
     findB.disabled = launchFinding
     findB.title = t('findSub')
-    // the programs as segments: a dot says running (green), installed (grey), missing (hollow)
+    // the disks are looked through once by themselves: an engine nobody can name a place for shows up at once
+    if (launchData.searched === false && !launchFinding && !findOnce) { findOnce = true; setTimeout(findPrograms, 0) }
+    // the last starts: one click each
+    var recent = launchData.recent || []
+    if (recent.length) {
+      var rb = box.appendChild(el('div', 'run-recent'))
+      rb.appendChild(el('span', 'run-label', t('engRecent')))
+      recent.forEach(function (r) {
+        var b = rb.appendChild(el('button', 'run-again'))
+        b.innerHTML = icon('play', 's12')
+        b.appendChild(el('span', '', [r.label, r.model ? shortModel(r.model) : r.name !== r.label ? r.name : '', r.ctx ? ctxLabel(r.ctx) : ''].filter(Boolean).join(' · ')))
+        b.title = t('engRecentSub')
+        b.disabled = busy
+        b.onclick = function () {
+          var x = launchServer(r.kind)
+          launchKind = r.kind
+          engineForm = null
+          launchPick[r.kind] = Object.assign(launchPick[r.kind] || {}, { way: r.way, model: r.model, ctx: r.ctx })
+          launchAct({ do: 'start', kind: r.kind, way: r.way, model: r.model, ctx: r.ctx, opts: r.model && x ? x.opts : null })
+        }
+      })
+    }
+    // the programs as segments: a dot says running (green), installed (grey), missing (hollow); missing ones last
     var seg = box.appendChild(el('div', 'run-seg'))
-    list.forEach(function (x) {
+    var rank = function (x) { return x.running ? 0 : x.kind === 'other' ? 2 : x.installed ? 1 : 3 }
+    list.filter(function (x) { return x.kind !== 'other' || x.running || (x.ways || []).length }).map(function (x, i) { return [rank(x), i, x] })
+      .sort(function (a, b) { return a[0] - b[0] || a[1] - b[1] }).forEach(function (row) {
+      var x = row[2]
       var b = seg.appendChild(el('button', x.kind === s.kind ? 'on' : ''))
       if (x.kind !== 'other' || x.running) b.appendChild(el('span', 'state-dot ' + (x.running ? 'ok' : x.installed ? 'off' : 'none')))
       b.appendChild(el('span', '', label(x)))
       b.title = x.kind === 'other' ? t('about_other') : x.running ? t('runRunning') : x.installed ? t('runOff') : t('runNotInstalled')
-      b.onclick = function () { launchKind = x.kind; wayForm = null; drawLaunch() }
+      if (engineForm) b.classList.remove('on')
+      b.onclick = function () { launchKind = x.kind; wayForm = engineForm = null; drawLaunch() }
     })
+    var plus = seg.appendChild(el('button', 'run-add-engine' + (engineForm ? ' on' : '')))
+    plus.innerHTML = icon('plus', 's14')
+    plus.appendChild(el('span', '', t('engAddShort')))
+    plus.title = t('engAddSub')
+    plus.onclick = function () { engineForm = { step: 'pick' }; wayForm = null; drawLaunch() }
     var body = box.appendChild(el('div', 'run-body'))
+    if (engineForm) return engineBox(body)
     // the state of this program, its stop button
     var st = body.appendChild(el('div', 'run-state'))
     if (s.kind !== 'other' || s.running) st.appendChild(el('span', 'state-dot ' + (s.running ? 'ok' : s.installed ? 'off' : 'none')))
@@ -4353,13 +4511,24 @@
     if (s.running) st.appendChild(el('span', 'tag quiet', s.by_app ? t('byApp') : t('byHand'))).title = s.by_app ? t('byAppSub') : t('byHandSub')
     st.appendChild(el('span', 'grow'))
     if (s.running && !isCurrent(s)) st.appendChild(smallBtn(t('runUseIt'), function () {
-      api('/api/settings', { base_url: s.base, server: s.kind === 'other' ? null : s.kind, model: s.kind === 'lmstudio' || s.kind === 'ollama' ? lo.model || null : null })
+      api('/api/settings', { base_url: s.base, server: s.kind === 'other' || s.engine ? null : s.kind, model: s.kind === 'lmstudio' || s.kind === 'ollama' ? lo.model || null : null })
         .then(function (d) { if (!d.error) { gotSettings(d); renderModelTabs() } else toast(d.error, 4000) })
     }, 'outline'))
     if (s.running) {
       var stopB = st.appendChild(smallBtn(t('runStop'), function () { launchAct({ do: 'stop', kind: s.kind, base: s.base }) }, 'danger'))
       stopB.disabled = busy
     }
+    if (s.engine && s.running && !s.by_app && s.engine.recipe) {      // started by hand: with flags of its own, maybe
+      var keep = st.appendChild(smallBtn(t('engRemember'), function () { rememberRunning(s.base, keep) }, 'outline'))
+      keep.title = t('engRememberSub')
+    }
+    if (s.engine) {
+      st.appendChild(iconBtn('pencil', t('engEdit'), function () { engineForm = { step: 'edit', engine: Object.assign({}, s.engine) }; drawLaunch() })).classList.add('run-tool')
+      st.appendChild(iconBtn('trash', t('engRemove'), function () {
+        if (confirm(t('engRemoveAsk').replace('{x}', s.label))) launchSet({ do: 'engine-remove', id: s.kind }).then(function () { launchKind = ''; drawLaunch() })
+      })).classList.add('run-tool')
+    }
+    if (s.kind === 'other') (s.running_list || []).forEach(function (x) { runningRow(body, x) })
     var p = pickOf(s), ways = s.ways || [], models = s.models || []
     var save = function (k, v) { launchPick[s.kind] = Object.assign({}, launchPick[s.kind] || {}, { way: p.way, opts: p.opts }); launchPick[s.kind][k] = v; if (k === 'model') delete launchPick[s.kind].ctx }
     if (!s.installed && !ways.length) {
@@ -4383,9 +4552,11 @@
         r.appendChild(el('span', 'run-radio'))
         var info = r.appendChild(el('span', 'run-model-info'))
         var title = w.type === 'builtin' ? t('wayBuiltin') : w.name
+        if (w.config) title = t('engConfig') + ' ' + w.name
         var sub = w.type === 'builtin' ? t('wayBuiltinSub') : w.command + (w.base && w.source === 'own' ? ' → ' + w.base.replace(/^https?:[/][/]/, '') : '')
         info.appendChild(el('span', 'run-model-name', title))
-        if (w.source === 'own') info.appendChild(el('span', 'run-model-sub', sub))      // a found one: its name says it
+        if (w.source === 'own' || w.source === 'engine') info.appendChild(el('span', 'run-model-sub', sub))      // a found one: its name says it
+        else if (w.note) info.appendChild(el('span', 'run-model-sub', w.note))
         r.title = sub
         var tag = { found: t('wayFound'), own: t('wayOwn') }[w.source]
         if (tag) r.appendChild(el('span', 'tag', tag))
@@ -4407,7 +4578,7 @@
       if (wayForm && wayForm.kind === s.kind) wayFormBox(body, s)
       else body.appendChild(smallBtn('+ ' + t('wayAdd'), function () { wayForm = { kind: s.kind }; drawLaunch() }, 'link')).classList.add('run-add')
     }
-    if (listed) addWay()
+    if (listed && !(s.engine && ways[0] && ways[0].source === 'engine')) addWay()
     var w0 = p.wayObj, builtin = w0 && w0.type === 'builtin'
     if (builtin) {
       // models: one radio row each, the facts that help choosing (size, quantization, the most context it takes)
@@ -4446,11 +4617,11 @@
           b.onclick = function () { save('ctx', c); drawLaunch() }
         })
       }
-      if (s.kind === 'llamacpp') {
+      if (s.kind === 'llamacpp' || s.engine) {
         var addDir = body.appendChild(smallBtn('+ ' + t('ggufDir'), function () {
           askFolder('', t('ggufDir')).then(function (r) {
             if (!r || !r.path) return
-            api('/api/launch', { do: 'gguf-dir', path: r.path }).then(function (d) {
+            api('/api/launch', { do: 'gguf-dir', kind: s.kind, path: r.path }).then(function (d) {
               if (d && d.servers) launchData = Object.assign(d, { job: launchData && launchData.job })
               redrawLaunch()
             })
@@ -4492,7 +4663,22 @@
     notRunning: ['установлен, не запущен', 'installed, not running'],
     notRunningSub: ['Запустите его как обычно (или во вкладке «Запуск моделей») — агент подключится сам', 'Start it as usual (or on the Start models tab): the agent connects by itself'],
     findPrograms: ['Найти программы', 'Find programs'], findBusy: ['Ищу на дисках…', 'Looking…'],
-    findSub: ['Поискать llama-server, Ollama, LM Studio и KoboldCpp на дисках этого компьютера (несколько секунд)', 'Look for llama-server, Ollama, LM Studio and KoboldCpp on this computer\'s disks (a few seconds)'],
+    findSub: ['Поискать на дисках этого компьютера llama-server, Ollama, LM Studio, Basalt, KoboldCpp и папки с моделями (несколько секунд)', 'Look for llama-server, Ollama, LM Studio, Basalt, KoboldCpp and folders with models on this computer\'s disks (a few seconds)'],
+    engAddShort: ['Движок', 'Engine'], engAdd: ['Добавить движок', 'Add an engine'], engEdit: ['Настроить движок', 'Edit the engine'],
+    engAddSub: ['Выберите программу, её .bat, .cmd или ярлык, либо просто папку. Модели, порт и адрес найдутся сами.', 'Pick a program, its start script or shortcut, or just its folder. The models, the port and the address are found by themselves.'],
+    engPathPh: ['…или вставьте путь', '...or paste a path'], engNext: ['Дальше', 'Next'], engLooking: ['Смотрю…', 'Looking…'], engPickDir: ['Выбрать папку…', 'Pick a folder…'],
+    engChoose: ['В этой папке есть несколько вариантов. Какой запускать?', 'This folder has several. Which one to start?'],
+    engKnown: ['Узнал: {x}. Подходящих моделей: {n}. Можно сразу сохранить.', 'Recognised: {x}. Models it can run: {n}. Ready to save.'],
+    engGuessed: ['Команда составлена по справке программы (--help). Проверьте её и сохраните.', 'The command is made from the program\'s own help (--help). Check it and save.'],
+    engScript: ['Запустится как есть, в своём окне. Адрес найдётся сам, когда сервер ответит.', 'It runs as it is, in a window of its own. The address is found when the server answers.'],
+    engCmdSub: ['{model}, {ctx} и {port} подставляются при запуске: выбранная модель, контекст и свободный порт.', '{model}, {ctx} and {port} are filled in at the start: the chosen model, the context and a free port.'],
+    engCmdPlain: ['Чтобы выбирать модель здесь, поставьте в команду {model}, а также {ctx} и {port}.', 'To choose the model here, put {model} into the command, and {ctx} and {port}.'],
+    engDirs: ['Ещё папки с моделями', 'More model folders'], engDirsSub: ['Через точку с запятой. Папки рядом с программой и найденные на дисках учитываются и так.', 'Separated by semicolons. Folders next to the program and the ones found on the disks count anyway.'],
+    engExts: ['Файлы моделей', 'Model files'], engBasePh: ['найдётся сам', 'found by itself'], engBaseSub: ['Нужен, только если адрес не находится сам, например 127.0.0.1:5001', 'Needed only when it is not found by itself, e.g. 127.0.0.1:5001'],
+    engRunning: ['Сейчас запущено вручную', 'Running now, started by hand'], engRemember: ['Запомнить запуск', 'Remember this start'],
+    engRememberSub: ['Приложение посмотрит, чем и как запущен этот сервер, и сможет запускать его так же', 'Reads how this server was started, to start it the same way from here'],
+    engRecent: ['Недавние', 'Recent'], engRecentSub: ['Запустить снова с теми же настройками', 'Start again with the same settings'],
+    engConfig: ['Конфиг', 'Config'], engRemove: ['Убрать из списка', 'Remove from the list'], engRemoveAsk: ['Убрать {x} из списка? Сама программа и модели останутся на диске.', 'Remove {x} from the list? The program and the models stay on the disk.'],
     findFound: ['Найдено', 'Found'], findNone: ['Новых программ не найдено', 'No new programs found'],
     runNoProgram: ['{x} работает, но сама программа не найдена на этом ПК (запущена из своей папки). Чтобы запускать её отсюда, укажите её файл или добавьте свой способ запуска.', '{x} runs, but its program is not found on this PC (started from a folder of its own). To start it from here, point to its file or add your own way to start it.'],
     whereIs: ['Указать, где она…', 'Where is it…'], whereWrong: ['Это не файл этой программы', 'This is not this program\'s file'],
@@ -4770,8 +4956,8 @@
     if (data.error) { tab.appendChild(el('div', 'error-box', data.error)); return }
     var eff = data.effective || {}, kit = formKit('answers', data, function () { renderAnswers() })
     var ans = tab.appendChild(el('div', 'set-rows flat'))
-    ans.appendChild(tipRow(t('effortDefault'), t('effortSub'), pick([['', t('byDefault') + ' (' + tl(effortName('medium')) + ')']].concat(EFFORTS.map(function (e) { return [e, tl(effortName(e))] })),
-      kit.value('effort'), function (v) { kit.change('effort', v) })))
+    ans.appendChild(tipRow(t('effortDefault'), t('effortSub'), pick([['', t('byDefault') + ' (' + tl(effortName(fitEffort('medium'))) + ')']].concat(EFFORTS.map(function (e) { return [e, tl(effortName(e))] })),
+      fitEffort(kit.value('effort')), function (v) { kit.change('effort', v) })))
     ans.appendChild(tipRow(t('temperature'), t('temperatureSub'), kit.input('temperature', eff.temperature)))
     // the rest of the CLI's /sampling: empty = what model_settings / the defaults give
     ans.appendChild(tipRow('top_p', t('topPSub'), kit.input('top_p', eff.top_p)))
@@ -5134,7 +5320,7 @@
     }
     scan()
   }
-  var SECTIONS = ['general', 'chat', 'conn', 'launch', 'answers', 'cloud', 'cli', 'mcp', 'hooks', 'perms', 'memory', 'browser']
+  var SECTIONS = ['general', 'chat', 'conn', 'launch', 'answers', 'cloud', 'cli', 'mcp', 'hooks', 'perms', 'memory', 'browser', 'voice']
   function openSettings() {
     $('modal').hidden = false
     renderGeneral()
@@ -5142,6 +5328,7 @@
     renderModelTabs()
     renderCli()
     renderBrowser()
+    if (window.mx.renderVoice) window.mx.renderVoice()
     api('/api/settings').then(function (d) { gotSettings(d); renderModelTabs() })
     loadCli().then(function () { renderCli() })
     renderCloud()
@@ -5802,6 +5989,22 @@
   connBox.hidden = true
   $('center').insertBefore(connBox, $('center').firstChild)
 
+  // What voice.js needs of the page
+  window.mx = {
+    el: el, icon: icon, api: api, toast: toast, row: row, pick: pick, toggle: toggle, button: button, sectionHead: sectionHead,
+    inputEl: inputEl, pref: pref, setPref: setPref, openSection: openSection, lang: function () { return lang }, title: function (b, key) { b.title = t(key) },
+    chat: function () { return state.chat },
+    hook: function (fn) { voiceHook = fn },
+    say: function (chat, message, shown) { if (chat.run) deliver(chat, { text: message, shown: shown }); else run(chat, message, shown) },
+    stop: stop,
+    insert: function (text) {
+      var i = $('input'), a = i.selectionStart, b = i.selectionEnd, before = i.value.slice(0, a)
+      if (before && !/\s$/.test(before)) text = ' ' + text
+      i.value = before + text + i.value.slice(b)
+      i.selectionStart = i.selectionEnd = a + text.length
+      i.dispatchEvent(new Event('input', { bubbles: true }))
+    },
+  }
   $('app').classList.add('boot')                      // the saved collapsed sidebar is not animated at start
   setRail(pref('rail', false))
   requestAnimationFrame(function () { requestAnimationFrame(function () { $('app').classList.remove('boot') }) })

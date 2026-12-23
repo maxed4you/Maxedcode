@@ -89,8 +89,8 @@ READ_RANGE_RE = re.compile(r"\[.*?: lines (\d+)-(\d+) of (\d+)\.", re.S)
 def _visible_output_limit():
     # Use the same effective setting as normalize_tool_output, including config-file overrides.
     try:
-        from .config import TOOL_OUTPUT_LIMIT
-        return max(2000, int(TOOL_OUTPUT_LIMIT))
+        from .config import read_output_limit
+        return max(2000, int(read_output_limit()))
     except (ImportError, TypeError, ValueError):
         try:
             return max(2000, int(os.environ.get("AGENT_TOOL_OUTPUT_LIMIT", "12000")))

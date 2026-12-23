@@ -28,7 +28,7 @@ import urllib.request
 from contextlib import suppress
 from pathlib import Path
 
-LABELS = {"strata": "Strata", "llamacpp": "llama.cpp", "lmstudio": "LM Studio", "ollama": "Ollama", "vllm": "vLLM",
+LABELS = {"strata": "Strata", "basalt": "Basalt", "llamacpp": "llama.cpp", "lmstudio": "LM Studio", "ollama": "Ollama", "vllm": "vLLM",
           "koboldcpp": "KoboldCpp", "jan": "Jan", "tgwui": "text-generation-webui", "openai": "OpenAI",
           "openrouter": "OpenRouter", "": "OpenAI-compatible server"}
 # Cloud APIs. Every big provider has an OpenAI-compatible endpoint, so none needs a protocol of its own:
@@ -51,7 +51,7 @@ LABELS.update({kind: label for label, (kind, _) in CLOUD.items()})
 PORTS = {8080: "strata", 1234: "lmstudio", 11434: "ollama", 8000: "vllm", 5001: "koboldcpp", 1337: "jan", 5000: "tgwui"}
 CLOUD_HOSTS = {urllib.parse.urlsplit(url).hostname: kind for kind, url in CLOUD.values()}
 CLOUD_KINDS = set(CLOUD_HOSTS.values())
-LLAMA_FAMILY = {"strata", "llamacpp", "koboldcpp"}      # llama.cpp servers: cache_prompt is theirs
+LLAMA_FAMILY = {"strata", "basalt", "llamacpp", "koboldcpp"}      # llama.cpp servers: cache_prompt is theirs
 UA = {"User-Agent": "maxedcode"}
 NOPROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 # What Ollama allocates when nothing sets the context: the prompt is cut from the front without an error
@@ -238,35 +238,10 @@ def model_ids(base, key="", timeout=3):
     return [str(m.get("id") or m.get("name")) for m in items if isinstance(m, dict) and (m.get("id") or m.get("name"))]
 
 
-def advertised_efforts(base, key="", model="", timeout=3):
-    """Reasoning levels the server's model list names for the model, or None when it says nothing.
-
-    Only a list of short level names counts ("xhigh", "max", ...): a longer string is prose, not a level.
-    The model's own entry wins; the first entry is used otherwise."""
-    try:
-        data = http(str(base).rstrip("/") + "/models", key, timeout=timeout)
-    except Exception:
-        return None
-    items = data.get("data", data.get("models")) if isinstance(data, dict) else None
-    if not isinstance(items, list):
-        return None
-    keys = ("supported_reasoning_efforts", "reasoning_efforts", "supported_reasoning_levels", "efforts")
-    entries = [m for m in items if isinstance(m, dict)]
-    target = {}
-    for m in entries:
-        if model and str(m.get("id") or m.get("name") or "") == str(model):
-            target = m
-            break
-    if not target:
-        target = entries[0] if entries else {}
-    for k in keys:
-        raw = target.get(k)
-        if isinstance(raw, list) and raw:
-            levels = [str(x).strip().lower() for x in raw if isinstance(x, (str, int, float))]
-            levels = [x for x in levels if x and len(x) <= 12 and re.fullmatch(r"[a-z0-9_-]+", x)]
-            if levels:
-                return levels
-    return None
+def advertised_efforts(base, key="", model="", kind="", props=None, timeout=3):
+    """Reasoning levels the model really has ("none" = thinking can be off), or None when nobody says: efforts.detect."""
+    from . import efforts
+    return efforts.detect(base, key, model, kind, props, timeout)
 
 
 # ---------- what the server is ----------
@@ -286,6 +261,8 @@ def kind_of(base, key="", timeout=2, health=None):
         return cloud_kind(base)
     r = root(base)
     health = get(r + "/health", key, timeout) if health is None else health
+    if isinstance(health, dict) and health.get("service") == "basalt":     # first: it answers KoboldCpp's requests too,
+        return "basalt"                                                    # and names no window while the model loads
     if isinstance(health, dict) and health.get("max_context"):
         return "strata"
     ver = get(r + "/api/version", key, timeout)
@@ -438,12 +415,12 @@ def _d(value):
 def context(base, key="", kind="", model=None, timeout=3, health=None, props=None):
     """The context window the server really allocated (per request slot), or None when it does not say."""
     r = root(base)
-    if kind in ("strata", ""):
+    if kind in ("strata", "basalt", ""):
         health = get(r + "/health", key, timeout) if health is None else health
         n = _n(_d(health).get("max_context"))
         if n:
             return n
-    if kind in ("strata", "llamacpp", ""):
+    if kind in ("strata", "basalt", "llamacpp", ""):
         props = _d(get(r + "/props", key, timeout) if props is None else props)
         n = _n(_d(props.get("default_generation_settings")).get("n_ctx") or props.get("n_ctx"))
         if n:
@@ -544,7 +521,7 @@ def describe(base, key="", kind="", model=None, timeout=3):
     if not kind:
         kind = kind_of(base, key, min(timeout, 2), health)
         cloud = kind in CLOUD_KINDS
-    props = get(r + "/props", key, timeout) if kind in ("strata", "llamacpp", "") else None
+    props = get(r + "/props", key, timeout) if kind in ("strata", "basalt", "llamacpp", "") else None
     on = loaded_models(base, key, kind, timeout) if kind in JIT_KINDS else None
     use, loaded_ctx, note = pick_model(model, on, kind)
     if on is not None:
@@ -575,7 +552,7 @@ def cache_fields(kind):
     Strata: the cache key and the system-turn pin; llama.cpp servers: cache_prompt; OpenAI: its own
     prompt_cache_key. LM Studio, Ollama and vLLM reuse the prefix by themselves and get nothing extra.
     An unknown local server keeps the full set: local servers ignore fields they do not know."""
-    if kind == "strata" or kind == "":
+    if kind in ("strata", "basalt", ""):
         return {"cache_prompt", "promptCacheKey", "strata_prefix"}
     if kind in LLAMA_FAMILY:
         return {"cache_prompt"}

@@ -60,7 +60,7 @@ def _temperature(value):
 
 def _effort(value):
     effort = config.norm_effort(str(value))
-    if effort not in EFFORTS and effort not in config.server_efforts():
+    if effort not in EFFORTS and not config.known_effort(effort):
         raise ValueError("unknown effort")
     return effort
 
@@ -94,6 +94,7 @@ FIELDS = {
     "min_p": ("sampling", lambda v: _unit(v, "min_p")),
     "effort": ("state", _effort),
     "memory": ("memory", _memory),
+    "computer_tool": ("user", _bool),     # tools/computer.py: windows, buttons, keyboard of this PC (default off)
     "auto_update": ("user", _bool),       # maxedcode/update.py reads it from settings.json (off: false)
     "short_paths": ("user", _bool),       # CLI: a dropped file is a short 📎 chip in the input (/paths; off: false)
 }
@@ -178,6 +179,7 @@ def get():
         "effort": state.get("effort"),
         "memory": memory,
         "auto_update": user.get("auto_update"),
+        "computer_tool": user.get("computer_tool"),
         "short_paths": user.get("short_paths"),
     }
     models = server_models()

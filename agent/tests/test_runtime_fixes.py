@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+os.environ["MAXEDCODE_OFFLINE"] = "1"        # run alone too: a terminal under test follows any server of this PC and saves it
 from maxedcode import config
 from maxedcode.tools import BUILTIN, last_assistant_has_tool_calls, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, tool_request_policy
 from maxedcode.loopguard import LoopGuard

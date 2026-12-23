@@ -196,13 +196,19 @@ agent/
    ├─ launch.py          run a model on this PC the way each user starts it (window Settings -> Models, the model menu
    │                     under the input; CLI /local, /local stop). Every program has ways to start: builtin (a model
    │                     + a context + the program's own settings, OPTIONS: GPU, cache format, slots, own flags, env),
-   │                     script (found: KoboldCpp on the disks; own: any .bat/.sh/
+   │                     script (own: any .bat/.sh/
    │                     .ps1 or command line + its address, for any program incl. "other": KoboldCpp, vLLM, Jan …),
    │                     run in a console of its own. The last way/model/context/settings per program and own ways:
    │                     ~/.maxedcode/launch.json. A started server becomes the agent's; a dead local server is followed
    │                     to the only one that runs (follow_target, window + CLI start). Never wakes a program to look
    │                     (no `lms` while LM Studio is off), never kills an unknown program on a busy port.
    │                     Window: POST /api/launch {do: start|stop|cancel|way-save|way-remove}, GET /api/launch?job=1
+   ├─ engines.py         own engines of the launcher (launch.json "engines"; kind "eng:<id>", "auto:<recipe>" = found on
+   │                     the disks): RECIPES (Basalt, KoboldCpp, llama-server) by file name, else flags from --help; a
+   │                     command template with {exe} {model} {ctx} {port} runs hidden with a log on a free port, a command
+   │                     without {model} runs as it is in its own window and its address is the new port that answers
+   │                     (new_server); remember(base) = how a running server was started (its process chain). Window:
+   │                     POST /api/launch {do: inspect|engine-save|engine-remove|remember}; CLI /local add <path>
    ├─ memory.py          memory: MEMORY.md indexes, topic files, @import, path-scoped rules, notes,
    │                     README.md of folders (docs injected on first touch of a file)
    ├─ hooks.py           hooks from settings.json (7 events, stdin/stdout JSON, exit code 2 = block)
@@ -223,6 +229,14 @@ agent/
    │                     the last 3 servers before the current one (~\.maxedcode\recent_servers.json, no keys)
    ├─ appcli.py          app window "Settings → CLI commands": rules, MCP, hooks, memory, skills, commands, subagents, tools
    ├─ webapp/            app window (--app): server.py (stdlib HTTP, turns via headless) + static/ (index.html, app.css, app.js)
+   ├─ voice/             talk to it ("Jarvis", `maxed voice`, `/voice`, the two buttons by the input, Settings → Voice): a process of
+   │                     its own that owns microphone and speakers (service.py: local port + token, hotkey, orb.py). Packages
+   │                     (sherpa-onnx, sounddevice, pywebrtc-audio) and models (GigaAM v4, Supertonic 3, Silero VAD, ~320 MB) go to
+   │                     ~/.maxedcode/voice on first use, never into install.py's DEPS. text.py — every decision about a phrase
+   │                     (pure, tested); talk.py — the conversation; engine.py/audio.py/echo.py — sound; brain.py — Local (its own
+   │                     headless turns, project ~/.maxedcode/projects/Jarvis, one process started ahead: MAXEDCODE_STANDBY) or
+   │                     Remote (the attached window / terminal runs the turn; web.py + static/voice.js, tui.py). A yes to an
+   │                     approval counts only as a plain "да"/"yes" in silence. Settings: ~/.maxedcode/voice/settings.json
    ├─ chrome/            the user's own browser: extension/ (MV3, trimmed-down OpenSidekick), host.py (native messaging,
    │                     port for the agent), `python -m maxedcode.chrome on|off|status`; tool — tools/browser.py
    ├─ tools/
@@ -238,6 +252,9 @@ agent/
    │  ├─ fs.py           read_file (+folder overview, LRU cache), edit_file/patch/apply_diff/write_file, grep, diff; after writing .py — ast.parse + ruff/pyflakes
    │  ├─ runners.py      powershell (120 s timeout), py_run (60 s), background tasks bg_* with auto-notification on completion
    │  ├─ web.py          web_search (ddgs), fetch_url
+   │  ├─ computer.py     the user's Windows desktop (`computer_tool`, off by default): windows as numbered text through UI
+   │  │                  Automation (computer_uia.ps1), click/type/key/scroll/open/volume/screenshot; never maxedcode's own
+   │  │                  window, terminals, password fields, Win+R
    │  ├─ pysrc.py        py_source — source of a library object
    │  ├─ mcp.py          MCP server client (names mcp__<server>__<tool>)
    │  ├─ todo.py         todo_write: MARK, validate, copy_tasks, TaskProgressGuard

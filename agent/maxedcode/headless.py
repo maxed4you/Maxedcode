@@ -18,7 +18,7 @@ from contextlib import suppress
 from pathlib import Path
 from openai import AsyncOpenAI, BadRequestError
 from . import cloud, compact, hooks, memory, permissions, skills, subagent, state
-from . import config, instruction_state, llmretry, ultra
+from . import config, instruction_state, llmretry, trust, ultra
 from .config import API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, CTX_SIZE_RE, ENV_BLOCK, FINISH_TOOL_ENABLED, MIN_THINK, MODEL, SETTINGS, SYSTEM, cost_text, edit_format_for, effort_body, summary_effort, max_turns_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, top_k_for, min_p_for, usage_cost
 from .util import archive_messages, attach_late, build_content, cached_tokens, tool_content, clip, last_session, load_session, normalize_tool_output, repair_json, save_session, server_ctx, session_file, split_think, wire
 from .tools import BUILTIN, WRITE_PS, WRITE_PY, last_assistant_has_tool_calls, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, py_reads, shell_reads
@@ -500,7 +500,8 @@ async def exec_tool(name, a, sid=""):
         approved = bool(why)
     if not YES and not approved:
         if permission == "ask" and name != "cloud_code":
-            return (f"Error: NOT run: permission rule requires approval for {name}. "
+            return ("Error: NOT run: " + (permissions.SECRET_WHY if permissions.leaks(key_of(a)) else
+                                           f"permission rule requires approval for {name}") + ". "
                     "Headless mode cannot ask for confirmation; rerun with explicit approval after reviewing the action.")
         if name.startswith("mcp__") and permission != "allow":
             return ("Error: NOT run: MCP tools may have side effects and headless mode cannot ask for approval. "
@@ -1022,6 +1023,8 @@ async def _run_impl(prompt, as_json=False, sid=None):
     prompt = await asyncio.to_thread(attach_files, expand_command(prompt))
     # Run hooks before any fast path; injected hook context requires the normal model loop.
     MCPS = None
+    if trust.IGNORED and not saved_history:      # once per chat
+        notice("trust", trust.note(trust.IGNORED))
     startup_hook = await hooks.run("SessionStart", {"session_id": sid, "cwd": os.getcwd(), "event": "SessionStart", "source": "startup"})
     startup_context = bool(startup_hook["context"] or startup_hook["message"])
     if startup_context:

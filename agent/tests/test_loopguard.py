@@ -46,9 +46,10 @@ class LoopGuardTests(unittest.TestCase):
     def test_large_read_preview_does_not_claim_full_range_was_visible(self):
         g = LoopGuard()
         path = r"C:\proj\large.py"
-        g.after("read_file", {"path": path},
-                f"[{path}: lines 1-900 of 900.]\n" + ("x" * 13000))
-        self.assertIsNone(g.before("read_file", {"path": path, "start_line": 100, "end_line": 150}))
+        with mock.patch("maxedcode.config.CTX_WINDOW", 32768):      # a bigger window shows a read of this size whole
+            g.after("read_file", {"path": path},
+                    f"[{path}: lines 1-900 of 900.]\n" + ("x" * 13000))
+            self.assertIsNone(g.before("read_file", {"path": path, "start_line": 100, "end_line": 150}))
 
     def test_productive_long_task_is_never_limited(self):
         g = LoopGuard()

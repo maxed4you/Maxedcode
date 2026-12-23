@@ -38,6 +38,9 @@ SUITES = [
     ("Prompt-cache stability: prefix order, byte-identical arguments, compaction anchor", "test_cache_stability.py"),
     ("Subagent sessions, shared prefix/cache key, report cap, history budget, and parent-controlled sequential batches", "test_dispatch.py"),
     ("Ultra effort: levels, staged run, bounded review/fix rounds", "test_ultra.py"),
+    ("Reasoning levels are the model's own: every server's format, chat templates, refusals", "test_efforts.py"),
+    ("Effort levels: menus, wire values, budgets", "test_effort_levels.py"),
+    ("Safety: a project's own settings need trust, secrets and a cloud model, no program outlives a killed agent", "test_trust_and_secrets.py"),
     ("Tool argument semantics and unknown-tool hints", "test_arg_semantics.py"),
     ("Undo and checkpoint boundaries", "test_checkpoints.py"),
     ("Normalized lifecycle and tool events", "test_events.py"),
@@ -55,6 +58,7 @@ SUITES = [
     ("Empty-session persistence and safe session switching", "test_ui_session_switch.py"),
     ("Installer: arrow-key menus, Strata defaults, setup without a running server", "test_installer.py"),
     ("Auto-update: npm at every start, download, install at the next start or now, no downgrade", "test_update.py"),
+    ("Own engines of the model launcher: recognised by file, models, configs, free port, address found, remembered", "test_engines.py"),
     ("Terminal UI and tools audit: busy state, queued messages, undo, plan mode, approvals, /paths", "test_cli_audit_fixes.py"),
     ("Window composer: attachments in a message, chat titles, the image route", "test_composer.py"),
     ("Window audit: stop, archive, fork, rename/delete while running, settings files, messages into a running turn", "test_window_audit_fixes.py"),
@@ -64,6 +68,8 @@ SUITES = [
     ("DeepSeek Harness findings: line endings, encodings, saved output, retries, instructions", "test_dsh_findings.py"),
     ("Cline findings: resumed prefix, cut replies, patch errors, compaction files, MCP names", "test_cline_findings.py"),
     ("Desktop window: webapp, --session, live deltas, tool result ids, --btw, Plan/Auto, settings", "test_desktop_engine.py"),
+    ("Voice: wake word, stop / yes / no, echo, sentences to say, the conversation's steps", "test_voice.py"),
+    ("Desktop control: window text, targets, keys, refusals", "test_computer_tool.py"),
     ("Own browser: extension id, native host, browser tool and its helper", "test_browser.py"),
     ("macOS / Linux: clipboard, keys, servers, browser host, app window, terminal", "test_posix_platform.py"),
     ("LM Studio / Ollama: the loaded model and its window, never a second model loaded", "test_loaded_model.py"),
@@ -95,7 +101,9 @@ def run(label: str, command: list[str], env: dict[str, str] | None = None) -> bo
 def run_quiet(command: list[str]) -> tuple[bool, float, str]:
     """One suite with its output captured: (passed, seconds, output)."""
     started = time.monotonic()
-    result = subprocess.run(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    # offline as in run(): a terminal under test followed another suite's fake server and saved it to config.json
+    result = subprocess.run(command, cwd=ROOT, env={**os.environ, "MAXEDCODE_OFFLINE": "1"},
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     return result.returncode == 0, time.monotonic() - started, result.stdout
 

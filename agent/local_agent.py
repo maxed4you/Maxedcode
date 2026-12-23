@@ -3,6 +3,7 @@
 Install:    python install.py   (asks where to install and which API: address, key, model)  — or manually: pip install openai ddgs textual "mcp>=2" pillow rich
 Run:        maxedcode CLI.bat in the install folder (start.bat in the repo), maxed in any folder, or python local_agent.py
 Headless:   python local_agent.py --print "prompt" [--json]   (no UI, answer to stdout; --json — result+usage)
+Voice:      python local_agent.py voice   (maxed voice: wake word, speech in and out, everything on this PC)
 Window:     python local_agent.py --app [--port 3077]   (local server; the window: maxedcode app.bat / maxed app)
 Keys:       Enter — send, Shift+Enter / Ctrl+J / Alt+Enter / "\\"+Enter — new line, Up/Down — previous prompts,
             Tab / Shift+Tab — cycle auto/manual/plan modes, Alt+V — paste image from clipboard, Esc — interrupt, PgUp/PgDn — scroll, Ctrl+C — quit,
@@ -63,7 +64,8 @@ def self_update():
     if not ({"--print", "-p"} & set(sys.argv)) and not os.environ.get("MAXEDCODE_UPDATED") and update.apply():
         env = {**os.environ, "MAXEDCODE_UPDATED": "1"}
         sys.exit(subprocess.run([sys.executable, str(HERE / "local_agent.py"), *sys.argv[1:]], env=env).returncode)
-    update.register()
+    if not os.environ.get("MAXEDCODE_STANDBY"):     # a turn the voice started ahead: it does not run yet
+        update.register()
 
 
 try:
@@ -72,6 +74,14 @@ except SystemExit:
     raise
 except Exception as e:          # an update must never keep maxedcode from starting
     print(f"  maxedcode: update skipped ({type(e).__name__}: {e})", file=sys.stderr)
+
+if sys.argv[1:2] == ["voice"]:
+    from maxedcode.voice.__main__ import main       # maxed voice [stop | status | remove]: talk to it (maxedcode/voice)
+    sys.exit(main(sys.argv[2:]))
+
+if "--trust" in sys.argv[1:2]:          # maxed --trust: this folder's own .maxedcode settings may be used (maxedcode/trust.py)
+    from maxedcode import trust
+    sys.exit(trust.main(Path.cwd()))
 
 if needs_setup():
     if "--app" not in sys.argv and "--print" not in sys.argv and "-p" not in sys.argv and sys.stdin.isatty():
@@ -104,6 +114,9 @@ elif "--print" in sys.argv or "-p" in sys.argv:
     if not words:
         import maxedcode.headless       # noqa: F401  loaded while the text is on its way: the voice starts a turn ahead
     prompt = " ".join(words) or sys.stdin.read()
+    if os.environ.pop("MAXEDCODE_STANDBY", "") and prompt.strip():
+        from maxedcode import update
+        update.register()
     if not prompt.strip():
         print('Usage: python local_agent.py --print "prompt" [--json] [--output-format text|json|stream-json] '
               '[--max-turns N] [--allowed-tools grep,read_file] [--continue] [--assume] [--yes]', file=sys.stderr)
@@ -114,6 +127,8 @@ else:
     # Configure ANSI truecolor before Textual/Rich imports choose terminal capabilities.
     os.environ.setdefault("COLORTERM", "truecolor")
     os.environ.setdefault("FORCE_COLOR", "3")
+    from maxedcode import trust
+    trust.ask(Path.cwd())               # before config reads the folder's settings
     try:
         from maxedcode.ui.app import AgentApp
     except ImportError as e:

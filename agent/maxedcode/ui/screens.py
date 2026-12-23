@@ -138,6 +138,8 @@ EFFORT_HELP = {
               "what is missing or only claimed; problems go to fix rounds. Several times slower. Questions "
               "and small tasks still run as one normal turn at your usual effort. Parts edit files without "
               "asking; /undo reverts the turn."),
+    "on": "The model thinks before it answers; it has no levels.",
+    "minimal": "Hardly any reasoning: the shortest this model does.",
     "xhigh": "Deeper than high: more reasoning steps before answering. Slower, better on hard tasks.",
     "max": "The most reasoning the server offers. Slowest.",
 }
@@ -207,7 +209,7 @@ class EffortScreen(ModalScreen):
             put(3, col, name, style)
         if "ultra" in cols:
             hint = "deepest supported + staged"
-            put(4, cols["ultra"] - len(hint) // 2, hint, "#ffffff" if cur == "ultra" else "#c9b8f5")
+            put(4, min(cols["ultra"] - len(hint) // 2, self.W - 3 - len(hint)), hint, "#ffffff" if cur == "ultra" else "#c9b8f5")
         t = Text()
         for r in range(len(rows)):
             for c in range(self.W):
@@ -540,7 +542,7 @@ PALETTE_GROUPS = (
     ("model", ("/settings", "/local", "/server", "/model", "/models", "/effort", "/sampling", "/cloud")),
     ("session", ("/new", "/history", "/sessions", "/resume", "/save", "/search", "/rewind", "/undo", "/redo", "/copy", "/quit")),
     ("context", ("/compact", "/context", "/cache", "/btw", "/memory", "/init")),
-    ("modes", ("/act", "/plan", "/auto", "/run")),
+    ("modes", ("/act", "/plan", "/auto", "/run", "/voice")),
     ("tools", ("/tools", "/mcp", "/skill", "/commands", "/agents", "/hooks", "/allow", "/deny", "/permissions", "/editor", "/paths", "/help")),
 )
 

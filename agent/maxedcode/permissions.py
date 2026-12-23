@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from contextlib import suppress
 from .config import PERMS_FILE, PROTECTED, SETTINGS
-from . import shelltool
+from . import config, servers, shelltool
 
 READ = ("read_file", "grep")
 WRITE = ("edit_file", "write_file", "patch", "apply_diff")
@@ -85,6 +85,8 @@ PLAIN = {
 
 def explain(name, key):
     """Plain sentence for the confirmation, not the raw command: what this call does."""
+    if leaks(key):
+        return SECRET_WHY
     why = dangerous(name, key) or (dangerous_python(key) if name == "py_run" else None)
     if why:
         return PLAIN.get(why, why)
@@ -314,11 +316,29 @@ def kind(name):
         return "read"
     return "run"
 
+# Files that hold passwords and keys. A template of one (.env.example) is not.
+_SECRET = re.compile(
+    r"(?:^|[\\/\s'\"=(;|&@,])(?:\.env(?:\.(?!(?:example|sample|template|dist|defaults?)\b)[\w-]+)?|\.npmrc|\.pypirc|\.netrc|"
+    r"\.git-credentials|id_(?:rsa|dsa|ecdsa|ed25519)|[\w.-]+\.(?:pem|pfx|p12|ppk|kdbx)|\.aws[\\/]credentials)"
+    r"(?=$|[\s'\"),;|&:])", re.I)
+SECRET_WHY = "reads a file with passwords or keys, and the model is not on this PC: its text would be sent there"
+
+
+def cloud_model():
+    """The model runs outside the own network: whatever a tool reads is sent there."""
+    return not servers.is_local(servers.host_of(config.BASE_URL))
+
+
+def leaks(key):
+    """This call would send a file with secrets to a cloud model."""
+    return bool(_SECRET.search(str(key or ""))) and cloud_model()
+
+
 def protected(key, read=False):
     """Path protected for writing (.env, .ssh, AppData, protected_paths from settings).
 
-    read=True (read_file, grep, glob, folder listings): never protected. The model is local, so a read
-    does not leave the PC; refusing it only sent the model round the rule (real links run: grep into
+    read=True (read_file, grep, glob, folder listings): never protected (secrets and a cloud model: leaks()).
+    Refusing it only sent the model round the rule (real links run: grep into
     Textual's site-packages under AppData was refused, and it read the library through 14 py_run
     scripts instead). Writing to these paths stays refused."""
     if read:
@@ -472,6 +492,8 @@ def check(name, key, k=None):
     for rule in r["allow"]:
         if match(rule, name, key) or match(rule, k, key):
             return "allow"
+    if leaks(key):
+        return "ask"
     if exec_decision == "allow":
         return "allow"
     return None

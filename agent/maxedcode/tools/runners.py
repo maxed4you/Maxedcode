@@ -21,7 +21,7 @@ from pathlib import Path
 from ..config import HOME
 from ..shelltool import NAME as SHELL_TOOL, POSIX, posix_env
 from ..util import clip, strip_ansi, tool_output_dir
-from . import psprep, shell
+from . import psprep, shell, winjob
 
 # Linux/macOS: every child leads its own process group, so a timeout or bg_kill stops its children too.
 _SESSION = {"start_new_session": True} if POSIX else {}
@@ -235,6 +235,7 @@ async def _run_py(code, promote=False):
         except OSError as e:
             # A process that never started is not a command that returned a nonzero code.
             return f"Error: could not start Python: {type(e).__name__}: {e}"
+        winjob.adopt(p.pid)
         sink = {"buf": bytearray(), "file": None}
         buf = sink["buf"]
         reader = asyncio.ensure_future(_drain(p.stdout, sink))
@@ -480,6 +481,7 @@ async def _run_ps(cmd, timeout=None, promote=False):
             )
         except OSError as e:
             return f"Error: could not start PowerShell: {type(e).__name__}: {e}"
+        winjob.adopt(p.pid)
         try:
             out, err = await asyncio.wait_for(p.communicate(), limit)
         except (asyncio.TimeoutError, asyncio.CancelledError) as e:
@@ -703,6 +705,7 @@ def bg_start(cmd):
                                  stdout=handle, stderr=subprocess.STDOUT, creationflags=shell.NO_WINDOW)
         except OSError as e:
             return f"Error: could not start background command: {type(e).__name__}: {e}"
+        winjob.adopt(p.pid)
     finally:
         handle.close()
     BG[hid] = (p, log)
@@ -783,6 +786,7 @@ def cleanup():
             KILLED.add(hid)
             _kill(p)
     shell.SHELL.stop()
+    winjob.release()
 
 
 atexit.register(cleanup)

@@ -124,7 +124,7 @@ class Service:
         t = self.talk
         return {"state": t.state, "attached": getattr(t.brain, "name", ""), "error": t.mic.error, "muted": t.muted,
                 "approval": t.approval, "heard": t.heard, "answer": t.answer, "language": language(),
-                "level": round(t.mic.level, 4)}
+                "level": round(t.mic.level, 6)}
 
     def do(self, a):
         """One command of a client. ValueError: what is wrong with it."""
@@ -260,10 +260,16 @@ def main():
     if os.name == "nt":
         import ctypes
         k = ctypes.windll.kernel32
-        k.CreateMutexW(None, False, "Local\\maxedcode-voice")
-        if k.GetLastError() == 183:
-            print("the voice is already running", file=sys.stderr)
-            return 1
+        k.CreateMutexW.restype = ctypes.c_void_p
+        for left in range(20, -1, -1):           # the one before may still be closing
+            handle = k.CreateMutexW(None, False, "Local\\maxedcode-voice")
+            if k.GetLastError() != 183:
+                break
+            k.CloseHandle(ctypes.c_void_p(handle))
+            if not left:
+                print("the voice is already running", file=sys.stderr)
+                return 1
+            time.sleep(0.25)
         # A local model may keep every core busy: recognition is short and must not wait for it
         k.SetPriorityClass(ctypes.c_void_p(-1), 0x8000)
     Service().run()

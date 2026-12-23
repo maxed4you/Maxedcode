@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 _TEST_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-filewatch-tests-")
+os.environ["MAXEDCODE_OFFLINE"] = "1"        # run alone too: a terminal under test follows any server of this PC and saves it
 os.environ["AGENT_HOME"] = _TEST_HOME.name
 
 from maxedcode import filewatch, shelltool

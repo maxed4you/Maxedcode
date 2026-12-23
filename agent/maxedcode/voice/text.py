@@ -8,10 +8,11 @@ import re
 from difflib import SequenceMatcher
 
 STOP = {"стоп", "стой", "хватит", "отмена", "отмени", "замолчи", "тихо", "остановись", "прекрати", "достаточно",
-        "stop", "cancel", "quiet", "enough", "abort"}
+        "stop", "cancel", "quiet", "enough", "abort", "топ", "top"}      # "топ": how "стоп" is heard over the voice
 BYE = {"спасибо", "все", "всё", "пока", "свободен", "спи", "отбой", "thanks", "bye", "goodbye", "sleep"}
-YES = {"да", "ага", "давай", "разрешаю", "можно", "подтверждаю", "yes", "yeah", "yep", "ok", "okay", "окей", "ок",
-       "allow", "approve"}
+# no "okay" and "yeah": the recognizer writes them for a cough or a word it could not make out
+YES = {"да", "давай", "разрешаю", "можно", "подтверждаю", "yes", "allow", "approve"}
+NODS = YES | {"ага", "угу", "ок", "окей", "ok", "okay", "yeah", "yep", "mhm", "понятно", "ясно", "хорошо"}      # said along, not to stop it
 NO = {"нет", "неа", "не", "нельзя", "запрещаю", "no", "nope", "deny", "don't", "dont"}
 FILLER = {"ну", "а", "э", "эм", "мм", "эй", "так", "вот", "хей", "please", "пожалуйста", "hey", "uh", "um", "oh", "ой",
           "большое", "very", "much", "you", "thank", "на", "этом", "сегодня", "конечно", "sure", "надо", "it", "that"}
@@ -210,7 +211,7 @@ def decide(text, *, names, awake, busy, speaking="", approval=False, barge="any"
     """What one heard phrase means: (what, the words).
 
     speaking: what the program is saying right now ("" = silent). busy: a turn runs. awake: it was called or has
-    just answered, so no name is needed. What: ignore, wake, command, stop, sleep, yes, no.
+    just answered, so no name is needed. What: ignore, wake, command, stop, hush (only the voice), sleep, yes, no.
     """
     if not words(text):
         return "ignore", ""
@@ -222,13 +223,17 @@ def decide(text, *, names, awake, busy, speaking="", approval=False, barge="any"
         return "wake", ""
     if approval:
         answer = yes_no(said)
+        if answer and speaking:
+            return "ignore", ""          # only in silence: over the voice a word is easily misheard
         if answer is not None:
             return ("yes" if answer else "no"), said
     if is_stop(said) and (called or awake or busy or speaking):
         return "stop", said
     if speaking and not called:
-        if barge != "any" or len(words(text)) < 2:
+        if barge != "any" or _only(text, NODS):
             return "ignore", ""
+        if len(words(text)) < 2:
+            return "hush", ""            # one word it did not make out: quiet, and listen on
         return "command", said
     if busy and not called:
         return "ignore", ""              # someone in the room talks while it works

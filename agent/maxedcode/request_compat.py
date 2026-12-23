@@ -15,7 +15,7 @@ import re
 import time
 from contextlib import suppress
 
-from . import config, servers
+from . import config, efforts, servers
 
 _REJECTION = re.compile(
     r"unrecognized|unknown (?:request )?(?:argument|parameter|field|name)|unsupported|unexpected|"
@@ -164,6 +164,23 @@ def _without(kw, fields):
     return kw
 
 
+def _fitted(kw, levels):
+    """The request with a reasoning level the model has, when a refusal named the levels (efforts.from_error)."""
+    if not levels:
+        return kw
+    kw, body = dict(kw), dict(kw.get("extra_body") or {})
+    if "extra_body" in kw:
+        kw["extra_body"] = body
+    for where in (kw, body):
+        sent = where.get("reasoning_effort")
+        if not sent or sent in levels:
+            continue
+        where["reasoning_effort"] = efforts.fit(sent, levels)
+        if sent == "none":                      # thinking cannot be off here: the switch goes with the level
+            body.pop("chat_template_kwargs", None)
+    return kw
+
+
 def refused(exc, kw):
     """{field: None | value} for the fields of this request a 400 / 422 refuses, {} when it is about something else."""
     text = str(exc)
@@ -197,18 +214,27 @@ def adapt_client(client, base=None):
         kw = _shape(kw, kind)
         model = kw.get("model")
         for _ in range(8):
-            now = _without(kw, learned(url, model))
+            now = _fitted(_without(kw, learned(url, model)), learned(url, model).get("_efforts"))
             try:
                 return await send(**now)
             except Exception as exc:
-                if getattr(exc, "status_code", None) not in (400, 422):
+                status = getattr(exc, "status_code", None)
+                asked = (now.get("extra_body") or {}).get("reasoning_effort", now.get("reasoning_effort"))
+                # older llama.cpp answers 500 when the chat template raises on a level
+                levels = efforts.from_error(f"{exc} {getattr(exc, 'body', '') or ''}", asked) if asked and status in (400, 422, 500) else None
+                if levels and asked not in levels and learned(url, model).get("_efforts") != levels:
+                    _learn(url, model, {"_efforts": levels})
+                    if not base:
+                        config.detect_server_efforts()      # the menus and the next steps use them at once
+                    continue
+                if status not in (400, 422):
                     raise
                 sent = set(now) | set(now.get("extra_body") or {})
                 new = {k: v for k, v in refused(exc, now).items() if k in sent}
                 if not new:
                     raise
                 _learn(url, model, new)
-        return await send(**_without(kw, learned(url, model)))
+        return await send(**_fitted(_without(kw, learned(url, model)), learned(url, model).get("_efforts")))
 
     with suppress(AttributeError, TypeError):
         completions.create = create

@@ -12,7 +12,7 @@ import sys
 import time
 import urllib.parse
 
-from . import servers
+from . import efforts, servers, trust
 from .shelltool import POSIX
 
 APP_DIR = Path(__file__).resolve().parent.parent
@@ -49,7 +49,7 @@ def cli_settings(flags_only=False):
 
 # precedence: managed > CLI > project > user
 SETTINGS = {**load_json(Path.home() / ".maxedcode" / "settings.json"),
-            **load_json(Path.cwd() / ".maxedcode" / "settings.json"),
+            **trust.settings(load_json(Path.cwd() / ".maxedcode" / "settings.json"), Path.cwd()),   # harmless keys only, until trusted
             **cli_settings(),
             **load_json(os.environ.get("MAXEDCODE_MANAGED_SETTINGS") or Path("C:/ProgramData/maxedcode/settings.json"))}
 for k, v in (SETTINGS.get("env") or {}).items():
@@ -64,6 +64,7 @@ def _get(env, key, default):
     return _FLAGS.get(key) or os.environ.get(env) or SETTINGS.get(key) or CFG.get(key) or default
 
 BASE_URL = _get("AGENT_BASE_URL", "base_url", "http://localhost:8080/v1")
+GIVEN_URL = bool(_FLAGS.get("base_url") or os.environ.get("AGENT_BASE_URL"))     # named for this run: never swapped or saved over
 # localhost → 127.0.0.1: Windows tries ::1 first, while llama.cpp/Ollama listen on IPv4 only,
 # and every connection waits ~2 s for the fallback (agent start — 4 requests = 8 s, plus every model request).
 BASE_URL = re.sub(r"^(\w+://)localhost(?=[:/]|$)", r"\g<1>127.0.0.1", str(BASE_URL).strip(), flags=re.I)
@@ -347,58 +348,72 @@ def norm_effort(effort):
     return {"none": "off", "default": "medium", "": "medium"}.get(e, e)
 
 
+def _level(effort):
+    """The request's word for a level: the wanted one when the model has it, else the closest one it has."""
+    e = {"off": "none"}.get(str(effort or "").lower(), str(effort or "").lower())
+    levels = server_efforts()
+    return efforts.fit(e, [{"off": "none"}.get(x, x) for x in levels if x != "ultra"]) if _ANNOUNCED else e
+
+
 def wire_effort(effort):
-    """The level the server and the budgets see: off is "none", ultra reasons at the deepest level the
-    server actually advertises ("" when it announces none: guessing "max"/"xhigh" may be a level the
-    model cannot do — the server then uses its own default, the model's real ceiling).
-    A level the server advertises itself passes through unchanged."""
-    e = str(effort or "").lower()
-    deep = [x for x in server_efforts() if x in ("high", "xhigh", "max")] if _ANNOUNCED else []
-    return {"off": "none", "ultra": deep[-1] if deep else ""}.get(e, e)
+    """The level the server and the budgets see: off is "none", ultra reasons at the deepest level the model has
+    ("" when nobody says which it has: a guessed "max" may be one the model cannot do, so the server decides).
+    A level the model lacks becomes the closest one it has ("medium" on Qwen4 is "high"); a model that only
+    switches thinking on or off gets no level when it is on ("default")."""
+    if str(effort or "").lower() == "ultra":
+        deep = [x for x in server_efforts() if x in ("high", "xhigh", "max", "on")] if _ANNOUNCED else []
+        e = deep[-1] if deep else ""
+    else:
+        e = _level(effort)
+    return "default" if e == "on" else e
 
 
-# The standard levels. A server whose model list names its own reasoning levels ("xhigh", "max", or a list
-# without "medium") offers exactly those instead: config.server_efforts() is what the UI and the validators
-# offer. _EFFORTS_FOR remembers the address the levels were asked for (use_server switches BASE_URL).
-EFFORT_ORDER = ("off", "low", "medium", "high", "xhigh", "max", "ultra")
-SERVER_EFFORTS = list(EFFORT_ORDER)
-# The levels a server may announce for its model, in growing order. "ultra" is not one of them (it is a staged
-# run built on the deepest level) — that is why it is left out here: the window adds it itself after the
-# server's list, and a model list without "medium" must keep no-medium.
+def shown_effort(effort):
+    """The level to show the user: the one that is really used, in the user's words ("off", not "none")."""
+    e = norm_effort(effort)
+    return e if e == "ultra" else {"none": "off"}.get(_level(e), _level(e))
+
+
+def known_effort(effort):
+    """Whether the user may choose this level: the model has it; any standard one while nobody says what it has."""
+    return effort in server_efforts() or (not _ANNOUNCED and effort in STANDARD_EFFORTS)
+
+
+# The levels the UI offers. They are the model's own (efforts.py asks the server); FALLBACK_EFFORTS only while nobody
+# says: no xhigh or max there, a level the model may not have is not offered. _EFFORTS_FOR remembers the server and
+# model they were asked for (both change while the program runs).
+_EFFORT_RANK = ("off", "on", "minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+FALLBACK_EFFORTS = ("off", "low", "medium", "high", "ultra")
+SERVER_EFFORTS = list(FALLBACK_EFFORTS)
+# every level the validators accept while nobody says what the model has
 STANDARD_EFFORTS = ("off", "low", "medium", "high", "xhigh", "max")
-_EFFORTS_FOR = ""
-# Whether SERVER_EFFORTS came from the server's own list. The fallback (the server said nothing) is only a
-# guess for the menu; wire_effort must not trust it: sending "max" to a model that cannot do "max" is
-# worse than sending nothing and letting the server use its own default (the model's real ceiling).
+_EFFORTS_FOR = None
+# Whether SERVER_EFFORTS are the model's own levels, not the fallback: only then a level is fitted to them.
 _ANNOUNCED = False
 
 
-def detect_server_efforts():
-    """Which reasoning levels the current server offers: the ones its model list advertises, else the five.
+def detect_server_efforts(props=None):
+    """Which reasoning levels the current model offers, in the user's words; the fallback when nobody says.
 
-    The advertised list wins (a model may have "max" and no "medium"); the known levels keep their familiar
-    order and the server's own levels follow. "ultra" is a staged run, not a server level: it stays only
-    when the server has a deep level (high/xhigh/max) for it to build on."""
+    "ultra" is a staged run, not a level of the model: it stays when the model can think at all."""
     global SERVER_EFFORTS, _EFFORTS_FOR, _ANNOUNCED
-    _EFFORTS_FOR = BASE_URL
-    advertised = servers.advertised_efforts(BASE_URL, API_KEY, None if MODEL == "local" else MODEL)
-    if not advertised:
-        SERVER_EFFORTS = list(EFFORT_ORDER)
-        _ANNOUNCED = False          # the server said nothing: its list is the built-in guess, not a fact
+    _EFFORTS_FOR = (BASE_URL, MODEL)
+    found = servers.advertised_efforts(BASE_URL, API_KEY, None if MODEL == "local" else MODEL, SERVER_KIND, props)
+    _ANNOUNCED = bool(found)
+    if not found:
+        SERVER_EFFORTS = list(FALLBACK_EFFORTS)
         return SERVER_EFFORTS
-    levels = ["off" if x == "none" else x for x in advertised if x != "none"] or ["off"]
-    if any(x in levels for x in ("high", "xhigh", "max")):
+    levels = ["off" if x == "none" else x for x in found]
+    if any(x in levels for x in ("on", "high", "xhigh", "max")):
         levels.append("ultra")
-    ordered = [x for x in EFFORT_ORDER if x in levels] + [x for x in levels if x not in EFFORT_ORDER]
-    SERVER_EFFORTS = ordered or list(EFFORT_ORDER)
-    _ANNOUNCED = True
+    SERVER_EFFORTS = [x for x in _EFFORT_RANK if x in levels] + [x for x in levels if x not in _EFFORT_RANK]
     return SERVER_EFFORTS
 
 
 def server_efforts():
-    """The effort levels to offer now. resolve_server() detects them at start; a process that never resolved
-    (the window's settings, /effort before the first turn) asks here, once per server address."""
-    if _EFFORTS_FOR != BASE_URL:
+    """The effort levels to offer now. resolve_server() detects them at start; a process that never resolved, and one
+    whose server or model changed since, asks here, once."""
+    if _EFFORTS_FOR != (BASE_URL, MODEL):
         detect_server_efforts()
     return list(SERVER_EFFORTS)
 
@@ -531,7 +546,7 @@ def resolve_keep_reasoning(props=None):
         # DeepSeek refuses a tool step sent back without its reasoning; the other clouds do not take it
         KEEP_REASONING = (servers.cloud_kind(BASE_URL) or SERVER_KIND) == "deepseek"
         return KEEP_REASONING
-    if props is None and SERVER_KIND in ("strata", "llamacpp", ""):
+    if props is None and SERVER_KIND in ("strata", "basalt", "llamacpp", ""):
         props = servers.get(servers.root(BASE_URL) + "/props", API_KEY)
     if isinstance(props, dict):
         KEEP_REASONING = bool((props.get("chat_template_caps") or {}).get("supports_preserve_reasoning"))
@@ -554,7 +569,7 @@ def resolve_server():
            info.get("ctx_from"))
     if info["online"]:                  # an off server is not asked /props once more (2 s refused connect)
         resolve_keep_reasoning(info["props"])
-        detect_server_efforts()         # the effort levels this server's model offers (its list or the five)
+        detect_server_efforts(info["props"])     # the effort levels this server's model has
     return {"ctx": CTX_WINDOW, "model": MODEL, "keep_reasoning": KEEP_REASONING, "kind": SERVER_KIND,
             "online": info["online"], "note": info.get("note") or ""}
 
@@ -653,8 +668,9 @@ TOOL_OUTPUT_LIMIT = max(4000, int(os.environ.get("AGENT_TOOL_OUTPUT_LIMIT", "120
 def read_output_limit():
     """read_file may return more than other tools: a source file the model needs whole (an 11 KB test
     file) was spilled at 12k chars, read again in a second request from a copy with doubled line numbers.
-    ~30% of the window in chars (about 9% in tokens), at most 24k; never below TOOL_OUTPUT_LIMIT."""
-    return max(TOOL_OUTPUT_LIMIT, min(24_000, CTX_WINDOW * 3 // 10))
+    ~30% of the window in chars (about 9% in tokens), at most 48k (it was 24k: the same at 80k and at 262k of
+    context, so a big file took several steps); never below TOOL_OUTPUT_LIMIT."""
+    return max(TOOL_OUTPUT_LIMIT, min(48_000, CTX_WINDOW * 3 // 10))
 
 
 def output_limit(tool_name):

@@ -33,6 +33,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .. import plat, util
+from ..voice import web as voice
 from .pty import Pty
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -55,13 +56,12 @@ EFFORTS = {"off", "low", "medium", "high", "ultra", "xhigh", "max", "none"}
 EFFORTS_CACHE = {"at": 0.0, "list": []}   # the levels asked of the server, at most once per 60 s
 
 def effort_list():
-    """Every level the window may offer: the built-ins first, then any the current model's server advertises.
+    """The levels the current model has (config.server_efforts), or the usual five while nobody says.
     Asked in a fresh process: this one keeps the server it was started with, the user may have switched since."""
     now = time.monotonic()
     if now - EFFORTS_CACHE["at"] > 60 or not EFFORTS_CACHE["list"]:
-        levels = ["off", "low", "medium", "high", "xhigh", "max", "ultra"]   # STANDARD_EFFORTS + ultra last
         got = module("maxedcode.appsettings", "efforts", timeout=20)
-        levels += [e for e in got.get("efforts") or [] if isinstance(e, str) and e not in levels and e != "none"]
+        levels = [e for e in got.get("efforts") or [] if isinstance(e, str)] or ["off", "low", "medium", "high", "ultra"]
         EFFORTS_CACHE["at"], EFFORTS_CACHE["list"] = now, levels
         EFFORTS.update(levels)               # a level of the model's own goes with the turn as well
     return list(EFFORTS_CACHE["list"])
@@ -295,7 +295,7 @@ class Run:
                 return
 
     def title(self):
-        return self.new_title or clean_title(self.prompt)[:60] or "New session"
+        return self.new_title or clean_title(util.visible_user_text(self.prompt) or self.prompt)[:60] or "New session"
 
 
 def times_file(sid):
@@ -1196,7 +1196,7 @@ class Handler(BaseHTTPRequestHandler):
             with RUNS_LOCK:
                 run = RUNS.get(query["id"])
             if run:          # the page comes back to a running turn: the chat before it, then /api/watch
-                return self.send(200, {**run.before, "running": True, "prompt": run.prompt, "started": run.started,
+                return self.send(200, {**run.before, "running": True, "prompt": util.visible_user_text(run.prompt) or run.prompt, "started": run.started,
                                        "steer": steer_files(query["id"])})
             try:
                 return self.send(200, {**transcript(query["id"], query.get("cwd")), "times": load_times(query["id"]),
@@ -1228,6 +1228,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, cli(query.get("cwd")))
         if url.path == "/api/browser":
             return self.send(200, module("maxedcode.chrome", "status"))
+        if url.path == "/api/voice":         # Settings -> Voice and the microphone buttons (maxedcode/voice)
+            return self.send(200, voice.status())
+        if url.path == "/api/voice-events":  # what it heard: held open until something happens
+            try:
+                start, wait = int(query.get("from") or -1), float(query.get("wait") or 20)
+            except ValueError:
+                return self.send(400, {"error": "bad request"})
+            return self.send(200, voice.events(start, max(0.0, min(wait, 25.0))))
         if url.path == "/api/info":
             shared = shared_folder()
             with suppress(OSError):
@@ -1345,7 +1353,8 @@ class Handler(BaseHTTPRequestHandler):
             # servers.start waits up to 180 s for a model to load
             return self.send(200, module("maxedcode.servers", "start", str(data.get("start") or ""), timeout=200))
         if path == "/api/launch":           # start / stop / cancel a model server: {"do", "kind", "way", "model", "ctx"}
-            if data.get("do") in ("way-save", "way-remove", "path", "gguf-dir"):   # own ways, files, folders: the catalog after
+            if data.get("do") in ("way-save", "way-remove", "path", "gguf-dir", "inspect", "engine-save", "engine-remove",
+                                  "remember"):       # own ways and engines, files, folders: the catalog after
                 return self.send(200, {**module("maxedcode.launch", "set", body=data, timeout=90), "job": launch_job()})
             return self.send(200, {"job": launch_begin(data)})
         if path == "/api/cli":
@@ -1398,6 +1407,8 @@ class Handler(BaseHTTPRequestHandler):
                     LANG_FILE.parent.mkdir(parents=True, exist_ok=True)
                     LANG_FILE.write_text(lang, encoding="utf-8")
             return self.send(200, {"lang": lang})
+        if path == "/api/voice":
+            return self.send(*voice.do(data))
         if path == "/api/browser":
             do = str(data.get("do") or "")
             if do not in ("on", "off", "guide", "reveal"):

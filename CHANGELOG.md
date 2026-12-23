@@ -2,7 +2,28 @@
 
 ## Unreleased
 
+### Safety
+- A project's own `.maxedcode/settings.json` can no longer run programs or send your API key to another address until you
+  trust the folder: the terminal asks once, or run `maxed --trust` in it. Harmless settings work as before.
+- With a cloud model, reading `.env`, private keys and similar files asks first; a search leaves them out.
+- Windows: programs the agent started end with it even when it is killed.
+
+### Files
+- A model with a big context reads up to 48,000 characters of a file at once (24,000 before).
+
+### Voice
+- Talk to maxedcode: `maxed voice`, `/voice` in the terminal, or the two buttons next to the input (talk, dictate). Say
+  "Jarvis" from any program or press Ctrl+Alt+Space. Russian and English; recognition and the voice run on this PC's
+  processor, no recording leaves it. The first start downloads about 320 MB.
+- Answers are read aloud while they are written, can be interrupted by voice without headphones, and an action that
+  needs a permission is answered with "yes" or "no". Settings → Voice.
+- Control of the computer (Windows, Settings → Voice, off by default): the agent opens programs, reads their windows,
+  presses buttons, types and sets the volume. It never touches maxedcode's own window, terminals or password fields.
+
 ### Thinking
+- The effort levels are the model's own: maxedcode asks the server (Basalt, Strata, llama.cpp, LM Studio, Ollama,
+  OpenRouter, Claude), reads the chat template or knows the model by name, and learns from a refusal. A level the model
+  lacks is no longer offered; a chosen one it lacks becomes the closest it has (`medium` on Qwen4 is `high`).
 - Thinking is no longer capped: the model decides how long to think, as when its server is used directly. Only near the
   end of the context the room left is sent, so an answer still fits. `"think_limits": true` in settings.json brings the
   old caps back for a small model that thinks for minutes.
@@ -23,7 +44,14 @@
 - Settings → Connection: a key and a model list are shown only for the provider they belong to.
 - Settings → Answers: the default effort is named correctly; a model that refuses temperature and top_p says so.
 
+- Start models: own engines. "+ Engine" takes a program, its start script or just a folder; Basalt, KoboldCpp and
+  llama-server are recognised, any other console program gets its command from its own --help. Its models, a free port
+  and the address are found by themselves. Basalt and folders with models are also found on the disks on the first visit,
+  with the Basalt configs you wrote. "Remember this start" keeps a server you started by hand; recent starts are one
+  click. The tab now shows at once that a start or a stop has ended.
+
 ### Terminal
+- `/local add <file or folder>` adds an engine; `/local` lists it with the others.
 - `/paths on|off`: short file chips (📎N name) or full paths in the input.
 - `/undo` brings back files of a deleted folder and the whole of a big turn; a message typed at the very end of a turn is
   sent as the next one; Esc in the tab list no longer stops the agent; Tab completion keeps the folder of a path.

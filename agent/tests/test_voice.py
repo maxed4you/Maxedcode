@@ -42,11 +42,11 @@ class Phrases(unittest.TestCase):
             self.assertFalse(tx.is_stop(said), said)
 
     def test_only_a_plain_yes_approves(self):
-        for said in ("Да", "Да, давай.", "ок", "yes", "Да, конечно"):
+        for said in ("Да", "Да, давай.", "разрешаю", "yes", "Да, конечно"):
             self.assertIs(tx.yes_no(said), True, said)
         for said in ("Нет", "Не надо", "да нет", "стоп", "Не разрешаю", "no"):
             self.assertIs(tx.yes_no(said), False, said)
-        for said in ("Да что это вообще такое", "а что ты хочешь сделать", "может быть", "", "да удали другой файл"):
+        for said in ("Okay.", "Yeah.", "ага", "Да что это вообще такое", "а что ты хочешь сделать", "может быть", "", "да удали другой файл"):
             self.assertIsNone(tx.yes_no(said), said)
 
     def test_own_voice_is_echo(self):
@@ -73,6 +73,7 @@ class Phrases(unittest.TestCase):
         self.assertEqual(decide("сегодня в Варшаве облачно", speaking=said)[0], "ignore")
         self.assertEqual(decide("А что будет завтра?", speaking=said)[0], "command")
         self.assertEqual(decide("ага", speaking=said)[0], "ignore")
+        self.assertEqual(decide("Замо", speaking=said)[0], "hush")                # cut short: quiet at least
         self.assertEqual(decide("стоп", speaking=said)[0], "stop")
         self.assertEqual(decide("А что будет завтра?", speaking=said, barge="word")[0], "ignore")
         self.assertEqual(decide("Джарвис, а завтра?", speaking=said, barge="word")[0], "command")
@@ -82,6 +83,7 @@ class Phrases(unittest.TestCase):
         self.assertEqual(decide("Да", **ask)[0], "yes")
         self.assertEqual(decide("Нет", **ask)[0], "no")
         self.assertEqual(decide("Стоп", **ask)[0], "no")
+        self.assertEqual(decide("Да", speaking="Разрешаешь выполнить команду?", **ask)[0], "ignore")   # only in silence
         self.assertNotEqual(decide("Да что ты делаешь-то?", awake=True, **ask)[0], "yes")
         # the question itself, heard from the speakers, is never the answer
         self.assertEqual(decide("да или нет", speaking="Скажи: да или нет.", **ask)[0], "ignore")
@@ -311,7 +313,9 @@ class Files(unittest.TestCase):
 
     def test_the_chat_shows_only_the_words(self):
         from maxedcode import util
-        self.assertEqual(util.visible_user_text(brain.spoken("Открой браузер")), "Открой браузер")
+        for sent in (brain.spoken("Открой браузер"), f'<user_input mode="plan">{brain.spoken("Открой браузер")}</user_input>'):
+            self.assertEqual(util.visible_user_text(sent), "Открой браузер")
+            self.assertEqual(util.session_title([{"role": "user", "content": sent}]), "Открой браузер")
 
     def test_a_download_is_checked_and_continued(self):
         data = b"x" * 300_000

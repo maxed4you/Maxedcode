@@ -37,13 +37,14 @@ class Ear:
         self.asr = self._recognizer(so, d, cfg)
         v = so.VadModelConfig()
         v.silero_vad.model = str(MODELS / "silero_vad.onnx")
-        v.silero_vad.threshold = 0.5
+        v.silero_vad.threshold = 0.35                 # 0.5 missed one-word commands said over the voice
         v.silero_vad.min_silence_duration = 0.25      # recognized during the pause; talk.py waits for its end
-        v.silero_vad.min_speech_duration = 0.2
+        v.silero_vad.min_speech_duration = 0.15
         v.silero_vad.max_speech_duration = 25
         v.sample_rate = RATE
         self.vad = so.VoiceActivityDetector(v, 60)
         self.rest = self.np.zeros(0, dtype=self.np.float32)
+        self.kept, self.count = [], 0                 # the last KEEP blocks of the words' signal; blocks fed so far
         self.talking = False
         self.hear(self.np.zeros(RATE, dtype=self.np.float32))       # the first run is slower: not on the user's time
 
@@ -63,9 +64,22 @@ class Ear:
         self.asr.decode_stream(s)
         return s.result.text.strip()
 
-    def feed(self, frame):
-        """-> [("start",), ("text", words, seconds of speech)]"""
+    KEEP = 1600                                       # blocks of 320 samples: 32 s
+
+    def _part(self, start, length):
+        """The words' signal of a detected phrase, a little wider: the detector's own signal misses the edges."""
+        first = self.count - len(self.kept)
+        a, b = max(first, (start - RATE // 4) // 320), (start + length + RATE // 10) // 320 + 1
+        got = self.kept[a - first:max(a, b) - first]
+        return self.np.concatenate(got) if got else self.np.zeros(320, dtype=self.np.float32)
+
+    def feed(self, frame, clear=None):
+        """frame: where speech is looked for; clear: the same 20 ms as they are recognized (audio.Mic.read).
+        -> [("start",), ("text", words, seconds of speech)]"""
         out = []
+        self.kept.append(frame if clear is None else clear)
+        self.count += 1
+        del self.kept[:-self.KEEP]
         self.rest = self.np.concatenate((self.rest, frame))
         while len(self.rest) >= 512:
             self.vad.accept_waveform(self.rest[:512])
@@ -75,14 +89,14 @@ class Ear:
                 out.append(("start",))
             self.talking = now
             while not self.vad.empty():
-                part = self.np.array(self.vad.front.samples, dtype=self.np.float32)
+                start, length = self.vad.front.start, len(self.vad.front.samples)
                 self.vad.pop()
-                out.append(("text", self.hear(part), len(part) / RATE))
+                out.append(("text", self.hear(self._part(start, length)), length / RATE))
         return out
 
     def reset(self):
         self.vad.reset()
-        self.talking = False
+        self.rest, self.kept, self.count, self.talking = self.rest[:0], [], 0, False
 
 
 class Supertonic:

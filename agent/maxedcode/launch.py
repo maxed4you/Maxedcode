@@ -158,8 +158,8 @@ def state_file():
     return home() / "launch.json"
 
 
-MAPS = ("model", "ctx", "way", "opts", "pid", "paths", "applied")     # launch.json fields that are objects
-LISTS = ("ways", "kobold", "gguf_dirs", "lms_models")         # ... and lists
+MAPS = ("model", "ctx", "way", "opts", "pid", "paths", "applied", "engine_files", "way_base")     # launch.json fields that are objects
+LISTS = ("ways", "gguf_dirs", "lms_models", "engines", "engines_hidden", "model_dirs", "recent")         # ... and lists
 
 
 def load_state():
@@ -319,6 +319,10 @@ def release(o, say):
     base = o["base"]
     label = servers.LABELS.get(kind, kind)
     say(f"closing {label} started from here before")
+    if engines.is_engine(o.get("kind")):        # its own process, whatever kind of server it answers as
+        ok = stop(o["kind"], say, base=base)["ok"]
+        forget_ours()
+        return ok
     if kind == "lmstudio":
         lms = lms_cli()
         if lms and o.get("model"):
@@ -387,8 +391,9 @@ def set_path(kind, path):
 
 def find_programs(seconds=30, roots=None):
     """Looks for the model programs on this PC's disks (the program folders, the home folder, then each drive
-    a few levels deep) for at most `seconds`: -> {kind: path} of the ones found where the usual places did not
-    have them, kept in launch.json. KoboldCpp files become a found way of "other"."""
+    a few levels deep) for at most `seconds`: -> ({kind: path} of the ones found where the usual places did not
+    have them, [files of engines.AUTO: Basalt, KoboldCpp]), kept in launch.json with the folders that hold model
+    files. The engines show up in the launcher by themselves, the models under every engine that reads them."""
     end = time.monotonic() + seconds
     given, roots = roots, []
     if given:
@@ -401,12 +406,13 @@ def find_programs(seconds=30, roots=None):
         roots += [(Path(f"{d}:\\"), 4) for d in "CDEFGHIJ" if Path(f"{d}:\\").exists()]
     else:
         roots += [(Path.home(), 5), (Path("/opt"), 4), (Path("/usr/local"), 3), (Path("/Applications"), 4)]
-    found, kobold, seen = {}, [], set()
+    found, own, dirs, seen = {}, {}, {}, set()
+    exts = tuple({x for r in engines.RECIPES.values() for x in r["exts"]})
 
     def walk(root, depth):
         # breadth first: the shallow folders (where programs usually are) before the deep ones
         queue = collections.deque([(root, 0)])
-        while queue and time.monotonic() < end and len(found) < len(set(PROGRAM_FILES.values())):
+        while queue and time.monotonic() < end:
             folder, level = queue.popleft()
             key = str(folder).lower()
             if key in seen:
@@ -425,17 +431,24 @@ def find_programs(seconds=30, roots=None):
                                 good = check_path(kind, entry.path)
                                 if good:
                                     found[kind] = good
-                        elif name.startswith("koboldcpp") and name.endswith(EXE or ".py") and len(kobold) < 4:
-                            kobold.append(entry.path)
+                        elif name.endswith(exts):
+                            if str(folder) not in dirs and entry.stat().st_size >= engines.MIN_MODEL:
+                                dirs[str(folder)] = True
+                        elif name.endswith((EXE,) if EXE else (".py", "koboldcpp", "basalt")) or not EXE and "koboldcpp" in name:
+                            recipe = engines.recipe_of(name)
+                            if recipe in engines.AUTO and len(own.setdefault(recipe, [])) < 12:
+                                own[recipe].append(entry.path)
     # every root at once: the disks are read in parallel (one slow drive no longer holds the others)
     with cf.ThreadPoolExecutor(len(roots) or 1) as pool:
         list(pool.map(lambda r: walk(*r), roots))
     st = load_state()
     have = {"llamacpp": shutil.which("llama-server"), "ollama": ollama_cli(), "lmstudio": lms_cli()}
     st.setdefault("paths", {}).update({k: v for k, v in found.items() if not have.get(k)})
-    st["kobold"] = kobold
+    st["engine_files"] = own
+    st["model_dirs"] = list(dirs)[:100]
+    st["searched"] = int(time.time())
     save_state(st)
-    return {k: v for k, v in found.items() if not have.get(k)}, kobold
+    return {k: v for k, v in found.items() if not have.get(k)}, [p for paths in own.values() for p in paths]
 
 
 def log_file(kind):
@@ -656,7 +669,7 @@ def script_start(kind, way, say):
         return _fail(f"the start script is not there: {command}")
     base = way.get("base") or (servers.default_base(kind) if kind in KINDS else "")
     if not base:
-        return _fail("the address of this server is not set: edit the way and give it (e.g. 127.0.0.1:5001)")
+        return script_find(kind, way, say, command, path)
     if kind in KINDS and _port(base) == port_of(kind):
         if not free_port(kind, say):
             return _fail(f"port {port_of(kind)} is still taken")
@@ -668,11 +681,42 @@ def script_start(kind, way, say):
         return _done(servers.kind_of(base, timeout=2) or (kind if kind in KINDS else ""), base, None)
     say(f"starting {way.get('name') or path.name} in its own window")
     label = servers.LABELS.get(kind) if kind in KINDS else "server"
-    console(command, title=f"{label} · {way.get('name') or path.stem}")
+    console(command, cwd=folder_of(way), title=f"{label} · {way.get('name') or path.stem}")
     remember(kind, way=way.get("id"))
     if not wait_up(base, WAIT.get(kind, 900), say, what=f"{label} at {base} (its window shows the progress)",
                    log=None if os.name == "nt" else log_file("script"), check=lambda: _ready(kind, base)):
         return _fail(f"nothing answered at {base}: see the script's window")
+    return script_done(kind, base)
+
+
+def folder_of(way):
+    return way["cwd"] if way.get("cwd") and Path(way["cwd"]).is_dir() else None
+
+
+def script_find(kind, way, say, command, path):
+    """A script or a command whose address nobody typed: started, and the port that begins to answer is taken
+    (kept in launch.json "way_base", so the next start sees when it already runs)."""
+    key = f"{kind}|{way.get('id')}"
+    last = (load_state().get("way_base") or {}).get(key)
+    if last and not servers.port_down(last) and _ready(kind, last):
+        say("it is already running")
+        return script_done(kind, last)
+    before = set(servers.listening_ports())
+    name = way.get("name") or path.stem
+    say(f"starting {name} in its own window")
+    console(command, cwd=folder_of(way), title=name)
+    remember(kind, way=way.get("id"))
+    base = engines.new_server(before, WAIT[OTHER], say, name)
+    if not base:
+        return _fail("no model server appeared: see the script's window. If it was running before, choose it in "
+                     "Settings -> Connection")
+    st = load_state()
+    st.setdefault("way_base", {})[key] = base
+    save_state(st)
+    return script_done(kind, base)
+
+
+def script_done(kind, base):
     real = servers.kind_of(base, timeout=2) or (kind if kind in KINDS else "")
     model = None
     if real in servers.JIT_KINDS:
@@ -1167,6 +1211,8 @@ def llama_stop(say):
 
 # ---------- all of them ----------
 
+from . import engines  # noqa: E402  (here: it uses the helpers above while it loads)
+
 MODELS = {"lmstudio": lms_models, "ollama": ollama_models, "llamacpp": llama_models}
 START = {"lmstudio": lms_start, "ollama": ollama_start, "llamacpp": llama_start}
 STOP = {"lmstudio": lms_stop, "ollama": ollama_stop, "llamacpp": llama_stop}
@@ -1216,7 +1262,8 @@ def follow_target(base):
     model = info.get("model") if kind in servers.JIT_KINDS else None
     if kind in servers.JIT_KINDS and not model:      # LM Studio / Ollama with nothing loaded: nothing to follow
         return None
-    return {"kind": kind, "base": info["base"], "model": model, "label": servers.LABELS.get(kind, kind)}
+    kind = kind if kind in servers.LABELS else ""       # status() names a server of no known kind by its address
+    return {"kind": kind, "base": info["base"], "model": model, "label": servers.LABELS[kind]}
 
 
 def ways(kind, st=None, cli=None):
@@ -1226,11 +1273,9 @@ def ways(kind, st=None, cli=None):
     out = []
     if kind in KINDS and cli:
         out.append({"id": "builtin", "type": "builtin", "source": "builtin"})
-    if kind == OTHER:
-        for path in st.get("kobold") or []:
-            if Path(path).is_file():
-                out.append({"id": "script:" + path, "type": "script", "name": Path(path).stem, "command": f'"{path}"',
-                            "base": "http://127.0.0.1:5001/v1", "source": "found"})
+    if engines.is_engine(kind):
+        e = engines.get(kind, st)
+        out += engines.ways(e, st) if e else []
     for w in own_ways(st):
         if w["kind"] == kind:
             out.append({**w, "source": "own"})
@@ -1281,8 +1326,12 @@ def catalog():
             if kind == "ollama" and not models:
                 entry["hint"] = "ollama pull qwen3:8b"
             result.append(entry)
+        entries = [pool.submit(_safe, lambda e=e: engines.entry(e, st, running)) for e in engines.every(st)]
+        mine_now = [x.result() for x in entries if x.result()]
+        result += mine_now
         # any other server: the user's own ways; what runs on the other usual ports
-        others = [dict(v, kind=k) for k, v in running.items() if k not in KINDS]
+        taken = {str(e["base"]).rstrip("/") for e in mine_now if e["running"]}
+        others = [dict(v, kind=k) for k, v in running.items() if k not in KINDS and str(v["base"]).rstrip("/") not in taken]
         w = ways(OTHER, st)
         result.append({"kind": OTHER, "label": "", "about": ABOUT[OTHER], "installed": True,
                        "running": bool(others), "base": others[0]["base"] if others else "",
@@ -1296,8 +1345,12 @@ def catalog():
     for e in result:
         if e["running"]:
             e["by_app"] = bool(o and (e["kind"] == o.get("kind") or str(e.get("base")).rstrip("/") == str(o["base"]).rstrip("/")))
-    return {"servers": result, "last": st.get("kind") or "",
-            "ours": {"kind": o.get("kind"), "label": servers.LABELS.get(o.get("server"), o.get("server") or ""),
+    names = {e["kind"]: e["label"] for e in result}
+    return {"servers": result, "last": st.get("kind") or "", "searched": bool(st.get("searched")),
+            "recent": [{**r, "label": names[r["kind"]]} for r in st.get("recent") or []
+                       if isinstance(r, dict) and names.get(r.get("kind")) and (not r.get("model") or Path(r["model"]).exists()
+                                                                                or r["kind"] in servers.JIT_KINDS)],
+            "ours": {"kind": o.get("kind"), "label": names.get(o.get("kind")) or servers.LABELS.get(o.get("server"), o.get("server") or ""),
                      "base": o["base"], "model": o.get("model")} if o else None}
 
 
@@ -1329,7 +1382,8 @@ def use(result):
 def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None):
     """Starts a program one of its ways (way: an id from ways(); none: the builtin start, or script)."""
     say = say or (lambda text, pct=None: None)
-    if kind not in START and kind != OTHER:
+    engine = engines.get(kind) if engines.is_engine(kind) else None
+    if kind not in START and kind != OTHER and not engine:
         return _fail(f"{kind or 'this server'} is not started from here")
     if servers.offline():
         return _fail("offline (MAXEDCODE_OFFLINE)")
@@ -1338,15 +1392,20 @@ def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None
         way_by_id(kind, way) if way and way != "builtin" else None
     if way and way != "builtin" and not w:
         return _fail("this way to start is gone: pick another one")
+    if engine and not w and not engines.templated(engine):
+        w = engines.ways(engine)[0]
     target = (w.get("base") if w else None) or (servers.default_base(kind) if kind in KINDS else "")
     try:
         prev = mine()
-        if prev and str(prev["base"]).rstrip("/").lower() != str(target).rstrip("/").lower():
+        # an engine is always started anew (another model, context or flags): its last start makes room too
+        if prev and (engine or str(prev["base"]).rstrip("/").lower() != str(target).rstrip("/").lower()):
             release(prev, say)          # another program started from here: it makes room for this one
         if w:
             if script:
                 remember(kind, script=script)
             result = script_start(kind, w, say)
+        elif engine:
+            result = engines.start(engine, model, ctx, say, opts=opts or {})
         elif kind == OTHER:
             result = _fail("add your own way to start this server: its command and address")
         else:
@@ -1364,7 +1423,17 @@ def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None
         result["ctx"] = live.get("loaded_ctx") or live.get("ctx") or (ctx if not w else None)
         result["model"] = result.get("model") or live.get("model") or live.get("use")
         result["saved"] = use(result)
+        keep_recent({"kind": kind, "way": (w or {}).get("id") or "builtin", "name": (w or {}).get("name") or "",
+                     "model": None if w else model, "ctx": None if w else ctx})
     return result
+
+
+def keep_recent(start_):
+    """The last starts that worked, newest first: one click each at the top of the launcher."""
+    st = load_state()
+    key = lambda r: (r.get("kind"), r.get("way"), r.get("model"))
+    st["recent"] = ([start_] + [r for r in st.get("recent") or [] if isinstance(r, dict) and key(r) != key(start_)])[:6]
+    save_state(st)
 
 
 def stop(kind, say=None, base=None):
@@ -1372,11 +1441,14 @@ def stop(kind, say=None, base=None):
     the process listening there."""
     say = say or (lambda text, pct=None: None)
     try:
+        engine = engines.get(kind) if engines.is_engine(kind) else None
         if kind in STOP:
             ok = STOP[kind](say)
+        elif engine:
+            ok = engines.stop(engine, base, say)
         elif base:
             kind_now = servers.kind_of(base, timeout=2)
-            if kind_now in STOP:
+            if kind_now in STOP and (kind_now != "llamacpp" or _port(base) == port_of("llamacpp")):
                 ok = STOP[kind_now](say)
             else:
                 port = _port(base)
@@ -1414,14 +1486,27 @@ def main(argv):
         elif command == "set" and body.get("do") == "way-remove" and body.get("id"):
             remove_way(body["id"])
         elif command == "set" and body.get("do") == "gguf-dir":
-            add_gguf_dir(body.get("path"))
+            engines.add_dir(body["kind"], body.get("path")) if engines.is_engine(body.get("kind")) else add_gguf_dir(body.get("path"))
+        elif command == "set" and body.get("do") == "inspect":        # what is this file or folder: the filled-in form
+            print(json.dumps(engines.inspect(body.get("path")), ensure_ascii=False))
+            return 0
+        elif command == "set" and body.get("do") in ("engine-save", "remember"):
+            try:
+                e = engines.save(body) if body["do"] == "engine-save" else engines.remember(body.get("base"))
+            except ValueError as error:
+                print(json.dumps({**catalog(), "error": str(error)}, ensure_ascii=False))
+                return 0
+            print(json.dumps({**catalog(), "added": e["id"]}, ensure_ascii=False))
+            return 0
+        elif command == "set" and body.get("do") == "engine-remove":
+            engines.remove(str(body.get("id") or ""))
         elif command == "set" and body.get("do") == "path":
             if not set_path(body.get("kind"), body.get("path")):
                 print(json.dumps({**catalog(), "error": "this is not the program's file"}, ensure_ascii=False))
                 return 0
         elif command == "find":
-            found, kobold = find_programs()
-            print(json.dumps({**catalog(), "found": found, "kobold": kobold}, ensure_ascii=False))
+            found, own = find_programs()
+            print(json.dumps({**catalog(), "found": found, "engines": own}, ensure_ascii=False))
             return 0
         print(json.dumps(catalog(), ensure_ascii=False))
     return 0

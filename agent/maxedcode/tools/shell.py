@@ -17,6 +17,7 @@ import time
 from queue import Empty, Queue
 
 from ..shelltool import POSIX, bash_path, posix_env
+from . import winjob
 
 ENABLED = str(os.environ.get("AGENT_PERSISTENT_SHELL", "1")).lower() in ("1", "true", "yes")
 IDLE_EXIT = int(os.environ.get("AGENT_SHELL_IDLE", "300"))       # seconds before the shell is retired
@@ -238,6 +239,7 @@ class Shell:
                 text=True, encoding="utf-8", errors="replace", bufsize=1, creationflags=NO_WINDOW)
         except Exception:
             return False
+        winjob.adopt(self.proc.pid)
         self.alive = True
         for stream, q, is_stdout in ((self.proc.stdout, self.out, True), (self.proc.stderr, self.err, False)):
             threading.Thread(target=self._pump, args=(stream, q, is_stdout, self.proc), daemon=True).start()

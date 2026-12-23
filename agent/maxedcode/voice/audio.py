@@ -1,5 +1,8 @@
-"""Microphone and speakers. The microphone's signal is cleaned of the program's own voice (WebRTC echo canceller,
-fed with exactly what goes to the speakers), so it can be interrupted without headphones."""
+"""Microphone and speakers. The microphone's signal is cleaned of the program's own voice, so it can be interrupted
+without headphones. Twice, from exactly what goes to the speakers: WebRTC's canceller removes nearly all of it and
+tells when somebody else speaks, but damages short words said over the voice; echo.py leaves a little echo and keeps
+the words, so they are recognized from it. (45 one-phrase tests in a simulated room: 38 understood, WebRTC alone 29.)
+"""
 import collections
 import queue
 import sys
@@ -7,6 +10,7 @@ import threading
 import time
 from contextlib import suppress
 
+from .echo import Canceller
 from .engine import RATE, libs
 
 OUT_RATE = 44100
@@ -14,8 +18,15 @@ BLOCK = 320                              # 20 ms at 16 kHz
 IDLE_CLOSE = 8                           # seconds of silence before the speakers' stream is closed
 
 
+_COM = threading.local()
+
+
 def _sd():
     libs()
+    if sys.platform == "win32" and not getattr(_COM, "on", False):
+        import ctypes
+        ctypes.windll.ole32.CoInitializeEx(None, 0)       # WASAPI opens a stream only in a thread prepared for COM
+        _COM.on = True
     import sounddevice
     return sounddevice
 
@@ -96,10 +107,16 @@ class Speaker:
                 return
             self._shut()
             sd = _sd()
-            index, extra = pick(sd, self.cfg["speaker"], "out")
-            self.stream = sd.OutputStream(samplerate=OUT_RATE, channels=1, dtype="float32", device=index,
-                                          extra_settings=extra, callback=self._fill, latency="low")
-            self.stream.start()
+
+            def start(**how):
+                self.stream = sd.OutputStream(samplerate=OUT_RATE, channels=1, dtype="float32", callback=self._fill, **how)
+                self.stream.start()
+            try:
+                index, extra = pick(sd, self.cfg["speaker"], "out")
+                start(device=index, extra_settings=extra, latency="low")
+            except Exception:            # headphones that just went away, a busy device: the system's own choice
+                self._shut()
+                start()
 
     def _shut(self):
         if self.stream is not None:
@@ -195,9 +212,11 @@ class Mic:
         self.cfg, self.speaker = cfg, speaker
         self.q = queue.Queue(maxsize=3000)           # a minute: recognition of a long phrase never loses sound
         self.stream, self.last, self.error = None, 0.0, ""
+        self.sound_at = 0.0                          # when it last gave anything but digital silence
         self.level = 0.0
         from pywebrtc_audio import AudioProcessor
         self.clean = AudioProcessor(sample_rate=RATE, echo_cancellation=True)
+        self.clear = Canceller(self.np)
 
     def open(self):
         self.close()
@@ -211,15 +230,19 @@ class Mic:
         except Exception as e:
             self.error = str(e)
             self.stream = None
-        self.last = time.monotonic()
+        self.last = self.sound_at = time.monotonic()
 
     def _take(self, data, frames, _time, _status):
         self.last = time.monotonic()
+        if abs(data).max() > 5e-5:                   # a live microphone is never this quiet: one step of 16 bits is 3e-5
+            self.sound_at, self.error = self.last, ""
+        elif self.last - self.sound_at > 10:         # a muted headset, a virtual device: said, not switched by itself
+            self.error = "the microphone gives only silence"
         with suppress(queue.Full):
             self.q.put_nowait((data[:, 0].copy(), self.speaker.take(frames)))
 
     def read(self, timeout=0.1):
-        """The next frame without the echo, None when there is none."""
+        """The next 20 ms without the echo: (to find speech in, to recognize), None when there is none."""
         try:
             near, far = self.q.get(timeout=timeout)
         except queue.Empty:
@@ -229,7 +252,7 @@ class Mic:
             return None
         x = self.clean.process(near, far)
         self.level = max(float(self.np.sqrt((x * x).mean())), self.level * 0.85)
-        return x
+        return x, self.clear.process(near, far)
 
     def _again(self):
         """Unplugged, or the default changed: PortAudio only sees new devices after a restart, which also ends the

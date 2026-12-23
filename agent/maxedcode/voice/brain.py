@@ -16,7 +16,7 @@ from . import HOME
 AGENT_DIR = Path(__file__).resolve().parents[2]
 PROJECT = HOME.parent / "projects" / "Jarvis"
 NEW_CHAT_AFTER = 30 * 60                 # seconds of silence after which a new conversation starts
-WARM_FOR = 120                           # a process started ahead waits this long for its question
+WATCHED = (AGENT_DIR / "config.json", HOME.parent / "settings.json", AGENT_DIR / "maxedcode" / "version.py")
 HINT = ("<voice>Spoken request, recognized by ear: a word may be misheard, take the likely meaning. The answer is read "
         "aloud: one to three short plain sentences in the user's language, no markdown, lists, code or paths. Do the "
         "job with the tools, then say the result. Before sending, buying, publishing or deleting anything, say what "
@@ -35,9 +35,9 @@ behaves.
 """
 
 
-def spoken(text, mode="auto"):
-    """The message for the model. The chat shows only what is inside <user_input>."""
-    return text if mode == "plan" else f'<user_input voice="true">{text}</user_input>\n{HINT}'
+def spoken(text):
+    """The message for the model. The chat shows only the words (util.visible_user_text drops the <voice> block)."""
+    return f"{HINT}\n{text}"
 
 
 def kill_tree(proc):
@@ -61,10 +61,10 @@ class Local:
     def __init__(self, cfg, talk):
         self.cfg, self.talk = cfg, talk
         self.proc = self.warmed = None
-        self.warmed_at = self.last = 0.0
+        self.last, self.made_of = 0.0, None
         self.sid, self.stopped = "", False
         self.lock = threading.RLock()
-        self.dirs = HOME / "run"
+        self.dirs, self.checked = HOME / "run", 0.0
 
     @property
     def busy(self):
@@ -76,8 +76,8 @@ class Local:
             self._cool()
 
     def _session(self):
-        if not self.sid or time.monotonic() - self.last > NEW_CHAT_AFTER:
-            self.sid = time.strftime("app-%Y%m%d-%H%M%S-voice")
+        if not self.sid or self.last and time.monotonic() - self.last > NEW_CHAT_AFTER:
+            self.sid, self.last = time.strftime("app-%Y%m%d-%H%M%S-voice"), 0.0
         return self.sid
 
     def _spawn(self):
@@ -91,22 +91,29 @@ class Local:
             (self.dirs / d).mkdir(parents=True, exist_ok=True)
         env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(AGENT_DIR),
                "AGENT_HEADLESS_STREAM": "1", "AGENT_MODE": self.cfg["mode"], "AGENT_EFFORT": self.cfg["effort"],
-               "AGENT_APPROVAL_DIR": str(self.dirs / "approvals"), "AGENT_CONTROL_DIR": str(self.dirs / "control")}
+               "MAXEDCODE_STANDBY": "1", "AGENT_APPROVAL_DIR": str(self.dirs / "approvals"), "AGENT_CONTROL_DIR": str(self.dirs / "control")}
         group = {} if os.name == "nt" else {"start_new_session": True}
         return subprocess.Popen([sys.executable.replace("pythonw.exe", "python.exe"), str(AGENT_DIR / "local_agent.py"),
                                  "--print", "--output-format", "stream-json", "--session", sid],
                                 cwd=PROJECT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **group)
 
+    def _now(self):
+        """What a waiting process was started with; when it changes, another one is started."""
+        times = [f.stat().st_mtime_ns if f.exists() else 0 for f in WATCHED]
+        return times, self.cfg["mode"], self.cfg["effort"], self._session()
+
     def warm(self):
-        """Called by name: the next turn's process starts now and waits for the words (it loads for ~1.5 s)."""
+        """The next turn's process is always ready and waits for its words: loading takes ~1.5-2 s, waiting 50 MB."""
         with self.lock:
-            if self.busy or self.warmed is not None and self.warmed.poll() is None:
-                self.warmed_at = time.monotonic()
+            if self.busy:
                 return
+            now = self._now()
+            if self.warmed is not None and self.warmed.poll() is None and now == self.made_of:
+                return
+            self._cool()
             with suppress(OSError):
-                self.warmed = self._spawn()
-                self.warmed_at = time.monotonic()
+                self.warmed, self.made_of = self._spawn(), now
 
     def _cool(self):
         if self.warmed is not None:
@@ -114,19 +121,19 @@ class Local:
         self.warmed = None
 
     def tick(self):
-        if self.warmed is not None and time.monotonic() - self.warmed_at > WARM_FOR:
-            with self.lock:
-                self._cool()
+        if time.monotonic() - self.checked > 5:
+            self.checked = time.monotonic()
+            self.warm()
 
     def start(self, text):
         with self.lock:
+            self.warm()
             proc, self.warmed = self.warmed, None
-            if proc is None or proc.poll() is not None or time.monotonic() - self.last > NEW_CHAT_AFTER and self.last:
-                kill_tree(proc)
-                proc = self._spawn()
+            if proc is None:
+                return self.talk.on_end("maxedcode did not start")
             self.proc, self.stopped, self.last = proc, False, time.monotonic()
             try:
-                proc.stdin.write(spoken(text, self.cfg["mode"]).encode("utf-8"))
+                proc.stdin.write(spoken(text).encode("utf-8"))
                 proc.stdin.close()
             except OSError as e:
                 self.proc = None
@@ -163,6 +170,7 @@ class Local:
         left = [] if self.stopped else self._unread()
         with self.lock:
             self.proc, self.last = None, time.monotonic()
+        self.warm()
         error = "" if result or self.stopped else ("\n".join(x for x in err[-3:] if x.strip()) or f"exit {proc.returncode}")
         self.talk.on_end(error)
         if left:
@@ -182,7 +190,7 @@ class Local:
         path = self.dirs / "control" / f"{rid}.json"
         tmp = path.with_suffix(".tmp")
         with suppress(OSError):
-            tmp.write_text(json.dumps({"id": rid, "text": spoken(text, self.cfg["mode"]), "shown": text}), encoding="utf-8")
+            tmp.write_text(json.dumps({"id": rid, "text": spoken(text), "shown": text}), encoding="utf-8")
             os.replace(tmp, path)
 
     def approve(self, rid, ok):

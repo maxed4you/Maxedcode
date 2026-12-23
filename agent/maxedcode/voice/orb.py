@@ -34,7 +34,9 @@ class Orb:
             with suppress(Exception):
                 import ctypes
                 ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        self.front = self.foreground()
         self.root = tk.Tk()
+        self.root.withdraw()             # shown when it cannot take the focus any more
         self.root.title("maxedcode")     # the computer tool leaves windows of this name alone
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
@@ -64,6 +66,16 @@ class Orb:
         self.c.bind("<Button-3>", self.menu)
         self.root.update_idletasks()
         self.no_focus()
+        self.root.deiconify()
+        self.no_focus()                  # Tk sets the window's style again when it shows it
+
+    @staticmethod
+    def foreground():
+        if os.name != "nt":
+            return 0
+        import ctypes
+        ctypes.windll.user32.GetForegroundWindow.restype = ctypes.c_void_p
+        return ctypes.windll.user32.GetForegroundWindow() or 0
 
     def no_focus(self):
         if os.name != "nt":
@@ -71,8 +83,10 @@ class Orb:
         with suppress(Exception):
             import ctypes
             u = ctypes.windll.user32
-            hwnd = u.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+            hwnd = ctypes.c_void_p(int(self.root.wm_frame(), 16))
             u.SetWindowLongW(hwnd, -20, u.GetWindowLongW(hwnd, -20) | 0x08000000 | 0x80)     # no activate, no taskbar
+            if self.front and self.foreground() == hwnd.value:       # a new program's first window gets the focus: back
+                u.SetForegroundWindow(ctypes.c_void_p(self.front))
 
     def move(self, e):
         x, y, ox, oy, _ = self.drag

@@ -302,9 +302,9 @@ class Script(unittest.TestCase):
         self.assertEqual((r["kind"], r["base"]), ("koboldcpp", "http://127.0.0.1:5001/v1"))
         self.assertEqual(launched, ["koboldcpp.exe --config a.kcpps"])
 
-    def test_a_missing_script_file_and_a_missing_address_are_said(self):
+    def test_a_missing_script_file_is_said(self):
         self.assertIn("not there", launch.script_start("llamacpp", {"command": "D:/nope/x.bat"}, lambda *a: None)["error"])
-        self.assertIn("address", launch.script_start("other", {"command": "kobold.exe"}, lambda *a: None)["error"])
+
 
 
 class Programs(unittest.TestCase):
@@ -331,7 +331,7 @@ class Programs(unittest.TestCase):
         self.assertEqual(kobolds, [str(kobold)])
         self.assertEqual(launch.load_state()["paths"]["llamacpp"], str(llama))
         self.assertEqual(launch.llama_cli(), str(llama))
-        self.assertEqual([w["name"] for w in launch.ways(launch.OTHER)], [kobold.stem])     # a found way of "other"
+        self.assertEqual([e["exe"] for e in launch.engines.every()], [str(kobold)])         # an engine of its own
 
     def test_llama_models_leave_out_projectors_and_twins(self):
         models = self.root / "models"

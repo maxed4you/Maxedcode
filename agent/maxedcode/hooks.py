@@ -102,6 +102,8 @@ async def run_pending_auto_tests(session_id=None, cwd=None):
         p = await asyncio.create_subprocess_shell(command, cwd=target_cwd, stdin=asyncio.subprocess.DEVNULL,
                                                   stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                                                   creationflags=NO_WINDOW)
+        from .tools import winjob
+        winjob.adopt(p.pid)
         output, _ = await asyncio.wait_for(p.communicate(), _test_timeout())
         text = output.decode("utf-8", "replace").strip()
         status = "PASS" if p.returncode == 0 else f"FAIL (exit {p.returncode})"

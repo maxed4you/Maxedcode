@@ -102,6 +102,8 @@ class ShortResultTests(unittest.TestCase):
         with patch.object(config, "CTX_WINDOW", 65536):
             self.assertGreater(config.output_limit("read_file"), config.TOOL_OUTPUT_LIMIT)
         with patch.object(config, "CTX_WINDOW", 1_000_000):
+            self.assertEqual(config.output_limit("read_file"), 48_000)
+        with patch.object(config, "CTX_WINDOW", 80_000):
             self.assertEqual(config.output_limit("read_file"), 24_000)
         self.assertEqual(config.output_limit("powershell"), config.TOOL_OUTPUT_LIMIT)
 

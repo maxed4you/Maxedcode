@@ -92,5 +92,11 @@ def start(wait=40):
     return "the voice did not start"
 
 
-def stop():
-    return call("quit") is not None
+def stop(wait=8):
+    """Ends the service and waits until it is gone: a start right after must not meet the one that is closing."""
+    if call("quit") is None:
+        return False
+    until = time.monotonic() + wait
+    while time.monotonic() < until and (STATE.exists() or running()):
+        time.sleep(0.1)
+    return True

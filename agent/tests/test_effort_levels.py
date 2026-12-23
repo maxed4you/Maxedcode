@@ -6,6 +6,7 @@ effort_list() keeping the built-ins even offline.
 """
 import os
 import sys
+import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -59,9 +60,9 @@ def test_max_only_no_medium():
     assert "ultra" in levels                               # a deep level exists, so ultra is offered
 
 
-def test_no_advertised_keeps_seven():
-    levels = _detect_with(None)
-    assert levels == ["off", "low", "medium", "high", "xhigh", "max", "ultra"]
+def test_nothing_advertised_offers_no_guess():
+    # xhigh and max are offered only when the model has them
+    assert _detect_with(None) == ["off", "low", "medium", "high", "ultra"]
 
 
 def test_deep_levels_after_ultra_only():
@@ -112,6 +113,11 @@ def test_webapp_effort_list_offline():
     levels = webapp_server.effort_list()   # offline: no server answers; built-ins must still be there
     for e in ("off", "low", "medium", "high", "ultra"):
         assert e in levels
+
+
+def load_tests(loader, tests, pattern):
+    """run_all_tests.py runs unittest, which does not see plain functions."""
+    return unittest.TestSuite(unittest.FunctionTestCase(fn) for name, fn in sorted(globals().items()) if name.startswith("test_"))
 
 
 if __name__ == "__main__":

@@ -277,6 +277,11 @@ class Talk:
             return self.answer_approval(what == "yes")
         if what == "sleep":
             return self.sleep()
+        if what == "hush":
+            self.hush()
+            self.gag = self.brain.busy
+            self.awake_until = time.monotonic() + CALLED
+            return None
         if self.approval:                        # neither yes nor no: asked once more, nothing is approved
             self.hush()
             return self.say(SAY[language()]["yesno"])
@@ -288,9 +293,9 @@ class Talk:
         self.deadline = time.monotonic() + (max(0.0, self.cfg["pause"] - 0.4) if words.finished(said) else MORE)
 
     def step(self, frame):
-        """One frame of sound (None: none came)."""
+        """20 ms of sound, as Mic.read gives them (None: none came)."""
         if frame is not None and not self.muted:
-            for ev in self.ear.feed(frame):
+            for ev in self.ear.feed(*frame):
                 if ev[0] == "start":
                     if self.speaking and self.cfg["barge"] != "off":
                         self.speaker.duck(True)

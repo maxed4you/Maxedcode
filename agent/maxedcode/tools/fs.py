@@ -1211,7 +1211,8 @@ def tool_grep(pattern, path=".", glob=None, context=None, output_mode="content")
             # Sorted, as in tool_glob: Linux lists a folder in hash order, so a cut search kept random files.
             ds[:] = sorted(x for x in ds if x not in SKIP_DIRS and not blocked(Path(d) / x, read=True))
             for f in sorted(fs):
-                if not blocked(Path(d) / f, allow_tool_output_read=True, read=True):
+                # found by a walk, not named: a secret must not reach a cloud model on the way (rg leaves them out too)
+                if not blocked(Path(d) / f, allow_tool_output_read=True, read=True) and not permissions.leaks(f):
                     yield Path(d) / f
 
     # A file named explicitly is searched whatever its size; in a folder walk big files are skipped, but

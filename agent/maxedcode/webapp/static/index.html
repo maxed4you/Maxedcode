@@ -71,6 +71,8 @@
               <button id="mode-btn" class="seat" data-t-title="modeSeat" aria-haspopup="menu"><span id="mode-name"></span><span data-icon="chevron"></span></button>
               <span class="grow"></span>
               <button id="model-btn" class="seat"><span id="model-name">maxedcode</span><span id="effort-name" class="muted"></span><span data-icon="chevron"></span></button>
+              <button id="voice-dictate" class="round-btn voice-btn" data-icon="mic" data-t-title="voiceDictate"></button>
+              <button id="voice-talk" class="round-btn voice-btn" data-icon="wave" data-t-title="voiceTalk"></button>
               <button id="send" class="send" data-icon="arrowUp" aria-label="send"></button>
             </div>
           </div>
@@ -113,6 +115,7 @@
         <button data-tab="perms"><span data-icon="shield"></span><span data-t="secPerms"></span></button>
         <button data-tab="memory"><span data-icon="brain"></span><span data-t="secMemory"></span></button>
         <div class="tabs-sep"></div>
+        <button data-tab="voice"><span data-icon="mic"></span><span data-t="voiceTab"></span></button>
         <button data-tab="browser"><span data-icon="compass"></span><span data-t="brHead"></span></button>
       </nav>
     </div>
@@ -130,11 +133,13 @@
       <section id="tab-perms" class="tab" hidden></section>
       <section id="tab-memory" class="tab" hidden></section>
       <section id="tab-browser" class="tab" hidden></section>
+      <section id="tab-voice" class="tab" hidden></section>
     </div>
   </div>
 </div>
 
 <script src="vt.js"></script>
 <script src="app.js"></script>
+<script src="voice.js"></script>
 </body>
 </html>
