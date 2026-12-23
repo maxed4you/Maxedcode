@@ -314,8 +314,8 @@ class EditProgressTests(unittest.TestCase):
         result = {"role": "tool", "tool_call_id": "1", "content": "# Task\n..."}
         self.assertFalse(config.quick_step([ok[0], read, result]))
         self.assertTrue(config.quick_step([ok[0], read, result, wrote, {**result, "tool_call_id": "2"}]))
-        with patch.object(config, "THINK_BUDGET", 0), patch.object(config, "THINK_CAP", 4096), \
-             patch.object(config, "THINK_CAP_STEP", 1024), patch.object(config, "model_profile", lambda *a: {}):
+        with patch.object(config, "THINK_LIMITS", True), patch.object(config, "THINK_BUDGET", 0), \
+             patch.object(config, "THINK_CAP", 4096), patch.object(config, "THINK_CAP_STEP", 1024), patch.object(config, "model_profile", lambda *a: {}):
             self.assertEqual(config.think_budget(0, "medium", step=True), 1024)
             self.assertEqual(config.think_budget(0, "medium", step=False), 4096)
             self.assertEqual(config.think_budget(0, "high", step=True), config.THINK_CAP_HIGH)

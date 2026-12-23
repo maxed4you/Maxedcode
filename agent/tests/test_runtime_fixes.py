@@ -73,6 +73,23 @@ class AgentAppStartupSourceTests(unittest.TestCase):
 
 
 class ThinkBudgetTests(unittest.TestCase):
+    def test_thinking_is_not_capped_by_default(self):
+        if "AGENT_THINK_LIMITS" not in os.environ and "think_limits" not in config.SETTINGS:
+            self.assertFalse(config.THINK_LIMITS)
+        with patch.object(config, "THINK_LIMITS", False), patch.object(config, "THINK_BUDGET", 0), \
+             patch.object(config, "CTX_WINDOW", 131072), patch.object(config, "model_profile", lambda *a: {}):
+            for effort in ("low", "medium", "high", "xhigh", "default", ""):
+                for step, plan in ((False, False), (True, False), (False, True)):
+                    self.assertEqual(config.think_budget(20000, effort, step=step, plan=plan), 0)
+            # near the end of the window the room itself is sent, so the thinking closes and an answer follows
+            self.assertEqual(config.think_budget(131072 - 6000, "high"), 6000 - config.answer_room("high"))
+
+    def test_profile_budget_still_caps(self):
+        with patch.object(config, "THINK_LIMITS", False), patch.object(config, "THINK_BUDGET", 0), \
+             patch.object(config, "CTX_WINDOW", 131072), \
+             patch.object(config, "model_profile", lambda *a: {"reasoning_budget_tokens": 3000}):
+            self.assertEqual(config.think_budget(0, "high"), 3000)
+
     def test_default_reasoning_caps_match_the_documented_fast_defaults(self):
         if "AGENT_THINK_CAP" not in os.environ:
             self.assertEqual(config.THINK_CAP, 4096)
@@ -85,7 +102,7 @@ class ThinkBudgetTests(unittest.TestCase):
             self.assertEqual(config.THINK_CAP_STEP, 2048)
 
     def test_default_reasoning_budget_is_bounded_by_effort(self):
-        with patch.object(config, "THINK_BUDGET", 0), \
+        with patch.object(config, "THINK_LIMITS", True), patch.object(config, "THINK_BUDGET", 0), \
              patch.object(config, "THINK_CAP", 4096), \
              patch.object(config, "THINK_CAP_LOW", 1024), \
              patch.object(config, "THINK_CAP_HIGH", 8192):
@@ -271,8 +288,9 @@ class HeadlessStartupTests(unittest.TestCase):
                 usage=None,
                 choices=[types.SimpleNamespace(message=answer, finish_reason="stop")],
             )
+            create = AsyncMock(return_value=response)      # kept: request_compat.adapt_client wraps the client's own
             api = types.SimpleNamespace(chat=types.SimpleNamespace(
-                completions=types.SimpleNamespace(create=AsyncMock(return_value=response))))
+                completions=types.SimpleNamespace(create=create)))
             hooks_result = {"decision": None, "input": None, "context": "", "message": "", "stop": False}
             with patch.object(headless, "AsyncOpenAI", return_value=api), \
                  patch.object(headless, "MCP") as mcp_cls, \
@@ -286,7 +304,7 @@ class HeadlessStartupTests(unittest.TestCase):
                 asyncio.run(headless.run("сколько будет 17 * 23 + 4?", sid="simple-qa"))
             self.assertIn("395", stdout.getvalue())
             mcp_cls.assert_not_called()
-            api.chat.completions.create.assert_awaited_once()
+            create.assert_awaited_once()
         finally:
             sys.argv = old_argv
 

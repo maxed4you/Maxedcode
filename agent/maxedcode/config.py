@@ -18,12 +18,22 @@ from .shelltool import POSIX
 APP_DIR = Path(__file__).resolve().parent.parent
 CFG = {}
 with suppress(Exception):
-    CFG = json.loads((APP_DIR / "config.json").read_text(encoding="utf-8"))
+    CFG = json.loads((APP_DIR / "config.json").read_text(encoding="utf-8-sig"))
 
-def load_json(f):
-    with suppress(Exception):
-        d = json.loads(Path(f).read_text(encoding="utf-8"))
-        return d if isinstance(d, dict) else {}
+def load_json(f, strict=False):
+    """A settings file as a dict, {} when it is missing or broken (Notepad and PowerShell 5.1 write a BOM: read too).
+    strict, before writing it: ValueError for a file that is there but does not parse, so it is never replaced."""
+    try:
+        d = json.loads(Path(f).read_text(encoding="utf-8-sig"))
+        if isinstance(d, dict):
+            return d
+        problem = "not a JSON object"
+    except FileNotFoundError:
+        return {}
+    except Exception as e:
+        problem = str(e)
+    if strict:
+        raise ValueError(f"{f} is not valid JSON ({problem}). Fix it by hand first: nothing was changed.")
     return {}
 
 def cli_settings(flags_only=False):
@@ -257,9 +267,11 @@ def edit_format_for(model=None):
     value = str(model_profile(model).get("edit_format", "exact")).lower().replace("-file", "")
     return value if value in {"exact", "whole", "udiff"} else "exact"
 CTX_WINDOW = int(_get("AGENT_CTX", "ctx", 32768))   # model context window size on the server
-# The old default sent almost the entire context window (often ~30k tokens) as a reasoning
-# budget. That is excessive for a local agent and can make tiny requests slow. A positive
-# AGENT_THINK_BUDGET is an explicit override; 0 uses bounded adaptive defaults.
+# Thinking has no cap by default: the model (Qwen4-class and up) decides how long to think, as when the server
+# is used directly. "think_limits": true in settings.json (AGENT_THINK_LIMITS=1) brings back the caps below by
+# effort, for a small model that thinks for minutes. A positive AGENT_THINK_BUDGET, or a model profile's
+# "reasoning_budget_tokens", is an explicit cap either way.
+THINK_LIMITS = str(_get("AGENT_THINK_LIMITS", "think_limits", "0")).strip().lower() in ("1", "true", "yes", "on")
 ANSWER_ROOM = int(os.environ.get("AGENT_ANSWER_ROOM", "1024"))
 ANSWER_ROOM_HIGH = int(os.environ.get("AGENT_ANSWER_ROOM_HIGH", "2048"))
 MIN_THINK = max(1, int(os.environ.get("AGENT_MIN_THINK", "256")))
@@ -420,9 +432,11 @@ def planning_step(msgs):
 
 
 def think_budget(ptok=0, effort="", step=False, plan=False):
-    """Return a bounded reasoning budget, or 0 to let the server choose.
+    """Return a reasoning budget, or 0 to send none: thinking is not capped.
 
-    A positive AGENT_THINK_BUDGET overrides the adaptive cap. Otherwise effort chooses a
+    Without THINK_LIMITS or an explicit budget the only number ever sent is the room left near the end of
+    the window (below THINK_CAP_HIGH): thinking that runs into the end of the context leaves no answer.
+    A positive AGENT_THINK_BUDGET overrides the adaptive cap. With THINK_LIMITS effort chooses a
     conservative cap; the available context remains the hard upper bound.
     step=True (see quick_step) lowers the low/medium cap to THINK_CAP_STEP.
     plan=True (see planning_step) raises the medium cap to THINK_CAP_HIGH for that one step: one long
@@ -444,6 +458,8 @@ def think_budget(ptok=0, effort="", step=False, plan=False):
             cap = max(0, int(profile_budget))
         except (TypeError, ValueError):
             cap = THINK_CAP
+    elif not THINK_LIMITS:
+        return free if free < THINK_CAP_HIGH else 0
     elif effort == "low":
         cap = THINK_CAP_LOW
     elif effort == "" or effort in ("high", "xhigh", "max"):
@@ -511,6 +527,10 @@ def resolve_keep_reasoning(props=None):
     global KEEP_REASONING
     if _KEEP_RAW != "auto":
         return KEEP_REASONING
+    if servers.cloud_kind(BASE_URL) or SERVER_KIND in servers.CLOUD_KINDS:
+        # DeepSeek refuses a tool step sent back without its reasoning; the other clouds do not take it
+        KEEP_REASONING = (servers.cloud_kind(BASE_URL) or SERVER_KIND) == "deepseek"
+        return KEEP_REASONING
     if props is None and SERVER_KIND in ("strata", "llamacpp", ""):
         props = servers.get(servers.root(BASE_URL) + "/props", API_KEY)
     if isinstance(props, dict):
@@ -530,7 +550,8 @@ def resolve_server():
     global SERVER_KIND
     info = servers.describe(BASE_URL, API_KEY, SERVER_KIND, _want())
     SERVER_KIND = info["kind"]
-    _adopt(info.get("use") or (None if MODEL_SET else info["model"]), info["ctx"], info.get("loaded_ctx"))
+    _adopt(info.get("use") or (None if MODEL_SET else info["model"]), info["ctx"], info.get("loaded_ctx"),
+           info.get("ctx_from"))
     if info["online"]:                  # an off server is not asked /props once more (2 s refused connect)
         resolve_keep_reasoning(info["props"])
         detect_server_efforts()         # the effort levels this server's model offers (its list or the five)
@@ -546,7 +567,7 @@ def _want():
     return (CHOSEN or MODEL) if MODEL_SET else None
 
 
-def _adopt(model, ctx, loaded_ctx):
+def _adopt(model, ctx, loaded_ctx, ctx_from=""):
     """Use what the server reported: the model requests name, its window (unless the user set one; a set
     window larger than the loaded model has would overflow it, so the loaded one wins then)."""
     global MODEL, CHOSEN, CTX_WINDOW, CTX_SRC
@@ -556,7 +577,8 @@ def _adopt(model, ctx, loaded_ctx):
         MODEL = str(model)
     label = servers.LABELS.get(SERVER_KIND) or "reported"
     if ctx and (CTX_SRC == "default" or CTX_SRC.startswith("server")):
-        CTX_WINDOW, CTX_SRC = int(ctx), f"server ({label})"
+        how = {"model": ", by the model's name", "assumed": ", assumed: the API does not say"}.get(ctx_from, "")
+        CTX_WINDOW, CTX_SRC = int(ctx), f"server ({label}{how})"
     elif loaded_ctx and int(loaded_ctx) < CTX_WINDOW:
         CTX_WINDOW, CTX_SRC = int(loaded_ctx), f"server ({label}, as loaded)"
 
@@ -652,6 +674,9 @@ CODE_MODE = str(_get("AGENT_CODE_MODE", "code_mode", "0")).lower() in ("1", "tru
 # The user's own browser (tools/browser.py, maxedcode/chrome): off until the user turns it on
 # (`python -m maxedcode.chrome on` or the window's Settings), so the catalog only changes when they do.
 BROWSER_TOOL = str(_get("AGENT_BROWSER", "browser_tool", "0")).lower() in ("1", "true", "yes", "on")
+# The user's own desktop (tools/computer.py, Windows): off until the user turns it on (the window's Settings -> Voice
+# or "computer_tool": true in settings.json), for the same reason.
+COMPUTER_TOOL = os.name == "nt" and str(_get("AGENT_COMPUTER", "computer_tool", "0")).lower() in ("1", "true", "yes", "on")
 COMPACT_MAX_CHARS = 20_000                              # max history characters the summarizer sees
 # Summarizer reserve, taken from opencode compaction.ts: while the transcript fits inside
 # (window - reserve) it is sent unchanged, so the request prefix keeps its cache hit.

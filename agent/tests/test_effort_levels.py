@@ -6,6 +6,7 @@ effort_list() keeping the built-ins even offline.
 """
 import os
 import sys
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -97,10 +98,11 @@ def _check(level, want):
 
 def test_think_budget_deep_cap():
     # xhigh/max must get the same (deep) budget as high, not fall through to medium's small cap
-    assert config.think_budget(0, "xhigh") == config.think_budget(0, "high")
-    assert config.think_budget(0, "max") == config.think_budget(0, "high")
-    assert config.think_budget(0, "xhigh") >= config.think_budget(0, "medium")
-    assert config.think_budget(0, "low") < config.think_budget(0, "medium")   # low stays below medium
+    with mock.patch.object(config, "THINK_LIMITS", True):
+        assert config.think_budget(0, "xhigh") == config.think_budget(0, "high")
+        assert config.think_budget(0, "max") == config.think_budget(0, "high")
+        assert config.think_budget(0, "xhigh") >= config.think_budget(0, "medium")
+        assert config.think_budget(0, "low") < config.think_budget(0, "medium")   # low stays below medium
 
 
 def test_webapp_effort_list_offline():

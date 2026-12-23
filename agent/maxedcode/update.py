@@ -1,16 +1,19 @@
 """Auto-update: a newer release is downloaded in the background and installed at the next start.
 
-    check()   at most once a day (CHECK_EVERY): the latest GitHub release. Newer than VERSION: its maxedcode.zip
-              (the program alone, as install.ps1 takes it) is unpacked into <data>\\update\\<version> and its Python
-              packages are made sure of there and then (install.py --prepare), so the install itself is quick:
-              the app window waits only 30 s for its server.
+    check()   at every start, in the background: the version npm has (GitHub's latest release when npm does not
+              answer). Newer than VERSION: that release's maxedcode.zip on GitHub (the program alone, as install.ps1
+              takes it) is unpacked into <data>\\update\\<version> and its Python packages are made sure of there and
+              then (install.py --prepare), so the install itself is quick: the app window waits only 30 s for its server.
     apply()   local_agent.py, before anything else is loaded: a downloaded newer version goes into this install
               (install.py --update: the program files; config.json, chats, settings, shortcuts and PATH stay) when
               no other maxedcode of this install runs; local_agent.py then starts again on the new code.
+    fetch()   "update now" (the window's button, maxed --update --force): the latest version is downloaded again even
+              when it is the one installed (a repair) or its install failed before. The window's server then installs
+              it itself and starts again in place (webapp.server.restart).
 
 Off: "auto_update": false in ~\\.maxedcode\\settings.json (the app: Settings -> General), MAXEDCODE_NO_UPDATE=1,
-MAXEDCODE_OFFLINE=1. Never for a git working copy or a copy outside an install (<root>\\program). Only GitHub is
-asked, with a generic User-Agent: nothing about the user, the PC or the projects. Stdlib only.
+MAXEDCODE_OFFLINE=1. Never for a git working copy or a copy outside an install (<root>\\program). Only npm and GitHub
+are asked, with a generic User-Agent: nothing about the user, the PC or the projects. Stdlib only.
 The same on Linux / macOS: install.py --update runs with the Python of the install's venv (program/.venv), writes
 program/bin/maxed again and leaves the venv, ~/.local/bin/maxed and the menu entries / maxedcode.app as they are.
 """
@@ -30,9 +33,10 @@ from pathlib import Path
 from .version import VERSION
 
 REPO = "maxed4you/Maxedcode"
+NPM = "https://registry.npmjs.org/maxedcode/latest"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 ASSET = "https://github.com/" + REPO + "/releases/download/v{version}/maxedcode.zip"
-CHECK_EVERY = 24 * 3600
+
 PROGRAM = Path(__file__).resolve().parent.parent          # <install>\program (agent\ in the repository)
 DATA = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode")
 DIR = DATA / "update"
@@ -127,12 +131,19 @@ def _open(url, timeout):
 
 
 def latest(timeout=8):
-    """The version of the latest GitHub release ("1.0.1")."""
-    with _open(LATEST, timeout) as r:
-        tag = json.loads(r.read().decode("utf-8")).get("tag_name", "")
-    if not parse(tag):
-        raise ValueError(f"unexpected release tag {tag!r}")
-    return tag.lstrip("v")
+    """The latest version ("1.0.1"): what npm serves, else GitHub's latest release. npm gets a version first; the
+    release with its zip follows within minutes (release.yml), see check()."""
+    failed = None
+    for url, field in ((NPM, "version"), (LATEST, "tag_name")):
+        try:
+            with _open(url, timeout) as r:
+                tag = str(json.loads(r.read().decode("utf-8")).get(field) or "")
+            if parse(tag):
+                return tag.lstrip("v")
+            failed = ValueError(f"unexpected version {tag!r}")
+        except Exception as e:
+            failed = e
+    raise failed
 
 
 def version_of(program):
@@ -200,27 +211,40 @@ def stage(version, prepare=True, timeout=120):
     return True
 
 
-def check(force=False, prepare=True, manual=False):
-    """The daily look at GitHub (force: now); a newer release is staged. -> the state."""
+def check(prepare=True, manual=False, again=False):
+    """Looks for the latest version; a newer one is staged. again: stage it even when it is the installed one or
+    did not install before. -> the state."""
     if not enabled(manual):
         return state()
-    st = state()
-    if not force and time.time() - st.get("checked", 0) < CHECK_EVERY:
-        return st
     with _Lock("check.lock") as mine:
         if not mine:
-            return st
+            return state()
         try:
             version = latest()
         except Exception as e:
-            return _change(checked=time.time(), error=f"no answer from GitHub: {type(e).__name__}")
+            return _change(checked=time.time(), error=f"no answer from npm and GitHub: {type(e).__name__}")
         st = _change(checked=time.time(), latest=version, error=None)
-        if newer(version, VERSION) and st.get("ready") != version and st.get("failed") != version:
+        wanted = not newer(VERSION, version) if again else \
+            newer(version, VERSION) and st.get("ready") != version and st.get("failed") != version
+        if wanted:
             try:
-                stage(version, prepare)
+                if stage(version, prepare) and again:
+                    _change(again=version, failed=None)
             except Exception as e:
-                _change(error=f"download of {version}: {type(e).__name__}: {e}"[:300])
+                soon = getattr(e, "code", None) == 404      # on npm already, its zip is not on GitHub yet
+                _change(error=f"{version} is being published: try again in a few minutes" if soon
+                        else f"download of {version}: {type(e).__name__}: {e}"[:300])
     return state()
+
+
+def fetch():
+    """The latest version, downloaded now whatever is installed. -> (version ready to install or "", error)."""
+    st = check(manual=True, again=True)
+    if st.get("again") and st.get("again") == st.get("ready"):
+        return st["ready"], ""
+    if newer(VERSION, st.get("latest")) and not st.get("error"):
+        return "", f"this version ({VERSION}) is newer than the published one ({st['latest']})"
+    return "", st.get("error") or "the download is already running"
 
 
 def check_async(done=None):
@@ -291,6 +315,12 @@ def register():
         atexit.register(lambda: f.unlink(missing_ok=True))
 
 
+def unregister():
+    """This process is about to hand over to the updated program: it no longer counts as running."""
+    with suppress(OSError):
+        (RUNNING / str(os.getpid())).unlink()
+
+
 def others():
     """Other running maxedcode processes of this install (the files of finished ones are removed)."""
     alive = []
@@ -314,10 +344,11 @@ def apply(say=None, manual=False):
     version, src = st.get("ready"), Path(st.get("dir") or ".")
     if not version:
         return None
-    if not newer(version, VERSION) or not (src / "install.py").exists():
+    again = st.get("again") == version and not newer(VERSION, version)
+    if not (newer(version, VERSION) or again) or not (src / "install.py").exists():
         if src.name == version:                  # already there (an npm update, a setup run by hand)
             shutil.rmtree(src, ignore_errors=True)
-        _change(ready=None, dir=None)
+        _change(ready=None, dir=None, again=None)
         return None
     root = install_root()
     if not enabled(manual) or root is None or others():
@@ -335,12 +366,12 @@ def apply(say=None, manual=False):
         except (OSError, subprocess.SubprocessError) as e:
             ok, out = False, str(e)
         if not ok:
-            _change(ready=None, dir=None, failed=version, error=f"install of {version}: {out[-300:]}")
+            _change(ready=None, dir=None, again=None, failed=version, error=f"install of {version}: {out[-300:]}")
             log = "%TEMP%\\maxedcode-setup.log" if os.name == "nt" else Path(tempfile.gettempdir()) / "maxedcode-setup.log"
             say(f"the update to {version} did not install; the log: {log}")
             return None
         shutil.rmtree(src, ignore_errors=True)
-        _change(ready=None, dir=None, failed=None, error=None, updated=version, notice=version)
+        _change(ready=None, dir=None, again=None, failed=None, error=None, updated=version, notice=version)
         say(f"updated to {version}")
         return version
 
@@ -359,20 +390,22 @@ def status():
     st = state()
     return {"version": VERSION, "latest": st.get("latest", ""), "checked": st.get("checked", 0),
             "ready": st.get("ready", "") if newer(st.get("ready"), VERSION) else "", "enabled": enabled(),
-            "installed": install_root() is not None, "error": st.get("error", ""),
+            "newer": newer(st.get("latest"), VERSION), "installed": install_root() is not None, "error": st.get("error", ""),
             "auto": _read(DATA / "settings.json").get("auto_update", True) is not False}
 
 
 def main(argv):
-    """maxed --update: look now, download and install when nothing else of this install runs."""
+    """maxed --update: look now, download and install when nothing else of this install runs. --force: also when
+    this version is the latest one (its files are put back) or it did not install before."""
     if install_root() is None:
         print(f"maxedcode {VERSION}: this copy is not an install (a git working copy?); it is not updated")
         return 0
     print(f"maxedcode {VERSION}: looking for a newer release ...")
-    st = check(force=True, manual=True)
+    force = "--force" in argv
+    st = check(manual=True, again=force)
     if st.get("error"):
         print("  " + st["error"])
-    if not newer(st.get("ready"), VERSION):
+    if not newer(st.get("ready"), VERSION) and not (force and st.get("ready") and st.get("again") == st["ready"]):
         print(f"  up to date (the latest release is {st.get('latest') or '?'})")
         return 0 if not st.get("error") else 1
     if others():

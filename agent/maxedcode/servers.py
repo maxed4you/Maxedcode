@@ -119,12 +119,13 @@ def offline():
     return os.environ.get("MAXEDCODE_OFFLINE", "").strip().lower() in ("1", "true", "yes")
 
 
-def http(url, key="", body=None, timeout=3):
-    """GET (or POST body) JSON; raises on any failure. Local addresses bypass the proxy."""
+def http(url, key="", body=None, timeout=3, headers=None):
+    """GET (or POST body) JSON; raises on any failure. Local addresses bypass the proxy. headers: instead of the
+    usual ones for the key."""
     if offline():
         raise OSError("offline (MAXEDCODE_OFFLINE)")
     host = host_of(url)
-    head = {**UA, **auth_headers(url, key), **({"Content-Type": "application/json"} if body is not None else {})}
+    head = {**UA, **(auth_headers(url, key) if headers is None else headers), **({"Content-Type": "application/json"} if body is not None else {})}
     req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers=head)
     with (NOPROXY.open if is_local(host) else urllib.request.urlopen)(req, timeout=timeout) as r:
         raw = r.read().decode("utf-8", "replace")
@@ -142,6 +143,15 @@ def auth_headers(url, key):
     if cloud_kind(url) == "anthropic":
         return {"x-api-key": key, "anthropic-version": "2023-06-01"}
     return {"Authorization": f"Bearer {key}"}
+
+
+def moved_key(old, new, key):
+    """The key to use after a switch from server `old` to `new` when no other one was given: kept on the same host and
+    between servers of the own network. A cloud's key never goes to another address, nor a local one to a cloud."""
+    a, b = (host_of(x if "://" in str(x or "") else f"http://{x}" if x else "") for x in (old, new))
+    if not key or key == "local":
+        return ""
+    return key if a == b or is_local(a) and is_local(b) else ""
 
 
 def split_addr(addr):
@@ -464,14 +474,54 @@ def context(base, key="", kind="", model=None, timeout=3, health=None, props=Non
         n = _n(_d(get(r + "/api/extra/true_max_context_length", key, timeout)).get("value"))
         if n:
             return n
+    if kind == "gemini":        # its OpenAI-style list has no sizes, its own API does
+        if not model:
+            return None
+        url = re.sub(r"/openai/?$", "", str(base).rstrip("/")) + "/models/" + urllib.parse.quote(str(model).removeprefix("models/"))
+        with suppress(Exception):
+            return _n(_d(http(url, key, timeout=timeout, headers={"x-goog-api-key": key})).get("inputTokenLimit"))
+        return None
     # vLLM (max_model_len), OpenRouter (context_length) and others put it into the model list
-    d = _d(get(str(base).rstrip("/") + "/models", key, timeout)).get("data")
+    d = get(str(base).rstrip("/") + "/models", key, timeout)
+    d = d if isinstance(d, list) else _d(d).get("data")         # Together answers with a bare list
     for m in d if isinstance(d, list) else []:
         if isinstance(m, dict) and (not model or m.get("id") == model):
-            n = _n(m.get("max_model_len") or m.get("context_length") or m.get("loaded_context_length"))
+            n = _listed_ctx(m)
             if n:
                 return n
     return None
+
+
+def _listed_ctx(m):
+    """The window in one entry of a model list. Every provider names it its own way: vLLM max_model_len; OpenRouter,
+    xAI, Together context_length; Groq, DeepSeek context_window; Anthropic max_input_tokens; Mistral
+    max_context_length; Cerebras limits.max_context_length."""
+    for k in ("max_model_len", "context_length", "loaded_context_length", "max_input_tokens", "context_window", "max_context_length"):
+        n = _n(m.get(k))
+        if n:       # OpenRouter: the provider a request goes to may hold less than the model can
+            return min(n, _n(_d(m.get("top_provider")).get("context_length")) or n)
+    return _n(_d(m.get("limits")).get("max_context_length"))
+
+
+# The window of cloud models whose API does not say it (OpenAI, NVIDIA) or did not answer: the longest matching start
+# of the model's name wins. OpenAI counts the reply into the window, so its models are given by what the input may
+# take (gpt-5: 400k - 128k). Checked 2026-12-23. A number too large is put right by the overflow error (headless, TUI).
+CLOUD_CTX = {
+    "gpt-3.5": 16385, "gpt-4": 8192, "gpt-4-turbo": 128000, "gpt-4o": 128000, "gpt-4.1": 1047576, "gpt-oss": 131072,
+    "gpt-5": 272000, "gpt-5-chat": 128000, "gpt-5.1-chat": 128000, "gpt-5.2-chat": 128000, "gpt-5.4": 922000,
+    "gpt-5.4-mini": 272000, "gpt-5.4-nano": 272000, "gpt-5.5": 922000, "gpt-5.6": 922000, "gpt-5.6-cyber": 272000,
+    "gpt-6": 922000, "o1": 200000, "o3": 200000, "o4": 200000, "claude": 200000, "gemini": 1048576,
+    "deepseek": 128000, "deepseek-v4": 1048576, "grok": 256000, "kimi-k2": 262144, "kimi-k3": 1048576,
+    "glm-5": 200000, "glm-5.3": 1048576, "minimax-m2": 196608, "minimax-m3": 524288, "nemotron-3": 256000,
+}
+CLOUD_CTX_UNKNOWN = 128000      # a cloud model nobody knows: what nearly every one of them has at least
+
+
+def cloud_ctx(model):
+    """(window, True when the model is known) for a cloud model whose API reports no window."""
+    name = str(model or "").lower().rsplit("/", 1)[-1]
+    known = [k for k in CLOUD_CTX if name.startswith(k)]
+    return (CLOUD_CTX[max(known, key=len)], True) if known else (CLOUD_CTX_UNKNOWN, False)
 
 
 def describe(base, key="", kind="", model=None, timeout=3):
@@ -479,14 +529,15 @@ def describe(base, key="", kind="", model=None, timeout=3):
 
     -> {"kind", "ctx", "model" (loaded, or None), "props" (llama.cpp /props or None), "online",
         "use" (the model requests name: pick_model on LM Studio / Ollama, else the given one),
-        "loaded_ctx" (the window of that model as loaded, or None), "note" (say it to the user, or "")}"""
+        "loaded_ctx" (the window of that model as loaded, or None), "note" (say it to the user, or ""),
+        "ctx_from" ("" = the server said it, "model" / "assumed" = a cloud that does not: cloud_ctx)}"""
     r = root(base)
     if kind and kind not in LABELS and kind not in CLOUD_KINDS:
         kind = ""       # a kind no server has ("other", the way to start any program, saved by v1.1.11 and
                         # before): found again, else /health and /props were never asked and the window stayed unread
     cloud = kind in CLOUD_KINDS or bool(cloud_kind(base))
     off = {"kind": kind, "ctx": None, "model": None, "props": None, "online": False, "use": model,
-           "loaded_ctx": None, "note": ""}
+           "loaded_ctx": None, "note": "", "ctx_from": ""}
     if not cloud and port_down(base):       # nothing listens: no 7 slow refused connects (see port_down)
         return off
     health = None if cloud else get(r + "/health", key, timeout)
@@ -510,8 +561,12 @@ def describe(base, key="", kind="", model=None, timeout=3):
     if cloud and not online:            # most cloud model lists carry no context size: a list is an answer
         with suppress(Exception):
             online = model_ids(base, key, timeout) is not None
+    ctx_from = ""
+    if cloud and not ctx:               # never the number left in config.json: that is another server's window
+        ctx, known = cloud_ctx(use)
+        ctx_from = "model" if known else "assumed"
     return {"kind": kind, "ctx": ctx, "model": loaded, "props": props, "online": online, "use": use,
-            "loaded_ctx": loaded_ctx, "note": note}
+            "loaded_ctx": loaded_ctx, "note": note, "ctx_from": ctx_from}
 
 
 def cache_fields(kind):

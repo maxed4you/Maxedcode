@@ -19,7 +19,10 @@ import os
 try:     # both come with the openai package; offline test environments stub openai and have neither
     import httpx
 except ImportError:
-    httpx = None
+    try:     # newer openai packages bring their own httpx2 instead
+        import httpx2 as httpx
+    except ImportError:
+        httpx = None
 try:
     import openai
 except ImportError:
@@ -45,6 +48,34 @@ RETRYABLE = tuple(x for x in (getattr(openai, "APIConnectionError", None), getat
                                getattr(openai, "RateLimitError", None), getattr(httpx, "TransportError", None),
                                StreamCut)
                   if isinstance(x, type))
+
+
+# the server refused the request itself: 400, and 422 from Mistral and other FastAPI servers
+REFUSED = tuple(x for x in (getattr(openai, "BadRequestError", None), getattr(openai, "UnprocessableEntityError", None))
+                if isinstance(x, type))
+
+
+class ServerError(StreamCut):
+    """An error the server sent inside a running stream (OpenRouter: the provider disconnected)."""
+
+
+def _in_stream(exc):
+    """The SDK raises a bare APIError for an error event in a stream: a failure to retry, unless the server
+    refuses the request or the key that way (400-404)."""
+    if openai is None or type(exc) is not getattr(openai, "APIError", None):
+        return None
+    body = getattr(exc, "body", None)
+    code = str((body.get("code") if isinstance(body, dict) else None) or getattr(exc, "code", None) or "")
+    if code in ("400", "401", "402", "403", "404", "insufficient_quota", "context_length_exceeded", "invalid_api_key"):
+        return None
+    return ServerError(str(exc))
+
+
+def out_of_money(exc):
+    """A 429 that no waiting cures: the account has no quota left (OpenAI insufficient_quota)."""
+    if type(exc).__name__ != "RateLimitError":
+        return False
+    return "insufficient_quota" in f"{getattr(exc, 'code', '')} {getattr(exc, 'body', '')} {exc}"
 
 
 def client_options():
@@ -90,8 +121,13 @@ async def call(fn, on_retry=None):
                 return await fn()
             except json.JSONDecodeError as exc:    # the SDK parses a 200 body that is not JSON
                 raise BadReply(f"the server's answer is not JSON ({exc})") from None
+            except Exception as exc:
+                broken = _in_stream(exc)
+                if broken is None:
+                    raise
+                raise broken from exc
         except RETRYABLE as exc:
-            if attempt >= RETRIES:
+            if attempt >= RETRIES or out_of_money(exc):
                 raise
             wait = _delay(exc, attempt)
             if on_retry:

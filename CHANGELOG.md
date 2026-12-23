@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+### Thinking
+- Thinking is no longer capped: the model decides how long to think, as when its server is used directly. Only near the
+  end of the context the room left is sent, so an answer still fits. `"think_limits": true` in settings.json brings the
+  old caps back for a small model that thinks for minutes.
+
+### App window
+- A message sent while the agent works goes into the running turn, between two of its steps, as in the terminal;
+  it waits above the input until the agent reads it and can be taken back. One the turn never read is not lost.
+- Attachments are cards above the input: a thumbnail for a picture, name and size for a file. A click opens the picture
+  full size (zoom, arrows, Esc); sent messages show the same cards. They stay with the draft after a reload.
+- Plan mode asks before a command that may change something, as the terminal does; "Always" for a browser click or an
+  MCP call covers exactly that call.
+- Stop keeps the message that was just sent; compaction no longer hides the earlier part of the chat; fork, rename and
+  delete work on a chat that is running or was compacted; a broken settings file is reported, never overwritten.
+- Settings → General: "Force update" downloads the latest version again and installs it now, the window comes back by
+  itself; a downloaded version also shows an "Install" button above Settings.
+- Settings → Cloud: long model lists are kept whole and have a search field; another model of a spare key no longer
+  makes that key the default one; a refused key leaves the form filled in.
+- Settings → Connection: a key and a model list are shown only for the provider they belong to.
+- Settings → Answers: the default effort is named correctly; a model that refuses temperature and top_p says so.
+
+### Terminal
+- `/paths on|off`: short file chips (📎N name) or full paths in the input.
+- `/undo` brings back files of a deleted folder and the whole of a big turn; a message typed at the very end of a turn is
+  sent as the next one; Esc in the tab list no longer stops the agent; Tab completion keeps the folder of a path.
+- Plan mode refuses more commands that write (git restore, Expand-Archive, iwr -OutFile …) and no longer asks about
+  pipelines that only read. A hook that answers "ask" is asked in every mode.
+
+### Cloud APIs
+- The context is the model's own (from the provider's list, else by the model's name) instead of always 64K.
+- Requests are shaped for each provider: OpenAI reasoning models, Claude, Gemini, DeepSeek, Mistral and xAI no longer
+  refuse them; an empty balance is reported at once instead of being retried.
+
+### Updates
+- npm is asked for a new version at every start (GitHub when npm does not answer); it was once a day.
+- `maxed --update --force` installs the latest version again.
+
 ## 1.2.1
 
 ### Terminal

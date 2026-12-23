@@ -246,6 +246,17 @@ class CloudAccountsTests(unittest.IsolatedAsyncioTestCase):
 class CloudWindowTests(unittest.TestCase):
     """Settings -> Cloud in the window and /cloud in the CLI change the same file through the same functions."""
 
+    def test_a_long_model_list_is_kept_and_the_agent_sees_a_short_one(self):
+        models = [f"vendor/model-{i:03}" for i in range(300)]
+        cfg = {"enabled": True, "notes": {"vendor/model-299": "strong coder"},
+               "accounts": [{"id": "a", "label": "openrouter", "base_url": "https://openrouter.ai/api/v1",
+                             "model": "vendor/model-150", "models": models}]}
+        text = cloud.catalog(cfg)
+        self.assertIn("vendor/model-150  [default]", text)
+        self.assertIn("vendor/model-299", text)
+        self.assertIn(f"and {300 - cloud.MAX_LISTED} more", text)
+        self.assertEqual(text.count("  via "), cloud.MAX_LISTED)
+
     def test_add_default_note_remove_and_no_key_in_snapshot(self):
         with tempfile.TemporaryDirectory() as temp:
             base = __import__("pathlib").Path(temp)
@@ -266,6 +277,11 @@ class CloudWindowTests(unittest.TestCase):
                 self.assertEqual((snap["accounts"][0]["label"], cloud.load_config()["model"]), ("groq", "m-big"))
                 cloud.apply_change({"do": "note", "model": "m-big", "note": "strong coder"})
                 self.assertIn("m-big  [default]  via groq, gemini: strong coder", cloud.catalog())
+                # another model of the second key: the default key stays the default one
+                first = snap["accounts"][0]["id"]
+                snap = cloud.apply_change({"do": "model", "id": snap["accounts"][1]["id"], "model": "m-fast"})
+                self.assertEqual([(a["id"] == first, a["model"]) for a in snap["accounts"]], [(True, "m-big"), (False, "m-fast")])
+                self.assertEqual(cloud.load_config()["model"], "m-big")
                 snap = cloud.apply_change({"do": "remove", "id": second})
                 self.assertEqual([a["label"] for a in snap["accounts"]], ["gemini"])
 

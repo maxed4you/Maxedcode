@@ -20,9 +20,9 @@ from openai import AsyncOpenAI, BadRequestError
 from . import cloud, compact, hooks, memory, permissions, skills, subagent, state
 from . import config, instruction_state, llmretry, ultra
 from .config import API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, CTX_SIZE_RE, ENV_BLOCK, FINISH_TOOL_ENABLED, MIN_THINK, MODEL, SETTINGS, SYSTEM, cost_text, edit_format_for, effort_body, summary_effort, max_turns_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, top_k_for, min_p_for, usage_cost
-from .util import attach_late, build_content, cached_tokens, tool_content, clip, last_session, load_session, normalize_tool_output, repair_json, save_session, server_ctx, session_file, split_think, wire
-from .tools import BUILTIN, WRITE_PS, WRITE_PY, last_assistant_has_tool_calls, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly
-from .tools import browser, runners, web
+from .util import archive_messages, attach_late, build_content, cached_tokens, tool_content, clip, last_session, load_session, normalize_tool_output, repair_json, save_session, server_ctx, session_file, split_think, wire
+from .tools import BUILTIN, WRITE_PS, WRITE_PY, last_assistant_has_tool_calls, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, py_reads, shell_reads
+from .tools import browser, computer, runners, web
 from .tools.mcp import MCP
 from .tools.todo import normalize as normalize_todos, tool_todo
 from .tools.fs import attach_files, tool_apply_diff, tool_edit, tool_glob, tool_grep, tool_read, tool_write
@@ -31,8 +31,8 @@ from .tools.code_mode import run_code
 from . import cachekey
 from .shelltool import NAME as SHELL_TOOL
 from .cachekey import extra_body as cache_extra_body
-from .request_compat import unsupported_optional_fields
-from .streaming import STREAM_USAGE, stream_completion
+from .request_compat import adapt_client, unsupported_optional_fields
+from .streaming import STREAM_USAGE, call_extra, stream_completion
 from .cachedebug import report as cache_debug_report
 from .tools.pysrc import tool_pysrc
 from .loopguard import LoopGuard, PROMISE_NUDGE, collapse as collapse_loop, judge_stalled, needs_judge, stalled_promise
@@ -61,8 +61,8 @@ if WINDOW_MODE:
 # AGENT_APPROVAL_DIR, written by the window's server), as the TUI asks on its screen.
 APPROVE_MODE = _APP_MODE if _APP_MODE in ("manual", "accept-edits") and os.environ.get("AGENT_APPROVAL_DIR") else ""
 APPROVAL_DIR = os.environ.get("AGENT_APPROVAL_DIR") or ""
-# The window's mid-turn asks for a running turn (its control channel): mode switches and /btw questions, as
-# files checked between steps — the TUI answers /btw the same way, after the current step, out of the history
+# The window's mid-turn asks for a running turn (its control channel): messages typed while it works (steer), mode
+# switches and /btw questions, as files checked between steps — the TUI does the same after the current step
 CONTROL_DIR = os.environ.get("AGENT_CONTROL_DIR") or ""
 # tools that never ask (the TUI's needs_approval list): reading, asking, planning
 NO_ASK = {"ask_user", "read_file", "grep", "glob", "web_search", "fetch_url", "py_source", "subagent", "agent_chat",
@@ -213,7 +213,15 @@ async def compact_history(client, msgs, sid, fallback=False):
     window = config.CTX_WINDOW
     room = window - compact.reserve(window)
     whole = compact.without_tail(msgs, HEAD)
-    part = whole if compact.est_tokens(whole, HEAD, compact.prefix_cost(SYSTEM, current_tool_specs(), PREFIX[1:])) <= room else msgs[HEAD:cut]
+    fits = compact.est_tokens(whole, HEAD, compact.prefix_cost(SYSTEM, current_tool_specs(), PREFIX[1:])) <= room
+    if fits:
+        # The kept tail starts where the summarized part ends (as in the TUI): with the token-based cut the steps
+        # between the two were in neither the summary nor the history.
+        end = len(msgs) - config.COMPACT_KEEP
+        while end > HEAD and msgs[end].get("role") == "tool":
+            end -= 1
+        cut = end if end > HEAD else cut
+    part = msgs[HEAD:cut]
     summary = await inplace_summary(client, msgs, sid)
     if summary:
         cut = compact.step_cut(msgs, cut)    # it saw the tail: keep only the last step verbatim
@@ -228,6 +236,7 @@ async def compact_history(client, msgs, sid, fallback=False):
     tail = [m for m in msgs[cut:] if not (m.get("role") == "user"
             and str(m.get("content") or "").startswith("<pending_work>"))]
     body = compact.anchor_body(summary, msgs[HEAD:cut])
+    archive_messages(sid, msgs[HEAD:cut])     # the window and /history still show them
     msgs[:] = PREFIX + [{"role": "user", "content": f'<compact id="{a}">\n{body}\n</compact>'}] + tail
     GUARD.forget_reads()   # what it read before is gone from its context: reading again is allowed
     INSTATE.compacted(cut, len(PREFIX) + 1)   # docs/rules that went into the summary come again on the next touch
@@ -273,7 +282,7 @@ async def judge_reply(client, msgs, tools, eb, disabled_fields):
 
 
 def key_of(a):
-    return a.get("command") or a.get("code") or a.get("path") or a.get("task") or a.get("action") or ""
+    return a.get("command") or a.get("code") or a.get("path") or a.get("task") or a.get("action") or a.get("do") or ""
 
 
 def out(x):
@@ -361,6 +370,8 @@ def approval_reason(name, a, permission):
         return None
     if name == "browser" and a.get("action") in browser.READ_ACTIONS and not a.get("task"):
         return None
+    if name == "computer" and a.get("do") in computer.READ_DO:
+        return None
     if name == SHELL_TOOL and ps_readonly(a.get("command") or ""):
         return None
     if APPROVE_MODE == "accept-edits" and name in EDITS:
@@ -385,7 +396,8 @@ async def ask_window(name, a, why):
         with suppress(OSError, ValueError):
             cloud.set_option("autosend", "on")          # a cloud task never repeats: "always" = stop asking
     elif decision == "always":
-        permissions.add("allow", f"{name}(^{re.escape(key_of(a))}$)")   # as the TUI: only this exact call, anchored
+        exact = permissions.exact_key(name, a, key_of(a))
+        permissions.add("allow", f"{name}(^{re.escape(exact)}$)")   # as the TUI: only this exact call, anchored
     out({"type": "approval_result", "id": rid, "decision": decision})
     return decision in ("allow", "always")
 
@@ -434,6 +446,15 @@ def wrap_prompt(prompt, history):
     return f'{note}<user_input mode="{WINDOW_MODE}"{lang}>{prompt}</user_input>'
 
 
+def plan_reason(name, a, permission):
+    """Plan mode in the window, as in the TUI: a command that clearly only reads runs, an unclear one is asked."""
+    if permission == "allow":
+        return None
+    unclear = (name.startswith("mcp__") or name == SHELL_TOOL and not shell_reads(a.get("command") or "")
+               or name == "py_run" and not py_reads(a.get("code") or ""))
+    return "may change something, and Plan mode only reads" if unclear or permission == "ask" else None
+
+
 async def exec_tool(name, a, sid=""):
     if ALLOWED and name not in ALLOWED:
         return f"Error: tool not allowed: {name} (--allowed-tools)"
@@ -465,12 +486,15 @@ async def exec_tool(name, a, sid=""):
         return "Error: blocked by a hook (PreToolUse): " + (h["message"].strip() or "")
     if h["input"]:
         a = h["input"]
-    permission = permissions.check(name, key_of(a))
+    permission = permissions.check_call(name, a, key_of(a))
     if permission == "deny":
         return permissions.deny_message(name, key_of(a))
+    if h["decision"] == "ask":
+        permission = "ask"               # the hook wants a person: the window asks, a run with nobody to ask refuses
     approved = False                     # the user said yes in the window: the refusals below are for nobody-to-ask runs
-    if APPROVE_MODE and not plan_mode():
-        why = approval_reason(name, a, permission)
+    planning = plan_mode()
+    if APPROVE_MODE and not planning or planning and WINDOW_MODE and APPROVAL_DIR and name != "cloud_code":
+        why = plan_reason(name, a, permission) if planning else approval_reason(name, a, permission)
         if why and not await ask_window(name, a, why):
             return "The user rejected the action. Do not retry it; ask what to do instead or continue without it."
         approved = bool(why)
@@ -551,6 +575,8 @@ async def exec_tool(name, a, sid=""):
             return await asyncio.to_thread(tool_pysrc, a["symbol"], a.get("max_lines"))
         if name == "py_run":
             return await runners.run_py(a["code"], promote=True)
+        if name == "computer":
+            return await computer.act(a, read_only=plan_mode())
         if name == "browser":
             if a.get("action") and not a.get("task"):
                 # One step is done here: a helper per step cost a whole child run (15-50 s each, live 2026-11-03)
@@ -869,27 +895,61 @@ async def control_btw(client, msgs, sid, rid, q):
         out({"type": "btw", "id": rid, "question": q, "text": text})
 
 
-async def control_poll(client, msgs, sid):
-    """Between steps: the window's asks of the running turn (AGENT_CONTROL_DIR) — a mode switch and /btw
-    questions. A mode switch takes effect from the next step; a question is answered like the TUI's /btw:
-    after the current step, the fork pinned at the request just sent, nothing saved."""
+def steer_waiting():
+    """Is a message of the user waiting for the turn's next step?"""
+    with suppress(OSError):
+        return bool(CONTROL_DIR) and any(f.startswith("steer-") and f.endswith(".json") for f in os.listdir(CONTROL_DIR))
+    return False
+
+
+async def take_steer(msgs, sid, name, data):
+    """A message the user sent while the turn runs: a new user message after the finished step, as the TUI's
+    steer (drain_pending). The "steer" line tells the page the model has it."""
+    text = str(data["text"]).strip()
+    h = await hooks.run("UserPromptSubmit", {"session_id": sid, "cwd": os.getcwd(), "event": "UserPromptSubmit", "prompt": text})
+    denied = h["decision"] == "deny"
+    if FORMAT == "stream-json":
+        out({"type": "steer", "id": str(data.get("id") or ""), "text": str(data.get("shown") or text),
+             **({"denied": h["message"].strip() or "blocked by hook"} if denied else {})})
+    if denied:
+        return False
+    body = await asyncio.to_thread(attach_files, expand_command(text))
+    msgs.append({"role": "user", "content": build_content(wrap_prompt(body, msgs), text)})
+    if h["context"]:
+        msgs.append({"role": "system", "content": "<hook>\n" + h["context"].strip() + "</hook>"})
+    save_session(msgs, sid, name=name, index=False)      # on disk before the request, as the turn's first message
+    return True
+
+
+async def control_poll(client, msgs, sid, name="", steer=True):
+    """Between steps: the window's asks of the running turn (AGENT_CONTROL_DIR) — messages, a mode switch and
+    /btw questions. A mode switch takes effect from the next step; a question is answered like the TUI's /btw:
+    after the current step, the fork pinned at the request just sent, nothing saved. steer=False leaves the
+    messages in the folder (no step is left to answer them): the server hands them back when the turn ends.
+    -> True when the model got a new user message."""
     if not CONTROL_DIR:
-        return
+        return False
     try:
-        names = sorted(os.listdir(CONTROL_DIR))
+        names = sorted(os.listdir(CONTROL_DIR))      # btw-, mode.json, steer-: a message goes in the new mode
     except OSError:
-        return
-    for name in names:
+        return False
+    steered = False
+    for file in names:
+        if file.startswith("steer-") and not steer or not file.endswith(".json"):
+            continue
         try:
-            with open(os.path.join(CONTROL_DIR, name), encoding="utf-8") as fh:
+            with open(os.path.join(CONTROL_DIR, file), encoding="utf-8") as fh:
                 data = json.load(fh)
-            os.remove(os.path.join(CONTROL_DIR, name))
+            os.remove(os.path.join(CONTROL_DIR, file))      # gone already = the user took the message back
         except (OSError, ValueError):
             continue
-        if name == "mode.json":
+        if file == "mode.json":
             apply_window_mode(str(data.get("mode") or ""))
-        elif name.startswith("btw-") and str(data.get("question") or "").strip():
+        elif file.startswith("btw-") and str(data.get("question") or "").strip():
             await control_btw(client, msgs, sid, str(data.get("id") or ""), str(data["question"]).strip())
+        elif file.startswith("steer-") and str(data.get("text") or "").strip():
+            steered = await take_steer(msgs, sid, name, data) or steered
+    return steered
 
 
 async def _run_impl(prompt, as_json=False, sid=None):
@@ -921,7 +981,7 @@ async def _run_impl(prompt, as_json=False, sid=None):
     SAVED, EST_SENT = 0, 0
     GATE.reset()
     TODOS.clear()
-    client = AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY, **llmretry.client_options())
+    client = adapt_client(AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY, **llmretry.client_options()))
     sid = sid or f["session"] or (last_session() if f["continue"] else None) or time.strftime("%Y%m%d-%H%M%S")
     msgs = [{"role": "system", "content": SYSTEM}]
     HISTORY = msgs
@@ -999,6 +1059,8 @@ async def _run_impl(prompt, as_json=False, sid=None):
     user_msg = msgs[-1]
     if h["context"]:
         msgs.append({"role": "system", "content": "<hook>\n" + h["context"].strip() + "</hook>"})
+    # On disk before the first request: a turn stopped (killed) while the model still thought lost the message
+    save_session(msgs, sid, name=name, index=False)
     if ultra.enabled(EFFORT, "plan" if plan_mode() else "auto") and needs_tools:
         # Staged run before the first request: its report rides inside the unsent user message.
         async def progress(line, note=True):
@@ -1030,7 +1092,11 @@ async def _run_impl(prompt, as_json=False, sid=None):
     # tools anyway (R4: tests green, no report). On that step tool calls are not executed.
     for turn_index in range(f["max_turns"] + 1):
         emit_event("turn_start", turn=turn_index + 1)
-        await control_poll(client, msgs, sid)   # the window's mid-turn asks: /btw, a mode switch
+        # the window's mid-turn asks: messages, /btw, a mode switch. The last steps run no tools (turn_limit):
+        # a message that comes that late opens the next turn instead of getting half an answer.
+        can_steer = turn_index < f["max_turns"] - 1
+        if await control_poll(client, msgs, sid, name, steer=can_steer):
+            cut_parts = []
         # Background results ride inside the freshest tool result; a user message here would move the
         # "last user message" boundary and make the server re-read the run. The repo map is built once
         # at the start (a mid-run refresh is the same kind of message).
@@ -1109,7 +1175,7 @@ async def _run_impl(prompt, as_json=False, sid=None):
                 print(f"(server failed: {llmretry.describe(exc)}; retry {attempt}/{llmretry.RETRIES} in {wait:g} s)",
                       file=sys.stderr)
             r, looped = await llmretry.call(request, retrying)
-        except BadRequestError as e:
+        except (BadRequestError, *llmretry.REFUSED) as e:
             elapsed = int((time.monotonic() - t0) * 1000)
             T["model_ms"] += elapsed
             emit_event("message_end", id=request_id, ms=elapsed, ok=False, error=str(e)[:300])
@@ -1182,7 +1248,8 @@ async def _run_impl(prompt, as_json=False, sid=None):
         # name null, arguments as an object, content as a list of parts: shapes real servers send
         calls = [{"id": tc.id or f"call_{T['model_calls']}_{i}", "type": "function",
                   "function": {"name": str(getattr(tc.function, "name", None) or ""),
-                               "arguments": arguments_text(getattr(tc.function, "arguments", None))}}
+                               "arguments": arguments_text(getattr(tc.function, "arguments", None))},
+                  **({"extra_content": call_extra(tc)} if call_extra(tc) else {})}
                  for i, tc in enumerate(m.tool_calls or [])]
         content = content_text(m.content)
         if not calls and content:
@@ -1255,12 +1322,23 @@ async def _run_impl(prompt, as_json=False, sid=None):
                     out({"type": "tool_result", "id": finish_call["id"], "tool": "finish", "content": o, "ms": ms})
                 if not o.startswith(("Error", "Tool error")):
                     answer = str(args.get("text") or "")
-                    T["finished_by_tool"] = True
                     msgs.append({"role": "assistant", "content": answer})
+                    if can_steer and steer_waiting():
+                        # A message came during the last step: the turn goes on with it. The answer so far is said
+                        # first ("result" carries only the last one), then the page draws the message.
+                        if FORMAT == "stream-json":
+                            out({"type": "assistant", "message": msgs[-1], "usage": usage, "model_ms": 0})
+                        if await control_poll(client, msgs, sid, name):
+                            answer = ""
+                            continue
+                    T["finished_by_tool"] = True
                     break
                 continue
         if not calls:
             answer = content
+            if can_steer and await control_poll(client, msgs, sid, name):
+                answer, cut_parts = "", []       # a message came during the last step: it is answered in this turn
+                continue
             # A task may finish during this model request, so drain results even when no task is pending now.
             background_results = subagent.take_background_results()
             if subagent.background_pending():

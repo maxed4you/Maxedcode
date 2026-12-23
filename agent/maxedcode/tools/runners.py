@@ -228,6 +228,8 @@ async def _run_py(code, promote=False):
             p = await asyncio.create_subprocess_exec(
                 sys.executable, str(path), stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+                # into a pipe Python prints in the ANSI code page: Cyrillic was garbled, a check mark crashed the snippet
+                env={"PYTHONIOENCODING": "utf-8", **os.environ},
                 creationflags=shell.NO_WINDOW, **_SESSION,
             )
         except OSError as e:

@@ -30,10 +30,10 @@ from .. import instruction_state
 from .. import llmretry
 from ..config import LOOP_RETRY_THINK, CACHE_DEBUG, PROMISE_CHECK, TOOL_CHOICE_NONE,API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, COMPACT_KEEP, COMPACT_KEEP_TOKENS, COMPACT_MAX_CHARS, CTX_SIZE_RE, CTX_SRC, CTX_WINDOW, ENV_BLOCK, FINISH_TOOL_ENABLED, HIST_FILE, RUNTIME, HOME, MCP_FILE, MIN_THINK, PERMS_FILE, SESS, SETTINGS, SYSTEM, ANSWER_ROOM, THINK_BUDGET, THINK_CAP, answer_room, cost_text, effort_body, summary_effort, edit_format_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, LENGTH_CONTINUES, length_continue, top_k_for, min_p_for, usage_cost
 from ..state import CMDS, COMPACT_PROMPT, CYCLE, EFFORTS, MODES, MODE_COLORS, S, SPIN, TITLES, VERBS, save_state
-from ..tools import BUILTIN, EDIT_TOOLS, READONLY, WRITE_PS, WRITE_PY, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, tool_request_policy
+from ..tools import BUILTIN, EDIT_TOOLS, READONLY, WRITE_PS, WRITE_PY, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, py_reads, shell_reads, tool_request_policy
 from ..tools.catalog import session_catalog
 from ..tools.code_mode import run_code
-from ..tools import browser as browser_tool, runners, undo, web
+from ..tools import browser as browser_tool, computer, runners, undo, web
 from ..tools.fs import attach_files, disk_text, tool_apply_diff, tool_edit, tool_glob, tool_grep, tool_read, tool_write
 from ..tool_validation import (text_tool_calls, canonical_tool_name, normalize_tool_arguments, sanitize_tool_history,
                                 validate_required_arguments, validate_tool_arguments, normalization_notice,
@@ -52,13 +52,13 @@ from ..tools.todo import MARK, TaskProgressGuard, is_verification_tool, normaliz
 from ..util import attach_late, build_content, tool_content, cache_stats, cached_tokens, clean_title, clip, dur, hash_cwd, housekeeping, index_session, last_session, list_sessions, normalize_tool_output, repair_json, search_sessions, server_ctx, session_file, session_path, session_title, split_think, squash_loops, strip_ansi, think_loop, tool_call_status, track_tool_call, visible_user_text, close_open_calls, to_clip, tok, unwrap, wire, write_json
 from .. import cachekey
 from ..cachekey import extra_body as cache_extra_body
-from ..request_compat import unsupported_optional_fields
+from ..request_compat import adapt_client, unsupported_optional_fields
 from .. import cachedebug
-from ..streaming import OneChunkStream
+from ..streaming import OneChunkStream, call_slot
 
 def key_of(a):
     """Main argument for permission rules: command / code / path."""
-    return a.get("command") or a.get("code") or a.get("path") or a.get("task") or a.get("action") or ""
+    return a.get("command") or a.get("code") or a.get("path") or a.get("task") or a.get("action") or a.get("do") or ""
 
 def compact_anchor(msgs):
     """Id of the existing compact anchor: recompaction updates that one message instead of stacking
@@ -146,6 +146,15 @@ NOTE_STYLES = {"cyan": "#c9d1d9", "green": "#98c379", "yellow": "#e5c07b", "red"
                "grey70": "#b0b5bd", "grey62": "#9aa0a8", "white": "#d4d4d4"}
 MODE_HINTS = {"manual": "asks before edits and commands", "accept-edits": "edits without asking, commands ask",
               "auto": "tools run without asking", "plan": "read and search only, no edits"}
+
+
+def failed(result):
+    """A tool result that means the call did not do its work, also under the "[Arguments normalized: …]" line."""
+    text = str(result or "")
+    if text.startswith("[Arguments normalized"):
+        text = text.partition("\n")[2]
+    return text.startswith(("Error", "Tool error", "Not executed", "Interrupted by the user", "The user rejected",
+                            "The user did not"))
 
 
 def help_text(app=None):
@@ -441,7 +450,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if start_mode in ("auto", "manual", "plan", "accept-edits"):
             S["mode"] = "plan" if start_mode == "plan" else "accept-edits" if start_mode == "accept-edits" else "act"
             S["auto"] = start_mode == "auto"
-        self.client = AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY, **llmretry.client_options())
+        self.client = adapt_client(AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY, **llmretry.client_options()))
         cloud.set_approval_handler(self._approve_cloud_request)
         self.mcp = MCP()
         self.sid, self.title_, self.msgs = new_session_id(), None, [{"role": "system", "content": SYSTEM}]
@@ -603,9 +612,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         await self.banner()
         if self._model_note:
             await self.note(self._model_note, "grey50")
-        if not info.get("online"):
+        from .. import launch, servers
+        if not info.get("online") and not servers.offline():
             # the server here does not answer but another one runs on this PC: follow it (launch.follow_target)
-            from .. import launch, servers
             hit = None
             with suppress(Exception):
                 hit = await asyncio.to_thread(launch.follow_target, config.BASE_URL)
@@ -1196,7 +1205,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         running = child and status in ("running", "queued")
         for cid, card in list(self._peek_cards.items()):
             if cid in results or not running:
-                card.finish(cid in results, results.get(cid, "(no result: the subagent stopped)"))
+                card.finish(cid in results and not failed(results[cid]),
+                            results.get(cid, "(no result: the subagent stopped)"))
                 del self._peek_cards[cid]
         agent = (meta.get("index") or payload.get("agent_index") or "?") if child else None
         ws = self._transcript(shown[self._peek_n:], archived=len(archive) if not self._peek_n else 0,
@@ -1253,7 +1263,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             return
         self.query_one(Prompt).text = ""
         self._session_queue.append((sid, text))
-        self._file_queue(sid, text, add=True)
+        self._file_queue(sid, self.resolve_drops(text), add=True)
         peek = self.query_one("#peek", Chat)
         await peek.mount_all(self._queued_echo(text))
         peek.scroll_end(animate=False)
@@ -1295,7 +1305,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         # message was lost (gone from the queue, the session file and the input).
         self._starting_queued, started = True, False
         try:
-            self._file_queue(sid, text, add=False)   # it is sent now: opening the session must not restore it too
+            self._file_queue(sid, self.resolve_drops(text), add=False)   # sent now: opening the session must not restore it
             if sid != self.sid and not await self.open_session_safely(sid):
                 started = True                       # handled: it goes back into the input
                 self.restore_input([text])
@@ -1310,7 +1320,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             self._starting_queued = False
             if not started:                          # cancelled before it was sent: keep it queued
                 self._session_queue.insert(0, (sid, text))
-                self._file_queue(sid, text, add=True)
+                self._file_queue(sid, self.resolve_drops(text), add=True)
         await self.refresh_session_tabs(force=True)
 
     async def peek_tick(self):
@@ -1375,7 +1385,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                         if cards is not None and c.get("id") not in results:
                             cards[c["id"]] = card   # still running: finished when its result arrives
                         else:
-                            card.finish(True, results.get(c.get("id")))
+                            card.finish(not failed(results.get(c.get("id"))), results.get(c.get("id")))
                         out.append(card)
                         for kind, path, old, new in (m.get("file_changes") or {}).get(c.get("id")) or []:
                             out.append(ChangeCard(name, kind, path, old, new))
@@ -1575,8 +1585,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         return w
 
     def update_notes(self):
-        """Auto-update (maxedcode/update.py): a version installed at this start, then the daily look at GitHub in
-        the background; a newer one downloaded installs at the next start."""
+        """Auto-update (maxedcode/update.py): a version installed at this start, then the look for a newer one in
+        the background, at every start; a newer one downloaded installs at the next start."""
         from .. import update
         done = update.take_notice()
         if done:
@@ -1706,7 +1716,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 await self.note(f"{line}\n→ {f}", "cyan")
             return
         original_text = text
-        text = self.resolve_drops(text)      # 📎 chips -> full paths; the chat keeps showing the chips
+        typed = text = self.resolve_drops(text)      # 📎 chips -> full paths; the chat keeps showing the chips
         text = await self.expand_attachments(text)
         h = await hooks.run("UserPromptSubmit", {"session_id": self.sid, "cwd": os.getcwd(),
                                                  "event": "UserPromptSubmit", "prompt": text})
@@ -1718,9 +1728,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             await self.note(h["message"].strip(), "cyan")
         self.hctx = h["context"]
         p.text = ""
-        self.hist.append(text); self.hpos = len(self.hist)
+        self.hist.append(typed); self.hpos = len(self.hist)      # Up brings back "@file", not the file's text
         with suppress(Exception), HIST_FILE.open("a", encoding="utf-8") as f:
-            f.write(json.dumps({"p": text}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"p": typed}, ensure_ascii=False) + "\n")
         if self.busy:
             if self.queue_input:
                 target = self.queue
@@ -1872,15 +1882,39 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         """Resolve @path and @path#start-end references into bounded read-only attachments (tools.fs.attach_files)."""
         return await asyncio.to_thread(attach_files, text)
 
+    @staticmethod
+    def short_paths():
+        """The short_paths setting (/paths): a dropped file is a 📎 chip in the input, not its full path."""
+        return SETTINGS.get("short_paths", True) is not False
+
+    async def paths_cmd(self, arg):
+        """/paths [on|off]: short names or full paths of dropped files in the input."""
+        from .. import appsettings
+        value = {"on": True, "off": False}.get(arg.strip().lower())
+        if arg.strip() and value is None:
+            return await self.note("Usage: /paths on|off", "yellow")
+        if value is not None:
+            try:
+                appsettings.apply({"short_paths": value})
+            except (OSError, ValueError) as e:
+                return await self.note(f"not saved: {e}", "red")
+            SETTINGS["short_paths"] = value
+        now = self.short_paths()
+        await self.note(f"dropped files in the input: {'short names (📎1 photo.png)' if now else 'full paths'}"
+                        f"  ·  /paths {'off — full paths' if now else 'on — short names'}", "cyan")
+
     def register_drop(self, path):
         """A file dropped onto the window: the input shows a short chip (📎N name) instead of the
         long path; resolve_drops() puts the full reference back when the message is sent — an image
-        as a quoted path (build_content attaches the picture), anything else as an @path attachment."""
+        as a quoted path (build_content attaches the picture), anything else as an @path attachment.
+        With /paths off the full reference goes into the input at once."""
         from pathlib import Path
+        ref = f'"{path}"' if IMAGE_EXT.search(path) else (f'@"{path}"' if " " in path else "@" + path)
+        if not self.short_paths():
+            return ref
         name = Path(path).name
         n = getattr(self, "_drop_n", 0) + 1
         self._drop_n = n
-        ref = f'"{path}"' if IMAGE_EXT.search(path) else (f'@"{path}"' if " " in path else "@" + path)
         self._drops = getattr(self, "_drops", {})
         token = f"📎{n} {name}"
         self._drops[n] = (token, ref)
@@ -2027,9 +2061,14 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 await self.note("Configured models (current marked *):\n" + "\n".join(("* " if n == S["model"] else "  ") + n for n in names), "cyan")
                 return
             requested = arg.strip()
+            if requested and self.busy:
+                return self.notify("Generation is running. Esc — interrupt.", severity="warning")
             if requested and requested != S["model"] and len(self.msgs) > self.head + 4:
                 await self.note("Compressing recent history before model switch to reduce cache churn…", "grey50")
-                await self.compact(keep=None, auto=True)
+                try:
+                    await self.compact(keep=None, auto=True)
+                finally:
+                    self.set_busy(None)
             if requested:
                 S["model"] = requested
             self.refresh_status()
@@ -2134,6 +2173,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             else:
                 permissions.add(cmd[1:], arg.strip())
                 await self.note(f"{cmd[1:]} {arg.strip()} saved to {PERMS_FILE}", "cyan")
+        elif cmd == "/paths":
+            await self.paths_cmd(arg)
         elif cmd == "/permissions":
             r = permissions.load()
             rules = [("allow", x) for x in r["allow"]] + [("deny", x) for x in r.get("deny", [])] + [("ask", x) for x in r.get("ask", [])]
@@ -2241,7 +2282,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                                 or "no skills", "cyan")
             elif not x:
                 await self.note("no skill " + name + " (look in .maxedcode/skills)", "red")
-            else:
+            elif not self.refused_busy(text):
                 # Marked as loaded: as a bare user message the model called the skill tool for it again.
                 await self.turn(f'<skill name="{x["name"]}" loaded_by="user">\n{body}\n</skill>', shown=text)
         elif cmd == "/commands":
@@ -2276,7 +2317,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             await self.note("saved" + (f" as {self.name_}" if self.name_ else ""), "cyan")
         elif cmd == "/resume":
             sid = arg.strip() or last_session()
-            if not sid:
+            if self.busy:
+                self.notify("The agent is still working: stop it (Esc) first, then open the session", severity="warning")
+            elif not sid:
                 await self.note("no sessions for this cwd", "red")
             else:
                 if await self.open_session_safely(sid):
@@ -2313,6 +2356,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             await self.note(help_text(self))
         else:
             fm, body = skills.command_text(cmd[1:], arg.strip())
+            if body and self.refused_busy(text):
+                return
             if body:
                 # custom slash command from .maxedcode/commands or ~/.maxedcode/commands
                 if fm.get("model"):
@@ -2321,6 +2366,15 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             else:
                 await self.note(f"Unknown command {cmd} — {key_label(PALETTE_KEY)} lists all commands, "
                                 "/help explains them", "red")
+
+    def refused_busy(self, text):
+        """A command that starts a turn while one runs: two turns would write into one history. Its text goes back
+        to the input. True when refused."""
+        if not self.busy:
+            return False
+        self.restore_input([text])
+        self.notify("The agent is working: send this command after it finishes (Esc stops it).", severity="warning")
+        return True
 
     def extra(self):
         return {"top_k": top_k_for(S["model"]), "min_p": min_p_for(S["model"]),
@@ -2552,9 +2606,11 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         whole = compact.without_tail(self.msgs, self.head)
         if compact.est_tokens(whole, self.head, compact.prefix_cost(SYSTEM, self.tools(), self.mem)) <= room:
             # The whole history (minus the kept tail) fits inside the summarizer's room: send it as is.
-            cut = len(self.msgs) - COMPACT_KEEP
-            while cut > self.head and self.msgs[cut].get("role") == "tool":
-                cut -= 1      # the kept tail must not start with a result whose call was summarized away
+            end = len(self.msgs) - COMPACT_KEEP
+            while end > self.head and self.msgs[end].get("role") == "tool":
+                end -= 1      # the kept tail must not start with a result whose call was summarized away
+            if end > self.head:      # a history shorter than the kept tail: the first cut stays (the prefix was doubled)
+                cut = end
             old = self.msgs[self.head:cut]
         h = await hooks.run("PreCompact", {"session_id": self.sid, "cwd": os.getcwd(), "event": "PreCompact",
                                           "transcript": self.transcript(old)})
@@ -2894,6 +2950,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 ("tools", "/mcp", "MCP servers", "Extra tools from MCP servers: /mcp add name command."),
                 ("tools", "/skill", "Skills", "Packaged instructions the agent loads when it needs them."),
                 ("tools", "/tools", "Tools", "The tool catalog in the prompt."),
+                ("tools", "/paths " + ("off" if self.short_paths() else "on"), "Dropped files",
+                 "How a dropped file looks in the input: a short 📎 name or its full path. Enter switches."),
                 ("memory", "/memory", "Memory", "What the agent remembers between sessions; /memory <text> saves a note."),
                 ("memory", "/history", "Sessions", "Saved sessions of this folder: open, delete.")]
         label = servers.LABELS.get(config.SERVER_KIND) or "server"
@@ -2903,6 +2961,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 with suppress(Exception):
                     values[cmd] = command_badge(self, cmd)[0]
         values["/models"] = values.get("/models") or str(S.get("model") or "")
+        values["/paths on"], values["/paths off"] = "full paths", "short names"      # the row's command switches it
         mode = self.cur_mode()
         for cmd, m in (("/plan", "plan"), ("/act", "manual"), ("/auto", "auto")):
             values[cmd] = "● on" if mode == m else "off"
@@ -2914,8 +2973,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         """/server: the model server of the main agent. No argument: the servers found on this PC (running ones,
         installed ones that are started from here) or a typed address; /server <ip|url> switches at once.
         Saved where the window and the next start read it (config.json, or settings.json when pinned there)."""
-        from .. import appsettings, servers
-        pick, kind, model = arg, "", None
+        from .. import servers
+        pick, kind, model, api_key = arg, "", None, ""
         if not pick:
             await self.note("looking for model servers on this computer…", "grey50")
             local = await asyncio.to_thread(servers.scan)
@@ -2941,7 +3000,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     break
                 lan = None
                 await self.note("searching the network…", "grey50")
-                more = await asyncio.to_thread(servers.lan, config.API_KEY)
+                more = await asyncio.to_thread(servers.lan, servers.moved_key(config.BASE_URL, "127.0.0.1", config.API_KEY))
                 await self.note(f"found {len(more)} on the network" if more else "no other model server on the network",
                                 "grey50")
                 local = local + more
@@ -2957,16 +3016,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                                                  wait_for_dismiss=True)
                     if not key:
                         return
-                    if key != keep:
-                        config.API_KEY = key.strip()
-                        try:
-                            await asyncio.to_thread(appsettings.apply, {"api_key": config.API_KEY})
-                        except ValueError as exc:
-                            await self.note(f"key not saved: {exc}", "red")
-                            return
+                    api_key = config.API_KEY if key == keep else key.strip()     # saved with the server (use_server)
                     # a cloud serves many models and loads none: one is named
                     try:
-                        ids = await asyncio.to_thread(servers.model_ids, pick, config.API_KEY, 10) or []
+                        ids = await asyncio.to_thread(servers.model_ids, pick, api_key, 10) or []
                     except Exception as exc:        # 401 / 403: a wrong key
                         await self.note(f"{hit['label']} refused the key ({exc}); /server to try again", "red")
                         return
@@ -2984,22 +3037,27 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             else:
                 pick = choice.strip()
         if not kind:        # a typed address in any form: "192.168.0.10", "pc:1234" -> the URL that answers
-            pick = await asyncio.to_thread(servers.find_base, pick, config.API_KEY) or pick
-        await self.use_server(pick, kind, model)
+            pick = await asyncio.to_thread(servers.find_base, pick,
+                                           servers.moved_key(config.BASE_URL, pick, config.API_KEY)) or pick
+        await self.use_server(pick, kind, model, api_key)
 
-    async def use_server(self, pick, kind="", model=None):
-        """Switch the agent to this server now and save it (/server, /local)."""
-        from .. import appsettings, servers
+    async def use_server(self, pick, kind="", model=None, key=""):
+        """Switch the agent to this server now and save it (/server, /local). key: the one given for it."""
+        from .. import appsettings, cloud, servers
         global CTX_WINDOW, CTX_SRC
+        # a cloud's key does not go along to another server (servers.moved_key); one given with /cloud is used
+        key = key or (servers.cloud_kind(pick) and not servers.moved_key(config.BASE_URL, pick, config.API_KEY)
+                      and cloud.key_for(pick)[0]) or ""
+        config.API_KEY = key or servers.moved_key(config.BASE_URL, pick, config.API_KEY) or "local"
         info = await asyncio.to_thread(config.use_server, pick, kind, model)
         if not info.get("online"):
             await self.note(f"{config.BASE_URL} does not answer yet; saved anyway - start the server", "yellow")
         try:
             await asyncio.to_thread(appsettings.apply, {"base_url": config.BASE_URL, "server": config.SERVER_KIND or None,
-                                                        "model": model})
+                                                        "model": model, **({"api_key": key} if key else {})})
         except ValueError as exc:
             await self.note(f"not saved: {exc}", "red")
-        self.client = AsyncOpenAI(base_url=config.BASE_URL, api_key=config.API_KEY, **llmretry.client_options())
+        self.client = adapt_client(AsyncOpenAI(base_url=config.BASE_URL, api_key=config.API_KEY, **llmretry.client_options()))
         CTX_WINDOW, CTX_SRC = config.CTX_WINDOW, config.CTX_SRC
         S["model"] = config.MODEL
         self.refresh_status()
@@ -3087,6 +3145,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                             "agent_task", "agent_report", "agent_index") if key in previous}
             unsent = [e["orig"] for e in getattr(self, "_pending_input", None) or []
                       if any(x is e["text"] for x in e["q"])]
+            unsent += [x for q, x in getattr(self, "_session_queue", None) or [] if q == self.sid]
+            # 📎 chips mean something only to this process: the file keeps the paths
+            full = getattr(self, "resolve_drops", lambda x: x)
+            draft, unsent = full(draft), [full(x) for x in unsent]
             # through a temporary file: a crash or a closed window mid-write must not break the session
             tmp = f.with_name(f"{f.name}.{time.time_ns()}.tmp")
             tmp.write_text(json.dumps(
@@ -3151,6 +3213,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             self.chat.scroll_end(animate=False)
         # messages queued there and never sent (the CLI or the tab was closed first) come back to the input
         unsent = [str(x) for x in d.get("queued") or [] if str(x).strip()]
+        for q, x in self._session_queue:             # still waiting for their turn: sent later, not returned
+            if q == self.sid and self.resolve_drops(x) in unsent:
+                unsent.remove(self.resolve_drops(x))
         self._restore_draft("\n\n".join(x for x in [str(d.get("draft") or ""), *unsent] if x.strip()))
         await self.note(f"— session restored: {self.title_ or 'New session'} —", "grey50")
         if unsent:
@@ -3243,9 +3308,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if self.progress_w:
             self.progress_w.reset()
         self.set_busy("Thinking…")
-        await self.follow_loaded_model()
         self._btw_ready = False   # a /btw asked now starts after the first step: the last request is stale
         try:
+            await self.follow_loaded_model()      # inside: Esc during it gives the message back and clears busy
             note = f"<mode_notice>Mode switched to {S['mode']}.</mode_notice>\n" if S["last_mode"] not in (None, S["mode"]) else ""
             note, self._resume_note = getattr(self, "_resume_note", "") + note, ""
             S["last_mode"] = S["mode"]
@@ -3366,9 +3431,12 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                         continue
                     # Say what actually limited the reply: when AGENT_THINK_BUDGET is not set, the
                     # adaptive cap (not a user-configured budget) is what cut the answer.
-                    cap = f"AGENT_THINK_BUDGET={THINK_BUDGET}" if THINK_BUDGET else f"the adaptive cap (AGENT_THINK_CAP={THINK_CAP}, effort '{S['effort']}')"
-                    await self.note(f"The reply used all thinking room ({self._last_budget} tokens via {cap}) while still thinking, "
-                                    f"so it has no answer. Nothing was changed — ask again, or raise AGENT_THINK_CAP/AGENT_ANSWER_ROOM "
+                    cap = (f"AGENT_THINK_BUDGET={THINK_BUDGET}" if THINK_BUDGET else
+                           f"the adaptive cap (AGENT_THINK_CAP={THINK_CAP}, effort '{S['effort']}')" if config.THINK_LIMITS else
+                           "the room left in the context")
+                    room = f"all thinking room ({self._last_budget} tokens via {cap})" if self._last_budget else "all the room the server gave it"
+                    await self.note(f"The reply used {room} while still thinking, "
+                                    f"so it has no answer. Nothing was changed — ask again, /compact, or give the server a larger context "
                                     f"(answer room is {answer_room(S['effort'])} tokens at this effort).", "red")
                     return
                 # Do not accept a final answer while the model-authored checklist still has
@@ -3402,7 +3470,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     if calls:
                         # Only schema-valid tool calls are written as assistant.tool_calls.
                         e["tool_calls"] = [{"id": c["id"], "type": "function",
-                                            "function": {"name": c["name"], "arguments": c["args"] or "{}"}} for c in calls]
+                                            "function": {"name": c["name"], "arguments": c["args"] or "{}"},
+                                            **({"extra_content": c["extra"]} if c.get("extra") else {})} for c in calls]
                     self.msgs.append(e)
 
                 invalid_errors = []
@@ -3598,6 +3667,11 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             h = await hooks.run("Stop", {"session_id": self.sid, "cwd": os.getcwd(), "event": "Stop"})
             if h["message"]:
                 await self.note(h["message"].strip(), "cyan")
+            # Typed after the last step (tests, the Stop hook): nothing reads the steer queue now, the next turn does.
+            for e in self._pending_input:
+                if e["q"] is self.steer_queue and self._pull(self.steer_queue, e["text"]):
+                    self.queue.append(e["text"])
+                    e["q"] = self.queue
             self.set_busy(None)
             self._btw_ready = True   # a /btw still queued (the turn ended or failed first) forks from the history
             self.btw_kick()
@@ -3730,7 +3804,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     stream = OneChunkStream(stream)
                 self._last_kw = kw
                 break
-            except openai.BadRequestError as e:
+            except (openai.BadRequestError, *llmretry.REFUSED) as e:
                 self._turn_metrics["model_calls"] += 1
                 self._turn_metrics["model_ms"] += int((time.monotonic() - model_started) * 1000)
                 message = str(e)
@@ -3838,8 +3912,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 if d.tool_calls and self._retract:
                     self._retract["answered"] = True
                 for tc in d.tool_calls or []:
-                    c = calls.setdefault(tc.index, {"id": "", "name": "", "args": ""})
-                    c["id"] = tc.id or c["id"]
+                    c = call_slot(calls, tc)
                     if tc.function:
                         # arguments as an object (Ollama-style) come whole: their JSON text, as the window's loop
                         piece = tc.function.arguments
@@ -3955,16 +4028,20 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             return True   # explicit ask rules override allow rules and AUTO mode
         if k == "allow":
             return False
-        if name in ("ask_user", "read_file", "grep", "web_search", "fetch_url", "py_source", "subagent", "agent_chat", "bg_output", "bg_kill", "todo_write", "finish", "tool_search"):
+        if name in ("ask_user", "read_file", "grep", "glob", "web_search", "fetch_url", "py_source", "skill", "subagent",
+                    "agent_chat", "bg_output", "bg_kill", "todo_write", "finish", "tool_search"):
             return False
         if name == SHELL_TOOL and ps_readonly(a.get("command") or ""):
             return False
         if name == "browser" and a.get("action") in browser_tool.READ_ACTIONS and not a.get("task"):
             return False   # looking at a page changes nothing
+        if name == "computer" and a.get("do") in computer.READ_DO:
+            return False
         if name.startswith("mcp__"):
             return True
-        if S["mode"] == "plan":
-            return False  # read-only powershell / py_run: no confirmation
+        if S["mode"] == "plan":     # commands that clearly only read run silently, the rest is asked
+            return (name == SHELL_TOOL and not shell_reads(a.get("command") or "")
+                    or name == "py_run" and not py_reads(a.get("code") or ""))
         if S["mode"] == "accept-edits" and name in EDIT_TOOLS:
             return False  # edits without confirmation, everything else is asked
         return not S["auto"]
@@ -4040,7 +4117,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 self.docs_seen.add(k)
                 self.instate.add("doc", f, len(self.msgs))
                 self._late_ctx.append(memory.doc_block(f, body))
-        k = permissions.check(name, key_of(a))
+        k = permissions.check_call(name, a, key_of(a))
         if k == "deny":
             msg = permissions.deny_message(name, key_of(a))
             card.finish(False, "protected path" if "protected path" in msg else "blocked by /deny rule")
@@ -4054,12 +4131,13 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             return pre
         if name == "ask_user":
             self.set_busy("Waiting for your answer…")
-            ans = await self.push_screen(Pick(a.get("question", ""), a.get("options") or []), wait_for_dismiss=True)
+            ans = await self.push_screen(Pick(a.get("question", ""), a.get("options") or [], interrupts=True),
+                                         wait_for_dismiss=True)
             card.finish(bool(ans), f"→ {ans}" if ans else "no answer")
             return ans or "The user did not answer."
         if name == "exit_plan_mode":
             ch = await self.push_screen(Pick("Plan ready. Start implementing?", ["Yes, implement", "No, keep planning"],
-                                             False, a.get("plan") or ""), wait_for_dismiss=True)
+                                             False, a.get("plan") or "", interrupts=True), wait_for_dismiss=True)
             if ch and ch.startswith("Yes"):
                 if S["mode"] == "plan":
                     self.set_mode(S["pre_plan"])
@@ -4067,16 +4145,20 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 return f"Plan approved, mode is {self.cur_mode()}. Start implementing."
             card.finish(False, "plan not approved")
             return "The user did not approve the plan. Stay in plan mode and do not touch the disk."
-        if h["decision"] != "allow" and self.needs_approval(name, a, permission=k):
+        hook_asks = h["decision"] == "ask" and name != "cloud_code" and not self.plan_refuse(name, a)
+        if hook_asks or (h["decision"] != "allow" and self.needs_approval(name, a, permission=k)):
             self.set_busy("Waiting for your answer…")
             why = permissions.explain(name, key_of(a))
             body = a.get("command") or a.get("path") or json.dumps(a, ensure_ascii=False)
             if card.diff:
                 body = str(card.diff)[:600]
-            ch = await self.push_screen(Pick(f"It {why} — is that OK?", ["Yes", "No", "Yes, always (this exact call)"], False, body),
+            # a rule can't answer for a hook that asks: no "always" then
+            options = ["Yes", "No"] + ([] if hook_asks else ["Yes, always (this exact call)"])
+            ch = await self.push_screen(Pick(f"It {why} — is that OK?", options, False, body, interrupts=True),
                                         wait_for_dismiss=True)
             if ch and ch.startswith("Yes, always"):
-                permissions.add("allow", f"{name}(^{re.escape(key_of(a))}$)")  # only this exact call (anchored: not "git status; …")
+                # only this exact call (anchored: not "git status; …")
+                permissions.add("allow", f"{name}(^{re.escape(permissions.exact_key(name, a, key_of(a)))}$)")
             elif ch != "Yes":
                 card.finish(False, "rejected")
                 msg = "The user rejected the action."
@@ -4126,7 +4208,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             if name in EDIT_TOOLS or name == "py_run" or (name == SHELL_TOOL and not ps_readonly(a.get("command") or "")):
                 self._repo_map_revision += 1
                 self._repo_map_dirty = True
-            ok = not out.startswith(("Error", "Tool error"))
+            ok = not failed(out)
             if ok and name in EDIT_TOOLS and memory.is_instruction(a.get("path")):
                 self._late_ctx.append(memory.updated_block(a["path"]))
             # A failed edit also shows "no changes on disk" instead of the diff it proposed.
@@ -4251,6 +4333,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 return await asyncio.to_thread(tool_pysrc, a["symbol"], a.get("max_lines"))
             if name == "py_run":
                 return await runners.run_py(a["code"], promote=True)
+            if name == "computer":
+                return await computer.act(a, read_only=S["mode"] == "plan")
             if name == "browser":
                 if a.get("action") and not a.get("task"):     # one step here; a task goes to a browser helper
                     return await browser_tool.act(a, read_only=S["mode"] == "plan")

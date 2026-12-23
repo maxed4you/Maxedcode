@@ -54,6 +54,8 @@
     moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
     monitor: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
     brain: '<path d="M12 5a3 3 0 0 0-5.8 1A3 3 0 0 0 4 11a3 3 0 0 0 2 5 3 3 0 0 0 6 1zM12 5a3 3 0 0 1 5.8 1A3 3 0 0 1 20 11a3 3 0 0 1-2 5 3 3 0 0 1-6 1z"/>',
+    chat: '<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.6A7.5 7.5 0 1 1 20 11.5z"/>',
+    server: '<rect x="4" y="5" width="16" height="6" rx="1.6"/><rect x="4" y="13" width="16" height="6" rx="1.6"/><path d="M7.5 8h.01M7.5 16h.01"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     arrowDown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
     code: '<path d="m9 8-4 4 4 4M15 8l4 4-4 4"/>',
@@ -65,6 +67,7 @@
     quoteMark: '<path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     filePlus: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
     square: '<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/>',
     play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   }
@@ -110,7 +113,7 @@
     cancel: ['Отмена', 'Cancel'], showAll: ['Показать все', 'Show all'], showLess: ['Свернуть', 'Show less'],
     cloudIntro: ['Облачные модели пишут код по описанию — код проекта, пути и история никуда не уходят, каждый запрос вы подтверждаете (можно отключить ниже). Те же ключи, что /cloud в терминале. Модель для задачи выбирает агент.', 'Cloud models write code from a description: project code, paths and history never leave this PC, and you approve every request (can be turned off below). The same keys as /cloud in the terminal. The agent picks the model for each task.'],
     cloudAccounts: ['Ключи (★ — по умолчанию)', 'Keys (★ = default)'], cloudNoKey: ['нет ключа', 'no key'],
-    cloudMakeDefault: ['По умолчанию', 'Make default'], cloudTest: ['Проверить', 'Test'], cloudRefresh: ['Модели', 'Models'],
+    cloudMakeDefault: ['По умолчанию', 'Make default'], cloudTest: ['Проверить', 'Test'], cloudRefresh: ['Обновить список', 'Refresh the list'],
     cloudRemoveAsk: ['Удалить ключ', 'Remove the key'], cloudAuto: ['провайдер: по ключу', 'provider: from the key'],
     cloudKeyPh: ['Вставьте API-ключ', 'Paste an API key'], cloudModelPh: ['модель (необязательно)', 'model (optional)'],
     cloudKeySafe: ['Ключ шифруется Windows (DPAPI) и не показывается снова. Несколько ключей одного провайдера — запасные: при лимите запрос уходит на следующий.', 'The key is encrypted by Windows (DPAPI) and never shown again. Several keys of one provider are spares: a rate-limited request moves to the next one.'],
@@ -135,11 +138,20 @@
     recentServers: ['Недавние серверы', 'Recent servers'], recentSub: ['Последние, с которыми работали; ключ облака нужно ввести снова', 'The last ones used; a cloud API needs its key again'],
     recentUse: ['Вернуть', 'Switch back'],
     updVersion: ['Версия', 'Version'], updCheck: ['Проверить сейчас', 'Check now'], updChecking: ['Проверяю…', 'Checking…'],
+    updForce: ['Обновить принудительно', 'Force update'],
+    updForceTip: ['Скачать последнюю версию заново и поставить её сейчас, даже если она уже стоит. Чаты и настройки остаются.', 'Download the latest version again and install it now, even when it is already installed. Chats and settings stay.'],
+    updInstall: ['Установить ', 'Install '], updInstallTip: ['Поставить сейчас: окно само откроется снова через несколько секунд', 'Install it now: the window comes back by itself in a few seconds'],
+    updGetting: ['Скачиваю…', 'Downloading…'], updInstalling: ['Устанавливаю обновление', 'Installing the update'],
+    updDontClose: ['Не закрывайте окно: оно само откроется снова через несколько секунд.', 'Keep the window open: it comes back by itself in a few seconds.'],
+    updBusy: ['Сейчас агент работает: дождитесь конца хода или остановите его, потом обновите.', 'The agent is working: wait for the turn to end or stop it, then update.'],
+    updOthers: ['Открыты ещё окна или терминалы maxedcode. Закройте их и нажмите снова; иначе обновление поставится при следующем запуске.', 'Other maxedcode windows or terminals are open. Close them and press again; otherwise it installs at the next start.'],
+    updSlow: ['Сервер долго не отвечает. Закройте окно и откройте maxedcode снова.', 'The server takes too long. Close the window and open maxedcode again.'],
+    updNewer: ['Доступна ', 'Available: '],
     updUpToDate: ['последняя', 'up to date'], updReady: ['скачана, установится при следующем запуске', 'downloaded, installs at the next start'],
     updReadyOff: ['скачана; автообновление выключено — поставится по maxed --update или когда включите его', 'downloaded; automatic updates are off: it installs with maxed --update or once they are on'],
     updNoInstall: ['эта копия не установка (git), не обновляется', 'this copy is not an install (git): not updated'],
     updAuto: ['Обновлять автоматически', 'Update automatically'],
-    updAutoSub: ['Раз в день смотрит новый релиз на GitHub, скачивает его в фоне и ставит при следующем запуске. Сервер, чаты и настройки остаются.', 'Once a day looks for a new release on GitHub, downloads it in the background and installs it at the next start. The server, chats and settings stay.'],
+    updAutoSub: ['При каждом запуске смотрит новую версию в npm, скачивает её в фоне и ставит при следующем запуске. Сервер, чаты и настройки остаются.', 'At every start looks for a new version on npm, downloads it in the background and installs it at the next start. The server, chats and settings stay.'],
     updatedTo: ['maxedcode обновлён до ', 'maxedcode was updated to '],
     updDownloaded: [' скачана: установится, когда откроете maxedcode снова', ' is downloaded: it installs when you open maxedcode again'],
     newChat: ['Новая сессия', 'New session'], newChatKey: ['Новая сессия (Ctrl + Alt + N)', 'New session (Ctrl + Alt + N)'],
@@ -161,6 +173,7 @@
       sublime: ['Sublime Text', 'Sublime Text'], github: ['GitHub Desktop', 'GitHub Desktop'], gitbash: ['Git Bash', 'Git Bash'], terminal: ['Терминал Windows', 'Windows Terminal'] },
     rename: ['Переименовать', 'Rename'], exportChat: ['Экспорт в Markdown', 'Export to Markdown'], deleteChat: ['Удалить', 'Delete'],
     deleteAsk: ['Удалить этот чат? Сессия maxedcode тоже удалится.', 'Delete this chat? Its maxedcode session goes too.'],
+    deleteRunAsk: ['Агент ещё работает в этом чате. Остановить его и удалить чат?', 'The agent is still working in this chat. Stop it and delete the chat?'],
     hideFolder: ['Убрать из списка', 'Remove from the list'], moveSameProject: ['Чат переносится только внутри своего проекта', 'A chat moves only within its own project'],
     noProject: ['Чаты без проекта', 'Chats without a project'], chatOwnFolder: ['Папка чата', "Chat's folder"],
     newGroup: ['Новая папка', 'New folder'], newGroupIn: ['Новая папка для чатов', 'New folder for chats'], renameProject: ['Переименовать', 'Rename'],
@@ -170,7 +183,15 @@
     projectName: ['Название проекта', 'Project name'], folderActions: ['Действия', 'Actions'], resetName: ['Вернуть имя папки', "Use the folder's name"],
     placeholderNew: ['Опишите, что вы хотите построить: /команды, @файлы или сеансы.', 'Describe what you want to build: /commands, @files or sessions.'],
     placeholder: ['Отправьте сообщение или запустите задачу, /команды, @файлы или сеансы', 'Send a message or start a task, /commands, @files or sessions'],
-    attach: ['Добавить', 'Add'], attachFile: ['Файл…', 'File…'], attachFolder: ['Рабочая папка…', 'Workspace folder…'],
+    attach: ['Добавить файлы, картинки', 'Add files, images'], attachFile: ['Файлы…', 'Files…'], attachFolder: ['Рабочая папка…', 'Workspace folder…'],
+    attachImage: ['Картинки…', 'Images…'], attachMention: ['Упомянуть файл', 'Mention a file'], attachCommand: ['Команда', 'Command'],
+    dropHere: ['Отпустите, чтобы добавить к сообщению', 'Drop to add to the message'], attList: ['Вложения', 'Attachments'],
+    attRemove: ['Убрать', 'Remove'], attUploading: ['загружается…', 'uploading…'], attFailed: ['не загрузился', 'did not upload'],
+    attFix: ['Не загрузилось: нажмите на вложение, чтобы повторить, или уберите его', 'Not uploaded: click the attachment to try again, or remove it'],
+    attWait: ['Отправлю, как только файлы загрузятся', 'Sending as soon as the files are uploaded'],
+    lbZoom: ['Масштаб (+ и −, 0 — по окну)', 'Zoom (+ and −, 0 to fit)'], lbFolder: ['Показать в папке', 'Show in folder'],
+    lbPrev: ['Предыдущая (←)', 'Previous (←)'], lbNext: ['Следующая (→)', 'Next (→)'], lbClose: ['Закрыть (Esc)', 'Close (Esc)'],
+    modeSeat: ['Режим: что агент делает сам, а о чём спрашивает', 'Mode: what the agent does by itself and what it asks about'],
     model: ['Модель', 'Model'], effort: ['Усилие', 'Effort'],
     planSub: ['Только читает и ищет, ничего не меняет', 'Reads and searches only, changes nothing'],
     autoSub: ['Выполняет инструменты без вопросов', 'Runs tools without asking'],
@@ -242,7 +263,9 @@
     replies: ['Ответы после сворачивания', 'Replies after collapsing'], repliesSub: ['Какие ответы помощника остаются видимыми, когда сведения о работе свёрнуты', 'Which assistant replies stay visible when the work details are collapsed'],
     repliesAll: ['Все ответы', 'All replies'], repliesFinal: ['Только итоговый', 'Only the final one'],
     busySend: ['Отправка во время работы', 'Sending while busy'], busySendSub: ['Что делает Enter, пока агент работает', 'What Enter does while the agent works'],
-    busyQueue: ['В очередь', 'Queue'], busyInterrupt: ['Остановить и отправить', 'Stop and send'],
+    busySteer: ['Сразу в работу', 'Into the running work'], busyQueue: ['В очередь, после ответа', 'Queue, after the answer'], busyInterrupt: ['Остановить и отправить', 'Stop and send'],
+    steerWait: ['Прочитает после текущего шага', 'Read after the current step'], steerRead: ['Агент уже прочитал это сообщение', 'The agent has already read this message'],
+    steerFail: ['Не отправлено', 'Not sent'], takeBack: ['Вернуть', 'Take back'], stopTurn: ['Остановить', 'Stop'], sendMsg: ['Отправить', 'Send'],
     traceToggle: ['Показать траекторию', 'Show the trajectory'], traceToggleSub: ['Вкладка со всеми шагами хода: размышления, вызовы, результаты', 'A tab with every step of a turn: reasoning, calls, results'],
     shortcuts: ['Сочетания клавиш', 'Keyboard shortcuts'],
     shortcutsSub: ['Ctrl+Alt+N — новая сессия · Ctrl+Alt+K — поиск чатов · Ctrl+Alt+G — переименовать · Ctrl+Shift+A — в архив · Ctrl+Alt+B — левая панель · Ctrl+Shift+B — правая панель · Ctrl+Alt+P — файлы · Ctrl+` — терминал · Ctrl+Alt+T — браузер · Ctrl+Alt+, или Ctrl+/ — настройки · Ctrl+= / Ctrl+- — шрифт · Esc Esc — остановить',
@@ -274,6 +297,10 @@
     provider: ['Где работает модель', 'Where the model runs'], providerSub: ['Свой сервер (этот ПК или сеть) или облачный API', 'Your own server (this PC or the network) or a cloud API'],
     provOwn: ['Свой сервер', 'Own server'], apiKey: ['API-ключ', 'API key'],
     apiKeySub: ['Для облака или сервера с ключом; хранится в config.json программы', 'For a cloud or a server with a key; kept in the program\'s config.json'],
+    noSampling: ['Эта модель сама решает, как выбирать слова, и отказывается от запросов с temperature, top_p, top_k и min_p: они ей не отправляются.', 'This model picks its words itself and refuses requests with temperature, top_p, top_k and min_p: they are not sent to it.'],
+    keyNew: ['ключ этого провайдера (или уже добавлен в «Облако»)', 'this provider\'s key (or already added in Cloud)'],
+    modelPick: ['— выберите модель —', '- pick a model -'], modelAfter: ['Список придёт от провайдера после «Сохранить»', 'The provider sends its list after Save'],
+    cloudNoAnswer: ['Провайдер не прислал список моделей: проверьте ключ и сеть.', 'The provider sent no model list: check the key and the network.'],
     keySaved: ['сохранён', 'saved'], keyNone: ['нет — локальному серверу не нужен', 'none - a local server needs none'],
     modelSub: ['Авто — модель, которую отдаёт сервер (как в терминале)', 'Auto: the model the server serves (as in the terminal)'],
     modelCloud: ['Выберите модель: облачный API сам её не выбирает', 'Pick a model: a cloud API does not choose one for you'],
@@ -508,7 +535,50 @@
       if (show && u.notice) toast(t('updatedTo') + u.notice, 6000)
       else if (show && u.ready) toast('maxedcode ' + u.ready + t('updDownloaded'), 6000)
       if (!$('modal').hidden) renderGeneral()
+      renderUpdateBtn()
     }, function () {})
+  }
+  // the look for a new version runs in the background after the start: the page asks for its result a little later
+  ;[15000, 60000, 240000].forEach(function (ms) { setTimeout(function () { if (!(updateInfo && updateInfo.ready)) loadUpdate(false) }, ms) })
+  // a downloaded version: a button above Settings installs it without waiting for the next start
+  function renderUpdateBtn() {
+    var b = $('update-btn'), u = updateInfo
+    if (!b || !u) return
+    b.hidden = !(u.installed && u.ready)
+    if (b.hidden) return
+    b.querySelector('.label').textContent = t('updInstall') + u.ready
+    b.title = t('updInstallTip')
+    b.onclick = function () { updateNow(false, b) }
+  }
+  // Install now (force: the latest version is downloaded again first): the server ends, installs and starts again on
+  // the same address (webapp.server.update_now); another `boot` in its answer means the new one is up.
+  function updateNow(force, b) {
+    b.disabled = true
+    var label = b.querySelector('.label') || b, was = label.textContent
+    if (force) label.textContent = t('updGetting')
+    function back(text) { b.disabled = false; label.textContent = was; toast(text, 7000); loadUpdate(false) }
+    api('/api/update', { install: true, force: !!force }).then(function (r) {
+      if (!r.restarting) return back(r.error === 'busy' ? t('updBusy') : r.error === 'others' ? t('updOthers') : r.error || t('opFailed'))
+      var veil = el('div', 'update-veil'), box = veil.appendChild(el('div', 'update-box')), started = Date.now()
+      box.appendChild(el('div', 'update-spin'))
+      box.appendChild(el('b', '', t('updInstalling') + ' ' + r.restarting))
+      var note = box.appendChild(el('span', 'muted', t('updDontClose')))
+      $('modal').hidden = true
+      veil.id = 'update-veil'
+      document.body.appendChild(veil)
+      watchCover(veil)
+      ;(function wait() {
+        setTimeout(function () {
+          fetch('/api/ping').then(function (x) { return x.json() }).then(function (p) {
+            if (p.boot && p.boot !== r.boot) location.reload()
+            else wait()
+          }, function () {
+            if (Date.now() - started > 300000) note.textContent = t('updSlow')
+            wait()
+          })
+        }, 700)
+      })()
+    }, function (e) { back(String(e.message || e)) })
   }
   function button(label, onclick) {
     var b = el('button', 'btn small outline', label)     // secondary: the accent fill is for the one main action
@@ -598,17 +668,23 @@
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') }
   var PATH_RE = /^[A-Za-z]:[\\/][^<>"|?*\n]*$/
   function inline(s) {
-    var codes = [], paths = []
+    var codes = [], paths = [], links = []
+    function link(url) { links.push(url); return '\u0002' + (links.length - 1) + '\u0002' }
     s = esc(s).replace(/`([^`]+)`/g, function (_, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000' })
     // bare paths are kept out of the bold/italic rules (__init__.py) and come back as links
     s = s.replace(/(^|[\s(«])([A-Za-z]:\\[^\s<>"'|?*()«»]*[^\s<>"'|?*()«».,;:!])/g, function (_, pre, path) {
       paths.push(path)
       return pre + '\u0001' + (paths.length - 1) + '\u0001'
     })
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
-      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>')
+    // so are the addresses of links (…/__init__.py): \u0002n\u0002 opens link n, \u0003n\u0003 is a bare one, whole
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (_, label, url) { return link(url) + label + '</a>' })
+      .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, function (_, pre, url) { return pre + link(url).replace(/\u0002/g, '\u0003') })
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/__([^_]+)__/g, '<strong>$1</strong>')
       .replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>').replace(/~~([^~]+)~~/g, '<del>$1</del>')
+    s = s.replace(/([\u0002\u0003])(\d+)\1/g, function (_, k, i) {
+      var url = links[+i] || ''
+      return '<a href="' + url + '" target="_blank" rel="noreferrer">' + (k === '\u0003' ? url + '</a>' : '')
+    })
     s = s.replace(/\u0001(\d+)\u0001/g, function (_, i) { return '<a class="path" data-path="' + paths[+i] + '">' + paths[+i] + '</a>' })
     return s.replace(/\u0000(\d+)\u0000/g, function (_, i) {
       var c = codes[+i]
@@ -616,7 +692,8 @@
     })
   }
   function md(src) {
-    var lines = String(src || '').replace(/\r\n/g, '\n').split('\n'), out = [], i = 0
+    // every line end becomes \n: "." in the rules below stops at \r and U+2028/2029 too
+    var lines = String(src || '').replace(/\r+\n?|[\u2028\u2029]/g, '\n').split('\n'), out = [], i = 0
     while (i < lines.length) {
       var line = lines[i]
       var fence = line.match(/^\s*(```|~~~)\s*([\w+#.-]*)/)
@@ -665,6 +742,7 @@
           if (lines[i].trim() && /^\s{2,}/.test(lines[i]) && items.length) { items[items.length - 1][1] += '\n' + lines[i].trim(); i++; continue }
           break
         }
+        if (!items.length) { out.push('<p>' + inline(line) + '</p>'); i++; continue }     // never stand still
         var first = ordered && line.match(/^\s*(\d+)/)
         out.push(first && +first[1] > 1 ? list(items, ordered).replace(/^<ol>/, '<ol start="' + first[1] + '">') : list(items, ordered))
         continue
@@ -1287,13 +1365,17 @@
     return c
   }
   function userEl(parent, text, time) {
-    var box = el('div', 'user'), parts = splitQuotes(String(text))
+    var box = el('div', 'user'), parts = splitMessage(text)
     parts.quotes.forEach(function (q) { box.appendChild(quoteCard(q)) })
-    // an attachment note shows as its file name (the model gets the whole note)
-    if (parts.rest.trim()) box.appendChild(el('div', 'bubble', parts.rest.replace(/\[File "([^"]+)" \([^)]*\): verbatim[^\]]*\]\n?/g, '📎 $1\n').trim()))
+    if (parts.files.length) {
+      var row = el('div', 'atts sent' + (parts.files.length === 1 ? ' one' : ''))
+      parts.files.forEach(function (f) { row.appendChild(attCard(f, parts.files)) })
+      box.appendChild(row)
+    }
+    if (parts.text) box.appendChild(el('div', 'bubble', parts.text))
     var meta = el('div', 'meta')
     if (time) meta.appendChild(el('span', '', time))
-    meta.appendChild(iconBtn('copy', t('copy'), function (e) { copy(text, e.currentTarget) }))
+    meta.appendChild(iconBtn('copy', t('copy'), function (e) { copy(parts.text || String(text), e.currentTarget) }))
     box.appendChild(meta)
     parent.appendChild(box)
     return box
@@ -1335,8 +1417,13 @@
     })
     return out
   }
+  // A name being typed in a list: the list is not redrawn under it (that saved a half-typed name), closing it redraws
+  function typing(box) {
+    return Array.prototype.some.call(box.querySelectorAll('input.rename'), function (x) { return !x.closed })
+  }
   function renderSide() {
     var box = $('chats')
+    if (typing(box)) return
     box.innerHTML = ''
     var folders = knownFolders(), q = ui.filter.toLowerCase(), labels = folderLabels(folders), listed = {}
     var shown = ui.allFolders || q ? folders : folders.slice(0, FOLDERS_SHOWN)
@@ -1506,7 +1593,7 @@
     var done = false
     function finish(ok) {
       if (done) return
-      done = true
+      done = input.closed = true
       ui.renaming = null
       var v = input.value.trim()
       if (ok && v && v !== value) save(v)
@@ -1527,7 +1614,7 @@
     var done = false
     function finish(ok) {
       if (done) return
-      done = true
+      done = input.closed = true
       var v = input.value.trim()
       if (!ok || !v) return renderSide()
       api('/api/new-project', { name: v }).then(function (x) {
@@ -1573,28 +1660,40 @@
     var done = false
     function finish(save) {
       if (done) return
-      done = true
+      done = input.closed = true
       var v = input.value.trim()
-      if (save && v && v !== s.title) {
-        api('/api/rename', { session: s.id, cwd: s.cwd, title: v }).then(function () {
-          if (state.chat && state.chat.id === s.id) { state.chat.title = v; $('chat-title').textContent = v }
-          loadSessions()
-        })
-      } else renderSide()
+      if (save && v && v !== s.title) saveTitle(s, v)
+      else renderSide()
     }
     input.onkeydown = function (e) { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); e.stopPropagation() }
     input.onblur = function () { finish(true) }
     input.onclick = function (e) { e.stopPropagation() }
   }
+  // A chat's new name; while its turn runs the server keeps it and writes it when the turn ends
+  function saveTitle(s, title) {
+    return api('/api/rename', { session: s.id, cwd: s.cwd, title: title }).then(function (r) {
+      if (r.error) toast(t('opFailed') + ': ' + r.error)
+      else {
+        var c = live[s.id] || (state.chat && state.chat.id === s.id ? state.chat : null)
+        if (c) c.title = title
+        if (state.chat && state.chat.id === s.id) { state.chat.title = title; $('chat-title').textContent = title }
+      }
+      return loadSessions()
+    })
+  }
   function deleteChat(s) {
-    if (!confirm(t('deleteAsk'))) return
-    api('/api/delete', { session: s.id, cwd: s.cwd }).then(function () {
+    var c = live[s.id], running = !!(c && c.run) || s.running
+    if (!confirm(t(running ? 'deleteRunAsk' : 'deleteAsk'))) return
+    if (running && c && c.run) c.run.stopping = c.deleted = true      // its queue does not start another turn
+    api('/api/delete', { session: s.id, cwd: s.cwd, stop: running }).then(function (r) {
+      if (r.error) { if (c) c.deleted = false; toast(t('opFailed') + ': ' + r.error); return loadSessions() }
       if (state.chat && state.chat.id === s.id) newChat()
       loadSessions()
     })
   }
   function archiveChat(s, on) {
-    api('/api/archive', { session: s.id, on: on }).then(function () {
+    api('/api/archive', { session: s.id, on: on }).then(function (r) {
+      if (r.error) return toast(t('opFailed') + ': ' + r.error)
       toast(on ? t('archived') : t('unarchive'))
       loadSessions()
     })
@@ -1676,7 +1775,9 @@
     // new chats start on the last level chosen anywhere (pref 'lastEffort'), or the Settings default
     var last = pref('lastEffort', '')
     if (last && (EFFORTS.indexOf(last) < 0 || !/^[a-z0-9_-]{1,12}$/.test(last))) last = ''
-    return { id: id, cwd: cwd, title: title || '', view: el('div', 'chatlog'), items: [], run: null, queue: [], last: null,
+    return { id: id, cwd: cwd, title: title || '', view: el('div', 'chatlog'), items: [], run: null, last: null,
+      queue: [],                         // {text, shown} for the turns after this one
+      steers: [], early: [], seen: {},   // {id, text, shown} sent into the running turn, not read yet (steer)
       mode: pref('mode', 'plan'), effort: last || pref('effort', '') }
   }
   // A typed but unsent message stays with its chat (switching chats or reloading keeps it).
@@ -1690,6 +1791,24 @@
     if (v) drafts[draftKey(c)] = v
     else delete drafts[draftKey(c)]
     setPref('drafts', drafts)
+    keepFiles(c)
+  }
+  // ... and so do its attachments: {files, quotes} next to the text, under the same key
+  var draftFiles = pref('draftFiles', {})
+  function draftOf(c) {
+    if (!c.files) {
+      var saved = draftFiles[draftKey(c)] || {}
+      c.files = (saved.files || []).filter(function (f) { return f && f.path })
+      c.quotes = saved.quotes || []
+    }
+    return c
+  }
+  function keepFiles(c) {
+    if (!c.files) return
+    var files = c.files.filter(function (f) { return f.path }).map(function (f) { return { path: f.path, name: f.name, size: f.size, sha: f.sha } })
+    if (files.length || c.quotes.length) draftFiles[draftKey(c)] = { files: files, quotes: c.quotes }
+    else delete draftFiles[draftKey(c)]
+    setPref('draftFiles', draftFiles)
   }
   function show(chat) {
     var switched = state.chat !== chat
@@ -1697,6 +1816,7 @@
     state.chat = chat
     if (switched) {
       $('input').value = chat.draft !== undefined ? chat.draft : drafts[draftKey(chat)] || ''
+      renderAttached()
       autosize()
     }
     if (chat.id && state.unseen[chat.id]) { delete state.unseen[chat.id]; setPref('unseen', state.unseen) }
@@ -1745,6 +1865,14 @@
       drawTranscript(c)
       if (state.chat === c) renderChanges()
       c.last = statsFrom(c.items)
+      // messages the model never got: a running turn still takes them; without one they go back into the input
+      var waiting = savedQueue(c.id), unread = data.steer || []
+      if (data.running) { c.queue = waiting; c.steers = unread; if (state.chat === c) renderQueue() }
+      else if (waiting.length || unread.length) {
+        toInput(c, unread.concat(waiting))
+        queueChanged(c)
+        if (unread.length) api('/api/steer', { session: c.id, clear: true })
+      }
       if (data.running && !c.run) resume(c, data.prompt, data.started)
       if (state.chat !== c) return
       state.last = c.last
@@ -1762,7 +1890,7 @@
       if (m.role === 'user') {
         close()
         asked = null          // a later message answered the question
-        turn++
+        if (!m.local) turn++
         step = 0
         userEl(log, m.text)
       } else if (m.role === 'assistant') {
@@ -1787,9 +1915,14 @@
     close()
     if (asked && last) last.askCard(asked, chat)      // the chat ended on the agent's question
   }
+  // /context, /compact …: answered by headless, not saved in the chat, so not one of its turns
+  function isLocal(text) {
+    var m = String(text || '').trim().match(/^\/(\w+)(\s|$)/)
+    return !!m && LOCAL_CMDS.indexOf(m[1].toLowerCase()) >= 0
+  }
   function statsFrom(items) {
     var turns = 0, steps = 0
-    items.forEach(function (m) { if (m.role === 'user') { turns++; steps = 0 } else if (m.role === 'assistant') steps++ })
+    items.forEach(function (m) { if (m.role === 'user') { if (!m.local) turns++; steps = 0 } else if (m.role === 'assistant') steps++ })
     return { turns: turns, steps: steps }
   }
   function setView(v) {
@@ -1867,7 +2000,7 @@
     // the TUI's /rewind puts the files back too: asked only when a later turn of this chat edited files
     var seen = 0, later = false
     ;(chat.items || []).forEach(function (m) {
-      if (m.role === 'user') seen++
+      if (m.role === 'user') { if (!m.local) seen++ }
       else if (seen > turn) (m.calls || []).forEach(function (c) { if (EDIT_TOOLS[c.name]) later = true })
     })
     var files = later && confirm(t('forkFiles'))
@@ -1894,19 +2027,32 @@
   }
 
   // ── sending ──
-  function setBusy(on) {
-    var b = $('send')
-    b.classList.toggle('stop', on)
-    b.innerHTML = icon(on ? 'square' : 'arrowUp')
-    updateSend()
+  function setBusy() { updateSend() }
+  function hasDraft() { var c = state.chat && draftOf(state.chat); return !!($('input').value.trim() || c && (c.files.length || c.quotes.length)) }
+  // while a turn runs the button stops it; with something typed it sends that, and shows it
+  function updateSend() {
+    var b = $('send'), stops = !!(state.chat && state.chat.run) && !hasDraft()
+    b.disabled = !stops && !hasDraft()
+    b.title = t(stops ? 'stopTurn' : 'sendMsg')
+    b.setAttribute('aria-label', b.title)
+    if (b._stops === stops) return
+    b._stops = stops
+    b.classList.toggle('stop', stops)
+    b.innerHTML = icon(stops ? 'square' : 'arrowUp')
   }
-  function updateSend() { $('send').disabled = !(state.chat && state.chat.run) && !$('input').value.trim() && !attached.length && !quoted.length }
   function submit() {
     var input = $('input'), chat = state.chat
-    if (!input.value.trim() && !attached.length && !quoted.length) { if (chat && chat.run) stop(); return }
-    var shown = (attachmentNotes() + input.value).trim()   // what the chat shows: 📎 chips stay short
-    var text = resolveChips(shown)                          // what the model gets: full paths
+    if (!hasDraft()) { if (chat && chat.run) stop(); return }
+    if (chat.files.some(function (f) { return f.error })) return toast(t('attFix'), 3000)
+    if (chat.files.some(function (f) { return f.loading })) { sendAfter = chat; return toast(t('attWait'), 2500) }
+    var text = input.value.trim()
+    if (!commandOnly(text)) {              // "/effort high" takes no files: they stay for the message after it
+      text = joinMessage(text, chat.quotes, chat.files)
+      chat.files = []
+      chat.quotes = []
+    }
     input.value = ''
+    renderAttached()
     keepDraft()
     autosize()
     if (chat.run) {
@@ -1916,38 +2062,128 @@
       if (mc) {
         var mm = mc[1].toLowerCase()
         setMode(mm === 'act' ? 'manual' : mm)
-        if (mc[2].trim()) chat.queue.push(mc[2].trim())
-        renderQueue()
+        if (mc[2].trim()) deliver(chat, { text: mc[2].trim() })
         return
       }
-      if (/^\/btw\b/i.test(text)) { command(chat, text); return }
-      if (pref('busySend', 'queue') === 'interrupt') { chat.queue.unshift(text); stop() }
-      else chat.queue.push(text)
-      renderQueue()
+      if (startsTurn(text)) { chat.queue.push({ text: text }); queueChanged(chat); return }    // /compact, a skill: a turn of its own
+      if (command(chat, text)) return                      // /btw, /effort, /help ...: nothing goes to the turn
+      deliver(chat, { text: text })
       return
     }
-    run(chat, text, shown !== text ? shown : null)
+    run(chat, text)
+  }
+  // A command that is done here and has no message for the agent in it
+  function commandOnly(text) {
+    var m = text.match(/^\/([\w-]+)\s*([\s\S]*)$/)
+    if (!m) return false
+    var cmd = m[1].toLowerCase()
+    if (/^(plan|auto|manual|act|run|btw|init|skill)$/.test(cmd)) return !m[2].trim()
+    if (/^(effort|memory|allow|deny|save|copy|search|history|sessions|resume|rewind|editor|quit)$/.test(cmd)) return true     // cliCommand
+    if (LOCAL_CMDS.indexOf(cmd) >= 0 || CLI_SECTIONS[cmd]) return true
+    return !extraCommands().some(function (c) { return c.name === m[1] }) && COMMANDS.some(function (c) { return c[0] === cmd })
+  }
+  // Does this command run as a turn (it has to wait for the running one)?
+  function startsTurn(text) {
+    var m = text.match(/^\/([\w-]+)\s*([\s\S]*)$/)
+    if (!m) return false
+    var cmd = m[1].toLowerCase()
+    return LOCAL_CMDS.indexOf(cmd) >= 0 || cmd === 'run' || cmd === 'init' || (cmd === 'skill' && !!m[2].trim()) ||
+      extraCommands().some(function (c) { return c.name === m[1] })
+  }
+  // A message while the turn runs, as Settings -> Chat says: into the running turn (the terminal's way), after it,
+  // or instead of it.
+  function deliver(chat, m) {
+    var how = pref('busySend', 'steer')
+    if (how === 'steer') return steer(chat, m)
+    if (how === 'interrupt') { chat.queue.unshift(m); stop(chat) }
+    else chat.queue.push(m)
+    queueChanged(chat)
+  }
+  // Into the running turn: the model reads it after the step it is doing now (headless control_poll) and the turn's
+  // "steer" line puts it into the chat. What the turn ends before reading comes back as "steer_left".
+  function steer(chat, m) {
+    if (!chat.id) { chat.early.push(m); return queueChanged(chat) }      // the server has not named the chat yet
+    var s = { id: null, text: m.text, shown: m.shown }
+    chat.steers.push(s)
+    queueChanged(chat)
+    function drop() { chat.steers = chat.steers.filter(function (x) { return x !== s }); queueChanged(chat) }
+    function failed(e) { drop(); toInput(chat, [m]); toast(t('steerFail') + ': ' + e, 4000) }
+    api('/api/steer', { session: chat.id, text: m.text, shown: m.shown || null }).then(function (r) {
+      if (r.queued) {
+        s.id = r.id
+        if (chat.seen[r.id]) drop()              // read before this answer came
+        else queueChanged(chat)
+      } else if (r.idle) {                       // the turn has just ended
+        drop()
+        if (chat.run) { chat.queue.push(m); queueChanged(chat) }
+        else run(chat, m.text, m.shown)
+      } else failed(r.error || '?')
+    }).catch(function (e) { failed(e.message || e) })
+  }
+  // An unread message back out of the turn; edit: into the input
+  function takeBack(chat, s, edit) {
+    if (!s.id) return
+    api('/api/steer', { session: chat.id, take: s.id }).then(function (r) {
+      if (!r.taken) { if (!chat.seen[s.id]) toast(t('steerRead')); return }
+      chat.steers = chat.steers.filter(function (x) { return x.id !== s.id })
+      queueChanged(chat)
+      if (edit) toInput(chat, [s])
+    })
+  }
+  // Messages back into the chat's input, before what is typed there; their files come back as cards
+  function toInput(chat, list) {
+    var parts = list.map(function (m) { return splitMessage(m.shown && !/📎\d/.test(m.shown) ? m.shown : m.text) })
+    var now = visible(chat) ? $('input').value : chat.draft !== undefined ? chat.draft : drafts[draftKey(chat)] || ''
+    var text = parts.map(function (p) { return p.text }).concat(now.trim() ? now : []).filter(Boolean).join('\n')
+    draftOf(chat)
+    chat.quotes = [].concat.apply([], parts.map(function (p) { return p.quotes })).concat(chat.quotes)
+    var mine = chat.files
+    chat.files = []
+    parts.forEach(function (p) { p.files.forEach(function (f) { addFile(chat, f) }) })
+    mine.forEach(function (f) { addFile(chat, f) })
+    if (visible(chat)) { $('input').value = text; renderAttached(); keepDraft(); autosize(); $('input').focus() }
+    else { chat.draft = text; drafts[draftKey(chat)] = text; setPref('drafts', drafts); keepFiles(chat) }
+  }
+  // The queue outlives a reload of the page
+  function savedQueue(id) { return (pref('queues', {})[id] || []).filter(function (m) { return m && m.text }) }
+  function queueChanged(chat) {
+    if (chat.id) {
+      var all = pref('queues', {})
+      if (chat.queue.length) all[chat.id] = chat.queue
+      else delete all[chat.id]
+      setPref('queues', all)
+    }
+    if (visible(chat)) renderQueue()
   }
   function renderQueue() {
     var box = $('queue'), chat = state.chat
     box.innerHTML = ''
     if (!chat) return
-    chat.queue.forEach(function (q, i) {
+    function line(label, m, edit, remove) {
       var row = el('div', 'queued')
-      row.appendChild(el('span', '', t('queued') + ':'))
-      var txt = el('span', 'txt', q)
+      row.appendChild(el('span', '', label + ':'))
+      var parts = splitMessage(m.shown || m.text)
+      var txt = el('span', 'txt', parts.text || parts.quotes[0] || '')
+      parts.files.forEach(function (f) {
+        var chip = el('span', 'q-file')
+        chip.innerHTML = icon(THUMB.test(f.name) ? 'image' : 'file', 's14')
+        chip.appendChild(document.createTextNode(f.name))
+        txt.appendChild(chip)
+      })
       txt.title = t('editQueued')
-      txt.onclick = function () {
-        chat.queue.splice(i, 1)
-        var input = $('input')
-        input.value = q + (input.value.trim() ? '\n' + input.value : '')
-        renderQueue()
-        autosize()
-        input.focus()
-      }
+      txt.onclick = edit
       row.appendChild(txt)
-      row.appendChild(iconBtn('x', '', function () { chat.queue.splice(i, 1); renderQueue() }))
+      row.appendChild(iconBtn('x', t('takeBack'), remove))
       box.appendChild(row)
+    }
+    chat.steers.forEach(function (s) {
+      line(t('steerWait'), s, function () { takeBack(chat, s, true) }, function () { takeBack(chat, s) })
+    })
+    ;[chat.early, chat.queue].forEach(function (list) {
+      list.forEach(function (m) {
+        function out() { list.splice(list.indexOf(m), 1); queueChanged(chat) }
+        line(t(list === chat.early ? 'steerWait' : 'queued'), m, function () { out(); toInput(chat, [m]) }, out)
+      })
     })
   }
   function command(chat, text) {
@@ -2018,7 +2254,7 @@
     if (cmd === 'save' && arg) {
       var s = currentSession()
       if (!s) { toast(t('btwNeedsChat')); return true }
-      api('/api/rename', { session: s.id, cwd: s.cwd, title: arg }).then(function () { chat.title = arg; $('chat-title').textContent = arg; loadSessions() })
+      saveTitle(s, arg)
       return true
     }
     if (cmd === 'save') { renameCurrent(); return true }
@@ -2046,7 +2282,7 @@
   function visible(chat) { return state.chat === chat }
   // A card's button answers in its chat: sent now, or queued while a turn runs.
   function reply(chat, text) {
-    if (chat.run) { chat.queue.push(text); if (visible(chat)) renderQueue(); return }
+    if (chat.run) return deliver(chat, { text: text })
     run(chat, text)
   }
   function run(chat, text, shown) {
@@ -2067,17 +2303,22 @@
     if (visible(chat)) setHome(false)
     var log = chat.view
     fresh(userEl(log, text, time))
-    chat.items.push({ role: 'user', text: text })
+    var local = isLocal(text)
+    chat.items.push({ role: 'user', text: text, local: local })
     var ans = new Answer(log, true)
     fresh(ans.el)
     if (started) ans.t0 = started
     if (visible(chat)) scrollDown(true)
-    if (!chat.title) { chat.title = text.slice(0, 60); if (visible(chat)) $('chat-title').textContent = chat.title }
+    if (!chat.title) {
+      var named = splitMessage(text)
+      chat.title = (named.text || named.files.map(function (f) { return f.name }).join(', ') || text).slice(0, 60)
+      if (visible(chat)) $('chat-title').textContent = chat.title
+    }
     chat.run = { stopping: false }
     live[chat.id || chat.key] = chat
     if (visible(chat)) setBusy(true)
     renderSide()
-    var streamed = false, usage = null, gotResult = false, steps = 0, timing = null, gone = false, asked = null
+    var streamed = false, usage = null, gotResult = false, steps = 0, timing = null, gone = false, asked = null, lost = false
     var turnNo = statsFrom(chat.items).turns
     start()
       .then(function (r) {
@@ -2102,11 +2343,16 @@
         return pump()
       })
       .catch(function (e) {
+        lost = true
         ans.el.appendChild(el('div', 'error-box', t('failed') + ': ' + e.message))
       })
       .then(function () {
         var stopped = chat.run && chat.run.stopping
         chat.run = null
+        if (chat.deleted) { chat.early = []; chat.steers = []; chat.queue = [] }
+        if (chat.early.length) { chat.queue = chat.early.concat(chat.queue); chat.early = [] }
+        if (lost && chat.queue.length) { toInput(chat, chat.queue); chat.queue = [] }      // the server did not take the turn: nor would it take these
+        queueChanged(chat)
         delete live[chat.id || chat.key]
         Object.keys(pendingBtw).forEach(function (id) {
           var p = pendingBtw[id]
@@ -2115,7 +2361,7 @@
         if (gone) { ans.end({}); return reopen(chat) }
         ans.end({ usage: usage, time: clock(), stopped: stopped, fork: function () { fork(turnNo) } })
         chat.times = chat.times || { turns: {}, tools: {}, think: {} }
-        chat.times.turns[turnNo] = { ms: ans.ms || 0 }
+        if (!local) chat.times.turns[turnNo] = { ms: ans.ms || 0 }
         if (gotResult && !stopped) notify(chat, String(ans.text || '').replace(/[#*`>|_\[\]]/g, '').trim().slice(0, 140) || t('notifyDone'))
         if (gotResult && !stopped && !chat.queue.length && asked) ans.askCard(asked, chat)
         chat.last = { turns: turnNo, steps: steps, usage: usage, timing: timing }
@@ -2123,7 +2369,7 @@
         else markUnseen(chat.id)
         loadSessions()
         refreshTrees()
-        if (chat.queue.length) { var next = chat.queue.shift(); if (visible(chat)) renderQueue(); run(chat, next) }
+        if (chat.queue.length) { var next = chat.queue.shift(); queueChanged(chat); run(chat, next.text, next.shown) }
       })
 
     function handle(ev) {
@@ -2140,6 +2386,7 @@
           }
           loadSessions()
         }
+        if (chat.early.length) { var early = chat.early; chat.early = []; early.forEach(function (m) { steer(chat, m) }) }
         if (chat.run && chat.run.stopSoon) api('/api/stop', { session: chat.id })
       } else if (ev.type === 'delta') {
         if (ev.reset) { ans.reset(); streamed = false; return }
@@ -2169,6 +2416,31 @@
         })
         if (msg.tool_calls && msg.tool_calls.length) ans.calls(msg.tool_calls)
         else { if (ans.text && !/\n\n$/.test(ans.text)) ans.addText('\n\n'); ans.boundary() }
+      } else if (ev.type === 'steer') {
+        // the model has the message now: it goes into the chat here, and what comes next answers it (as the
+        // saved chat is drawn)
+        chat.seen[ev.id] = 1
+        chat.steers = chat.steers.filter(function (x) { return x.id !== ev.id })
+        queueChanged(chat)
+        if (ev.denied) { ans.note('hook', ev.denied + ': ' + ev.text); return }
+        var n = turnNo++
+        ans.end({ time: clock(), fork: function () { fork(n) } })
+        chat.times = chat.times || { turns: {}, tools: {}, think: {} }
+        chat.times.turns[n] = { ms: ans.ms || 0 }
+        fresh(userEl(log, ev.text, clock()))
+        chat.items.push({ role: 'user', text: ev.text })
+        ans = new Answer(log, true)
+        fresh(ans.el)
+        streamed = false
+        asked = null
+        steps = 0
+        if (visible(chat)) scrollDown(true)
+      } else if (ev.type === 'steer_left') {
+        // the turn ended before the model read these: one message for the next turn
+        ;(ev.items || []).forEach(function (x) { chat.seen[x.id] = 1 })
+        chat.steers = []
+        chat.queue.unshift({ text: ev.items.map(function (x) { return x.text }).join('\n\n'), shown: ev.items.map(function (x) { return x.shown }).join('\n\n') })
+        queueChanged(chat)
       } else if (ev.type === 'approval') {
         ans.approvalCard(ev, chat)
         notify(chat, t('apHead') + ' ' + (ev.input && (ev.input.command || ev.input.path) || ev.tool))
@@ -2182,14 +2454,15 @@
         if (visible(chat)) renderChanges()
       } else if (ev.type === 'btw') {
         var p = pendingBtw[ev.id]
-        if (p && p.chat === chat) { delete pendingBtw[ev.id]; if (p.pop) p.pop.id = null; p.ans.addText(String(ev.text || '')); p.ans.end({}) }
+        var side = ev.stopped ? t('stopped') : String(ev.text || '')
+        if (p && p.chat === chat) { delete pendingBtw[ev.id]; if (p.pop) p.pop.id = null; p.ans.addText(side); p.ans.end({}) }
         else {
           var b2 = el('div', 'side-q')
           b2.appendChild(el('div', 'label', t('btw')))
           b2.appendChild(el('div', 'muted', ev.question || ''))
           chat.view.appendChild(b2)
           var a2 = new Answer(b2, true)
-          a2.addText(String(ev.text || ''))
+          a2.addText(side)
           a2.end({})
         }
         if (visible(chat)) scrollDown()
@@ -2215,8 +2488,8 @@
   }
   // Stop ends the turn on the server (the page only follows it). Queued messages stay and go next, as the old
   // window kept its inbox on cancel.
-  function stop() {
-    var chat = state.chat
+  function stop(chat) {
+    chat = chat || state.chat
     if (!chat || !chat.run) return
     chat.run.stopping = true
     if (chat.id) api('/api/stop', { session: chat.id })
@@ -2365,6 +2638,7 @@
       mn.parentNode.title = (eff.model || '') + (eff.base_url ? '\n' + eff.base_url : '')
     }
     $('mode-name').textContent = MODE_NAMES[curMode()] || 'Plan'
+    $('mode-btn').dataset.mode = curMode()
     $('effort-name').textContent = tl(effortName(curEffort() || effective()))
   }
 
@@ -2547,9 +2821,18 @@
   // starts on it instead of the Settings default.
   function setEffort(e) { if (state.chat) { state.chat.effort = e; remember(state.chat) } setPref('lastEffort', e); renderSeats() }
   function attachMenu() {
-    var items = [{ label: t('attachFile'), icon: 'file', run: pickFiles }]
-    if (!state.chat || !state.chat.id) items.push({ label: t('attachFolder'), icon: 'folderOpen', run: pickFolder })
+    var items = [{ label: t('attachImage'), icon: 'image', value: 'Ctrl+V', run: pickImages }, { label: t('attachFile'), icon: 'file', run: pickFiles }, '-',
+      { label: t('attachMention'), icon: 'search', value: '@', run: function () { startWith('@') } },
+      { label: t('attachCommand'), icon: 'terminal', value: '/', run: function () { startWith('/') } }]
+    if (!state.chat || !state.chat.id) items.push('-', { label: t('attachFolder'), icon: 'folderOpen', run: pickFolder })
     showMenu($('attach'), items)
+  }
+  // "@" or "/" typed by the menu: the same suggestions as typed by hand. A command stands only at the start.
+  function startWith(ch) {
+    var i = $('input')
+    if (ch === '/') { if (!i.value.trim()) i.value = ''; i.selectionStart = i.selectionEnd = 0; if (i.value) return toast('/ — ' + t('commands')) }
+    insertAtCursor((ch === '@' && /\S$/.test(i.value.slice(0, i.selectionStart)) ? ' ' : '') + ch)
+    inputMenus()
   }
   function insertAtCursor(text) {
     var i = $('input'), s = i.selectionStart, e = i.selectionEnd
@@ -2559,24 +2842,7 @@
     autosize()
   }
   function mention(p) { return '@' + (/\s/.test(p) ? '"' + p + '"' : p) + ' ' }
- // Picked files show as short chips in the input (📎N name), as in the terminal: the full reference
- // (a quoted image path, an @path otherwise) goes to the model when the message is sent — resolveChips.
- function registerChip(p) {
-   var name = String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop()
-   var n = (state.dropN || 0) + 1
-   state.dropN = n
-   var ref = /\.(png|jpe?g|webp|gif)$/i.test(p) ? '"' + p + '"' : (/\s/.test(p) ? '@"' + p + '"' : '@' + p)
-   state.drops = state.drops || {}
-   state.drops[n] = { token: '📎' + n + ' ' + name, ref: ref }
-   return state.drops[n].token
- }
- function resolveChips(text) {
-   var d = state.drops || {}
-   Object.keys(d).map(Number).sort(function (a, b) { return b - a }).forEach(function (n) {
-     text = text.split(d[n].token).join(d[n].ref)
-   })
-   return text
- }
+
   // The folder / file dialogs: the server shows them (Windows, a browser tab on macOS / Linux), the pywebview
   // window its own over the window
   function askFolder(start, title) {
@@ -2591,8 +2857,18 @@
   }
   function pickFiles() {
     askFiles(chatFolder()).then(function (r) {
-      ;(r.paths || []).forEach(function (p) { insertAtCursor(registerChip(p) + ' ') })
+      attachPaths(r.paths || [])
+      $('input').focus()
     })
+  }
+  // the page's own file dialog, for images only (they are copied in, as pasted ones)
+  function pickImages() {
+    var i = el('input')
+    i.type = 'file'
+    i.accept = 'image/*'
+    i.multiple = true
+    i.onchange = function () { uploadFiles(i.files); $('input').focus() }
+    i.click()
   }
   function pickFolder() {
     askFolder(chatFolder(), t('addFolder')).then(function (r) { if (r.path) { setFolder(r.path); newChat() } })
@@ -2621,7 +2897,7 @@
     var chat = state.chat, s = currentSession()
     if (!s) return
     var v = prompt(t('rename'), chat.title)
-    if (v && v.trim()) api('/api/rename', { session: s.id, cwd: s.cwd, title: v.trim() }).then(function () { chat.title = v.trim(); $('chat-title').textContent = chat.title; loadSessions() })
+    if (v && v.trim()) saveTitle(s, v.trim())
   }
   function moreMenu() {
     var s = currentSession()
@@ -2890,6 +3166,7 @@
           var gone = function () {
             panel.tabs = panel.tabs.filter(function (y) { return y.id !== tab.id })
             if (tab.node && tab.node.dispose) tab.node.dispose()
+            else if (!tab.node && tab.attach) api('/api/pty-close', { id: tab.attach })     // back after a reload and never opened
             if (tab.node) tab.node.remove()
             if (panel.active === tab.id) panel.active = 'start'
             delete seenTabs[tab.id]
@@ -3031,7 +3308,7 @@
       cur = path
       opened = {}
       sel = null
-      refresh()
+      return refresh()
     }
     function pick(row, it) {
       if (sel && sel.row) sel.row.classList.remove('sel')
@@ -3124,8 +3401,8 @@
     }
     function act(body, after) {
       return api('/api/fs', body).then(function (x) {
-        if (!x || x.error) { toast(t('opFailed') + (x && x.error ? ': ' + x.error : '')); return }
-        if (after) after(x)
+        if (!x || x.error) toast(t('opFailed') + (x && x.error ? ': ' + x.error : ''))
+        else if (after) after(x)
         refresh()
       })
     }
@@ -3141,7 +3418,7 @@
       var done = false
       function finish(ok) {
         if (done) return
-        done = true
+        done = input.closed = true
         var v = input.value.trim()
         if (ok && v && v !== it.name) act({ do: 'rename', path: it.path, name: v })
         else refresh()
@@ -3156,7 +3433,10 @@
     }
     // a new file or folder: a row with a name field at the top of its folder
     function create(kind, dir) {
-      if (!same(dir, cur) && !opened[dir.toLowerCase()]) { go(dir) }
+      if (!same(dir, cur) && !opened[dir.toLowerCase()]) go(dir).then(function () { nameField(kind, dir) })
+      else nameField(kind, dir)
+    }
+    function nameField(kind, dir) {
       var row = el('div', 'tree-row creating')
       row.innerHTML = '<span class="tw"></span>' + icon(kind === 'mkdir' ? 'folder' : 'file', 's14')
       var input = row.appendChild(el('input', 'rename'))
@@ -3166,10 +3446,11 @@
       var done = false
       function finish(ok) {
         if (done) return
-        done = true
+        done = input.closed = true
         var v = input.value.trim()
+        row.remove()
         if (ok && v) act({ do: kind, path: dir, name: v }, function (x) { if (kind === 'touch' && x.path) openPreview(x.path) })
-        else row.remove()
+        else refresh()
       }
       input.onkeydown = function (e) { e.stopPropagation(); if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false) }
       input.onblur = function () { finish(true) }
@@ -3178,8 +3459,14 @@
       back.disabled = pos <= 0
       fwd.disabled = pos >= hist.length - 1
       drawCrumbs()
-      var fresh = el('div')
-      level(cur, 0, fresh, function () { box.innerHTML = ''; while (fresh.firstChild) box.appendChild(fresh.firstChild) })
+      return new Promise(function (ready) {
+        if (typing(box)) return ready()
+        var fresh = el('div'), at = cur
+        level(cur, 0, fresh, function () {
+          if (at === cur && !typing(box)) { box.innerHTML = ''; while (fresh.firstChild) box.appendChild(fresh.firstChild) }
+          ready()
+        })
+      })
     }
     wrap._refresh = refresh
     trees.push(wrap)
@@ -3271,7 +3558,7 @@
   })
   // The panel's own browser is a window laid over the page: anything the page shows over it hides it (Start models
   // and the first-start dialog are modals of their own, made when first opened: watchCover adds them)
-  var COVERS = ['menu', 'submenu', 'modal', 'launcher', 'setup']
+  var COVERS = ['menu', 'submenu', 'modal', 'launcher', 'setup', 'lightbox', 'update-veil']
   function covered() {
     return COVERS.some(function (id) { return $(id) && !$(id).hidden }) || !!panelAnim
   }
@@ -3473,7 +3760,7 @@
   function openTerminal(command, attach, quiet, cwd) {
     panel.termN++
     var n = panel.termN
-    addTab({ id: 'term:' + n, label: t('terminal') + ' ' + n, icon: 'terminal', make: function () { return terminal(cwd || chatFolder(), command, attach) } }, quiet)
+    addTab({ id: 'term:' + n, label: t('terminal') + ' ' + n, icon: 'terminal', attach: attach, make: function () { return terminal(cwd || chatFolder(), command, attach) } }, quiet)
   }
   function openTerminalAt(dir) { openTerminal(null, null, false, dir) }
   // A real terminal: the user's shell on a pseudo console of the server (webapp/pty.py), drawn by vt.js. The server
@@ -3572,9 +3859,25 @@
     b.appendChild(el('span', '', label()))
     b.insertAdjacentHTML('beforeend', icon('chevron', 's14'))
     b.onclick = function () {
-      showMenu(b, options.map(function (o) {
+      var items = options.map(function (o) {
         return { label: o[1], check: o[0] === value, run: function () { value = o[0]; b.firstChild.textContent = label(); onChange(o[0]) } }
-      }), { align: 'right' })
+      })
+      if (options.length <= 15) return showMenu(b, items, { align: 'right' })
+      // a cloud lists dozens or hundreds of models: a search field stays above the list
+      var find = el('input', 'field menu-find')
+      find.placeholder = t('pickFind')
+      showMenu(b, [{ node: find }].concat(items), { align: 'right' })
+      if ($('menu').hidden) return                     // the same press closed it
+      var rows = menuState.items.slice()
+      find.oninput = function () {
+        var words = find.value.toLowerCase().split(/\s+/).filter(Boolean)
+        rows.forEach(function (r) { r.hidden = !words.every(function (w) { return r.textContent.toLowerCase().indexOf(w) >= 0 }) })
+      }
+      find.onkeydown = function (e) {
+        if (e.key === 'Escape') { e.stopPropagation(); hideMenus(); b.focus() }
+        else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); var hit = rows.filter(function (r) { return !r.hidden })[0]; if (hit) hit.click() }
+      }
+      find.focus()
     }
     return b
   }
@@ -3635,10 +3938,13 @@
       api('/api/update', { check: true }).then(function (x) { updateInfo = Object.assign({}, updateInfo, x); renderGeneral() },
         function () { renderGeneral() })
     })
-    if (!u.installed) check.disabled = true
+    var force = button(u.ready ? t('updInstall') + u.ready : t('updForce'), function () { updateNow(!u.ready, force) })
+    force.title = t(u.ready ? 'updInstallTip' : 'updForceTip')
+    if (!u.installed) check.disabled = force.disabled = true
     vrow.appendChild(check)
+    vrow.appendChild(force)
     var sub = !u.installed ? t('updNoInstall') : u.ready ? u.ready + ' ' + t(u.auto ? 'updReady' : 'updReadyOff')
-      : u.error ? u.error : u.latest ? t('updUpToDate') : ''
+      : u.error ? u.error : u.newer ? t('updNewer') + u.latest : u.latest ? t('updUpToDate') : ''
     tab.appendChild(row(t('updVersion') + ' ' + u.version, sub, vrow))
     if (u.installed) {
       tab.appendChild(row(t('updAuto'), t('updAutoSub'), toggle(u.auto, function (on) {
@@ -3655,7 +3961,7 @@
     tab.appendChild(row(t('details'), t('detailsSub'), pick([['full', t('detailsFull')], ['terse', t('detailsTerse')]], pref('details', 'full'), function (v) { setPref('details', v) })))
     tab.appendChild(row(t('fold'), t('foldSub'), pick([['done', t('foldDone')], ['never', t('foldNever')]], pref('fold', 'done'), function (v) { setPref('fold', v) })))
     tab.appendChild(row(t('replies'), t('repliesSub'), pick([['all', t('repliesAll')], ['final', t('repliesFinal')]], pref('replies', 'all'), function (v) { setPref('replies', v) })))
-    tab.appendChild(row(t('busySend'), t('busySendSub'), pick([['queue', t('busyQueue')], ['interrupt', t('busyInterrupt')]], pref('busySend', 'queue'), function (v) { setPref('busySend', v) })))
+    tab.appendChild(row(t('busySend'), t('busySendSub'), pick([['steer', t('busySteer')], ['queue', t('busyQueue')], ['interrupt', t('busyInterrupt')]], pref('busySend', 'steer'), function (v) { setPref('busySend', v) })))
     tab.appendChild(row(t('traceToggle'), t('traceToggleSub'), toggle(pref('trace', true), function (v) { setPref('trace', v); applyLook(); if (!v) setView('chat') })))
     tab.appendChild(row(t('shortcuts'), t('shortcutsSub'), el('span')))
   }
@@ -3755,7 +4061,11 @@
     jan: 'Jan', tgwui: 'text-generation-webui', openai: 'OpenAI', anthropic: 'Claude', gemini: 'Gemini', openrouter: 'OpenRouter',
     deepseek: 'DeepSeek', groq: 'Groq', mistral: 'Mistral', xai: 'xAI', together: 'Together AI', cerebras: 'Cerebras' }
   var launchData = null, launchKind = '', launchPick = {}, launchTimer = null
-  function ctxLabel(n) { return n >= 1048576 ? Math.round(n / 1048576) + 'M' : Math.round(n / 1024) + 'K' }
+  // 65536 -> 64K, but 200000 -> 200K (a cloud's round number is a thousand, not 1024)
+  function ctxLabel(n) {
+    var k = n % 1024 ? 1000 : 1024
+    return n >= 1000000 ? +(n / k / k).toFixed(1) + 'M' : Math.round(n / k) + 'K'
+  }
   function sizeLabel(b) { return b ? (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB') : '' }
   function loadLaunch() {
     return api('/api/launch').then(function (d) {
@@ -4211,7 +4521,8 @@
     addrTrying: ['Проверяю адрес…', 'Checking the address…'],
     addrFail: ['Не удалось связаться с приложением', 'Could not reach the app'],
     addrDown: ['Агент сейчас не достучался до своего сервера. Впишите другой адрес или выберите найденный сервер выше.', 'The agent cannot reach its server now. Type another address or pick a server found above.'],
-    cloudHead: ['Облачная модель', 'Cloud model'], cloudSub: ['OpenAI, Claude, Gemini, OpenRouter и другие — нужен ключ провайдера.', 'OpenAI, Claude, Gemini, OpenRouter and others: the provider\'s key is needed.'],
+    cloudHead: ['Облачная модель', 'Cloud model'], cloudHeadSub: ['OpenAI, Claude, Gemini, OpenRouter и другие — нужен ключ провайдера.', 'OpenAI, Claude, Gemini, OpenRouter and others: the provider\'s key is needed.'],
+    pickFind: ['Поиск…', 'Search…'],
     answersIntro: ['Как модель отвечает. Пустое поле — значение по умолчанию для этой модели.', 'How the model answers. An empty field keeps this model\'s default.'],
     runHow: ['Как запускать', 'How to start'],
     otherKind: ['Другое', 'Other'],
@@ -4240,9 +4551,10 @@
     runYours: ['ваш запуск', 'your start'], runBig: ['Большая модель: первый запуск может занять несколько минут.', 'A big model: the first start can take a few minutes.'],
   })
   function renderModelTabs() { renderConn(); renderAnswers() }
-  // a form over state.settings.values: drafts kept across redraws, one Save button per tab
-  var draft = {}
-  function formKit(data, rerender) {
+  // a form over state.settings.values: drafts kept across redraws, one Save button per tab that saves only its own
+  var formDrafts = { conn: {}, answers: {} }
+  function formKit(name, data, rerender) {
+    var draft = formDrafts[name]
     var saveBtn = el('button', 'btn', t('save')), status = el('span', 'muted', '')
     function saved(k) { var v = data.values[k]; return v === null || v === undefined ? '' : String(v) }
     function value(k) { return Object.prototype.hasOwnProperty.call(draft, k) ? draft[k] : saved(k) }
@@ -4268,7 +4580,7 @@
         saveBtn.textContent = t('saving')
         api('/api/settings', body).then(function (d) {
           if (d.error) { saveBtn.textContent = t('save'); saveBtn.disabled = false; status.textContent = d.error; return }
-          draft = {}
+          draft = formDrafts[name] = {}
           gotSettings(d)
           rerender(t('saved'))
           renderMemory()
@@ -4316,7 +4628,7 @@
     sectionHead(tab, t('connTab'), '')
     if (!data) { tab.appendChild(el('p', 'muted', t('loading'))); return }
     if (data.error) { tab.appendChild(el('div', 'error-box', data.error)); return }
-    var server = data.server || {}, eff = data.effective || {}, kit = formKit(data, function () { renderModelTabs() })
+    var server = data.server || {}, eff = data.effective || {}, kit = formKit('conn', data, function () { renderModelTabs() })
     connNow(tab, false)
     // servers on this PC: found when the tab is drawn, connected with one click
     var g = tab.appendChild(el('div', 'set-group-row'))
@@ -4423,6 +4735,7 @@
     }
     // a cloud API: provider, key, model
     tab.appendChild(el('div', 'set-group', t('cloudHead')))
+    tab.appendChild(el('p', 'set-hint', t('cloudHeadSub')))
     var rows = tab.appendChild(el('div', 'set-rows flat'))
     var clouds = server.clouds || [], shownUrl = String(kit.value('base_url') || eff.base_url || '').replace(/\/+$/, '').toLowerCase()
     var nowCloud = (clouds.filter(function (c) { return c[1].toLowerCase() === shownUrl })[0] || [])[1] || ''
@@ -4430,17 +4743,22 @@
     keyInput.type = 'password'
     keyInput.autocomplete = 'off'
     keyInput.oninput = function () { kit.change('api_key', keyInput.value) }    // emptied again: nothing changes
+    // the saved server is this provider already? Only then do its model list and its saved key mean anything here
+    var here = !!nowCloud && nowCloud.toLowerCase() === String(eff.base_url || '').replace(/\/+$/, '').toLowerCase()
+    if (nowCloud && !here) keyInput.placeholder = t('keyNew')
     rows.appendChild(row(t('cloudProvider'), '', pick([['', '—']].concat(clouds.map(function (c) { return [c[1], c[0]] })), nowCloud, function (v) {
-      kit.change('base_url', v || String(eff.base_url || ''))
+      kit.change('base_url', v || String(data.values.base_url || ''))
+      kit.change('model', String(data.values.model || ''))      // another provider's model is not offered
       renderConn()
     })))
     rows.appendChild(tipRow(t('apiKey'), t('apiKeySub'), keyInput))
-    if (nowCloud) {
-      var models = (server.models || []).slice()
-      if (data.values.model && models.indexOf(data.values.model) < 0) models.push(data.values.model)
-      rows.appendChild(tipRow(t('model'), t('modelCloud'), pick([['', t('auto') + (eff.model ? ' (' + eff.model + ')' : '')]].concat(models.map(function (m) { return [m, m] })),
-        kit.value('model'), function (v) { kit.change('model', v) })))
-    }
+    if (here) {
+      var models = (server.models || []).slice(), chosen = kit.value('model')
+      if (data.values.model && models.indexOf(data.values.model) < 0) models.unshift(data.values.model)
+      rows.appendChild(tipRow(t('model'), t('modelCloud'), pick([['', t('modelPick')]].concat(models.map(function (m) { return [m, m] })),
+        chosen, function (v) { kit.change('model', v) })))
+      if (!chosen) tab.appendChild(el('div', 'found-note', server.online ? t('modelCloud') : t('cloudNoAnswer')))
+    } else if (nowCloud) rows.appendChild(row(t('model'), kit.value('model') && Object.prototype.hasOwnProperty.call(formDrafts.conn, 'model') ? kit.value('model') : t('modelAfter'), el('span')))
     kit.saveRow(tab)
   }
 
@@ -4450,15 +4768,17 @@
     sectionHead(tab, t('answers'), '')
     if (!data) { tab.appendChild(el('p', 'muted', t('loading'))); return }
     if (data.error) { tab.appendChild(el('div', 'error-box', data.error)); return }
-    var eff = data.effective || {}, kit = formKit(data, function () { renderAnswers() })
+    var eff = data.effective || {}, kit = formKit('answers', data, function () { renderAnswers() })
     var ans = tab.appendChild(el('div', 'set-rows flat'))
-    ans.appendChild(tipRow(t('effortDefault'), t('effortSub'), pick([['', t('byDefault') + ' (' + (eff.effort || 'medium') + ')']].concat(EFFORTS.map(function (e) { return [e, e] })),
+    ans.appendChild(tipRow(t('effortDefault'), t('effortSub'), pick([['', t('byDefault') + ' (' + tl(effortName('medium')) + ')']].concat(EFFORTS.map(function (e) { return [e, tl(effortName(e))] })),
       kit.value('effort'), function (v) { kit.change('effort', v) })))
     ans.appendChild(tipRow(t('temperature'), t('temperatureSub'), kit.input('temperature', eff.temperature)))
     // the rest of the CLI's /sampling: empty = what model_settings / the defaults give
     ans.appendChild(tipRow('top_p', t('topPSub'), kit.input('top_p', eff.top_p)))
     ans.appendChild(tipRow('top_k', t('topKSub'), kit.input('top_k', eff.top_k)))
     ans.appendChild(tipRow('min_p', t('minPSub'), kit.input('min_p', eff.min_p)))
+    var kind = (data.server || {}).kind
+    if (kind === 'anthropic' || (kind === 'openai' && /^(o\d|gpt-([5-9]|\d\d))/i.test(eff.model || ''))) tab.appendChild(el('p', 'set-hint', t('noSampling')))
     kit.saveRow(tab)
   }
 
@@ -4726,8 +5046,8 @@
           if (!x.cloud) return save({ base: x.base_url, kind: x.server }, [], x.model)
           // a cloud API: its key is not kept, so Settings -> Models opens with the address filled in
           box.hidden = true
-          draft = { base_url: x.base_url }
-          if (x.model) draft.model = x.model
+          formDrafts.conn = { base_url: x.base_url }
+          if (x.model) formDrafts.conn.model = x.model
           openSection('conn')
           setTimeout(function () { var k = document.querySelector('#tab-conn input[type=password]'); if (k) k.focus() }, 50)
         }
@@ -4829,7 +5149,7 @@
   }
   // ── Settings -> Cloud: the same accounts, keys (DPAPI) and model notes as /cloud in the CLI; one card per key,
   // as the provider cards of DeepSeek Harness (name, a green/red key dot, actions on the right) ──
-  var cloudData = null, cloudAdding = false
+  var cloudData = null, cloudAdding = false, cloudForm = {}      // cloudForm: the add form's fields, kept when the tab is drawn again
   function renderCloud(note, ok) {
     var tab = $('tab-cloud'), d = cloudData
     sectionHead(tab, t('cloudTab'), t('cloudIntro'))
@@ -4839,9 +5159,9 @@
       if (busyBtn) { busyBtn.disabled = true }
       api('/api/cloud', body).then(function (r) {
         cloudData = r
-        if (!r.error && body.do === 'add') cloudAdding = false
+        if (!r.error && body.do === 'add') { cloudAdding = false; cloudForm = {} }
         renderCloud(r.error || r.test || '', !r.error && !!r.test)
-      })
+      }, function () { renderCloud(t('opFailed')) })
     }
     var list = el('div', 'set-providers')
     tab.appendChild(list)
@@ -4859,7 +5179,7 @@
       head.appendChild(acts)
       card.appendChild(head)
       var rows = el('div', 'set-rows')
-      rows.appendChild(row(t('cloudModelLbl'), a.base_url, pick(a.models.map(function (m) { return [m, m] }), a.model, function (v) { act({ do: 'default', id: a.id, model: v }) })))
+      rows.appendChild(row(t('cloudModelLbl'), a.base_url, pick(a.models.map(function (m) { return [m, m] }), a.model, function (v) { act({ do: 'model', id: a.id, model: v }) })))
       card.appendChild(rows)
       var meta = el('div', 'set-provider-foot')
       meta.appendChild(el('span', 'set-item-sub', a.models.length + ' ' + t('setupModels')))
@@ -4876,20 +5196,23 @@
       var addCard = el('div', 'set-editor')
       tab.appendChild(addCard)
       addCard.appendChild(el('div', 'set-provider-name', t('addProvider')))
-      var prov = ''
-      var key = inputEl(t('cloudKeyPh')), model = inputEl(t('cloudModelPh')), endpoint = inputEl(t('cloudBasePh'))
+      var prov = cloudForm.prov || ''
+      var key = inputEl(t('cloudKeyPh'), cloudForm.key), model = inputEl(t('cloudModelPh'), cloudForm.model), endpoint = inputEl(t('cloudBasePh'), cloudForm.endpoint)
+      key.oninput = function () { cloudForm.key = key.value }
+      model.oninput = function () { cloudForm.model = model.value }
+      endpoint.oninput = function () { cloudForm.endpoint = endpoint.value }
       key.type = 'password'
       key.autocomplete = 'off'
       function field(label, node) { var f = el('label', 'set-field'); f.appendChild(el('span', '', label)); f.appendChild(node); addCard.appendChild(f) }
-      field(t('cloudProvider'), pick([['', t('cloudAuto')]].concat(Object.keys(d.providers || {}).map(function (p) { return [p, p] })).concat([['__custom__', t('cloudCustom')]]), '', function (v) { prov = v }))
+      field(t('cloudProvider'), pick([['', t('cloudAuto')]].concat(Object.keys(d.providers || {}).map(function (p) { return [p, p] })).concat([['__custom__', t('cloudCustom')]]), prov, function (v) { prov = cloudForm.prov = v }))
       field(t('cloudBaseUrl'), endpoint)
       field(t('cloudKeyLbl'), key)
       field(t('cloudModelLbl'), model)
       addCard.appendChild(el('p', 'set-hint', t('cloudKeySafe')))
       var foot = el('div', 'set-editor-acts')
-      foot.appendChild(smallBtn(t('cancel'), function () { cloudAdding = false; renderCloud() }, 'outline'))
+      foot.appendChild(smallBtn(t('cancel'), function () { cloudAdding = false; cloudForm = {}; renderCloud() }, 'outline'))
       var go = smallBtn(t('add'), function () {
-        var provider = prov === '__custom__' ? endpoint.value.trim() : prov
+        var provider = prov === '__custom__' || !prov ? endpoint.value.trim() : prov      // auto + an address: the address
         if (key.value.trim() && (prov !== '__custom__' || provider)) act({ do: 'add', provider: provider, key: key.value.trim(), model: model.value.trim() }, go)
       })
       foot.appendChild(go)
@@ -4934,39 +5257,308 @@
     }
   })
 
-  // ── files dropped or pasted into the input: uploaded, then the message points at the saved copy, as the old
-  // window did ([File "name" (size, sha256:…): verbatim read-only copy saved at "path" …]) ──
-  var attached = [], quoted = []
-  function renderAttached() {
-    var box = $('attached')
-    box.innerHTML = ''
-    quoted.forEach(function (q, i) { box.appendChild(quoteCard(q, function () { quoted.splice(i, 1); renderAttached() })) })
-    attached.forEach(function (f, i) {
-      var chip = el('span', 'chip')
-      chip.innerHTML = icon('file', 's14')
-      chip.appendChild(el('span', '', f.name + ' · ' + kfmt(f.size) + 'B'))
-      chip.appendChild(iconBtn('x', '', function () { attached.splice(i, 1); renderAttached() }))
-      box.appendChild(chip)
-    })
-    updateSend()
-  }
-  function uploadFiles(files) {
-    Array.prototype.forEach.call(files, function (file) {
-      fetch('/api/upload', { method: 'POST', headers: { 'x-file-name': encodeURIComponent(file.name) }, body: file })
-        .then(function (r) { return r.json() })
-        .then(function (r) { if (r.error) alert(r.error); else { attached.push(r); renderAttached() } })
-    })
-  }
-  function attachmentNotes() {
-    var notes = attached.map(function (f) {
+  // ── attachments: one list per chat (picked, dropped, pasted), cards above the text. In the message each is a line
+  // of its own after the text: "image path" (the model gets the picture), @path (the file's text goes along), or for
+  // an uploaded file of another kind the old window's note [File "name" (size, sha256:…): verbatim read-only copy …] ──
+  var THUMB = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i, MODEL_IMAGE = /\.(png|jpe?g|webp|gif)$/i
+  var ABS_PATH = /^([A-Za-z]:[\\/]|\\\\|\/)/
+  var sendAfter = null                                   // the chat whose message waits for its uploads
+  function baseName(p) { return String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() }
+  function fileRef(f) {
+    if (MODEL_IMAGE.test(f.path)) return '"' + f.path + '"'
+    if (f.sha) {
       return '[File "' + f.name + '" (' + f.size + ' bytes, sha256:' + f.sha.slice(0, 8) + '): verbatim read-only copy saved at ' +
         JSON.stringify(f.path) + '. Read that path with your file tools when its contents are needed; copy it to a writable location before modifying it.]'
+    }
+    return /[\s,;#]/.test(f.path) ? '@"' + f.path + '"' : '@' + f.path
+  }
+  // a line of a message -> the attachment it stands for, or null
+  function refFile(line) {
+    var m = line.match(/^\[File "(.*)" \((\d+) bytes, sha256:(\w+)\): verbatim read-only copy saved at ("(?:[^"\\]|\\.)*")\. .*\]$/)
+    if (m) { try { return { path: JSON.parse(m[4]), name: m[1], size: +m[2], sha: m[3] } } catch (e) { return null } }
+    m = line.match(/^(@?)"([^"]+)"$/) || line.match(/^(@)(\S+)$/)
+    if (!m || !ABS_PATH.test(m[2]) || (!m[1] && !MODEL_IMAGE.test(m[2]))) return null
+    return { path: m[2], name: baseName(m[2]) }
+  }
+  function joinMessage(text, quotes, files) {
+    var q = quotes.map(function (x) { return x.split('\n').map(function (l) { return '> ' + l }).join('\n') + '\n\n' }).join('')
+    var cmd = text.match(/^\/[\w-]+[ \t]*/)              // a command stays first: what is attached belongs to its argument
+    var head = cmd && q ? cmd[0].trim() + ' ' : '', body = head ? text.slice(cmd[0].length) : text
+    return (head + q + [body].concat(files.map(fileRef)).filter(Boolean).join('\n')).trim()
+  }
+  // a message's text -> {quotes, text, files}: what the bubble shows and what comes back into the input
+  function splitMessage(text) {
+    var parts = splitQuotes(String(text)), files = [], fenced = false
+    var rest = parts.rest.split('\n').filter(function (l) {
+      if (/^\s*(```|~~~)/.test(l)) fenced = !fenced
+      var f = fenced ? null : refFile(l.trim())
+      if (f) files.push(f)
+      return !f
+    }).join('\n').trim()
+    return { quotes: parts.quotes, text: rest, files: files }
+  }
+  function sizeText(n) {
+    if (n === undefined || n === null) return ''
+    var u = lang === 'ru' ? ['Б', 'КБ', 'МБ'] : ['B', 'KB', 'MB'], i = n < 1000 ? 0 : n < 1e6 ? 1 : 2
+    return (i ? (n / Math.pow(1000, i)).toFixed(n / Math.pow(1000, i) < 10 ? 1 : 0).replace(/\.0$/, '') : n) + ' ' + u[i]
+  }
+  function rawUrl(p) { return '/api/raw?path=' + encodeURIComponent(p) }
+  // One attachment as a card. all: the list it is in (the lightbox walks its images); onRemove: only in the input.
+  function attCard(f, all, onRemove) {
+    var isImage = THUMB.test(f.name) && !f.noThumb
+    var card = el('div', 'att' + (isImage ? ' img' : '') + (f.loading ? ' loading' : '') + (f.error ? ' failed' : ''))
+    var main = el('button', 'att-main')
+    main.type = 'button'
+    var ext = (f.name.match(/\.([^.]{1,8})$/) || [])[1]
+    var note = f.error ? f.error : f.loading ? t('attUploading') : [ext && ext.toUpperCase(), sizeText(f.size)].filter(Boolean).join(' · ')
+    main.title = f.name + (note ? '\n' + note : '') + (f.path && !f.sha ? '\n' + f.path : '')
+    main.setAttribute('aria-label', f.name + (note ? ', ' + note : ''))
+    if (isImage) {
+      var img = el('img')
+      img.alt = ''
+      img.decoding = 'async'
+      img.draggable = false
+      img.src = f.url || rawUrl(f.path)
+      img.onerror = function () {                        // deleted since, or not a picture: a plain file card
+        if (!f.url || f.path) { f.noThumb = true; f.url = null; f.card = null; if (card.parentNode) card.parentNode.replaceChild(f.card = attCard(f, all, onRemove), card) }
+      }
+      main.appendChild(img)
+    } else {
+      var ic = el('span', 'att-icon'), txt = el('span', 'att-text')
+      ic.innerHTML = icon(THUMB.test(f.name) ? 'image' : 'file')
+      txt.appendChild(el('span', 'att-name', f.name))
+      if (note) txt.appendChild(el('span', 'att-note', f.error ? t('attFailed') : note))
+      main.appendChild(ic)
+      main.appendChild(txt)
+    }
+    if (f.loading) card.appendChild(el('span', 'att-spin'))
+    if (f.error && isImage) { var bad = el('span', 'att-bad'); bad.innerHTML = icon('alert'); card.appendChild(bad) }
+    main.onclick = function () {
+      if (f.error && f.file) return sendFile(f)          // once more
+      if (!f.path) return
+      if (isImage) openLightbox(all.filter(function (x) { return x.path && THUMB.test(x.name) && !x.noThumb }), f, main)
+      else openPreview(f.path)
+    }
+    card.insertBefore(main, card.firstChild)
+    if (onRemove) {
+      var x = iconBtn('x', t('attRemove'), onRemove)
+      x.type = 'button'
+      x.classList.add('att-x')
+      x.setAttribute('aria-label', t('attRemove') + ': ' + f.name)
+      card.appendChild(x)
+    }
+    return card
+  }
+  function renderAttached() {
+    var box = $('attached'), c = state.chat
+    box.innerHTML = ''
+    box.setAttribute('aria-label', t('attList'))
+    if (!c) return
+    draftOf(c)
+    c.quotes.forEach(function (q, i) { box.appendChild(quoteCard(q, function () { c.quotes.splice(i, 1); renderAttached(); keepDraft(); $('input').focus() })) })
+    c.files.forEach(function (f) {
+      // a card already shown is put back as it is: no blink, no second entrance
+      if (!f.card || f.cardLang !== lang) f.card = attCard(f, c.files, function () { dropFile(c, f) })
+      f.cardLang = lang
+      box.appendChild(f.card)
     })
-    var quotes = quoted.map(function (q) { return q.split('\n').map(function (l) { return '> ' + l }).join('\n') + '\n\n' }).join('')
-    attached = []
-    quoted = []
+    updateSend()
+    scrollDown()                                         // the box grew: the end of the chat stays in view
+  }
+  function dropFile(chat, f) {
+    chat.files.splice(chat.files.indexOf(f), 1)
+    if (f.xhr) f.xhr.abort()
+    if (f.url) URL.revokeObjectURL(f.url)
+    if (visible(chat)) { renderAttached(); $('input').focus() }
+    keepFiles(chat)
+    sendWaiting(chat)
+  }
+  function addFile(chat, f) {
+    draftOf(chat)
+    if (f.path && chat.files.some(function (x) { return x.path === f.path })) return
+    chat.files.push(f)
+  }
+  // files of this PC by their own path: nothing is copied
+  function attachPaths(paths) {
+    var c = state.chat
+    paths.forEach(function (p) { addFile(c, { path: p, name: baseName(p) }) })
     renderAttached()
-    return quotes + (notes.length ? notes.join('\n') + '\n' : '')
+    keepDraft()
+  }
+  // dropped and pasted files: a copy is uploaded, the card shows how it goes
+  function uploadFiles(files) {
+    var c = state.chat
+    draftOf(c)
+    Array.prototype.forEach.call(files, function (file) {
+      var f = { name: file.name || 'file', size: file.size, file: file, chat: c }
+      if (THUMB.test(f.name)) f.url = URL.createObjectURL(file)
+      c.files.push(f)
+      sendFile(f)
+    })
+  }
+  function sendFile(f) {
+    var x = f.xhr = new XMLHttpRequest(), c = f.chat
+    function changed(set) {
+      f.loading = false
+      f.error = null
+      f.card = null
+      Object.keys(set).forEach(function (k) { f[k] = set[k] })
+      if (c.files.indexOf(f) < 0) return                 // removed meanwhile
+      if (visible(c)) renderAttached()
+    }
+    function failed(why) { changed({ error: why || t('attFailed') }); if (sendAfter === c) { sendAfter = null; toast(t('attFix'), 3000) } }
+    changed({ loading: true })
+    x.open('POST', '/api/upload')
+    x.setRequestHeader('x-file-name', encodeURIComponent(f.name))
+    x.upload.onprogress = function (e) { if (e.lengthComputable && f.card) f.card.style.setProperty('--done', Math.round(e.loaded / e.total * 100) + '%') }
+    x.onerror = function () { failed() }
+    x.onload = function () {
+      var r = {}
+      try { r = JSON.parse(x.responseText) } catch (e) {}
+      if (!r.path) return failed(r.error)
+      if (c.files.some(function (y) { return y !== f && y.path === r.path })) {       // the same file twice
+        c.files.splice(c.files.indexOf(f), 1)
+        if (visible(c)) renderAttached()
+      } else changed({ path: r.path, name: r.name, size: r.size, sha: r.sha, file: null })
+      keepFiles(c)
+      sendWaiting(c)
+    }
+    x.send(f.file)
+  }
+  // Enter was pressed while files were uploading: the message goes when the last one is there
+  function sendWaiting(c) {
+    if (sendAfter !== c || c.files.some(function (f) { return f.loading })) return
+    sendAfter = null
+    if (visible(c) && hasDraft()) submit()
+  }
+
+  // ── lightbox: an image over the whole window; + / − / 0 and a click zoom, ← → walk the message's images ──
+  var lightbox = null
+  function makeLightbox() {
+    var box = el('div', 'lightbox'), bar = el('div', 'lb-bar'), stage = el('div', 'lb-stage'), img = el('img')
+    var name = el('span', 'lb-name'), info = el('span', 'lb-info'), zoom = el('button', 'lb-zoom'), L = { list: [], i: 0, scale: 0 }
+    box.id = 'lightbox'
+    box.hidden = true
+    box.setAttribute('role', 'dialog')
+    box.setAttribute('aria-modal', 'true')
+    function button(ic, key, fn, cls) {
+      var b = iconBtn(ic, t(key), fn)
+      b.setAttribute('aria-label', t(key))
+      if (cls) b.classList.add(cls)
+      return b
+    }
+    function fit() { return Math.min(1, stage.clientWidth / (img.naturalWidth || 1), stage.clientHeight / (img.naturalHeight || 1)) }
+    // scale 0: fitted into the window (never enlarged); otherwise the image's own pixels times scale
+    function setZoom(s) {
+      box.classList.remove('zoomed')                     // fitted, the picture leaves room for the arrows
+      var whole = fit()
+      L.scale = s && Math.abs(s - whole) < 0.005 ? 0 : s
+      var k = L.scale || whole
+      img.style.width = img.naturalWidth ? Math.round(img.naturalWidth * k) + 'px' : ''
+      box.classList.toggle('zoomed', !!L.scale)
+      zoom.textContent = Math.round(k * 100) + '%'
+    }
+    function step(d) { setZoom(Math.max(0.05, Math.min(8, (L.scale || fit()) * (d > 0 ? 1.25 : 0.8)))) }
+    function to(i) {
+      L.i = (i + L.list.length) % L.list.length
+      var f = L.list[L.i]
+      name.textContent = f.name
+      info.textContent = sizeText(f.size)
+      img.alt = f.name
+      img.style.width = ''
+      zoom.textContent = ''
+      L.scale = 0
+      box.classList.remove('zoomed')
+      box.classList.toggle('many', L.list.length > 1)
+      img.src = f.url || rawUrl(f.path)
+    }
+    img.onload = function () {
+      var f = L.list[L.i]
+      info.textContent = [img.naturalWidth + ' × ' + img.naturalHeight, sizeText(f.size), L.list.length > 1 ? (L.i + 1) + ' / ' + L.list.length : ''].filter(Boolean).join(' · ')
+      setZoom(0)
+    }
+    function close() {
+      box.hidden = true
+      img.removeAttribute('src')
+      document.removeEventListener('keydown', keys, true)
+      if (L.from && L.from.isConnected) L.from.focus()
+      else $('input').focus()
+    }
+    function keys(e) {
+      var k = e.key
+      e.stopPropagation()                                // nothing under it takes the keys (Esc would stop the turn)
+      if (k === 'Tab') {
+        var all = Array.prototype.filter.call(box.querySelectorAll('button'), function (b) { return b.offsetParent }), at = all.indexOf(document.activeElement)
+        e.preventDefault()
+        all[(at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus()
+        return
+      }
+      if (k === 'Enter' || k === ' ') return             // the focused button
+      if (k === 'Escape') close()
+      else if (k === 'ArrowLeft' || k === 'ArrowRight') to(L.i + (k === 'ArrowLeft' ? -1 : 1))
+      else if (k === '+' || k === '=') step(1)
+      else if (k === '-') step(-1)
+      else if (k === '0') setZoom(0)
+      else return
+      e.preventDefault()
+    }
+    zoom.title = t('lbZoom')
+    zoom.onclick = function () { setZoom(L.scale ? 0 : 1) }
+    // a drag moves a zoomed image; a click without a move switches fit / 100%
+    var drag = null
+    img.draggable = false
+    img.onpointerdown = function (e) { if (!e.button) { drag = { x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop }; img.setPointerCapture(e.pointerId) } }
+    img.onpointermove = function (e) {
+      if (!drag) return
+      if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) drag.moved = true
+      stage.scrollLeft = drag.l + drag.x - e.clientX
+      stage.scrollTop = drag.t + drag.y - e.clientY
+    }
+    img.onpointerup = function (e) {
+      if (drag && !drag.moved) {
+        var r = img.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height
+        setZoom(L.scale ? 0 : fit() < 1 ? 1 : 2)
+        stage.scrollLeft = px * img.offsetWidth - stage.clientWidth / 2       // the clicked point stays in view
+        stage.scrollTop = py * img.offsetHeight - stage.clientHeight / 2
+      }
+      drag = null
+    }
+    img.onpointercancel = function () { drag = null }
+    stage.addEventListener('wheel', function (e) { if (e.ctrlKey || !L.scale) { e.preventDefault(); step(-e.deltaY) } }, { passive: false })
+    box.addEventListener('click', function (e) { if (e.target === box || e.target === stage) close() })
+    window.addEventListener('resize', function () { if (!box.hidden && !L.scale) setZoom(0) })
+    bar.appendChild(name)
+    bar.appendChild(info)
+    bar.appendChild(el('span', 'grow'))
+    bar.appendChild(zoom)
+    bar.appendChild(button('folderOpen', 'lbFolder', function () {
+      var p = L.list[L.i].path
+      api('/api/open', { path: p.replace(/[\\/][^\\/]*$/, '') || '/', app: 'explorer' })
+    }))
+    bar.appendChild(button('x', 'lbClose', close, 'lb-close'))
+    stage.appendChild(img)
+    box.appendChild(bar)
+    box.appendChild(stage)
+    box.appendChild(button('chevronLeft', 'lbPrev', function () { to(L.i - 1) }, 'lb-prev'))
+    box.appendChild(button('chevronRight', 'lbNext', function () { to(L.i + 1) }, 'lb-next'))
+    document.body.appendChild(box)
+    watchCover(box)
+    L.box = box
+    L.open = function (list, f, from) {
+      L.list = list
+      L.from = from
+      box.hidden = false
+      box.setAttribute('aria-label', f.name)
+      to(Math.max(0, list.indexOf(f)))
+      document.addEventListener('keydown', keys, true)
+      box.querySelector('.lb-close').focus()
+    }
+    return L
+  }
+  function openLightbox(list, f, from) {
+    if (lightbox) lightbox.box.remove()                  // made anew: the language may have changed
+    lightbox = makeLightbox()
+    lightbox.open(list, f, from)
   }
   // Something dropped from Windows anywhere in the window: a folder becomes its path in the message (dropped on the
   // sidebar it opens as a project), a file is attached as before. Only the app window knows the paths (dropPaths).
@@ -4987,6 +5579,7 @@
     var dt = e.dataTransfer
     if (!dt) return
     var inner = dt.getData('text/x-path')                 // a row of the file panel
+    if (inner && THUMB.test(inner)) { attachPaths([inner]); $('input').focus(); return }
     if (inner) { insertAtCursor(mention(inner)); $('input').focus(); autosize(); return }
     if (!dt.files.length) return
     var files = Array.prototype.slice.call(dt.files), dirs = Array.prototype.map.call(dt.items || [], isDirEntry)
@@ -5024,7 +5617,18 @@
   })
   $('input').addEventListener('paste', function (e) {
     var files = e.clipboardData && e.clipboardData.files
-    if (files && files.length) { e.preventDefault(); uploadFiles(files) }
+    // cells and formatted text come with a picture of themselves: the text is what was copied
+    var cells = files && e.clipboardData.getData('text/plain') && e.clipboardData.getData('text/html')
+    if (files && files.length && !cells) { e.preventDefault(); uploadFiles(files) }
+  })
+  $('attached').setAttribute('role', 'group')
+  $('attached').addEventListener('keydown', function (e) {       // Delete on a card takes it out
+    var card = e.target.closest && e.target.closest('.att')
+    if (card && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); card.querySelector('.att-x').click() }
+  })
+  // the empty part of the box is the input too
+  composer.addEventListener('mousedown', function (e) {
+    if (e.target === composer || e.target.classList.contains('bar') || e.target.classList.contains('grow') || e.target.id === 'attached') { e.preventDefault(); $('input').focus() }
   })
 
   // ── wiring ──
@@ -5071,7 +5675,7 @@
   $('open-settings').onclick = openSettings
   $('close-settings').onclick = function () { $('modal').hidden = true }
   $('modal').addEventListener('mousedown', function (e) { if (e.target === $('modal')) $('modal').hidden = true })
-  $('send').onclick = function () { if (state.chat && state.chat.run && !$('input').value.trim()) stop(); else submit() }
+  $('send').onclick = submit
   $('attach').onclick = attachMenu
   $('mode-btn').onclick = modeMenu
   $('model-btn').onclick = modelMenu
@@ -5116,7 +5720,9 @@
       else if ($('launcher') && !$('launcher').hidden) return   // its own handler closes it (Settings stays)
       else if ($('setup') && !$('setup').hidden) $('setup').hidden = true
       else if (!$('modal').hidden) $('modal').hidden = true
-      else if (state.chat && state.chat.run) {
+      else if (state.chat && state.chat.run && state.chat.steers.length) {      // as in the terminal: first the unread messages back
+        state.chat.steers.slice().reverse().forEach(function (s) { takeBack(state.chat, s, true) })
+      } else if (state.chat && state.chat.run) {
         if (Date.now() - lastEsc < 900) { lastEsc = 0; stop() }
         else { lastEsc = Date.now(); toast(t('escAgain')) }
       }
@@ -5147,8 +5753,9 @@
   })
   quoteBtn.onmousedown = function (e) { e.preventDefault() }
   quoteBtn.onclick = function () {
-    quoted.push(quoteBtn._text)
+    draftOf(state.chat).quotes.push(quoteBtn._text)
     renderAttached()
+    keepDraft()
     quoteBtn.hidden = true
     window.getSelection().removeAllRanges()
     $('input').focus()

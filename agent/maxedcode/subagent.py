@@ -18,8 +18,8 @@ from .tools.fs import disk_text, tool_apply_diff, tool_edit, tool_grep, tool_pat
 from .tools.pysrc import tool_pysrc
 from openai import BadRequestError
 from .config import BUDGET_RE, LOOP_RETRY_THINK, MIN_THINK, THINK_CAP, THINK_CUT_NUDGE, answer_room, think_budget
-from .request_compat import unsupported_optional_fields
-from .streaming import STREAM_USAGE, stream_completion
+from .request_compat import adapt_client, unsupported_optional_fields
+from .streaming import STREAM_USAGE, call_extra, stream_completion
 from .util import attach_late, cached_tokens, normalize_tool_output, repair_json, split_think, wire, session_file, index_session, tool_content
 from .tool_validation import (broken_text_call, canonical_tool_name, cut_off_error, sanitize_tool_history,
                               text_tool_calls, validate_tool_arguments, unknown_tool_error, arguments_text,
@@ -371,7 +371,7 @@ async def _complete(client, kw, on_delta=None):
                 if not config.SUBAGENT_STREAM:   # see config.TUI_STREAM: plain request, no live view
                     return await client.chat.completions.create(**kw), False
                 return await stream_completion(client, on_delta=on_delta, **kw)
-        except BadRequestError as exc:
+        except (BadRequestError, *llmretry.REFUSED) as exc:
             message, body = str(exc), kw.get("extra_body") or {}
             if BUDGET_RE.search(message) and "reasoning_budget_tokens" in body:
                 kw["extra_body"] = {k: v for k, v in body.items() if k != "reasoning_budget_tokens"}
@@ -567,7 +567,7 @@ async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, 
     title = session_title or _child_title(session_index or 1, prompt)
     if session_id:
         _update_child_session(session_id, title, parent_sid, prompt, msgs, head, "running", 0, "starting", index=session_index)
-    client = AsyncOpenAI(base_url=config.BASE_URL, api_key=config.API_KEY, **llmretry.client_options())
+    client = adapt_client(AsyncOpenAI(base_url=config.BASE_URL, api_key=config.API_KEY, **llmretry.client_options()))
     try:
         steps = max_steps or MAX_STEPS
         empty_retries = 0
@@ -626,7 +626,7 @@ async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, 
                     _update_child_session(session_id, title, parent_sid, prompt, msgs, head, "failed", step + 1,
                                           "server error", report=result, index=session_index)
                 return result
-            except BadRequestError as exc:
+            except (BadRequestError, *llmretry.REFUSED) as exc:
                 # Context overflow or a rejected field: report what was done instead of failing the parent's tool call.
                 result = _report(_partial(f"(subagent stopped: the server rejected the request: {str(exc)[:200]})",
                                           msgs, head, changed), report_limit)
@@ -648,7 +648,7 @@ async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, 
             content = content_text(m.content)
             # a null name / id, arguments as an object (Ollama-style): the same text forms as the main loop's
             calls = [{"id": c.id or f"subcall_{step}_{i}", "name": (c.function.name if c.function else "") or "",
-                      "arguments": arguments_text(c.function.arguments if c.function else None)}
+                      "arguments": arguments_text(c.function.arguments if c.function else None), "extra": call_extra(c)}
                      for i, c in enumerate(m.tool_calls or [])]
             reasoning = getattr(m, "reasoning_content", None) or (getattr(m, "model_extra", None) or {}).get("reasoning_content")
             await _tell_think(activity, step + 1, reasoning or split_think(content)[0])
@@ -714,8 +714,8 @@ async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, 
                                               "completed", report=result, index=session_index)
                     return result
             step_msg = {"role": "assistant", "content": content, "tool_calls": [
-                {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"]}}
-                for c in calls]}
+                {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["arguments"]},
+                 **({"extra_content": c["extra"]} if c.get("extra") else {})} for c in calls]}
             msgs.append({**step_msg, "reasoning_content": reasoning} if reasoning else step_msg)
             owner = msgs[-1]
             args_list = [repair_json(c["arguments"]) or {} for c in calls]

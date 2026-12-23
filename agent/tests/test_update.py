@@ -92,6 +92,74 @@ class UpdateTests(unittest.TestCase):
         os.environ["MAXEDCODE_OFFLINE"] = "1"
         self.assertFalse(update.enabled(manual=True))
 
+    def test_the_window_server_updates_itself_in_place(self):
+        """The "update now" button end to end: a real server of a copied install, the same port and token after it."""
+        import http.client
+        import shutil
+        import socket
+        skip = shutil.ignore_patterns("__pycache__", "extension", "bundled_skills")
+        agent = REPO / "agent"
+        shutil.rmtree(self.program)
+        shutil.copytree(agent / "maxedcode", self.program / "maxedcode", ignore=skip)
+        for name in ("local_agent.py", "system_prompt.md"):
+            shutil.copy(agent / name, self.program / name)
+        (self.program / "install.py").write_text("")
+        (self.program / "config.json").write_text('{"base_url": "http://127.0.0.1:9/v1"}')
+        url = self.release("99.0.0")
+        home = self.root / "home"
+        home.mkdir()
+        (self.root / "boot.py").write_text(
+            "import sys\n"
+            f"sys.path.insert(0, {str(self.program)!r})\n"
+            "from maxedcode import update\n"
+            f"update.latest = lambda timeout=8: '99.0.0'\nupdate.ASSET = {url!r}\n"
+            "update.check_async = lambda done=None: None\nupdate.register()\n"
+            "from maxedcode.webapp import server\nserver.main(sys.argv)\n")
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("AGENT_", "MAXEDCODE_"))}
+        env.update(USERPROFILE=str(home), HOME=str(home), AGENT_HOME=str(home / ".maxedcode"), PYTHONUTF8="1")
+        extra = ["--serve"] if os.name != "nt" else []
+        proc = subprocess.Popen([sys.executable, str(self.root / "boot.py"), "--app", *extra, "--port", str(port)], env=env,
+                                cwd=str(home), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+
+        def ask(method, path, body=None, cookie=None):
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+            try:
+                c.request(method, path, json.dumps(body) if body is not None else None, {"Cookie": cookie} if cookie else {})
+                r = c.getresponse()
+                return r.status, r.read()
+            finally:
+                c.close()
+        try:
+            token = proc.stdout.readline().decode().strip().split("?t=")[1]
+            cookie = "mxapp=" + token
+            first = json.loads(ask("GET", "/api/ping", cookie=cookie)[1])["boot"]
+            got = json.loads(ask("POST", "/api/update", {"install": True}, cookie)[1])
+            self.assertEqual(got, {"restarting": "99.0.0", "boot": first})
+            end, now = time.time() + 40, {}
+            while time.time() < end and now.get("boot", first) == first:
+                time.sleep(0.2)
+                try:
+                    status, body = ask("GET", "/api/ping", cookie=cookie)
+                    self.assertEqual(status, 200)               # the open window's cookie is still good
+                    now = json.loads(body)
+                except OSError:
+                    pass
+            self.assertNotEqual(now.get("boot", first), first)
+            st = json.loads(ask("GET", "/api/update", cookie=cookie)[1])
+            self.assertEqual((st["version"], st["notice"], st["ready"]), ("99.0.0", "99.0.0", ""))
+        finally:
+            try:
+                ask("POST", f"/api/quit?t={token}&now=1")       # as the closing window: both processes end
+                self.assertEqual(proc.wait(timeout=15), 0)
+            finally:
+                if proc.poll() is None:
+                    from maxedcode.webapp.server import kill_tree
+                    kill_tree(proc)
+                proc.stdout.close()
+
     def test_a_zip_cannot_write_outside_its_folder(self):
         z = self.root / "evil.zip"
         with zipfile.ZipFile(z, "w") as f:
@@ -100,31 +168,86 @@ class UpdateTests(unittest.TestCase):
             update.unpack(z, self.root / "x")
         self.assertFalse((self.root / "outside.txt").exists())
 
-    def test_check_downloads_a_newer_release_once_a_day(self):
+    def test_every_start_looks_and_a_newer_release_is_downloaded_once(self):
         url = self.release("99.0.0", nested=True)
         with patch.object(update, "latest", return_value="99.0.0") as asked, \
                 patch.object(update, "ASSET", url.replace("99.0.0", "{version}")):
             st = update.check()
             self.assertEqual(st["ready"], "99.0.0")
             self.assertTrue((Path(st["dir"]) / "install.py").exists())
-            update.check()
-            self.assertEqual(asked.call_count, 1)                        # not again within CHECK_EVERY
+            with patch.object(update, "stage") as again:
+                update.check()
+            self.assertEqual(asked.call_count, 2)
+            again.assert_not_called()                                    # it is there already
         self.assertEqual(update.status()["ready"], "99.0.0")
+
+    def answers(self, npm, github):
+        """update._open with these JSON answers (an exception: raised)."""
+        import io
+
+        def fake(url, timeout):
+            got = npm if url == update.NPM else github
+            if isinstance(got, Exception):
+                raise got
+            return io.BytesIO(json.dumps(got).encode())
+        return patch.object(update, "_open", side_effect=fake)
+
+    def test_npm_is_asked_first_and_github_when_it_does_not_answer(self):
+        with self.answers({"version": "5.0.1"}, {"tag_name": "v4.0.0"}) as asked:
+            self.assertEqual(update.latest(), "5.0.1")
+        self.assertEqual(asked.call_count, 1)
+        with self.answers(OSError("no npm"), {"tag_name": "v4.0.0"}):
+            self.assertEqual(update.latest(), "4.0.0")
+        with self.answers({"error": "?"}, OSError("down")), self.assertRaises(OSError):
+            update.latest()
+
+    def test_a_version_on_npm_whose_zip_is_not_on_github_yet(self):
+        import urllib.error
+        with patch.object(update, "latest", return_value="99.0.0"), \
+                patch.object(update, "_open", side_effect=urllib.error.HTTPError("u", 404, "Not Found", {}, None)):
+            st = update.check()
+        self.assertIn("being published", st["error"])
+        self.assertNotIn("ready", st)
+
+    def fetch(self, version, **kw):
+        url = self.release(version, **kw)
+        with patch.object(update, "latest", return_value=version), patch.object(update, "ASSET", url):
+            return update.fetch()
+
+    def test_update_now_puts_the_same_version_back(self):
+        (self.program / "maxedcode" / "version.py").write_text("broken")
+        self.assertEqual(self.fetch(VERSION), (VERSION, ""))
+        self.assertEqual(update.status()["ready"], "")            # nothing newer: no "available" note
+        self.assertEqual(update.apply(say=lambda t: None, manual=True), VERSION)
+        self.assertEqual(update.version_of(self.program), VERSION)
+        self.assertNotIn("again", update.state())
+
+    def test_update_now_tries_a_failed_version_again_but_never_goes_back(self):
+        self.stage("99.0.0", fail=True)
+        self.assertIsNone(update.apply(say=lambda t: None))
+        self.assertEqual(update.state()["failed"], "99.0.0")
+        import shutil
+        shutil.rmtree(self.root / "rel-99.0.0")
+        self.assertEqual(self.fetch("99.0.0"), ("99.0.0", ""))
+        self.assertNotIn("failed", update.state())
+        update._save({})
+        ready, error = self.fetch("0.0.1")
+        self.assertEqual(ready, "")
+        self.assertIn("newer than the published one", error)
 
     def test_same_or_older_release_downloads_nothing(self):
         with patch.object(update, "latest", return_value=VERSION), patch.object(update, "stage") as stage:
-            st = update.check(force=True)
+            st = update.check()
         stage.assert_not_called()
         self.assertEqual(st["latest"], VERSION)
         self.assertNotIn("ready", st)
 
-    def test_offline_github_is_remembered_not_retried_at_every_start(self):
+    def test_no_network_is_told_and_the_next_start_asks_again(self):
         with patch.object(update, "latest", side_effect=OSError("no network")):
             st = update.check()
-        self.assertIn("no answer from GitHub", st["error"])
-        with patch.object(update, "latest") as again:
-            update.check()
-        again.assert_not_called()
+        self.assertIn("no answer from npm and GitHub", st["error"])
+        with patch.object(update, "latest", return_value=VERSION):
+            self.assertNotIn("error", update.check())
 
     def test_a_release_with_another_version_inside_is_refused(self):
         url = self.release("98.0.0")
@@ -171,7 +294,7 @@ class UpdateTests(unittest.TestCase):
         self.assertIsNone(update.apply(say=lambda t: None))
         self.assertEqual(update.state()["failed"], "99.0.0")
         with patch.object(update, "latest", return_value="99.0.0"), patch.object(update, "stage") as stage:
-            update.check(force=True)
+            update.check()
         stage.assert_not_called()
 
     def test_already_updated_by_hand_clears_the_download(self):

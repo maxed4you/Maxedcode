@@ -21,6 +21,7 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # a hook must not touch 
 
 
 TOOL_EVENTS = ("PreToolUse", "PostToolUse")   # only these events have a tool name to match
+STRICT = {"allow": 1, "ask": 2, "deny": 3}    # several hooks on one call: the strictest answer wins
 
 
 def _match(m, tool):
@@ -141,7 +142,7 @@ async def run(event, payload):
             with suppress(Exception):
                 d = json.loads(txt)
             if isinstance(d, dict):
-                if d.get("permissionDecision") in ("allow", "deny", "ask"):
+                if STRICT.get(d.get("permissionDecision"), 0) > STRICT.get(r["decision"], 0):
                     r["decision"] = d["permissionDecision"]
                 if isinstance(d.get("updatedInput"), dict):
                     r["input"] = d["updatedInput"]
@@ -183,7 +184,7 @@ def sync(event, payload):
             with suppress(Exception):
                 d = json.loads(p.stdout)
             if isinstance(d, dict):
-                if d.get("permissionDecision") in ("allow", "deny", "ask"):
+                if STRICT.get(d.get("permissionDecision"), 0) > STRICT.get(r["decision"], 0):
                     r["decision"] = d["permissionDecision"]
                 if isinstance(d.get("updatedInput"), dict):
                     r["input"] = d["updatedInput"]

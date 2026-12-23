@@ -34,6 +34,7 @@ CMDS = {"/new": "New session", "/compact": "Compress history into a summary: /co
     "/sessions": "Session history (alias of /history)",
     "/models": "List configured models or switch: /models <name>",
     "/editor": "Write a long prompt in a big editor (also Ctrl+G or Alt+G in the input); Ctrl+S puts it back into the input",
+    "/paths": "Short names (📎1 photo.png) for dropped files in the input: /paths on|off; off shows the full path",
     "/allow": "Permission rule: /allow tool or tool(pattern)", "/deny": "Permission rule: /deny tool or tool(pattern)",
     "/permissions": "Show allow/deny/ask rules (permissions.json)", "/quit": "Quit",
     "/memory": "Memory files and notes: /memory shows what is loaded · /memory <text> saves a project note",
@@ -56,7 +57,7 @@ VERBS = ("Thinking", "Analyzing", "Matching", "Decoding", "Predicting", "Countin
 TITLES = {"powershell": "PowerShell", "bash": "Bash", "read_file": "Reading file", "write_file": "Writing file",
           "edit_file": "Editing file", "patch": "Patching file", "apply_diff": "Applying diff", "finish": "Finish turn",
           "tool_search": "MCP tool schema", "grep": "Searching files",
-          "py_run": "Python", "py_source": "Library source", "web_search": "Web search", "fetch_url": "Opening page", "browser": "Browser", "ask_user": "Question",
+          "py_run": "Python", "py_source": "Library source", "web_search": "Web search", "fetch_url": "Opening page", "browser": "Browser", "computer": "Computer", "ask_user": "Question",
           "todo_write": "Plan", "remember": "Memory note", "skill": "Skill", "exit_plan_mode": "Plan",
  "agent_chat": "Agent chat",
           "subagent": "Subagent", "cloud_code": "Cloud code draft", "bg_output": "Background task", "bg_kill": "Background task"}

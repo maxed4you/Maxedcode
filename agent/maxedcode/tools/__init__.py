@@ -16,10 +16,25 @@ _REGISTRY = ToolRegistry(BUILTIN, parallel_names=PARALLEL_READS, read_names=READ
 
 
 # plan mode: powershell/py_run are allowed only if they do not touch the disk
-WRITE_PS_WIN = WRITE_PS = re.compile(r"(?i)(?:(?<![=\-])>>?(?!&)(?!\s*(?:\$null|nul\b))|\bOut-File\b|\bSet-Content\b|\bAdd-Content\b|\bRemove-Item\b|\bNew-Item\b|\bMove-Item\b|\bCopy-Item\b|\bClear-Content\b|\brm\b|\bdel\b|\bdelitem\b|\binstall\b|\bgit\b\s+(commit|push|pull|checkout|reset|clean|merge|stash)|\btaskkill\b|\breboot\b)")
+# (?<![\w-]) and the command position keep short aliases (sc, mv, ni) from matching inside a text or a path.
+_GIT_OPTS = r"(?:\s+-[cC]\s+(?:\"[^\"]*\"|'[^']*'|(?!-)\S+)|\s+-[\w-]+(?:=\S+)?)*"
+_GIT_WRITES = (r"(?:add|commit|push|pull|checkout|switch|restore|reset|clean|merge|stash(?!\s+(?:list|show)\b)|rebase|revert"
+               r"|cherry-pick|rm|mv|apply|am|init|clone|gc|update-ref|worktree\s+(?:add|remove|move|prune)"
+               r"|submodule\s+(?:add|update|init)|branch\s+-\w*[dDmMcC])(?![\w-])")
+_GIT_FILE = r"|\bgit\b[^|;&\n]*\s--outp(?:u|ut)?(?:=|\s)"        # git log --output=file
+WRITE_PS_WIN = WRITE_PS = re.compile(
+    r"(?i)(?:(?<![=\-])>>?(?!&)(?!\s*(?:\$null|nul\b))|\bOut-File\b|\b(?:Set|Add|Clear)-Content\b"
+    r"|\b(?:Remove|New|Move|Copy|Rename|Set|Clear)-Item(?:Property)?\b|\bTee-Object\b|\b(?:Expand|Compress)-Archive\b"
+    r"|\bExport-(?:Csv|Clixml)\b|\b(?:Stop|Start|Restart)-(?:Process|Service|Computer)\b|\bSet-(?:Acl|ExecutionPolicy)\b"
+    r"|\bInvoke-Expression\b|\s-OutFile\b|\brm\b|\bdel\b|\bdelitem\b|\binstall\b|\btaskkill\b|\breboot\b"
+    r"|(?:^|[;|&({\n])\s*(?:mkdir|md|rmdir|rd|ri|erase|ren|rni|move|mv|mi|copy|cp|cpi|xcopy|robocopy|ni|sc|ac|clc|si|sp|tee"
+    r"|kill|spps|saps|start|iex|epcsv|mklink|attrib|icacls)(?=\s|$)"
+    r"|\[(?:System\.)?IO\.(?:File|Directory)\]::(?:Write|Append|Create|Delete|Move|Copy|Replace|Set|Encrypt|Decrypt)"
+    r"|\b(?:npm|pnpm|yarn)(?:\.cmd)?\s+(?:ci|i|add|remove|uninstall|update|publish)\b"
+    r"|\bgit\b" + _GIT_OPTS + r"\s+" + _GIT_WRITES + _GIT_FILE + r")")
 WRITE_PY = re.compile(r"(?i)(?:write_text|write_bytes|\.unlink\(|\.rename\(|\bshutil\b|\bos\.(remove|replace|rename|mkdir|unlink|system)|\.touch\(|open\([^)]*\b[2wa]\+?['\"]|\bsubprocess\b|\bpip install\b|>>)")
 # read-only shell commands: no confirmation needed, the agent runs them right away
-PS_RO = r"(?:Get-ChildItem|ls|dir|cat|type|Get-Content|Select-String|grep|rg|head|tail|test|pwd|which|where|whoami|echo|Get-Command|git\s+(?:status|log|diff|show|blame|remote\s+geturl))"
+PS_RO = r"(?:Get-ChildItem|ls|dir|cat|type|Get-Content|Select-String|grep|rg|head|tail|test|pwd|which|where|whoami|echo|Get-Command|git\s+(?:status|log|diff|show|blame|remote\s+(?:-v|get-url)))(?=\s|$)"
 def ps_readonly(cmd):
     """Conservative check: only a single plain read command is safe to run concurrently."""
     source = (cmd or "").strip()
@@ -41,7 +56,8 @@ WRITE_SH = re.compile(
     r"|\btouch\b|\bln\b|\bchmod\b|\bchown\b|\bchgrp\b|\btruncate\b|\bshred\b|\bunlink\b|\btee\b|\bdd\b"
     r"|\b(?:sed|perl)\b[^|;&\n]*\s-i|-delete\b|-exec(?:dir)?\b|-ok(?:dir)?\b|-fprint\w*|-fls\b|\binstall\b"
     r"|\bgit\b\s+(?:commit|push|pull|checkout|reset|clean|merge|stash|switch|restore|rebase|apply|am|tag|branch\s+-\w*[dDmM])"
-    r"|\b(?:kill|killall|pkill|reboot|shutdown|halt|poweroff|sudo|doas|crontab|systemctl|launchctl|mkfs\w*)\b)")
+    r"|\b(?:kill|killall|pkill|reboot|shutdown|halt|poweroff|sudo|doas|crontab|systemctl|launchctl|mkfs\w*)\b"
+    + _GIT_FILE + r")")
 SH_RO = (r"(?:ls|cat|head|tail|grep|egrep|fgrep|rg|wc|file|stat|find|du|df|pwd|which|type|whoami|id|uname|echo|printf"
          r"|realpath|readlink|basename|dirname|printenv|test|git\s+(?:status|log|diff|show|blame|rev-parse|remote\s+(?:-v|get-url)))(?=\s|$)")
 if shelltool.POSIX:
@@ -54,6 +70,10 @@ def sh_readonly(cmd):
     if not source or any(ch in source for ch in ("|", ";", "&", ">", "<", "$", "`", "\n", "\r", "(", ")", "{", "}")):
         return False
     return bool(re.match(SH_RO, source) and not WRITE_SH.search(source))
+
+
+from .readonly import py_reads, shell_reads  # noqa: E402 - it needs the patterns above
+
 
 def parallel_safe(name, args):
     """Whether a tool call is safe to run concurrently with another model-issued call."""

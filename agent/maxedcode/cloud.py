@@ -24,6 +24,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .config import HOME
+from .request_compat import adapt_client
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 DEFAULT_MODEL = "gemini-3.8-flash"
@@ -47,7 +48,8 @@ PROVIDERS = {
 # ids in a provider's model list that are not chat models
 _NOT_CHAT = re.compile(r"embed|tts|whisper|transcri|audio|dall-e|image|imagen|veo|moderation|aqa|rerank|"
                        r"realtime|search-preview|computer-use", re.I)
-MAX_LISTED = 60          # models kept per account
+MAX_MODELS = 600         # models kept per account (OpenRouter lists hundreds; the pickers have a search)
+MAX_LISTED = 60          # models the agent is shown (catalog): the default and the ones with a note first
 MAX_TASK_CHARS = 5000
 MAX_OUTPUT_TOKENS = 8192   # default; thinking models spend part of the limit on reasoning
 TOKENS_RANGE = (256, 65536)
@@ -342,6 +344,17 @@ def get_api_key(account_id=None) -> str:
         return ""
 
 
+def key_for(base_url: str) -> tuple[str, str]:
+    """(key, default model) of the first account of this provider that has a key, ("", "") without one: the window's
+    Connection tab needs no second copy of a key given in its Cloud tab."""
+    for a in accounts():
+        if provider_of(a.get("base_url")) == provider_of(base_url):
+            key = get_api_key(None if a["id"] == "default" else a["id"])
+            if key:
+                return key, str(a.get("model") or "")
+    return "", ""
+
+
 def has_key() -> bool:
     return bool(get_api_key())
 
@@ -394,7 +407,7 @@ def fetch_models(base_url: str, key: str) -> list[str]:
         mid = mid[len("models/"):] if mid.startswith("models/") else mid
         if mid and not _NOT_CHAT.search(mid):
             ids.append(mid)
-    return ids[:MAX_LISTED]
+    return ids[:MAX_MODELS]
 
 
 def add_account(base_url: str, api_key: str, model: str = "", label: str = "") -> dict:
@@ -466,6 +479,20 @@ def make_default(ref: str, model: str = "") -> dict:
     return hit
 
 
+def set_model(ref: str, model: str) -> dict:
+    """The account's own model; which account is the default one stays as it is."""
+    cfg = load_config()
+    acc = accounts(cfg)
+    hit = _find(acc, ref)
+    hit["model"] = _clean_model(model)
+    hit["models"] = list(dict.fromkeys([hit["model"], *hit["models"]]))
+    cfg["accounts"] = acc
+    if hit is acc[0]:
+        cfg["model"] = hit["model"]
+    _save_config(cfg)
+    return hit
+
+
 def refresh_models(ref: str) -> dict:
     """Reads the account's model list from the provider again."""
     cfg = load_config()
@@ -502,6 +529,8 @@ def apply_change(body: dict) -> dict:
         remove_account(str(body.get("id") or ""))
     elif do == "default":
         make_default(str(body.get("id") or ""), str(body.get("model") or ""))
+    elif do == "model":
+        set_model(str(body.get("id") or ""), str(body.get("model") or ""))
     elif do == "refresh":
         refresh_models(str(body.get("id") or ""))
     elif do == "note":
@@ -563,6 +592,8 @@ def catalog(cfg: dict | None = None) -> str:
     ranked = sorted(where, key=lambda m: (m != default, m not in notes, m))[:MAX_LISTED]
     lines = [f"{m}{'  [default]' if m == default else ''}  via {', '.join(where[m])}: "
              + (notes.get(m) or "(no note yet)") for m in ranked]
+    if len(where) > len(ranked):
+        lines.append(f"... and {len(where) - len(ranked)} more: name any model of the provider to use it")
     tail = ("\nModels without a note: if one may fit the task, web_search what it is good for (speed, coding, "
             "reasoning, context, price) and save one line with cloud_code(action=\"note\", model=..., note=...)."
             if any(m not in notes for m in ranked) else "")
@@ -609,7 +640,7 @@ async def test_connection(base_url: str, model: str, api_key: str = "") -> str:
         raise ValueError("Enter an API key or save one first.")
     try:
         from openai import AsyncOpenAI
-        client = AsyncOpenAI(base_url=url, api_key=key, timeout=30.0, max_retries=0)
+        client = adapt_client(AsyncOpenAI(base_url=url, api_key=key, timeout=30.0, max_retries=0), url)
         try:
             response = await client.chat.completions.create(
                 model=model,
@@ -730,7 +761,8 @@ async def _ask(account: dict, key: str, task: str, limit: int):
     """One request to one account -> (text, hand it to the next key?)."""
     try:
         from openai import AsyncOpenAI
-        client = AsyncOpenAI(base_url=account["base_url"], api_key=key, timeout=60.0, max_retries=0)
+        client = adapt_client(AsyncOpenAI(base_url=account["base_url"], api_key=key, timeout=60.0, max_retries=0),
+                              account["base_url"])
         try:
             response = await client.chat.completions.create(
                 model=account["use"],

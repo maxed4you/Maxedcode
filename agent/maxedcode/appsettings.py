@@ -95,15 +95,12 @@ FIELDS = {
     "effort": ("state", _effort),
     "memory": ("memory", _memory),
     "auto_update": ("user", _bool),       # maxedcode/update.py reads it from settings.json (off: false)
+    "short_paths": ("user", _bool),       # CLI: a dropped file is a short 📎 chip in the input (/paths; off: false)
 }
 
 
 def _read(path):
-    with suppress(Exception):
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return data
-    return {}
+    return config.load_json(path)
 
 
 def _write(path, data):
@@ -181,6 +178,7 @@ def get():
         "effort": state.get("effort"),
         "memory": memory,
         "auto_update": user.get("auto_update"),
+        "short_paths": user.get("short_paths"),
     }
     models = server_models()
     detected = config.resolve_server()          # what a run does: the window and, unset, the only model
@@ -227,14 +225,31 @@ def apply(changes):
             bad.append(f"{key}: {error}")
     if bad:
         raise ValueError("; ".join(bad))
+    kinds = {FIELDS[key][0] for key in clean}           # a file that does not parse is not written over
+    for path in ((USER_SETTINGS, CONFIG_FILE) if kinds & {"server", "user"} else ()) + \
+            ((config.STATE_FILE,) if kinds & {"sampling", "state"} else ()):
+        config.load_json(path, strict=True)
     user, cfg, state = _read(USER_SETTINGS), _read(CONFIG_FILE), _read(config.STATE_FILE)
     if clean.get("base_url"):
         # any address: "192.168.0.10", "pc:1234", ".../chat/completions" -> the URL that answers
         from . import servers
-        key = clean.get("api_key") or user.get("api_key", cfg.get("api_key")) or ""
+        old = user.get("base_url", cfg.get("base_url")) or ""
+        saved = user.get("api_key", cfg.get("api_key")) or ""
+        key = clean.get("api_key") or servers.moved_key(old, clean["base_url"], saved)
         clean["base_url"] = servers.find_base(clean["base_url"], key) or clean["base_url"]
+        cloud = servers.cloud_kind(clean["base_url"])
         if "server" not in clean:       # a new server: its kind is found again (a cloud one at once)
-            clean["server"] = servers.cloud_kind(clean["base_url"]) or None
+            clean["server"] = cloud or None
+        if not _same(old, clean["base_url"]):
+            # the old server's model and key stay with it: the new one would refuse the model and learn the key
+            theirs = ""
+            if cloud and not key:
+                from . import cloud as accounts      # a key given in the Cloud tab / with /cloud
+                key, theirs = accounts.key_for(clean["base_url"])
+            if not clean.get("api_key") and key != saved and (key or saved not in ("", "local")):
+                clean["api_key"] = key or None
+            if not clean.get("model"):
+                clean["model"] = theirs or None
     touched = set()
     for key, value in clean.items():
         where = FIELDS[key][0]
@@ -275,6 +290,9 @@ def main(argv):
             return 1
         # The effective values are computed when config is imported: read them in a fresh process.
         return subprocess.run([sys.executable, "-m", "maxedcode.appsettings", "get"]).returncode
+    if command == "efforts":          # the levels the model's server advertises (webapp.server.effort_list)
+        print(json.dumps({"efforts": list(config.server_efforts())}))
+        return 0
     print(json.dumps(get(), ensure_ascii=False))
     return 0
 

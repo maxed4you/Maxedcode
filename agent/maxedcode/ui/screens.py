@@ -65,9 +65,10 @@ class Pick(ModalScreen):
                 Binding("pageup", "page(-1)", show=False, priority=True),
                 Binding("pagedown", "page(1)", show=False, priority=True)]
 
-    def __init__(self, title, options, custom=True, body=""):
+    def __init__(self, title, options, custom=True, body="", interrupts=False):
+        """interrupts: the running turn waits for this answer, so Esc also stops the turn."""
         super().__init__()
-        self.title_, self.opts, self.custom, self.body = title, options, custom, body
+        self.title_, self.opts, self.custom, self.body, self.interrupts = title, options, custom, body, interrupts
 
     def compose(self):
         with dialog("question", ("↑↓", "select"), ("1-9", "quick pick"),
@@ -121,7 +122,7 @@ class Pick(ModalScreen):
 
     def action_cancel(self):
         # Esc while the model is waiting for a decision: interrupt the turn, not just close the pick
-        if getattr(self.app, "busy", None):
+        if self.interrupts and getattr(self.app, "busy", None):
             self.app.action_cancel()
         self.dismiss(None)
 
@@ -540,7 +541,7 @@ PALETTE_GROUPS = (
     ("session", ("/new", "/history", "/sessions", "/resume", "/save", "/search", "/rewind", "/undo", "/redo", "/copy", "/quit")),
     ("context", ("/compact", "/context", "/cache", "/btw", "/memory", "/init")),
     ("modes", ("/act", "/plan", "/auto", "/run")),
-    ("tools", ("/tools", "/mcp", "/skill", "/commands", "/agents", "/hooks", "/allow", "/deny", "/permissions", "/editor", "/help")),
+    ("tools", ("/tools", "/mcp", "/skill", "/commands", "/agents", "/hooks", "/allow", "/deny", "/permissions", "/editor", "/paths", "/help")),
 )
 
 
@@ -560,6 +561,8 @@ def command_badge(app, name):
             return ("● active", "bold #98c379") if now[name] else ("", "")
         if name in ("/model", "/models"):
             return (str(s.get("model") or ""), "#c8c8c8")
+        if name == "/paths":
+            return ("short", "#98c379") if app.short_paths() else ("full", "grey62")
         if name in ("/server", "/local"):
             from .. import servers
             label = servers.LABELS.get(config.SERVER_KIND) or "server"

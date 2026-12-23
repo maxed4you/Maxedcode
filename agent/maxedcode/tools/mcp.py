@@ -53,7 +53,7 @@ class MCP:
     @staticmethod
     def cfg():
         with suppress(Exception):
-            return json.loads(MCP_FILE.read_text(encoding="utf-8")).get("mcpServers", {})
+            return json.loads(MCP_FILE.read_text(encoding="utf-8-sig")).get("mcpServers", {})
         return {}
 
     @staticmethod

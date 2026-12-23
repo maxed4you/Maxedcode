@@ -28,6 +28,7 @@ _SHORT = {
     "fetch_url": "Fetch a web page and return readable text.",
     "ask_user": "Ask the user a concise question with optional choices.",
     "browser": "Do a task in the user's own browser (logins, tabs); a browser helper does it and reports. Helper: action=... steps.",
+    "computer": "Work on the user's Windows desktop: windows, read, screenshot, open programs, click, type, key, scroll, volume. Read a window before acting in it.",
     "subagent": "Run a focused read-only investigation; background=true returns an id immediately.",
     "cloud_code": "Cloud model writes one specified piece of code from a spec (never project code); action=list to pick the model, note to save what a model is good for; every draft is approved.",
     "bg_output": "Read a background job's output; wait=N blocks until it ends (max N s).",
@@ -50,6 +51,8 @@ def builtin_catalog(include_search=True):
         result = [spec for spec in result if spec.get("function", {}).get("name") != "code_mode"]
     if not config.BROWSER_TOOL:
         result = [spec for spec in result if spec.get("function", {}).get("name") != "browser"]
+    if not config.COMPUTER_TOOL:
+        result = [spec for spec in result if spec.get("function", {}).get("name") != "computer"]
     # Stable outer schema order is part of the cacheable system+tools prefix.
     result.sort(key=lambda spec: spec.get("function", {}).get("name", ""))
     if COMPACT_CATALOG:

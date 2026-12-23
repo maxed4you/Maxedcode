@@ -26,14 +26,19 @@ npm i -g maxedcode; maxedcode              # npm (bin/maxedcode.js): the first r
                                            # same arguments; folder — ~\.maxedcode\npm-install.json; maxedcode setup
 maxed --update                             # look for a newer release now and install it (auto-update, see below)
 ```
-**Auto-update** (`maxedcode/update.py`, version in `maxedcode/version.py`): the CLI and the app window look at the
-latest GitHub release once a day in the background; a newer one (its `maxedcode.zip`) is unpacked into
+**Auto-update** (`maxedcode/update.py`, version in `maxedcode/version.py`): at every start the CLI and the app window
+ask npm for the latest version in the background (GitHub's latest release when npm does not answer); a newer one (the
+`maxedcode.zip` of its GitHub release, which appears some minutes after the npm package) is unpacked into
 `~\.maxedcode\update\<version>` and its packages are made sure of (`install.py --prepare`). At the next start
 `local_agent.py`, before importing anything else, installs it with `install.py --update` (program files only:
 config.json, data, shortcuts, PATH stay; pip only if a package is missing, the exe only if its C# changed — the window
 waits 30 s for its server) and runs again on the new code. Not while another maxedcode of the install runs
 (`update/running/<pid>`), never under `--print`, never for a git working copy. Off: `"auto_update": false` in
-settings.json (Settings → General), `MAXEDCODE_NO_UPDATE=1`, `MAXEDCODE_OFFLINE=1`. A release: package.json and
+settings.json (Settings → General), `MAXEDCODE_NO_UPDATE=1`, `MAXEDCODE_OFFLINE=1`. Now, without waiting for the next
+start: Settings → General → "Force update" / the "Install X" button above Settings (`POST /api/update {install, force}` →
+`webapp.server.update_now`: the server ends, installs and starts again as its own child on the same port and token
+(`restart`), the page waits for another `boot` in `/api/ping`), or `maxed --update [--force]`; force also puts the same
+version back. A release: package.json and
 version.py carry the same number (`release.yml` checks it against the tag; the author's release button bumps both).
 Installation (default `%LOCALAPPDATA%\Programs\maxedcode`): the root contains only `maxedcode app.bat`, `maxedcode CLI.bat`,
 `README.txt` and `program\` (the whole program + `config.json` + `bin\maxed.bat`/`configure.bat`/`shortcuts.bat`, with `bin` on PATH;
@@ -105,9 +110,13 @@ reopened onto the old server kept a downloaded update from ever installing (it i
 turn leaves its file). Window chats (`util.WINDOW_PREFIXES`: `app-`, `session-`) live next to the terminal sessions, but the
 lists are separate: `/history`, `/search` and `--continue` do not see them, and the window sees only them
 (`list_sessions(window=True)`). The stream-json format and headless flags are the contract with the window: change them
-together with `maxedcode/webapp/static/app.js`. A running turn also takes mid-turn asks through its control folder
+together with `maxedcode/webapp/static/app.js`. Attachments go after the typed text, one reference per line (a quoted image
+path, `@path`, `[File "name" …]` for an upload): `joinMessage` writes them, `splitMessage` reads them back into cards,
+`util.title_text` keeps them out of titles. A running turn also takes mid-turn asks through its control folder
 (`AGENT_CONTROL_DIR`, `~\.maxedcode-app\control\<sid>`): `/btw` during a turn is a file there, answered between the
-turn's steps as a `btw` line (the TUI's way, out of the history; files left when the turn ends are answered by the
+turn's steps as a `btw` line (the TUI's way, out of the history; a message sent during a turn is a file there too:
+`/api/steer` → `headless.take_steer` puts it into the history as a user message between two steps, as in the TUI, and one
+the turn never read comes back to the page (`steer_left`); btw files left when the turn ends are answered by the
 server itself, `Run.answer_leftover_btw`), and a mode switch (`/api/mode`, `mode.json`) applies from the next step —
 as the TUI's Tab switch.
 
@@ -162,7 +171,10 @@ agent/
    ├─ compact.py         shared context-compaction rules for TUI and headless (prefix untouched, compaction anchor)
    ├─ cachekey.py        stable prefix-cache key (session/subagent) and the request extra_body
    ├─ cachedebug.py      AGENT_CACHE_DEBUG=1: where a request diverged from the previous one → cache_debug.log
-   ├─ request_compat.py  drops an optional request field only if the server explicitly does not support it
+   ├─ request_compat.py  adapt_client(client): every OpenAI client goes through it. Shapes the request per cloud (no local
+   │                     fields, no sampling for models that refuse it, max_completion_tokens, Gemini thought signatures,
+   │                     DeepSeek reasoning_content), drops an optional field only when the server says it does not know
+   │                     it, and remembers that per server + model for 7 days (~\.maxedcode\request_fields.json)
    ├─ streaming.py       stream_completion: request streaming (headless and subagents), cuts off a looping reasoning
    ├─ llmretry.py        retries the model request on server failure (connection/5xx/429/stream without finish_reason); the SDK does not retry on its own
    ├─ events.py          typed event stream for TUI/headless (EventEmitter, EventMetrics)
@@ -205,7 +217,7 @@ agent/
    │                     independent reviewer → up to AGENT_ULTRA_ROUNDS=2 fix rounds; the report goes inside a
    │                     not-yet-sent user message (cache intact). Small tasks and plan mode — a normal turn on high
    ├─ headless.py        --print mode: its own loop (up to max_turns) and its own exec_tool
-   ├─ update.py          auto-update: daily look at the latest GitHub release, download + --prepare, install at the next
+   ├─ update.py          auto-update: npm (then GitHub) is asked at every start, download + --prepare, install at the next
    │                     start (install.py --update), running-instance registry; version.py — VERSION
    ├─ appsettings.py     app window "Settings → maxedcode": server, model (auto), temperature, effort, shared memory;
    │                     the last 3 servers before the current one (~\.maxedcode\recent_servers.json, no keys)
@@ -221,6 +233,7 @@ agent/
    │  ├─ shell.py        persistent PowerShell per session, protocol with an exit-code marker
    │  ├─ psprep.py       preparing a powershell command: auto-fixes ($env.X, "$d:", &&), one base64 line,
    │  │                  pre-check (syntax, unknown cmdlets/parameters → do not run, hint)
+   │  ├─ readonly.py     which shell pipelines / Python snippets clearly only read (Plan mode runs those, asks the rest)
    │  ├─ code_mode.py    restricted AST interpreter of Python over the tool registry (no exec)
    │  ├─ fs.py           read_file (+folder overview, LRU cache), edit_file/patch/apply_diff/write_file, grep, diff; after writing .py — ast.parse + ruff/pyflakes
    │  ├─ runners.py      powershell (120 s timeout), py_run (60 s), background tasks bg_* with auto-notification on completion

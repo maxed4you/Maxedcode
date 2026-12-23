@@ -622,11 +622,14 @@ class Prompt(TextArea):
             idx = h.get("idx", 0) if h.get("pick") else (h.get("idx", -1) + 1) % len(cands)
         else:
             idx = 0
-        pick = cands[idx]
         pos = self._path_token()
         if not pos:
             return False
-        quoted = pos[3]
+        quoted, body = pos[3], pos[2]
+        # only the name is completed: the folder typed before it stays ("src/ma" -> "src/main.py")
+        folder = os.path.dirname(os.path.expanduser(body)) + os.sep if body == "~" \
+            else body[:len(body) - len(os.path.split(body)[1])]
+        pick = folder + cands[idx]
         row, col = self.cursor_location
         lines = self.text.split("\n")
         lines[row] = lines[row][:start] + ('"' + pick if quoted else pick) + lines[row][col:]

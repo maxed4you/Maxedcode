@@ -242,6 +242,7 @@ class ChildStreamTests(unittest.IsolatedAsyncioTestCase):
             return await subagent.run_child("do the part", parent_sid="sid", prefix=self.prefix, tools=self.tools,
                                             model="m", index=1)
 
+    @mock.patch.object(config, "THINK_LIMITS", True)
     async def test_streamed_reasoning_budget_cache_note_and_last_request(self):
         sent, live = [], []
         usage = SimpleNamespace(model_dump=lambda: {"prompt_tokens": 12400,
@@ -270,6 +271,7 @@ class ChildStreamTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(row["live_think"], "")                            # saved with the step, live view cleared
         self.assertEqual(subagent.LAST_REQUEST[sid]["messages"], sent[0]["messages"])   # /btw forks from it
 
+    @mock.patch.object(config, "THINK_LIMITS", True)
     async def test_rejected_budget_is_dropped_and_the_step_retried(self):
         sent = []
 

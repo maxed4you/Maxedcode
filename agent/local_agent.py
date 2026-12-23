@@ -101,6 +101,8 @@ elif "--print" in sys.argv or "-p" in sys.argv:
         else:
             words.append(x)
             i += 1
+    if not words:
+        import maxedcode.headless       # noqa: F401  loaded while the text is on its way: the voice starts a turn ahead
     prompt = " ".join(words) or sys.stdin.read()
     if not prompt.strip():
         print('Usage: python local_agent.py --print "prompt" [--json] [--output-format text|json|stream-json] '

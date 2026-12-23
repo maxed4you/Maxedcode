@@ -231,9 +231,10 @@ def note(text, type_="project", why="", apply="", scope="project", cwd=None):
     else:
         tf.write_text(f"---\ntype: {type_}\nname: {(text or '').strip()[:60]}\n---\n{body}\n", encoding="utf-8")
     line = f"- [{type_}] {(text or '').strip()[:120]} → notes/{name}.md"
-    if not f.exists() or line not in f.read_text(encoding="utf-8", errors="replace").splitlines():
+    old = f.read_text(encoding="utf-8", errors="replace") if f.exists() else ""
+    if line not in old.splitlines():
         with open(f, "a", encoding="utf-8") as h:
-            h.write(line + "\n")
+            h.write(("\n" if old and not old.endswith("\n") else "") + line + "\n")
     return tf, line
 
 def docs_for(path, cwd=None):

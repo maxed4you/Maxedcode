@@ -9,8 +9,8 @@
 """
 import json
 import re
+import subprocess
 import sys
-from contextlib import suppress
 from pathlib import Path
 
 from . import config, hooks, memory, permissions, skills
@@ -19,10 +19,9 @@ from .config import MCP_FILE, PERMS_FILE
 KINDS = ("allow", "deny", "ask")
 
 
-def _read(path, default):
-    with suppress(OSError, ValueError):
-        return json.loads(Path(path).read_text(encoding="utf-8"))
-    return default
+def _read(path, edit=False):
+    """A JSON file as a dict; edit: it will be written back, so a file that does not parse is a ValueError."""
+    return config.load_json(path, strict=edit)
 
 
 def _write(path, data):
@@ -33,7 +32,7 @@ def _write(path, data):
 def rules():
     """Every rule in force; `own` marks the ones in permissions.json (the page edits those; the ones from
     settings.json are shown as they are)."""
-    file = _read(PERMS_FILE, {})
+    file = _read(PERMS_FILE)
     out = {k: [] for k in KINDS}
     for k, values in permissions.load().items():
         mine = [str(x) for x in (file.get(k) or [])]
@@ -44,7 +43,7 @@ def rules():
 
 
 def mcp_servers():
-    servers = (_read(MCP_FILE, {}) or {}).get("mcpServers", {}) or {}
+    servers = _read(MCP_FILE).get("mcpServers", {}) or {}
     return [{"name": n, "url": c.get("url") or "", "command": " ".join([str(c.get("command") or "")] + [str(a) for a in c.get("args") or []]).strip()}
             for n, c in servers.items() if isinstance(c, dict)]
 
@@ -66,7 +65,10 @@ def tool_list():
 
 def get(cwd=None):
     cwd = str(cwd or Path.home())
+    user = _read(config.HOME / "settings.json")
     return {
+        # answer limits of external agents, as agent_chat reads them (null = the default)
+        "agent_timeout": user.get("agent_chat_timeout"), "agent_out": user.get("agent_chat_out"),
         "rules": rules(),
         "mcp": mcp_servers(),
         "hooks": hook_list(),
@@ -92,7 +94,7 @@ def apply(action, cwd=None):
         k, rule = action.get("kind"), " ".join(str(action.get("rule") or "").split())
         if k not in KINDS or not rule:
             raise ValueError("a rule needs allow|deny|ask and a tool, e.g. powershell(git *)")
-        data = _read(PERMS_FILE, {}) or {}
+        data = _read(PERMS_FILE, edit=True)
         values = [str(x) for x in data.get(k) or []]
         if kind == "rule-add" and rule not in values:
             values.append(rule)
@@ -101,7 +103,7 @@ def apply(action, cwd=None):
         data[k] = values
         _write(PERMS_FILE, {x: data.get(x) or [] for x in KINDS})
     elif kind in ("mcp-add", "mcp-remove"):
-        data = _read(MCP_FILE, {}) or {}
+        data = _read(MCP_FILE, edit=True)
         servers = data.get("mcpServers") or {}
         name = re.sub(r"[^A-Za-z0-9-]", "-", str(action.get("name") or "").strip())
         if not name:
@@ -124,7 +126,7 @@ def apply(action, cwd=None):
         # an external agent in the user's settings.json: the page writes the same key the CLI's agent_chat reads
         import shlex
         path = config.HOME / "settings.json"
-        data = _read(path, {}) or {}
+        data = _read(path, edit=True)
         agents = data.get("agents") or {}
         name = str(action.get("name") or "").strip()
         if kind == "agent-add":
@@ -142,7 +144,7 @@ def apply(action, cwd=None):
     elif kind == "agent-limits":
         # answer limits for external agents (settings.json): an empty value = back to the default
         path = config.HOME / "settings.json"
-        data = _read(path, {}) or {}
+        data = _read(path, edit=True)
         bounds = {"agent_chat_timeout": ("timeout", 10, 3600), "agent_chat_out": ("out", 500, 200000)}
         for key, (field, lo, hi) in bounds.items():
             v = action.get(field)
@@ -190,6 +192,8 @@ def main(argv):
         except (ValueError, OSError) as error:
             print(json.dumps({"error": str(error)}, ensure_ascii=False))
             return 1
+        # the settings were read when config was imported: the page gets them from a fresh process
+        return subprocess.run([sys.executable, "-m", "maxedcode.appcli", "get", *([cwd] if cwd else [])]).returncode
     print(json.dumps(get(cwd), ensure_ascii=False))
     return 0
 

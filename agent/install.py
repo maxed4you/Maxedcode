@@ -754,11 +754,15 @@ def tune_server(kind, base, key, model, ctx):
 def choose_ctx(base, key, model, cur, kind="", online=True):
     """Context size: the server's value if it reports one, otherwise the previous value / 32768.
 
-    For Strata and llama.cpp nothing is asked: the agent reads the real window at every start, the saved
-    number is only the fallback while the server is not reachable."""
+    For Strata, llama.cpp and a cloud API nothing is asked: the agent finds the real window at every start, the
+    saved number is only the fallback while the server is not reachable."""
     if ARGS.ctx:
         return ARGS.ctx
     n = servers.context(base, key, kind, model) if online else None
+    if kind in servers.CLOUD_KINDS:         # not the previous value: it is another server's window
+        n = n or servers.cloud_ctx(model)[0]
+        say(f"context: auto - set by the model ({n} tokens)", "ok")
+        return n
     if kind in ("strata", "llamacpp"):
         say(f"context: auto - read from {servers.LABELS[kind]} at every start{f' (now {n} tokens)' if n else ''}", "ok")
         return n or cur.get("ctx") or 32768

@@ -11,6 +11,26 @@ from .util import think_loop
 STREAM_USAGE = [True]    # stream_options.include_usage; off once a server rejects the field
 
 
+def call_extra(tc):
+    """What a provider hangs on a tool call and wants back with it (Gemini 3+: extra_content.google.thought_signature)."""
+    return getattr(tc, "extra_content", None) or (getattr(tc, "model_extra", None) or {}).get("extra_content")
+
+
+def call_slot(calls, tc):
+    """The entry of `calls` this piece of a streamed tool call belongs to. The index decides; a server that sends
+    whole calls without one, or every call with index 0, is told apart by the call id (they were glued into one)."""
+    index, name = getattr(tc, "index", None), getattr(getattr(tc, "function", None), "name", None)
+    slot = next((c for c in reversed(list(calls.values()))
+                 if (c["index"] == index if index is not None else not tc.id or c["id"] == tc.id)), None)
+    if slot is None or (tc.id and slot["id"] and tc.id != slot["id"] and name):
+        key = index if index is not None and index not in calls else max(calls, default=-1) + 1
+        slot = calls[key] = {"id": "", "name": "", "args": "", "index": index}
+    slot["id"] = tc.id or slot["id"]
+    if call_extra(tc):
+        slot["extra"] = call_extra(tc)
+    return slot
+
+
 class OneChunkStream:
     """A complete (non-streamed) response read through the stream interface: one chunk with the whole
     message, then one with the usage. Lets a stream consumer (the TUI loop) send plain requests unchanged."""
@@ -27,7 +47,7 @@ class OneChunkStream:
             choice, message = res.choices[0], res.choices[0].message
             extra = dict(getattr(message, "model_extra", None) or {})
             reasoning = extra.get("reasoning_content") or extra.get("reasoning") or getattr(message, "reasoning_content", None)
-            calls = [SimpleNamespace(index=i, id=tc.id, function=SimpleNamespace(name=tc.function.name,
+            calls = [SimpleNamespace(index=i, id=tc.id, extra_content=call_extra(tc), function=SimpleNamespace(name=tc.function.name,
                                                                                  arguments=tc.function.arguments))
                      for i, tc in enumerate(getattr(message, "tool_calls", None) or [])]
             delta = SimpleNamespace(content=message.content, tool_calls=calls or None, reasoning_content=reasoning,
@@ -83,8 +103,7 @@ async def stream_completion(client, on_delta=None, **kw):
             if d.content:
                 content += d.content if isinstance(d.content, str) else content_text(d.content)
             for tc in d.tool_calls or []:
-                c = calls.setdefault(tc.index, {"id": "", "name": "", "args": ""})
-                c["id"] = tc.id or c["id"]
+                c = call_slot(calls, tc)
                 if tc.function:
                     c["name"] += tc.function.name or ""
                     a = tc.function.arguments or ""        # an object from some servers, not a JSON string
@@ -100,7 +119,7 @@ async def stream_completion(client, on_delta=None, **kw):
                     break
     if not looped:
         llmretry.stream_ended(finish)   # a cut stream is a failure to retry, not a short answer
-    tool_calls = [SimpleNamespace(id=c["id"] or f"call_{i}", type="function",
+    tool_calls = [SimpleNamespace(id=c["id"] or f"call_{i}", type="function", extra_content=c.get("extra"),
                                   function=SimpleNamespace(name=c["name"], arguments=c["args"] or "{}"))
                   for i, c in sorted(calls.items())]
     message = SimpleNamespace(content=content, tool_calls=tool_calls or None, reasoning_content=reasoning or None,

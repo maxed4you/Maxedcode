@@ -85,7 +85,7 @@ class MenusAndDialogs(unittest.TestCase):
         # the right panel's browser is a window over the page: Start models and the first-start dialog are
         # modals of their own and were left under it
         js = APP_JS.read_text(encoding="utf-8")
-        self.assertIn("var COVERS = ['menu', 'submenu', 'modal', 'launcher', 'setup']", js)
+        self.assertIn("var COVERS = ['menu', 'submenu', 'modal', 'launcher', 'setup', 'lightbox', 'update-veil']", js)
         self.assertEqual(js.count("      watchCover(box)\n"), 2)       # Start models and the first-start dialog
 
     def test_escape_closes_one_layer(self):

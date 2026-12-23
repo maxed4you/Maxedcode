@@ -15,6 +15,7 @@ Only this machine can reach it (127.0.0.1) and only a browser that opened the pr
 into a SameSite=Strict cookie, and every other request without it is refused.
 """
 import hashlib
+import itertools
 import json
 import mimetypes
 import os
@@ -26,7 +27,7 @@ import sys
 import threading
 import time
 from contextlib import suppress
-from http import cookies
+
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -37,11 +38,13 @@ from .pty import Pty
 STATIC = Path(__file__).resolve().parent / "static"
 AGENT_DIR = Path(__file__).resolve().parents[2]
 AGENT = AGENT_DIR / "local_agent.py"
-TOKEN = secrets.token_urlsafe(24)
+# a server started again in place (restart) keeps the token: the open window and its cookie stay valid
+TOKEN = os.environ.pop("MAXEDCODE_APP_TOKEN", "") or secrets.token_urlsafe(24)
+BOOT = secrets.token_hex(4)          # the page waits for another one after "update now"
 COOKIE = "mxapp"
 MODES = {"plan", "auto", "manual", "accept-edits"}   # as the TUI's modes; Manual / Accept edits ask in the window
 APPROVALS = Path.home() / ".maxedcode-app" / "approvals"   # the window's answers to a turn's approval requests
-CONTROL = Path.home() / ".maxedcode-app" / "control"       # the window's asks of a running turn: mode switches, /btw
+CONTROL = Path.home() / ".maxedcode-app" / "control"       # the window's asks of a running turn: messages, mode, /btw
 # How long each turn, model step and tool took, and a helper's reasoning: the session file keeps only messages
 # (extra keys there would go to the model), so a reopened chat got them from here.
 TIMES = Path.home() / ".maxedcode-app" / "times"
@@ -52,16 +55,15 @@ EFFORTS = {"off", "low", "medium", "high", "ultra", "xhigh", "max", "none"}
 EFFORTS_CACHE = {"at": 0.0, "list": []}   # the levels asked of the server, at most once per 60 s
 
 def effort_list():
-    """Every level the window may offer: the built-ins first, then any the current model's server advertises."""
+    """Every level the window may offer: the built-ins first, then any the current model's server advertises.
+    Asked in a fresh process: this one keeps the server it was started with, the user may have switched since."""
     now = time.monotonic()
     if now - EFFORTS_CACHE["at"] > 60 or not EFFORTS_CACHE["list"]:
         levels = ["off", "low", "medium", "high", "xhigh", "max", "ultra"]   # STANDARD_EFFORTS + ultra last
-        try:
-            from .. import config as _cfg
-            levels += [e for e in _cfg.server_efforts() if e not in levels and e not in _cfg.STANDARD_EFFORTS]
-        except Exception:
-            pass
+        got = module("maxedcode.appsettings", "efforts", timeout=20)
+        levels += [e for e in got.get("efforts") or [] if isinstance(e, str) and e not in levels and e != "none"]
         EFFORTS_CACHE["at"], EFFORTS_CACHE["list"] = now, levels
+        EFFORTS.update(levels)               # a level of the model's own goes with the turn as well
     return list(EFFORTS_CACHE["list"])
 RUNS = {}                     # session id -> running turn (Run)
 PTYS = {}                     # terminal id -> {"pty": Pty, "cwd": folder}: the side panel's terminals
@@ -78,6 +80,7 @@ QUIT_STICKY = threading.Event()
 # the window (exe / pywebview) closed for real: exit as soon as no turn runs, without IDLE_GRACE. Reusing an old
 # server for the next window kept a downloaded update from ever installing ("installs at the next start")
 QUIT_NOW = threading.Event()
+RESTART = threading.Event()          # "update now": the server ends, installs the download and starts again
 # a turn in a session of its own (macOS / Linux): kill_tree ends its whole process group
 POPEN_GROUP = {} if os.name == "nt" else {"start_new_session": True}
 IDLE_GRACE = 90               # seconds without a page request (an open window pings every 30 s)
@@ -127,9 +130,12 @@ def run_agent(sid, cwd, prompt, mode, effort, btw=False):
     return proc
 
 
-def btw_answer(sid, cwd, question, effort=None):
-    """One side question as its own headless --btw run (no turn of the chat runs); returns (text, error, status)."""
+def btw_answer(sid, cwd, question, effort=None, started=None):
+    """One side question as its own headless --btw run (no turn of the chat runs); returns (text, error, status).
+    started(proc): the caller may stop it."""
     proc = run_agent(sid, cwd, question, None, effort, btw=True)
+    if started:
+        started(proc)
     try:
         out, err = proc.communicate(timeout=900)
     except subprocess.TimeoutExpired:
@@ -145,6 +151,29 @@ def btw_answer(sid, cwd, question, effort=None):
     return None, (err.decode("utf-8", "replace").strip().splitlines() or ["no answer"])[-1], 500
 
 
+def steer_files(sid):
+    """The messages sent to the chat's running turn that the model has not read: [{"id", "text", "shown"}], oldest first."""
+    out = []
+    for f in sorted((CONTROL / sid).glob("steer-*.json")):
+        with suppress(OSError, ValueError):
+            data = json.loads(f.read_text(encoding="utf-8"))
+            if str(data.get("text") or "").strip():
+                out.append({"id": f.stem, "text": str(data["text"]), "shown": str(data.get("shown") or data["text"])})
+    return out
+
+
+def clear_control(sid, keep_steer=False):
+    """Empty a chat's control folder. keep_steer: messages nobody has read yet are not thrown away."""
+    where = CONTROL / sid
+    if not keep_steer or not steer_files(sid):
+        shutil.rmtree(where, ignore_errors=True)
+        return
+    for f in where.iterdir():
+        if not f.name.startswith("steer-"):
+            with suppress(OSError):
+                f.unlink()
+
+
 class Run:
     """One turn, owned by the server and not by the page (as in the old window, whose host ran the agent):
     the page may leave (another chat, a reload, the window closed) and come back. The turn's lines are kept,
@@ -158,6 +187,9 @@ class Run:
         self.lines = []                 # the turn's JSON lines, as sent to the page
         self.done = False
         self.closing = False            # the process is over: /api/btw answers on its own, no more queueing
+        self.stopped = False            # /api/stop: nothing more is started for this turn
+        self.side = None                # the process answering a leftover /btw
+        self.new_title = ""             # renamed while it runs: the turn writes the file, so it is applied after
         self.cond = threading.Condition()
         self.add({"type": "session", "id": sid, "cwd": cwd})
         threading.Thread(target=self.pump, daemon=True).start()
@@ -167,6 +199,18 @@ class Run:
         with self.cond:
             self.lines.append(line + b"\n")
             self.cond.notify_all()
+
+    def stop(self):
+        """Ends the turn now, with what would follow it: a /btw it has not answered gets no run of its own."""
+        self.stopped = True
+        kill_tree(self.proc)
+        if self.side is not None:
+            kill_tree(self.side)
+
+    def side_started(self, proc):
+        self.side = proc
+        if self.stopped:                # stopped while it was starting
+            kill_tree(proc)
 
     def pump(self):
         err = []
@@ -185,14 +229,20 @@ class Run:
             prune_chat_dir(self.cwd)
             with RUNS_LOCK:
                 self.closing = True       # from here /api/btw answers on its own, never queues here again
+            if self.new_title:
+                with suppress(OSError, ValueError):
+                    rename(self.sid, self.cwd, self.new_title)
             try:
                 self.answer_leftover_btw()
             except Exception:             # the exit line is the contract every watcher waits for: it always comes
                 import traceback
                 traceback.print_exc()
+            left = steer_files(self.sid)
+            if left:            # stopped or over before the model read them: the page sends them as the next turn
+                self.add({"type": "steer_left", "items": left})
             self.add({"type": "exit", "code": self.proc.returncode, "stderr": "\n".join(err[-8:])})
         finally:
-            shutil.rmtree(CONTROL / self.sid, ignore_errors=True)
+            clear_control(self.sid, keep_steer=True)     # unread messages stay until a turn or the page takes them
             for pipe in (self.proc.stdout, self.proc.stderr):
                 with suppress(Exception):
                     pipe.close()
@@ -219,10 +269,16 @@ class Run:
                 f.unlink()
             if not question:
                 continue
+            if self.stopped:
+                self.add({"type": "btw", "id": rid, "question": question, "text": "stopped", "stopped": True})
+                continue
             try:
-                text, error, _code = btw_answer(self.sid, self.cwd, question)
+                text, error, _code = btw_answer(self.sid, self.cwd, question, started=self.side_started)
             except Exception as e:      # a failed side question is a line of its own, never the turn's exit
                 text, error = None, f"{type(e).__name__}: {e}"
+            if self.stopped and text is None:
+                self.add({"type": "btw", "id": rid, "question": question, "text": "stopped", "stopped": True})
+                continue
             self.add({"type": "btw", "id": rid, "question": question, "text": text or error or "no answer"})
 
     def follow(self, start=0):
@@ -239,7 +295,7 @@ class Run:
                 return
 
     def title(self):
-        return clean_title(self.prompt)[:60] or "New session"
+        return self.new_title or clean_title(self.prompt)[:60] or "New session"
 
 
 def times_file(sid):
@@ -258,12 +314,16 @@ def load_times(sid):
 def save_times(sid, cwd, started, lines):
     """A finished turn's timings from its stream-json lines, under the turn's number in the saved chat."""
     turn = {"ms": int((time.time() - started) * 1000), "model": []}
+    turns = [turn]            # a message sent while the turn ran opens a part of its own, as the saved chat shows it
     tools, think, acts, open_helpers = {}, {}, {}, []
     for raw in lines:
         with suppress(ValueError):
             ev = json.loads(raw)
             kind = ev.get("type")
-            if kind == "assistant":
+            if kind == "steer" and not ev.get("denied"):
+                turn = {"ms": 0, "model": []}
+                turns.append(turn)
+            elif kind == "assistant":
                 turn["model"].append(int(ev.get("model_ms") or 0))
                 for c in (ev.get("message") or {}).get("tool_calls") or []:
                     if (c.get("function") or {}).get("name") in HELPERS:
@@ -277,11 +337,15 @@ def save_times(sid, cwd, started, lines):
                 think.setdefault(open_helpers[-1], []).append([ev.get("step") or 0, ev["think"]])
             elif kind == "child" and ev.get("text") and open_helpers:
                 acts.setdefault(open_helpers[-1], []).append(ev["text"])
-    if not turn["model"]:
+    if not any(x["model"] for x in turns):
         return
-    n = sum(1 for m in transcript(sid, cwd)["items"] if m["role"] == "user")
+    if len(turns) > 1:       # the whole time is known, not each part's: the time its model steps took
+        for x in turns:
+            x["ms"] = sum(x["model"])
+    n = sum(1 for m in transcript(sid, cwd)["items"] if m["role"] == "user") - len(turns) + 1
     data = load_times(sid)
-    data.setdefault("turns", {})[str(n)] = turn
+    for i, x in enumerate(turns):
+        data.setdefault("turns", {})[str(n + i)] = x
     data.setdefault("tools", {}).update(tools)
     data.setdefault("think", {}).update(think)
     data.setdefault("acts", {}).update(acts)
@@ -505,7 +569,7 @@ def sessions():
         if not str(s["id"]).startswith(APP_PREFIXES) or (s["empty"] and s["id"] not in runs):
             continue
         run = runs.pop(s["id"], None)
-        title = run.title() if s["empty"] else clean_title(s["title"])
+        title = run.title() if run and (s["empty"] or run.new_title) else clean_title(s["title"])
         out.append({"id": s["id"], "title": title or "New session", "ts": s["ts"], "cwd": s["cwd"],
                     "project": s["project"], "running": run is not None, "archived": s["id"] in archived})
     # a new chat has no file until its first step ends: it is listed from its turn
@@ -602,16 +666,25 @@ def fork(sid, cwd, turns, files=False):
     a later turn of this chat is undone."""
     path = util.session_path(sid, cwd or None)
     data = json.loads(path.read_text(encoding="utf-8"))
-    msgs, kept, seen = data.get("msgs") or [], [], 0
-    for m in msgs:
+    archived, msgs = data.get("archive") or [], data.get("msgs") or []
+    kept, seen = [], 0
+    for m in archived + msgs:            # the turns transcript() shows: the ones compaction replaced count too
         if m.get("role") == "user" and util.visible_user_text(m.get("content")):
             seen += 1
             if seen > turns:
                 break
         kept.append(m)
+    if len(kept) >= len(archived):
+        old, history = archived, kept[len(archived):]
+    else:                                # before a compaction: the start of the chat + its own messages up to there
+        def summary(m):
+            return m.get("role") == "user" and str(m.get("content") or "").startswith("<compact ")
+        head = list(itertools.takewhile(lambda m: m.get("role") in ("system", "user") and not summary(m)
+                                        and not (m.get("role") == "user" and util.visible_user_text(m.get("content"))), msgs))
+        old, history = [], head + [m for m in kept if not summary(m)]
     new = new_session_id()
-    title = (util.clean_title(data.get("title")) or util.session_title(msgs) or "New session")[:100]
-    out = {**data, "id": new, "title": title + " (fork)", "name": "", "ts": time.time(), "msgs": kept}
+    title = (util.clean_title(data.get("title")) or util.session_title(archived + msgs) or "New session")[:100]
+    out = {**data, "id": new, "title": title + " (fork)", "name": "", "ts": time.time(), "msgs": history, "archive": old}
     out.pop("queued", None)
     target = path.parent / f"{new}.json"
     target.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
@@ -700,6 +773,8 @@ def launch_begin(data):
 
 def settings(body=None):
     """Settings -> maxedcode (maxedcode.appsettings)."""
+    if body:
+        EFFORTS_CACHE["at"] = 0.0         # maybe another server: its effort levels are asked again
     return module("maxedcode.appsettings", "set" if body is not None else "get", body=body)
 
 
@@ -874,6 +949,14 @@ def list_dir(path, root, hidden=False):
 RAW_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".svg"}
 
 
+def raw_headers(path):
+    """An uploaded copy lies under its own hash and never changes: the page may keep it (thumbnails do not blink)."""
+    with suppress(ValueError, OSError):
+        if Path(str(path)).resolve().is_relative_to(ATTACHMENTS.resolve()):
+            return {"Cache-Control": "private, max-age=31536000, immutable"}
+    return {}
+
+
 def raw_image(path, limit=25_000_000):
     """An image for the file preview: (bytes, type) or None."""
     p = Path(str(path or ""))
@@ -1008,11 +1091,13 @@ class Handler(BaseHTTPRequestHandler):
 
     # ── plumbing ──
     def authorized(self):
-        try:
-            jar = cookies.SimpleCookie(self.headers.get("Cookie") or "")
-        except cookies.CookieError:
-            return False
-        return COOKIE in jar and is_token(jar[COOKIE].value)
+        # Read by hand: a cookie is shared by every port of 127.0.0.1, and SimpleCookie drops all of them for one it
+        # cannot parse (a dev site's prefs={"a":1} locked the window out).
+        for part in "; ".join(self.headers.get_all("Cookie") or []).split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == COOKIE and is_token(value.strip('"')):
+                return True
+        return False
 
     def guarded(self, route):
         """A request that fails gets a JSON error instead of a dropped connection (the page waited for an
@@ -1059,8 +1144,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        for k, v in (extra or {}).items():
+        for k, v in {"Cache-Control": "no-store", **(extra or {})}.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -1096,7 +1180,7 @@ class Handler(BaseHTTPRequestHandler):
             QUIT_WHEN_IDLE.clear()           # a window opened on this server again
             QUIT_NOW.clear()
         if url.path == "/api/ping":
-            return self.send(200, {"running": sorted(RUNS)})
+            return self.send(200, {"running": sorted(RUNS), "boot": BOOT})
         if url.path == "/api/pty-list":
             with RUNS_LOCK:
                 return self.send(200, [{"id": k, "cwd": v["cwd"]} for k, v in PTYS.items()])
@@ -1112,9 +1196,11 @@ class Handler(BaseHTTPRequestHandler):
             with RUNS_LOCK:
                 run = RUNS.get(query["id"])
             if run:          # the page comes back to a running turn: the chat before it, then /api/watch
-                return self.send(200, {**run.before, "running": True, "prompt": run.prompt, "started": run.started})
+                return self.send(200, {**run.before, "running": True, "prompt": run.prompt, "started": run.started,
+                                       "steer": steer_files(query["id"])})
             try:
-                return self.send(200, {**transcript(query["id"], query.get("cwd")), "times": load_times(query["id"])})
+                return self.send(200, {**transcript(query["id"], query.get("cwd")), "times": load_times(query["id"]),
+                                       "steer": steer_files(query["id"])})     # never read: back into the input
             except (OSError, ValueError) as error:
                 return self.send(404, {"error": str(error)})
         if url.path == "/api/settings":
@@ -1125,7 +1211,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, module("maxedcode.cloud", "get"))
         if url.path == "/api/update":        # auto-update: this version, a downloaded newer one, a fresh update
             from .. import update
-            return self.send(200, {**update.status(), "notice": update.take_notice()})
+            if time.time() - update.status()["checked"] > 600:     # a page opened on a server that runs for long
+                update.check_async()
+            return self.send(200, {**update.status(), "notice": update.take_notice(), "boot": BOOT})
         if url.path == "/api/servers":       # model servers running / installed on this PC (first-start picker)
             if query.get("lan"):             # ... or on the other PCs of the own network (5-15 s)
                 return self.send(200, module("maxedcode.servers", "lan", timeout=90))
@@ -1154,7 +1242,7 @@ class Handler(BaseHTTPRequestHandler):
             with suppress(OSError):
                 img = raw_image(query.get("path"))
                 if img:
-                    return self.send(200, img[0], img[1])
+                    return self.send(200, img[0], img[1], raw_headers(query.get("path")))
             return self.send(404, {"error": "not an image"})
         if url.path == "/api/file":
             try:
@@ -1183,7 +1271,7 @@ class Handler(BaseHTTPRequestHandler):
                 with RUNS_LOCK:
                     runs = list(RUNS.values())
                 for run in runs:
-                    kill_tree(run.proc)
+                    run.stop()
             QUIT_WHEN_IDLE.set()
             if query.get("browser"):
                 QUIT_STICKY.set()
@@ -1216,30 +1304,42 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 return self.send(500, {"error": "cannot set the mode"})
             return self.send(200, {"ok": True})
+        if path == "/api/steer":
+            return self.steer(data)
         if path == "/api/stop":
             with RUNS_LOCK:
                 run = RUNS.get(data.get("session"))
             if run:
-                kill_tree(run.proc)
+                run.stop()
             return self.send(200, {"stopped": bool(run)})
         if path == "/api/btw":
             return self.btw(data)
         if path == "/api/delete":
             sid = data.get("session")
+            if data.get("stop") and valid_session(sid):              # "stop and delete": the turn ends first, it would save the chat again
+                with RUNS_LOCK:
+                    run = RUNS.get(sid)
+                if run:
+                    run.stop()
+                    with run.cond:
+                        run.cond.wait_for(lambda: run.done, timeout=20)
             if not valid_session(sid) or sid in RUNS:
                 return self.send(400, {"error": "bad or running session"})
             util.delete_session(util.session_path(sid, data.get("cwd") or None))
             with suppress(OSError):
                 times_file(sid).unlink()
+            clear_control(sid)
             return self.send(200, {"deleted": sid})
         if path == "/api/settings":
             return self.send(200, settings(data))
         if path == "/api/cloud":            # {"do": add|remove|default|refresh|note|options|test, ...}; a key only on stdin
             return self.send(200, module("maxedcode.cloud", "set", body=data))
-        if path == "/api/update":           # {"check": true}: look at GitHub now and download a newer release
+        if path == "/api/update":           # {"check": true}: look for a newer version now and download it
             from .. import update
+            if data.get("install"):         # install it now; {"force": true}: download the latest one again first
+                return self.send(200, self.update_now(bool(data.get("force"))))
             if data.get("check"):
-                update.check(force=True, manual=True)
+                update.check(manual=True)
             return self.send(200, update.status())
         if path == "/api/servers":          # start an installed server: {"start": kind} -> {"base": url | null}
             # servers.start waits up to 180 s for a model to load
@@ -1259,7 +1359,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, archive(data["session"], bool(data.get("on", True))))
         if path in ("/api/rename", "/api/fork"):
             sid = data.get("session")
-            if not valid_session(sid) or sid in RUNS:
+            if path == "/api/rename" and valid_session(sid):
+                title = " ".join(str(data.get("title") or "").split())[:120]
+                with RUNS_LOCK:
+                    run = RUNS.get(sid)
+                    if run and not run.closing and title:      # the turn rewrites the file at every step: applied after it
+                        run.new_title = title
+                        return self.send(200, {"id": sid, "title": title, "later": True})
+            if not valid_session(sid) or sid in RUNS and path == "/api/fork":
                 return self.send(400, {"error": "bad or running session"})
             try:
                 if path == "/api/rename":
@@ -1361,7 +1468,10 @@ class Handler(BaseHTTPRequestHandler):
         with RUNS_LOCK:
             if sid in RUNS:
                 return self.send(409, {"error": "this chat is already running a turn"})
+            if RESTART.is_set():
+                return self.send(409, {"error": "maxedcode is installing an update"})
             before.update(id=sid, cwd=cwd)
+            clear_control(sid)          # the page sends what was left there itself; a stale mode switch is over
             run = RUNS[sid] = Run(sid, cwd, prompt, run_agent(sid, cwd, prompt, mode, effort), before)
         self.stream(run, 0)
 
@@ -1388,6 +1498,28 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass                          # the page left; the turn goes on and the page may come back
+
+    def update_now(self, force):
+        """Settings -> General, "update now": the latest version is made ready, then this server ends, installs it
+        and starts again on the same port (main); the page waits for another BOOT and loads again."""
+        from .. import update
+        busy = {"error": "busy", "turns": len(RUNS)}
+        if RUNS:
+            return busy
+        ready = "" if force else update.status()["ready"]
+        if not ready:
+            ready, error = update.fetch()
+            if not ready:
+                return {"error": error}
+        others = update.others()
+        if others:              # their files are in use: it installs once they are closed, or at the next start
+            return {"error": "others", "count": len(others), "ready": ready}
+        with RUNS_LOCK:         # a turn started while it downloaded
+            if RUNS:
+                return busy
+            RESTART.set()
+        threading.Timer(0.3, self.server.shutdown).start()        # after this answer
+        return {"restarting": ready, "boot": BOOT}
 
     def upload(self):
         """A file dropped or pasted into the input: saved under ~/.maxedcode-app/attachments/<sha256>/<name>,
@@ -1437,6 +1569,44 @@ class Handler(BaseHTTPRequestHandler):
     def line(self, obj):
         self.wfile.write(json.dumps(obj, ensure_ascii=False).encode("utf-8") + b"\n")
         self.wfile.flush()
+
+    def steer(self, data):
+        """A message for the chat's running turn, read by the model after its current step (the TUI's steer).
+        {"session", "text", "shown"} -> {"queued", "id"}, or {"idle": true} when no turn is there to read it;
+        {"session", "take": id} takes an unread one back -> {"taken"}; {"session", "clear": true}: the page has
+        put the unread ones of a finished turn into its input."""
+        sid = data.get("session")
+        if not valid_session(sid):
+            return self.send(400, {"error": "bad id"})
+        if data.get("take"):
+            taken = False
+            if re.fullmatch(r"steer-[\w-]+", str(data["take"])):
+                with suppress(OSError):        # gone, or being read right now: the model has it
+                    (CONTROL / sid / f"{data['take']}.json").unlink()
+                    taken = True
+            return self.send(200, {"taken": taken})
+        text = str(data.get("text") or "").strip()
+        if not text and not data.get("clear"):
+            return self.send(400, {"error": "empty message"})
+        with RUNS_LOCK:         # as in btw(): the pump sets closing before it looks for unread ones
+            run = RUNS.get(sid)
+            if data.get("clear"):
+                if run is None:
+                    clear_control(sid)
+                return self.send(200, {"ok": True})
+            if run is None or run.closing:
+                return self.send(200, {"idle": True})
+            rid = f"steer-{time.time_ns():020d}-{secrets.token_hex(3)}"      # sorted by name = in the order sent
+            try:
+                cdir = CONTROL / sid
+                cdir.mkdir(parents=True, exist_ok=True)
+                tmp = cdir / (rid + ".tmp")          # whole or not there: headless may look at any moment
+                tmp.write_text(json.dumps({"id": rid, "text": text, "shown": str(data.get("shown") or text)}),
+                               encoding="utf-8")
+                os.replace(tmp, cdir / (rid + ".json"))
+            except OSError as error:
+                return self.send(500, {"error": f"cannot pass the message to the turn: {error}"})
+        return self.send(200, {"queued": True, "id": rid})
 
     def btw(self, data):
         """A side question after the chat's history; maxedcode answers and saves nothing. While the chat's turn
@@ -1508,7 +1678,7 @@ def main(argv):
         with suppress(Exception):
             move_shared_chats()
     print(f"maxedcode app: http://127.0.0.1:{port}/?t={TOKEN}", flush=True)
-    with suppress(Exception):            # the daily look for a newer release, after the URL (the window waits for it)
+    with suppress(Exception):            # the look for a newer version, after the URL (the window waits for it)
         from .. import update
         update.check_async()
     try:
@@ -1522,6 +1692,23 @@ def main(argv):
                 kill_tree(run.proc)
             for term in list(PTYS.values()):
                 term["pty"].close()
+    if RESTART.is_set():
+        restart(httpd, argv)
+
+
+def restart(httpd, argv):
+    """Installs what update.fetch() made ready and serves again from a new process, with the same port and token:
+    the window stays open. This process waits for it, so whoever started the server still holds its end."""
+    from .. import update
+    httpd.server_close()
+    update.unregister()
+    try:
+        update.apply(manual=True)
+    except Exception as e:                   # whatever happened, the window gets its server back
+        print(f"  maxedcode: update skipped ({type(e).__name__}: {e})", file=sys.stderr)
+    env = {**os.environ, "MAXEDCODE_UPDATED": "1", "MAXEDCODE_APP_TOKEN": TOKEN}
+    sys.exit(subprocess.run([sys.executable, str(AGENT), *argv[1:]], env=env,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode)
 
 
 if __name__ == "__main__":

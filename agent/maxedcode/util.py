@@ -303,7 +303,7 @@ def image_part(path):
 def tool_content(name, args, out):
     """A read_file result for an image carries the picture itself, so a vision model looks at it
     instead of hunting for an OCR tool. Everything else stays a plain string."""
-    if name not in ("read_file", "browser") or NO_VISION or not isinstance(out, str) or not out.startswith("[image "):
+    if name not in ("read_file", "browser", "computer") or NO_VISION or not isinstance(out, str) or not out.startswith("[image "):
         return out
     part = None
     # browser screenshot (tools/browser.py): the file is named in the result, not in the arguments
@@ -526,13 +526,25 @@ def visible_user_text(content):
     return text or None
 
 
+# a line that is only a reference to an attached file (the window puts them after the text): "path", @path, [File "name" …]
+_REF_LINE = re.compile(r'^\s*(?:@?"(?P<q>(?:[A-Za-z]:[\\/]|[\\/~])[^"]*)"|@(?P<p>\S+)|\[File "(?P<n>[^"]+)" \(.*\])\s*$', re.M)
+_QUOTED_PATH = re.compile(r'@?"(?:[A-Za-z]:[\\/]|[\\/~])[^"]*?([^"\\/]+)[\\/]?"')
+
+
+def title_text(text):
+    """The words of a message without its attachments; only attachments: their names."""
+    names = [re.split(r"[\\/]", (m["q"] or m["p"] or m["n"]).rstrip("\\/"))[-1] for m in _REF_LINE.finditer(text)]
+    words = _QUOTED_PATH.sub(r"\1", _REF_LINE.sub("", text))
+    return words if words.strip() else ", ".join(names)
+
+
 def session_title(msgs, limit=60):
     """Session title — the first real user message. Service user messages
     (<env>, <repo_map>, <direct_shell>, <compact>…) and images are skipped."""
     for m in msgs or []:
         if m.get("role") != "user":
             continue
-        c = re.sub(r"\s+", " ", visible_user_text(m.get("content")) or "").strip()
+        c = re.sub(r"\s+", " ", title_text(visible_user_text(m.get("content")) or "")).strip()
         if c and not c.startswith("! ") and not _SERVICE_MSG.match(c):
             return c[:limit]
     return ""
@@ -762,17 +774,26 @@ def _session_extras(f):
     return _EXTRAS[key]
 
 
+def archive_messages(sid, old, cwd=None):
+    """Messages compaction replaced with a summary: the model loses them, the session file keeps them ("archive", as
+    the TUI does), so the chat shows whole. Written with the next save_session of this process."""
+    extras = _session_extras(session_file(sid, cwd))
+    extras["archive"] = [*(extras.get("archive") or []), *old]
+
+
 def save_session(msgs, sid, name="", cwd=None, index=True):
     """index=False: the file only (a save after every step); the search index is updated at the end."""
     with suppress(Exception):
         f = session_file(sid, cwd)
         ts = time.time()
-        data = {**_session_extras(f),         # what the TUI keeps there (archive, queued, draft ...) stays
-                "id": sid, "title": name or session_title(msgs),     # a named session keeps its name as the title
+        extras = _session_extras(f)           # what the TUI keeps there (archive, queued, draft ...) stays
+        whole = [*(extras.get("archive") or []), *msgs]
+        data = {**extras,
+                "id": sid, "title": name or session_title(whole),     # a named session keeps its name as the title
                 "name": name, "ts": ts, "cwd": str(cwd or Path.cwd()), "msgs": msgs}
         write_json(f, data)                   # atomic: a run killed mid-save left a broken file
         if index:
-            index_session(msgs, sid, cwd=cwd, path=f, ts=ts)
+            index_session(whole, sid, cwd=cwd, path=f, ts=ts)
 
 def load_session(sid, cwd=None):
     f = session_path(sid, cwd)

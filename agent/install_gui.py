@@ -622,6 +622,8 @@ class Setup:
             online = models is not None
             loaded = self.m.servers.loaded_model(base, key, kind) if online and models and len(models) > 1 else None
             real = self.m.servers.context(base, key, kind, self.a.model or loaded) if online and kind else None
+            if kind in self.m.servers.CLOUD_KINDS:      # read again at every start, for the model chosen here
+                real = real or self.m.servers.cloud_ctx(self.a.model)[0]
             deps = subprocess.run([sys.executable, "-c", self.m.CHECK_IMPORTS],
                                          capture_output=True).returncode != 0
             return loaded, real, deps
@@ -662,13 +664,14 @@ class Setup:
             if not models:
                 ttk.Label(grid, text="as it is called on the server; LM Studio / llama.cpp accept 'local'",
                           style="Muted.TLabel").grid(row=1, column=1, sticky="w", padx=(self.px(14), 0))
-        self.auto_ctx = not self.a.ctx and kind in ("strata", "llamacpp")
+        cloud = kind in m.servers.CLOUD_KINDS
+        self.auto_ctx = not self.a.ctx and (cloud or kind in ("strata", "llamacpp"))
         ttk.Label(grid, text="Context", style="Bold.TLabel").grid(row=2, column=0, sticky="w", pady=self.px(6))
         best = self.a.ctx or real or cur.get("ctx") or 32768
         self.v_ctx = tk.StringVar(value=str(best))
         if self.auto_ctx:
-            ttk.Label(grid, text=f"auto - read from {label} at every start" + (f" (now {real} tokens)" if real else
-                                                                                "")).grid(
+            ttk.Label(grid, text=("auto - set by the model" if cloud else f"auto - read from {label} at every start") +
+                      (f" (now {real} tokens)" if real and not cloud else "")).grid(
                 row=2, column=1, sticky="w", padx=(self.px(14), 0))
         else:
             sizes = sorted(set(m.CTX_SIZES) | {best})

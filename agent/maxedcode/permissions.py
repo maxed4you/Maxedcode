@@ -18,7 +18,7 @@ WRITE = ("edit_file", "write_file", "patch", "apply_diff")
 
 # "git", its global options ("-C repo", "-c k=v", "--git-dir=x") and the space before the subcommand:
 # `git -C repo reset --hard` is the same reset as `git reset --hard`.
-_GIT = r"\bgit(?:\s+-[cC]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+"
+_GIT = r"\bgit(?:\s+-[cC]\s+(?!-)\S+|\s+-[\w-]+(?:=\S+)?)*\s+"
 # Commands that need an explicit human OK even in AUTO mode / are refused in headless mode.
 DANGEROUS = [
     (r"\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]*\|\s*(sh|bash|zsh|iex|Invoke-Expression|pwsh|powershell|python\d*)\b",
@@ -94,6 +94,8 @@ def explain(name, key):
         return "only reads"
     if name == "browser":
         return "works in your own browser, where you are logged in: it can open pages, click and type"
+    if name == "computer":
+        return "acts on your screen: it can open programs, press buttons and type in them"
     if name.startswith("mcp__"):
         return "calls an external MCP tool, which can do things outside this project"
     return "runs a command"
@@ -341,7 +343,7 @@ def load():
     for k in r:
         r[k] = [str(x) for x in (d.get(k) or [])]
     with suppress(Exception):
-        f = json.loads(PERMS_FILE.read_text(encoding="utf-8"))
+        f = json.loads(PERMS_FILE.read_text(encoding="utf-8-sig"))
         for k in r:
             r[k] += [str(x) for x in (f.get(k) or [])]
     return r
@@ -358,6 +360,8 @@ def match(rule, name, key):
     # only the rule's own closing bracket: rstrip(")") also ate the one of an escaped "\)" at the end of a
     # command, left a lone backslash, and every later check of that tool raised re.error
     pat = pat[:-1] if pat.endswith(")") else pat
+    if pat == "^$" and name.startswith("mcp__"):
+        return False    # an "always, this exact call" saved without its arguments allowed every later call
     try:
         return not pat or bool(re.search(pat, key or "", re.I))
     except re.error:
@@ -427,6 +431,22 @@ def requested_exec_policy_amendment(name, command):
     return {"decision": "allow", "prefix": tokens[:min(4, len(tokens))],
             "tool": name, "requested_amendment": True,
             "note": "Review and add manually; this proposal does not change permissions."}
+
+
+def exact_key(name, args, key):
+    """What "always (this exact call)" remembers: an MCP or browser call is all of its arguments, not one of them."""
+    if name == "computer":               # the button's name and its program: number 3 is another button in another window
+        from .tools import computer
+        return computer.key(args)
+    if name == "browser" or name.startswith("mcp__"):
+        return json.dumps(args, ensure_ascii=False, sort_keys=True)
+    return key
+
+
+def check_call(name, args, key):
+    """check(), and a rule saved for exactly these arguments (exact_key) counts as an allow."""
+    r, exact = check(name, key), exact_key(name, args, key)
+    return "allow" if r is None and exact != key and check(name, exact) == "allow" else r
 
 
 def check(name, key, k=None):

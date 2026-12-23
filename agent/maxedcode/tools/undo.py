@@ -10,7 +10,8 @@ from pathlib import Path
 from ..config import HOME
 
 CKPT = HOME / "checkpoints"
-MAX = 50          # how many checkpoints to keep per session
+MAX = 50          # how many checkpoints to keep per session; the current turn keeps all of its own ...
+TURN_MAX = 1000   # ... up to this many: /undo of a step that changed 70 files must restore all 70
 KEEP_DAYS = 14    # checkpoint folders of sessions untouched for longer are removed
 sid = "default"   # headless never calls set_sid; an empty sid wrote straight into CKPT
 _CURRENT_MESSAGE_ID = None
@@ -56,13 +57,19 @@ def snap(path, old, new=False, message_id=None, turn=None):
                             "turn": str(turn or _CURRENT_TURN or "")}, ensure_ascii=False) + "\n")
     with suppress(Exception):
         lines = idx.read_text(encoding="utf-8").splitlines()
-        if len(lines) > MAX:
-            for l in lines[:-MAX]:
+        cut = len(lines) - MAX
+        if cut > 0:
+            now = json.loads(lines[-1]).get("turn")
+            mine = f'"turn": {json.dumps(now, ensure_ascii=False)}'       # a text test: this runs for every file
+            while now and cut > 0 and len(lines) - cut < TURN_MAX and mine in lines[cut - 1]:
+                cut -= 1
+        if cut > 0:
+            for l in lines[:cut]:
                 with suppress(Exception):
                     b = json.loads(l).get("bak")
                     if b:
                         (d / b).unlink()
-            idx.write_text("\n".join(lines[-MAX:]) + "\n", encoding="utf-8")
+            idx.write_text("\n".join(lines[cut:]) + "\n", encoding="utf-8")
 
 def _restore(rec, d):
     """Restore one record: put the old text back, or delete a file that the agent created."""
@@ -74,10 +81,33 @@ def _restore(rec, d):
     bak = d / rec["bak"]
     if not bak.exists():
         return False
+    p.parent.mkdir(parents=True, exist_ok=True)     # the step may have deleted the whole folder
     p.write_bytes(bak.read_bytes())
     with suppress(Exception):
         bak.unlink()
     return True
+
+def _revert(recs, d):
+    """Restore records, newest first. -> (restored paths, records to keep: the file was locked or its disk was
+    away, so the next /undo tries once more; a second failure drops the record, or it would block older steps)."""
+    done, kept = [], []
+    for rec in reversed(recs):
+        try:
+            ok = _restore(rec, d)
+        except Exception:
+            if not rec.get("failed"):
+                kept.append({**rec, "failed": True})
+            continue
+        if ok:
+            kept = [r for r in kept if r["path"] != rec["path"]]     # an older copy is back: the newer one is stale
+            if rec["path"] not in done:
+                done.append(rec["path"])
+    return done, kept[::-1]
+
+
+def _write_index(d, recs):
+    with suppress(Exception):
+        (d / "index.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
 
 def undo_last():
     """Restores the last checkpoint. Returns the file path or None."""
@@ -123,14 +153,9 @@ def undo_step():
     recs = _records()
     if not recs:
         return []
-    start, d, done = _group_start(recs), CKPT / sid, []
-    for rec in reversed(recs[start:]):
-        with suppress(Exception):
-            if _restore(rec, d) and rec["path"] not in done:
-                done.append(rec["path"])
-    with suppress(Exception):
-        (d / "index.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs[:start]),
-                                       encoding="utf-8")
+    start, d = _group_start(recs), CKPT / sid
+    done, kept = _revert(recs[start:], d)
+    _write_index(d, recs[:start] + kept)
     return done[::-1]
 
 
@@ -171,15 +196,9 @@ def rewind_after(call_ids, session):
         recs = [json.loads(line) for line in (d / "index.jsonl").read_text(encoding="utf-8").splitlines()]
     kept = {str(x) for x in call_ids if x}
     boundary = max((i for i, rec in enumerate(recs) if str(rec.get("message_id") or "") in kept), default=-1)
-    done = []
-    for rec in reversed(recs[boundary + 1:]):
-        with suppress(Exception):
-            if _restore(rec, d) and rec["path"] not in done:
-                done.append(rec["path"])
-    if boundary + 1 < len(recs):
-        with suppress(Exception):     # consumed: a second rewind or /undo must not replay them
-            (d / "index.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs[:boundary + 1]),
-                                           encoding="utf-8")
+    done, kept = _revert(recs[boundary + 1:], d)
+    if boundary + 1 < len(recs):      # consumed: a second rewind or /undo must not replay them
+        _write_index(d, recs[:boundary + 1] + kept)
     return done[::-1]
 
 
@@ -211,11 +230,7 @@ def rewind(ts):
             return 0
         rollback = [r for r in recs if float(r.get("ts", 0)) > cutoff]
         keep = [r for r in recs if float(r.get("ts", 0)) <= cutoff]
-    n = 0
-    for rec in reversed(rollback):
-        with suppress(Exception):
-            n += bool(_restore(rec, d))
+    done, kept = _revert(rollback, d)
     # Consume reverted records: a second /rewind must not replay them.
-    with suppress(Exception):
-        (d / "index.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in keep), encoding="utf-8")
-    return n
+    _write_index(d, keep + kept)
+    return len(done)
