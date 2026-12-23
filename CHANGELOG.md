@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 ### Safety
 - A project's own `.maxedcode/settings.json` can no longer run programs or send your API key to another address until you
@@ -32,8 +32,9 @@
 
 ### Voice
 - Talk to maxedcode: `maxed voice`, `/voice` in the terminal, or the two buttons next to the input (talk, dictate). Say
-  "Jarvis" from any program or press Ctrl+Alt+Space. 32 languages (Settings → Voice), the system's by default; recognition and the voice run on this PC's
-  processor, no recording leaves it. The first start downloads 320 MB for Russian, up to 1 GB for another language.
+  "Jarvis" from any program or press Ctrl+Alt+Space. 32 languages (Settings → Voice), the system's by default;
+  recognition and the voice run on this PC's processor, no recording leaves it. The first start downloads 320 MB for Russian, up to 1 GB for another language. It is new and
+  was tried on Windows only; on Linux it needs the system's PortAudio library (libportaudio2).
 - Answers are read aloud while they are written, can be interrupted by voice without headphones, and an action that
   needs a permission is answered with "yes" or "no". Settings → Voice.
 - It talks while it works: "how is it going?" or a quick question is answered in about two seconds by a second request
