@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from maxedcode import slots, voice
-from maxedcode.voice import brain, install, languages, talker, text as tx
+from maxedcode.voice import brain, client, install, languages, owner, service, talker, text as tx
 from maxedcode.voice.service import Events, Service
 from maxedcode.voice.talk import SPOKEN_LIMIT, Talk
 
@@ -543,6 +543,9 @@ class Files(unittest.TestCase):
             for bad in ({"voice": 55}, {"mode": "yolo"}, {"nope": 1}, {"language": "xx"}, {"speed": "fast"}):
                 with self.assertRaises(ValueError):
                     voice.save(bad)
+            for old, new in ((True, "active"), (False, "off")):          # what 1.3.1 saved
+                (Path(d) / "settings.json").write_text(json.dumps({"orb": old}), encoding="utf-8")
+                self.assertEqual(voice.settings()["orb"], new)
             (Path(d) / "settings.json").write_text('{"voice": 99, "follow": 5, "x": 1}', encoding="utf-8")
             self.assertEqual((voice.settings()["voice"], voice.settings()["follow"]), (0, 5))
 
@@ -598,6 +601,226 @@ class Files(unittest.TestCase):
             s.do({"do": "rm"})
         with self.assertRaises(ValueError):
             s.turn({"phase": "delta"})
+
+
+class Off(unittest.TestCase):
+    """Turned off is off: whoever holds it, whatever it is doing."""
+
+    def service(self, session=True):
+        s = Service.__new__(Service)
+        s.quit, s.closed, s.closing, s.session = threading.Event(), threading.Event(), threading.Lock(), session
+        s.events, s.httpd = Events(), types.SimpleNamespace(shutdown=lambda: None)
+        local = types.SimpleNamespace(busy=False)
+        s.talk = types.SimpleNamespace(brain=types.SimpleNamespace(name="window"), local=local, dictating=0.0, speaking=False, awake=False, learning=False,
+                                       close=lambda: None, attach=lambda b: setattr(s.talk, "brain", b or local))
+        return s
+
+    def test_the_talk_button_ends_what_it_started(self):
+        for session in (True, False):                    # started from Settings: only the chat is disconnected
+            s = self.service(session)
+            self.assertEqual(bool(s.do({"do": "detach", "name": "window"}).get("ended")), session)
+            self.assertEqual(s.quit.wait(1 if session else 0.3), session)
+        s = self.service()
+        s.do({"do": "keep"})
+        self.assertNotIn("ended", s.do({"do": "detach", "name": "window"}))
+
+    def test_nobody_is_left_listening(self):
+        s = self.service()
+        watch = threading.Thread(target=s.leave_alone, args=(0.5,), daemon=True)
+        watch.start()
+        self.assertFalse(s.quit.wait(2.2))               # the window is connected
+        s.talk.attach(None)
+        self.assertTrue(s.quit.wait(4))
+
+    def test_a_stuck_window_does_not_keep_it_alive(self):
+        s, gone = self.service(), threading.Event()
+        closed = []
+        s.talk.close = lambda: closed.append(1)
+        with patch.object(service.os, "_exit", lambda code: gone.set()), patch.object(Service, "forget", staticmethod(lambda: None)):
+            s.quit.set()
+            s.end(0.2)                                   # the main thread never came to close()
+        self.assertTrue(gone.is_set())
+        self.assertEqual(closed, [1])                    # the turn and the microphone were let go first
+
+    def test_off_while_it_loads(self):
+        class Proc:
+            pid, code = 1, None
+            poll = lambda self: self.code
+            wait = lambda self, t=None: None
+
+            def kill(self):
+                self.code = 1
+        proc, said = Proc(), []
+        with tempfile.TemporaryDirectory() as d, patch.object(client, "HOME", Path(d)), patch.object(client, "LOG", Path(d) / "l"), \
+                patch.object(client, "STATE", Path(d) / "s.json"), patch.object(client.install, "ready", lambda: True), \
+                patch.object(client.subprocess, "Popen", lambda *a, **k: proc):
+            t = threading.Thread(target=lambda: said.append(client.start(wait=10)))
+            t.start()
+            until = time.monotonic() + 5
+            while client.LOADING["proc"] is None and time.monotonic() < until:
+                time.sleep(0.01)
+            self.assertTrue(client.stop())
+            t.join(5)
+            self.assertFalse(client.stop())              # nothing left to stop
+        self.assertEqual((said, proc.code), (["stopped"], 1))
+
+
+class Mark(unittest.TestCase):
+    """The orb without a window: when it is on the screen and what it says."""
+
+    def setUp(self):
+        try:
+            from maxedcode.voice import orb
+        except ImportError:
+            self.skipTest("no tkinter")
+        self.mod, o = orb, orb.Orb.__new__(orb.Orb)
+        o.s = types.SimpleNamespace(cfg=dict(voice.DEFAULTS))
+        o.talk = types.SimpleNamespace(approval=None, heard="", answer="", names=lambda: "джарвис,jarvis", mic=types.SimpleNamespace(error=""),
+                                       owner=None, stranger_at=0.0)
+        o.t, o.open, o.drag, o.seen, o.until, o.changed, o.busy_at = orb.TEXT["ru"], False, None, ("", ""), 0.0, 100.0, 100.0
+        self.orb = o
+
+    def on(self, state, now):
+        return self.orb.wanted(state, self.orb.words(state, now), now)
+
+    def test_it_goes_away_when_there_is_nothing_to_show(self):
+        self.assertIn("Джарвис", self.orb.words("sleep", 101))           # just started: how to call it
+        self.assertTrue(self.on("sleep", 101))
+        for state in self.mod.IDLE:
+            self.orb.busy_at = 100.0
+            self.assertFalse(self.on(state, 200), state)
+        self.assertTrue(self.on("listen", 300))
+        self.assertFalse(self.on("sleep", 310))
+
+    def test_the_setting(self):
+        self.orb.s.cfg["orb"] = "always"
+        self.assertTrue(self.on("sleep", 900))
+        self.orb.s.cfg["orb"] = "off"
+        self.assertFalse(self.on("speak", 900))
+
+    def test_how_to_call_it(self):
+        cfg = self.orb.s.cfg
+        cfg["wake"] = False
+        self.assertNotIn("Джарвис", self.orb.how_to_call())
+        cfg["hotkey"] = ""
+        self.assertEqual(self.orb.how_to_call(), "")
+        self.assertEqual(set(self.mod.TEXT["ru"]), set(self.mod.TEXT["en"]))
+        self.assertLessEqual(set(self.mod.COLORS), set(self.mod.TEXT["ru"]))
+
+
+class FakeOwner:
+    """score: how much the next phrase is like the owner."""
+    learning, wanted, score, on, why = False, 0.4, 0.9, True, ""
+
+    def mine(self, samples, what="command"):
+        self.what = what
+        return self.score >= self.wanted
+
+    def begin(self):
+        self.learning, self.got = True, []
+
+    def cancel(self):
+        self.learning = False
+
+    def lesson(self):
+        return {"n": len(self.got), "of": 2, "line": "x", "why": ""} if self.learning else None
+
+    def learn(self, parts):
+        self.got.append(parts)
+        self.learning = len(self.got) < 2
+        return not self.learning
+
+
+class OwnersVoice(Conversation):
+    """Every step of the conversation again with the owner's voice on, and what others may not."""
+
+    def setUp(self):
+        super().setUp()
+        self.talk.owner = self.who = FakeOwner()
+
+    def other(self):
+        self.who.score = 0.1
+
+    def test_others_are_not_answered(self):
+        self.other()
+        self.talk.on_text("Джарвис, открой браузер", 1.5, [0])
+        self.assertEqual((self.did(), self.talk.said, self.talk.awake), ([], "", False))
+        self.assertIn("stranger", [e[0] for e in self.events])
+        self.who.score = 0.9
+        self.talk.on_text("Джарвис, открой браузер", 1.5, [0])
+        self.assertEqual(self.talk.said, "открой браузер")
+
+    def test_others_cannot_approve(self):
+        self.brain.busy = True
+        self.talk.on_approval("r", "powershell", {"command": "x"})
+        self.talk.queue.clear()
+        self.other()
+        self.talk.on_text("да", 0.4, [0])
+        self.assertEqual((self.who.what, self.did()), ("yes", []))
+        self.assertTrue(self.talk.approval)
+        self.who.score = 0.9
+        self.talk.on_text("да", 0.4, [0])
+        self.assertEqual(self.did(), [("approve", "r", True)])
+
+    def test_others_do_not_dictate(self):
+        self.talk.dictate(True)
+        self.other()
+        self.talk.on_text("чужие слова", 1, [0])
+        self.assertNotIn("dictation", [e[0] for e in self.events])
+
+    def test_a_lesson_takes_whole_lines_and_ends(self):
+        with patch("maxedcode.voice.talk.LINE_END", 0.05):
+            self.talk.learn(True)
+            for parts in ([1], [2, 3]):                      # the second line is read with a pause
+                for p in parts:
+                    self.talk.on_text("джарвис стоп", 1, [p])
+                self.talk.step(None)
+                self.assertTrue(self.talk.line)              # not before the silence after it
+                time.sleep(0.07)
+                self.talk.step(None)
+        self.assertEqual(self.who.got, [[[1]], [[2], [3]]])
+        self.assertEqual(([e[0] for e in self.events if e[0] in ("lesson", "learned")], self.did()), (["lesson", "learned"], []))
+        self.talk.learn(True)
+        self.talk.lesson_until = 0.0                         # nobody reads
+        self.talk.step(None)
+        self.assertFalse(self.talk.learning)
+
+    def test_no_lesson_during_a_job(self):
+        self.brain.busy = True
+        with self.assertRaises(ValueError):
+            self.talk.learn(True)
+
+
+class Voiceprint(unittest.TestCase):
+    def test_a_longer_phrase_must_be_more_alike(self):
+        asked = [owner.need(x / 10) for x in range(1, 60)]
+        self.assertEqual(asked, sorted(asked))
+        self.assertAlmostEqual(owner.need(1.0), 0.37)
+        self.assertEqual({k: len(v) for k, v in owner.LINES.items()}, {"ru": 4, "en": 4})
+
+    def test_what_is_asked_for_each_kind(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(owner, "PRINT", Path(d) / "o.json"):
+            owner.PRINT.write_text("{}", encoding="utf-8")
+            with patch.object(owner.Owner, "_np", lambda self: 1 / 0):       # nothing is loaded in a test
+                o = owner.Owner({**voice.DEFAULTS, "owner": True})
+            o.embed, o._owner = (lambda samples: types.SimpleNamespace(__matmul__=None)), lambda: None
+            wanted = {}
+            for what in ("stop", "wake", "command", "yes"):
+                o.mine([0] * 16000, what)
+                wanted[what] = o.wanted
+            self.assertEqual(wanted["stop"], wanted["wake"])
+            self.assertTrue(wanted["wake"] < wanted["command"] < wanted["yes"])
+
+    def test_everybody_when_off_or_broken(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(owner, "PRINT", Path(d) / "o.json"):
+            o = owner.Owner({**voice.DEFAULTS, "owner": True})
+            self.assertTrue(o.mine([0] * 16000))             # nothing learned
+            owner.PRINT.write_text("{", encoding="utf-8")
+            o.embed = lambda samples: None
+            self.assertTrue(o.mine([0] * 16000))             # a damaged file must not make it deaf
+            o.cfg["owner"] = False
+            o.embed = None
+            self.assertTrue(o.mine([0] * 16000))
 
 
 if __name__ == "__main__":

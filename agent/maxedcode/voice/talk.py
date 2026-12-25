@@ -21,6 +21,8 @@ from .audio import chime
 from .brain import Local
 from .talker import ASIDE, Talker, split, tagged
 
+LESSON = 60                              # seconds without a word that end the learning of a voice
+LINE_END = 1.0                           # seconds of silence after a line of it
 SPOKEN_LIMIT = 1100                      # characters of one answer said aloud; the rest is on the screen
 CALLED = 8                               # seconds to start talking after being called
 ACK_AFTER = 1.4                          # seconds of silence after a request before "one second"
@@ -71,7 +73,8 @@ class Job:
 
 
 class Talk:
-    def __init__(self, cfg, mic, ear, mouth, speaker, emit):
+    def __init__(self, cfg, mic, ear, mouth, speaker, emit, owner=None):
+        self.owner, self.stranger_at, self.lesson_until, self.line = owner, 0.0, 0.0, []
         self.cfg, self.mic, self.ear, self.mouth, self.speaker, self.emit = cfg, mic, ear, mouth, speaker, emit
         self.local = Local(cfg, self)
         self.brain = self.local
@@ -115,7 +118,7 @@ class Talk:
     def show(self):
         """The state for the orb and the window; told only when it changes."""
         state = ("off" if self.muted else "nomic" if self.mic.error else "ask" if self.approval and not self.speaking
-                 else "speak" if self.speaking else "dictate" if self.dictating else "think" if self.brain.busy
+                 else "learn" if self.learning else "speak" if self.speaking else "dictate" if self.dictating else "think" if self.brain.busy
                  else "listen" if self.awake else "sleep")
         if state != self.state:
             self.state = state
@@ -440,11 +443,61 @@ class Talk:
                 self.approval = None
             self.brain = brain or self.local
 
+    # ── the owner's voice ──
+    @property
+    def learning(self):
+        return bool(self.owner and self.owner.learning)
+
+    def learn(self, on):
+        """The next phrases are lines the owner reads. ValueError: why it cannot be now."""
+        if not on:
+            return self.owner.cancel()
+        if self.brain.busy or self.approval:
+            raise ValueError("busy")
+        if self.muted:
+            self.mute(False)
+        self.hush()
+        self.said, self.deadline, self.awake_until, self.dictating, self.line = "", None, 0.0, 0.0, []
+        self.owner.begin()
+        self.lesson_until = time.monotonic() + LESSON
+        self.sound("wake")
+        return None
+
+    def on_line(self, now):
+        """A line may be read with pauses, and each part comes alone: it is over after LINE_END of silence."""
+        if now > self.lesson_until:
+            return self.owner.cancel()
+        if self.ear.talking or not self.line or now < self.line[-1][0] + LINE_END:
+            return None
+        parts, self.line, self.lesson_until = [x for _, x in self.line], [], now + LESSON
+        try:
+            done = self.owner.learn(parts)
+        except Exception as e:
+            self.owner.cancel()
+            return self.emit("error", text=f"owner's voice: {e}")
+        self.sound("error" if self.owner.why else "ok")
+        self.emit("learned" if done else "lesson", **(self.owner.lesson() or {}))
+
+    def allowed(self, what, samples):
+        """Whether the one who said it may. Anybody's "stop" gets the benefit of the doubt."""
+        if self.owner is None or self.owner.mine(samples, what):
+            return True
+        self.stranger_at = time.monotonic()
+        self.speaker.duck(False)
+        self.emit("stranger", score=round(self.owner.score, 2), need=round(self.owner.wanted, 2))
+        return False
+
     # ── listening ──
-    def on_text(self, text, seconds=0.0):
+    def on_text(self, text, seconds=0.0, samples=None):
+        if self.learning:
+            if samples is not None:
+                self.line.append((time.monotonic(), samples))
+            return None
         if not text:
             return self.speaker.duck(False)
         if self.dictating:
+            if not self.allowed("dictation", samples):
+                return None
             self.dictating = time.monotonic() + 60
             return self.emit("dictation", text=text)
         what, said = words.decide(text, names=self.names() if self.cfg["wake"] or self.awake else "\0", lex=self.lex,
@@ -452,6 +505,8 @@ class Talk:
                                   speaking=self.speaker.saying(), barge=self.cfg["barge"])
         if what == "ignore":
             return self.speaker.duck(False)
+        if not self.allowed(what, samples):
+            return None
         if what == "wake":
             return self.called()
         if what == "stop":
@@ -485,8 +540,10 @@ class Talk:
                     if self.speaking and self.cfg["barge"] != "off":
                         self.speaker.duck(True)
                 else:
-                    self.on_text(ev[1], ev[2])
+                    self.on_text(*ev[1:])
         now = time.monotonic()
+        if self.learning:
+            self.on_line(now)
         if self.said and self.deadline and now >= self.deadline and not self.ear.talking:
             text, self.said, self.deadline = self.said, "", None
             self.submit(text)

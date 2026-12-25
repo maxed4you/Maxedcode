@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+- Voice: "Answer only me" (Settings → Voice, or `maxed voice learn`). Read four lines aloud and other people and the television are
+  no longer answered. Off by default, one switch turns it off again; `maxed voice forget` deletes the voiceprint. It is made and
+  kept on this PC, no recording is stored. A convenience, not a lock: a recording of your voice may pass.
+- Voice: the talk button now really turns the voice off. Before, it only disconnected the chat, and Jarvis stayed on and listening.
+  Started from Settings, with the window or with `maxed voice`, it still stays, and the window says so.
+- Voice: turning it off while it was still loading did nothing, and an open right-click menu of the mark kept it from closing.
+- The mark on the screen is there only during a talk (Settings → Voice: only during a talk / always / never) and shows whether it
+  listens, thinks or speaks. Point at it for the buttons: microphone, new conversation, close.
+
 ## 1.3.1
 
 - App window: a project's own settings that were left out are shown in the chat with a "Trust this project" button (before, only

@@ -1,7 +1,7 @@
 """Voice: talk to maxedcode ("Jarvis"). Everything runs on this PC: speech recognition, the voice, the wake word.
 
     maxed voice            start it (python -m maxedcode.voice; the first time it installs its packages and models)
-    python -m maxedcode.voice stop | status | install | remove
+    python -m maxedcode.voice stop | status | install | remove | learn | forget
 
 One process owns the microphone and the speakers (service.py), so the window, the terminal and the wake word never
 fight for them. It works alone (its own chat, seen in the window as the project "Jarvis") and hands what it hears to
@@ -10,6 +10,7 @@ the app window or the terminal while one of them is attached.
     languages.py which recognizer and voice each language has; phrases.json: its stop / yes / no and ready phrases
     text.py      what was said and what to say: wake word, stop / yes / no, echo, markdown -> speech, sentences
     install.py   packages into ~/.maxedcode/voice/lib (not into the user's Python), models into voice/models
+    owner.py     whose voice it is: the setting "answer only me"
     engine.py    Silero VAD + the language's recognizer, Supertonic or the Windows voice (speech); CPU only
     audio.py     microphone and speakers, echo cancellation, ducking
     talk.py      the conversation: asleep -> listening -> thinking -> speaking, interruptions, approvals by voice
@@ -17,7 +18,7 @@ the app window or the terminal while one of them is attached.
     brain.py     who answers: a headless turn of its own, or the attached window / terminal
     service.py   the process: a local port for the window and the terminal, the global hotkey, the orb
     client.py    how the rest of maxedcode talks to it (stdlib only, imports nothing heavy)
-    orb.py       the small always-on-top mark that shows what it is doing
+    orb.py       the small mark that shows what it is doing, with the buttons microphone / new conversation / close
 """
 import json
 import os
@@ -31,11 +32,13 @@ MODELS = HOME / "models"
 SETTINGS = HOME / "settings.json"
 STATE = HOME / "service.json"            # {"port", "token", "pid"} of the running service
 LOG = HOME / "voice.log"
+RUNNING = 3                              # exit code of a second one: the first is loading or closing
 
 DEFAULTS = {
     "language": "",                      # what is spoken with it (languages.py); "" = the window's / the system's
     "word": "",                          # what it wakes up to, several separated by commas; "" = Jarvis, as each language writes it
     "wake": True,                        # listen for the word all the time (off: only the hotkey and the buttons)
+    "owner": False,                      # answer only the voice it has learned (owner.py); off: everybody
     "voice": 0,                          # 0-9: the Supertonic voices; -1: the voice built into Windows
     "speed": 1.05,
     "volume": 1.0,
@@ -50,14 +53,14 @@ DEFAULTS = {
     "mode": "auto",                      # how its own turns run: auto (irreversible things are refused), manual, plan
     "effort": "low",                     # reasoning of its own turns: a spoken answer should come fast
     "hotkey": "ctrl+alt+space",          # "" = none
-    "orb": True,
+    "orb": "active",                     # the mark on the screen: "active" while there is something to show, "always", "off"
     "sounds": True,
     "mic": "",                           # part of a device's name; "" = the system's default
     "speaker": "",
     "threads": 4,                        # measured: more is not faster
     "device": "cpu",                     # sherpa-onnx provider: "openvino" for an Intel NPU needs its own build
 }
-CHOICES = {"barge": ("any", "word", "off"), "mode": ("auto", "manual", "accept-edits", "plan"),
+CHOICES = {"orb": ("active", "always", "off"), "barge": ("any", "word", "off"), "mode": ("auto", "manual", "accept-edits", "plan"),
            "effort": ("off", "low", "medium", "high"), "device": ("cpu", "openvino", "cuda", "coreml", "directml")}
 RANGES = {"voice": (-1, 9), "speed": (0.6, 1.8), "volume": (0.0, 1.0), "steps": (2, 12), "pause": (0.3, 2.0),
           "follow": (0, 120), "threads": (1, 16), "slots": (0, 64)}
@@ -91,6 +94,8 @@ def clean(changes):
             if not low <= v <= high:
                 raise ValueError(f"{k} must be {low}..{high}")
         else:
+            if k == "orb" and isinstance(v, bool):       # what 1.3.1 and before saved
+                v = "active" if v else "off"
             v = str(v).strip()[:200]
             if k in CHOICES and v not in CHOICES[k]:
                 raise ValueError(f"{k} must be one of: {', '.join(CHOICES[k])}")

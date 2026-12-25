@@ -48,7 +48,7 @@ Qwen 3.8 Flash Next.
 |---|---|
 | **Modes** | Plan, Manual, Accept edits, Auto. Allow / deny / ask rules per tool and command, protected paths |
 | **Tools** | read / edit / patch / write files, grep, PowerShell, Python, background tasks, web search and fetch, browser |
-| **Voice** | `maxed voice`: say "Jarvis" and talk; 32 languages, speech recognition and the voice run on your PC. New, tried on Windows only |
+| **Voice** | `maxed voice`: say "Jarvis" and talk; 32 languages, speech recognition and the voice run on your PC. It can answer only your voice. New, tried on Windows only |
 | **Undo** | a checkpoint before every edit: `/undo` and rewind to any earlier message |
 | **Memory** | `MEMORY.md` files per project and per user, path-scoped rules, `@imports` |
 | **Extend** | skills, custom slash commands, subagents, hooks (7 events), MCP servers |

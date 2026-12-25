@@ -6,6 +6,7 @@
   var mx = window.mx, el = mx.el, api = mx.api
   var talk = document.getElementById('voice-talk'), dict = document.getElementById('voice-dictate')
   var info = null                          // /api/voice
+  var starting = false                     // the voice loads (~4 s); a click meanwhile takes it back
   var attached = false, dictating = false, state = '', at = -1, following = false
   var think = '', thinkAt = 0
   var turnChat = null, buf = '', timer = null, chain = Promise.resolve()
@@ -17,6 +18,14 @@
     auto: ['Включать вместе с окном', 'Start with the window'],
     wake: ['Отзываться на имя', 'Wake up to its name'], wakeSub: ['Микрофон слушает постоянно. Выключено: только по кнопке и клавишам', 'The microphone listens all the time. Off: only buttons and the hotkey'],
     word: ['Имя', 'Name'], wordSub: ['Несколько вариантов через запятую', 'Several, separated by commas'],
+    owner: ['Слушать только меня', 'Answer only me'], ownerSub: ['Выключено: отвечает любому', 'Off: it answers anybody'],
+    ownerNew: ['Выключено: отвечает любому. Чтобы включить, прочитай вслух 4 фразы (модель 28 МБ, запись не хранится)', 'Off: it answers anybody. To turn it on, read 4 lines aloud (a 28 MB model; no recording is kept)'],
+    ownerOn: ['Другие голоса не слушает. Это удобство, а не защита: запись твоего голоса он может принять', 'Other voices are ignored. A convenience, not a lock: a recording of your voice may pass'],
+    ownerLast: ['Последняя фраза: сходство {a}, нужно {b}', 'Last phrase: likeness {a}, needed {b}'],
+    again: ['Выучить заново', 'Learn again'], forget: ['Забыть голос', 'Forget the voice'], cancel: ['Отмена', 'Cancel'],
+    read: ['Прочитай вслух', 'Read aloud'], ofN: ['{n} из {of}', '{n} of {of}'], learned: ['Голос выучен: отвечаю только тебе', 'Your voice is learned: only you are answered'],
+    notLearned: ['Голос не выучен', 'The voice was not learned'],
+    whyshort: ['Слишком коротко, ещё раз', 'Too short, once more'], whyother: ['Не похоже на прошлую фразу, ещё раз', 'Unlike the line before, once more'],
     hotkey: ['Клавиши вызова', 'Hotkey'], hotkeySub: ['Работают в любой программе', 'Works in any program'],
     voice: ['Голос', 'Voice'], voiceN: ['Голос', 'Voice'], voiceWin: ['Голос Windows', 'Windows voice'], sample: ['Послушать', 'Listen'],
     speed: ['Скорость речи', 'Speed'], speak: ['Отвечать вслух', 'Answer aloud'],
@@ -35,10 +44,12 @@
     modeAuto: ['Всё, кроме необратимого', 'All but the irreversible'], modeManual: ['Спрашивать голосом', 'Ask aloud'], modePlan: ['Только смотреть', 'Only look'],
     computer: ['Управление компьютером', 'Control of the computer'], computerSub: ['Открывать программы, нажимать кнопки, печатать, менять громкость. Со следующего сообщения', 'Open programs, press buttons, type, set the volume. From the next message on'],
     mic: ['Микрофон', 'Microphone'], speaker: ['Колонки', 'Speakers'], def: ['Как в системе', 'System default'],
-    orb: ['Значок на экране', 'Mark on the screen'], orbSub: ['Показывает, слушает ли он. После перезапуска голоса', 'Shows whether it listens. After the voice restarts'], sounds: ['Звуковые сигналы', 'Sounds'],
-    connected: ['Говори, я слушаю', 'Go ahead, I am listening'], starting: ['Включаю голос…', 'Starting the voice…'], off: ['Голос отключён', 'Voice disconnected'],
+    orb: ['Значок на экране', 'Mark on the screen'], orbSub: ['Наведи на него мышь: микрофон, новый разговор, закрыть', 'Point at it: microphone, new conversation, close'],
+    orbActive: ['Только при разговоре', 'Only during a talk'], orbAlways: ['Всегда', 'Always'], orbOff: ['Не показывать', 'Never'], sounds: ['Звуковые сигналы', 'Sounds'],
+    connected: ['Говори, я слушаю', 'Go ahead, I am listening'], starting: ['Включаю голос…', 'Starting the voice…'], off: ['Голос выключен', 'Voice is off'],
+    offStays: ['Чат отключён. Джарвис ещё отзывается на имя; выключить совсем: Настройки → Голос', 'Chat disconnected. Jarvis still answers to its name; to turn it off: Settings → Voice'],
     busy: ['Джарвис сейчас занят другим делом', 'Jarvis is busy with something else'], failed: ['Голос не включился', 'The voice did not start'],
-    st: { packages: ['Пакеты', 'Packages'], vad: ['Детектор речи', 'Speech detector'], tts: ['Голос', 'Voice'], unpack: ['распаковка', 'unpacking'],
+    st: { speaker: ['Модель голоса', 'Voice model'], packages: ['Пакеты', 'Packages'], vad: ['Детектор речи', 'Speech detector'], tts: ['Голос', 'Voice'], unpack: ['распаковка', 'unpacking'],
       giga: ['Распознавание речи', 'Speech recognition'], parakeet: ['Распознавание речи', 'Speech recognition'], sense: ['Распознавание речи', 'Speech recognition'], qwen: ['Распознавание речи', 'Speech recognition'] },
     lang: ['На каком языке говорим', 'Spoken language'], langSub: ['Распознавание, голос и команды «стоп», «да», «нет»', 'Recognition, the voice and the words stop, yes, no'], langAuto: ['Авто', 'Auto'],
     langNeed: ['Для этого языка нужно своё распознавание', 'This language needs its own recognizer'],
@@ -126,9 +137,9 @@
     else if (ev.type === 'error') mx.toast(String(ev.text).split('\n').pop(), 5000)
     else if (ev.type === 'quit') lost()
   }
-  function lost() { attached = dictating = false; state = ''; draw(); load() }
+  function lost() { attached = dictating = starting = false; state = ''; draw(); load() }
   function draw() {
-    talk.className = 'round-btn voice-btn' + (attached ? ' on ' + state : '')
+    talk.className = 'round-btn voice-btn' + (attached ? ' on ' + state : starting ? ' starting' : '')
     dict.className = 'round-btn voice-btn' + (dictating ? ' on dictate' : '')
   }
 
@@ -138,7 +149,13 @@
       if (!info || !info.ready) { mx.openSection('voice'); return }
       if (info.running) return then()
       mx.toast(t('starting'), 8000)
-      post({ do: 'start' }).then(function (r) {
+      starting = true
+      draw()
+      // started by a button of the chat: it ends with the talk, unless it is to run with the window
+      post({ do: 'start', session: !mx.pref('voiceAuto', false) }).then(function (r) {
+        if (!starting) return              // taken back meanwhile
+        starting = false
+        draw()
         if (r.error) return mx.toast(t('failed') + ': ' + r.error, 6000)
         then()
       })
@@ -148,12 +165,19 @@
   function listenFrom(then) {
     api('/api/voice-events?wait=0&from=-1').then(function (r) { if (!following) at = r.next; then() })
   }
+  function takeBack() {
+    starting = false
+    draw()
+    post({ do: 'quit' })
+    mx.toast(t('off'))
+  }
   talk.onclick = function () {
+    if (starting) return takeBack()
     if (attached) {
       attached = false
       draw()
-      post({ do: 'detach', name: 'window' })
-      return mx.toast(t('off'))
+      post({ do: 'detach', name: 'window' }).then(function (r) { mx.toast(t(r.ended || r.error ? 'off' : 'offStays'), r.ended || r.error ? 0 : 5000) })
+      return
     }
     ready(function () {
       listenFrom(function () {
@@ -169,6 +193,7 @@
     })
   }
   dict.onclick = function () {
+    if (starting) return takeBack()
     if (dictating) { dictating = false; draw(); post({ do: 'dictate', on: false }); return }
     ready(function () {
       listenFrom(function () {
@@ -200,6 +225,52 @@
       if (info && info.job && info.job.busy) setTimeout(refresh, 700)
     })
     api('/api/settings').then(function (d) { computer = !!(d.values && d.values.computer_tool); render() }, function () {})
+  }
+  // the owner's voice: the page shows the lines, the service listens to them
+  var learning = false, drawn = '', silent = 0
+  function learn() {
+    learning = true
+    drawn = ''
+    silent = 0
+    post({ do: 'learn', on: true }).then(watch)
+  }
+  function watch() {
+    load().then(function () {
+      var job = (info && info.job) || {}
+      if (info && (job.busy || info.lesson)) {
+        var now = JSON.stringify([info.lesson, job.what, Math.round(job.part * 100)])
+        if (now !== drawn) { drawn = now; render() }       // not under a click on Cancel
+        return void setTimeout(watch, 400)
+      }
+      if (!job.error && (!info || !info.running) && silent++ < 8) return void setTimeout(watch, 400)      // a busy PC answered late
+      learning = false
+      if (job.error) mx.toast(job.error === 'busy' ? t('busy') : job.error, 5000)
+      else mx.toast(t(info && info.learned ? 'learned' : 'notLearned'), 4000)
+      refresh()
+    })
+  }
+  function ownerRow(s, job, add) {
+    var box = el('div', 'pick-row'), sub = t(s.owner && info.known ? 'ownerOn' : info.known ? 'ownerSub' : 'ownerNew')
+    if (learning) {
+      var l = info.lesson, card = el('div', 'voice-lesson')
+      if (l) {
+        card.appendChild(el('div', 'muted', t('read') + ', ' + t('ofN').replace('{n}', l.n + 1).replace('{of}', l.of)))
+        card.appendChild(el('div', 'voice-line', l.line))
+        if (l.why) card.appendChild(el('div', 'voice-why', t('why' + l.why)))
+      } else card.appendChild(el('div', 'muted', job.what ? pickLang(TEXT.st[job.what.split(' ')[0]]) + ' ' + Math.round(job.part * 100) + '%' : t('starting')))
+      if (l) card.appendChild(mx.button(t('cancel'), function () { post({ do: 'learn', on: false }) }))
+      return add('owner', card, '', true)
+    }
+    if (s.owner && info.known && typeof info.score === 'number') sub += '. ' + t('ownerLast').replace('{a}', info.score.toFixed(2)).replace('{b}', info.need.toFixed(2))
+    if (info.known) {
+      box.appendChild(mx.button(t('again'), learn))
+      box.appendChild(mx.button(t('forget'), function () { post({ do: 'forget' }).then(refresh) }))
+    }
+    box.appendChild(mx.toggle(!!(s.owner && info.known), function (on) {
+      if (on && !info.known) learn()
+      else set({ owner: on }).then(refresh)
+    }))
+    add('owner', box, sub)
   }
   function field(key, value, hint) {
     var i = mx.inputEl(hint || '', value)
@@ -239,11 +310,12 @@
     function add(key, control, sub, wide) { rows.appendChild(mx.row(t(key), sub === undefined ? '' : sub, control, wide)) }
     rows.appendChild(mx.row(t('service'), info.running ? t('serviceOn') : t('serviceOff'), mx.toggle(info.running, function (on) {
       if (on) mx.toast(t('starting'), 8000)
-      post({ do: on ? 'start' : 'quit' }).then(function (r) { if (r.error) mx.toast(t('failed') + ': ' + r.error, 6000); setTimeout(refresh, on ? 0 : 600) })
+      post({ do: on ? 'start' : 'quit' }).then(function (r) { if (r.error && r.error !== 'stopped') mx.toast(t('failed') + ': ' + r.error, 6000); setTimeout(refresh, on ? 0 : 600) })
     })))
-    add('auto', mx.toggle(mx.pref('voiceAuto', false), function (on) { mx.setPref('voiceAuto', on) }))
+    add('auto', mx.toggle(mx.pref('voiceAuto', false), function (on) { mx.setPref('voiceAuto', on); if (on) post({ do: 'keep' }) }))
     add('wake', flag('wake'), t('wakeSub'))
     add('word', field('word', s.word, info.names), t('wordSub'))
+    ownerRow(s, job, add)
     add('hotkey', field('hotkey', s.hotkey), t('hotkeySub'))
     if (computer !== null) add('computer', mx.toggle(computer, function (on) {
       computer = on
@@ -277,7 +349,7 @@
       })
     }
     add('sounds', flag('sounds'))
-    add('orb', flag('orb'), t('orbSub'))
+    add('orb', choice('orb', [['active', t('orbActive')], ['always', t('orbAlways')], ['off', t('orbOff')]]), t('orbSub'))
   }
   mx.renderVoice = refresh
 

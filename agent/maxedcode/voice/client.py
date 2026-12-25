@@ -3,16 +3,19 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from contextlib import suppress
 from pathlib import Path
 
-from . import HOME, LOG, STATE, install, settings
+from . import HOME, LOG, RUNNING, STATE, install, owner, settings
 from .languages import LANGS, chosen, pack
 
 AGENT_DIR = Path(__file__).resolve().parents[2]
+START = threading.Lock()
+LOADING = {"proc": None, "stopped": False}      # a started process that does not answer yet (it loads for ~4 s)
 
 
 def _state():
@@ -58,13 +61,19 @@ def running():
 
 def status():
     live = _ask("/do", {"do": "status"}, timeout=2) or {}
-    return {"running": bool(live), "ready": install.ready(), "need_mb": install.need(), "settings": settings(),
+    return {"running": bool(live), "ready": install.ready(), "need_mb": install.need(), "known": owner.known(), "settings": settings(),
             "chosen": chosen(settings()), "sample": pack(chosen(settings()))["say"]["sample"],
             "names": ", ".join(pack(chosen(settings()))["names"]), "languages": [[k, v[0]] for k, v in LANGS.items()], **live}
 
 
-def start(wait=40):
-    """Starts the service in the background and waits until it listens. "" or what went wrong."""
+def start(wait=40, session=False):
+    """Starts the service in the background and waits until it listens. "" or what went wrong; "stopped" when stop()
+    came meanwhile. session: it ends with the talk it was started for."""
+    with START:                          # a second click waits for the first one's process
+        return _start(wait, session)
+
+
+def _start(wait, session):
     if running():
         return ""
     if not install.ready():
@@ -74,20 +83,28 @@ def start(wait=40):
     if os.name == "nt" and Path(exe).with_name("pythonw.exe").is_file():
         exe = str(Path(exe).with_name("pythonw.exe"))
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONPATH": str(AGENT_DIR)}
-    for k in ("AGENT_MODE", "AGENT_EFFORT", "AGENT_APPROVAL_DIR", "AGENT_CONTROL_DIR", "MAXEDCODE_APP_TOKEN"):
+    for k in ("AGENT_MODE", "AGENT_EFFORT", "AGENT_APPROVAL_DIR", "AGENT_CONTROL_DIR", "MAXEDCODE_APP_TOKEN", "MAXEDCODE_VOICE_SESSION"):
         env.pop(k, None)
+    if session:
+        env["MAXEDCODE_VOICE_SESSION"] = "1"
     flags = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" \
         else {"start_new_session": True}
     with open(LOG, "wb") as log:
         proc = subprocess.Popen([exe, "-m", "maxedcode.voice", "run"], cwd=HOME, env=env, stdin=subprocess.DEVNULL,
                                 stdout=log, stderr=log, **flags)
-    until = time.monotonic() + wait
-    while time.monotonic() < until:
-        time.sleep(0.25)
-        if running():
-            return ""
-        if proc.poll() is not None:
-            break
+    LOADING.update(proc=proc, stopped=False)
+    try:
+        until = time.monotonic() + wait
+        while time.monotonic() < until:
+            time.sleep(0.25)
+            if LOADING["stopped"]:
+                return "stopped"
+            if running():
+                return ""
+            if proc.poll() not in (None, RUNNING):       # RUNNING: another program's start is loading, wait for that one
+                break
+    finally:
+        LOADING["proc"] = None
     with suppress(OSError):
         lines = [x for x in LOG.read_text(encoding="utf-8", errors="replace").splitlines() if x.strip()]
         if lines:
@@ -95,10 +112,30 @@ def start(wait=40):
     return "the voice did not start"
 
 
+def learn(say=lambda what, part: None):
+    """Has it learn its owner's voice: the model first, then the service, which shows the lines to read. "" or what
+    went wrong."""
+    install.install_model(*install.SPEAKER, say)
+    error = start(session=True)
+    if error:
+        return error
+    got = call("learn", on=True)
+    return "" if got and got.get("ok") else (got or {}).get("error") or "it does not answer"
+
+
 def stop(wait=8):
     """Ends the service and waits until it is gone: a start right after must not meet the one that is closing."""
     if call("quit") is None:
-        return False
+        proc = LOADING["proc"]
+        if proc is None:
+            return False
+        LOADING["stopped"] = True        # it has nothing open yet but the models
+        proc.kill()
+        with suppress(subprocess.TimeoutExpired):
+            proc.wait(wait)
+        if (_state() or {}).get("pid") == proc.pid:
+            STATE.unlink(missing_ok=True)
+        return True
     until = time.monotonic() + wait
     while time.monotonic() < until and (STATE.exists() or running()):
         time.sleep(0.1)

@@ -12,7 +12,7 @@ from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import HOME, STATE, language, save, settings
+from . import HOME, RUNNING, STATE, language, save, settings
 from .brain import Remote
 
 
@@ -42,17 +42,24 @@ class Service:
     def __init__(self):
         from .audio import Mic, Speaker
         from .engine import Ear, Mouth
+        from .owner import Owner
         from .talk import Talk
         self.cfg, self.events = settings(), Events()
         self.token, self.quit = secrets.token_urlsafe(24), threading.Event()
+        self.closing, self.closed = threading.Lock(), threading.Event()
+        # started by the talk button of a window or a terminal: it ends together with that talk
+        self.session = os.environ.pop("MAXEDCODE_VOICE_SESSION", "") == "1"
         speaker = Speaker(self.cfg)
-        self.talk = Talk(self.cfg, Mic(self.cfg, speaker), Ear(self.cfg), Mouth(self.cfg), speaker, self.events.add)
+        self.talk = Talk(self.cfg, Mic(self.cfg, speaker), Ear(self.cfg), Mouth(self.cfg), speaker, self.events.add,
+                         Owner(self.cfg))
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler(self))
         self.httpd.daemon_threads = True
 
     def run(self):
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         threading.Thread(target=self.talk.loop, daemon=True).start()
+        threading.Thread(target=self.end, daemon=True).start()
+        threading.Thread(target=self.leave_alone, daemon=True).start()
         if os.name == "nt":
             threading.Thread(target=self.hotkey, daemon=True).start()
         HOME.mkdir(parents=True, exist_ok=True)
@@ -62,24 +69,52 @@ class Service:
             os.chmod(tmp, 0o600)
         os.replace(tmp, STATE)
         try:
-            if self.cfg["orb"]:
-                try:
-                    from .orb import Orb
-                    Orb(self).run()              # tkinter needs the main thread
-                except Exception as e:
-                    print(f"no orb: {e}", file=sys.stderr)
+            try:
+                from .orb import Orb
+                Orb(self).run()                  # tkinter needs the main thread
+            except Exception as e:
+                print(f"no orb: {e}", file=sys.stderr)
             self.quit.wait()
         finally:
             self.close()
 
     def close(self):
         self.quit.set()
-        self.events.add("quit")
-        self.talk.close()
+        with self.closing:                       # end() may have come first
+            if self.closed.is_set():
+                return
+            self.events.add("quit")
+            self.talk.close()
+            self.forget()
+            self.closed.set()
+        threading.Thread(target=self.httpd.shutdown, daemon=True).start()
+
+    @staticmethod
+    def forget():
         with suppress(OSError, ValueError):
             if json.loads(STATE.read_text(encoding="utf-8")).get("pid") == os.getpid():
                 STATE.unlink()
-        threading.Thread(target=self.httpd.shutdown, daemon=True).start()
+
+    def end(self, patience=2.0):
+        """Off means off: when the main thread (the orb's window) or a sound device does not let go, the process ends
+        without them. An assistant that still listens after it was closed is the worst that can happen here."""
+        self.quit.wait()
+        if self.closed.wait(patience):
+            return
+        threading.Thread(target=self.close, daemon=True).start()     # the running turn and the microphone first
+        self.closed.wait(patience)
+        self.forget()
+        os._exit(0)
+
+    def leave_alone(self, after=60.0):
+        """The window it was started for is gone, or a dictation is over: nobody asked it to keep listening."""
+        used = time.monotonic()
+        while not self.quit.wait(1):
+            t = self.talk
+            if not self.session or t.brain is not t.local or t.brain.busy or t.dictating or t.speaking or t.awake or t.learning:
+                used = time.monotonic()
+            elif time.monotonic() - used > after:
+                self.quit.set()
 
     def hotkey(self):
         """A system-wide key that calls it without the name."""
@@ -109,7 +144,9 @@ class Service:
     def press(self):
         """The key or a click on the orb: silence it while it speaks or works, else listen."""
         t = self.talk
-        if t.muted:
+        if t.learning:
+            t.learn(False)
+        elif t.muted:
             t.mute(False)
             t.called()
         elif t.speaking or t.brain.busy or t.dictating:
@@ -124,7 +161,8 @@ class Service:
         t = self.talk
         return {"state": t.state, "attached": getattr(t.brain, "name", ""), "error": t.mic.error, "muted": t.muted,
                 "approval": t.approval, "heard": t.heard, "answer": t.answer, "language": language(), "speech": getattr(t.ear, "lang", ""),
-                "level": round(t.mic.level, 6)}
+                "level": round(t.mic.level, 6), "session": self.session,
+                "lesson": t.owner.lesson(), "score": t.owner.score, "need": t.owner.wanted, "learned": t.owner.learned}
 
     def do(self, a):
         """One command of a client. ValueError: what is wrong with it."""
@@ -150,6 +188,8 @@ class Service:
             t.answer_approval(bool(a.get("ok")))
         elif what == "new_chat":
             t.local.new_chat()
+        elif what == "learn":
+            t.learn(bool(a.get("on")))
         elif what == "slots":
             return t.talker.report(int(t.brain.busy))
         elif what == "devices":
@@ -165,6 +205,11 @@ class Service:
             if getattr(t.brain, "name", "") == str(a.get("name") or "window"):
                 t.attach(None)
                 self.events.add("attached", name="")
+                if self.session:
+                    threading.Timer(0.1, self.quit.set).start()
+                    return {"ok": True, "ended": True}
+        elif what == "keep":                             # from now on it stays, whoever started it
+            self.session = False
         elif what == "turn":
             self.turn(a)
         elif what == "settings":
@@ -176,7 +221,7 @@ class Service:
                     t.mic.open()
             if before["language"] != self.cfg["language"]:
                 self.relearn()
-            return {"settings": self.cfg, "restart": any(before[k] != self.cfg[k] for k in ("threads", "device", "orb"))}
+            return {"settings": self.cfg, "restart": any(before[k] != self.cfg[k] for k in ("threads", "device"))}
         elif what == "relearn":                          # the recognizer of another language has been downloaded
             self.relearn()
         elif what == "quit":
@@ -303,7 +348,7 @@ def main():
             k.CloseHandle(ctypes.c_void_p(handle))
             if not left:
                 print("the voice is already running", file=sys.stderr)
-                return 1
+                return RUNNING
             time.sleep(0.25)
         # A local model may keep every core busy: recognition is short and must not wait for it
         k.SetPriorityClass(ctypes.c_void_p(-1), 0x8000)

@@ -966,8 +966,13 @@ body, .composer, .dialog, .menu { transition: background-color 0.2s ease, color 
 .voice-btn.listen::after, .voice-btn.dictate::after { animation: voice-pulse 1.4s ease-out infinite; }
 .voice-btn.speak::after { animation: voice-pulse 0.7s ease-out infinite; }
 .voice-btn.think { opacity: 0.7; }
+.voice-btn.starting { animation: voice-wait 1s ease-in-out infinite alternate; }
+@keyframes voice-wait { from { opacity: 1; } to { opacity: 0.35; } }
 @keyframes voice-pulse { from { transform: scale(0.9); opacity: 0.8; } to { transform: scale(1.35); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .voice-btn.on::after { animation: none; opacity: 0.6; } }
+.voice-lesson { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.voice-line { font-size: 1.15em; line-height: 1.45; }
+.voice-why { color: var(--err); }
 .voice-bar { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden; margin: 8px 0; }
 .voice-bar i { display: block; height: 100%; background: var(--accent-hi); transition: width 0.3s; }
 /* ── own engines and recent starts in the model launcher ── */

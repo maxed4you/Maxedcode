@@ -33,6 +33,11 @@ COMMON = (
     ("tts", f"tts-models/{TTS}.tar.bz2", 128774318, "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427"),
 )
 
+# whose voice it is (owner.py): fetched when the user has it learn their voice. 3D-Speaker CAM++ (Apache-2.0); the
+# folder's name is misspelt there
+SPEAKER = ("speaker", "speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx", 28281165,
+           "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b")
+
 
 def files(lang=None):
     """[(name, address, bytes, sha256)] the voice needs for a language (None: the one in the settings)."""
@@ -144,7 +149,9 @@ def install(say=lambda what, part: None):
 
 
 def remove():
-    """The packages and models go; the settings stay."""
+    """The packages, the models and the learned voice go; the settings stay."""
+    from . import owner
+    owner.forget()
     for d in (LIB.parent, MODELS):
         with suppress(OSError):
             shutil.rmtree(d)

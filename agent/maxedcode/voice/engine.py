@@ -92,7 +92,7 @@ class Ear:
 
     def feed(self, frame, clear=None):
         """frame: where speech is looked for; clear: the same 20 ms as they are recognized (audio.Mic.read).
-        -> [("start",), ("text", words, seconds of speech)]"""
+        -> [("start",), ("text", words, seconds of speech, the speech itself)]"""
         out = []
         self.kept.append(frame if clear is None else clear)
         self.count += 1
@@ -108,7 +108,8 @@ class Ear:
             while not self.vad.empty():
                 start, length = self.vad.front.start, len(self.vad.front.samples)
                 self.vad.pop()
-                out.append(("text", self.hear(self._part(start, length)), length / RATE))
+                part = self._part(start, length)
+                out.append(("text", self.hear(part), length / RATE, part[RATE // 4:][:length]))
         return out
 
     def reset(self):

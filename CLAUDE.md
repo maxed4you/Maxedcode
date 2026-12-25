@@ -246,7 +246,12 @@ agent/
    │                     Remote (the attached window / terminal runs the turn; web.py + static/voice.js, tui.py). A yes to an
    │                     approval counts only as a plain "да"/"yes" in silence. While a turn runs, talker.py answers what is said
    │                     in a free slot of the model server (TALK) or passes it to the turn (PASS); without a free slot a ready
-   │                     phrase comes at once and the turn is asked the same after its step, as a /btw (<voice-aside>). Settings: ~/.maxedcode/voice/settings.json
+   │                     phrase comes at once and the turn is asked the same after its step, as a /btw (<voice-aside>). Settings: ~/.maxedcode/voice/settings.json.
+   │                     Off is off: started by the talk button (`start` with `session`) it ends with that talk, or 60 s after its window is gone;
+   │                     from Settings / `maxed voice` / "Start with the window" it stays. stop() also ends one that still loads; Service.end
+   │                     ends the process when the orb or a device hangs. No Tk menu in orb.py: an open one holds the main loop.
+   │                     owner.py — "answer only me" (setting `owner`, off by default): a voiceprint from 4 read lines (owner.json, no
+   │                     recording), CAM++ in sherpa-onnx, 28 MB on first use; checked in Talk.allowed after text.decide; `maxed voice learn | forget`
    ├─ slots.py           how many requests the model server takes at once and how many run now (/slots, /props, LM Studio's
    │                     api/v1/models ...); a turn's own slot is never free: between steps it holds the cached prompt
    ├─ chrome/            the user's own browser: extension/ (MV3, trimmed-down OpenSidekick), host.py (native messaging,

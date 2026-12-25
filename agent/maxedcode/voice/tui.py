@@ -9,10 +9,11 @@ async def command(app, arg):
     arg = arg.strip().lower()
     if arg in ("off", "stop") or not arg and getattr(app, "voice", None):
         app.voice = None
-        await asyncio.to_thread(client.call, "detach", name="terminal")
+        got = await asyncio.to_thread(client.call, "detach", name="terminal")
         if arg == "stop":
             await asyncio.to_thread(client.stop)
-        return await app.note("voice: off" if arg == "stop" else "voice: this session is no longer connected (/voice stop ends it)")
+        off = arg == "stop" or not got or got.get("ended")
+        return await app.note("voice: off" if off else "voice: this session is no longer connected, it still listens for its name (/voice stop ends it)")
     if arg not in ("", "on"):
         return await app.note("Usage: /voice (talk to this session) | /voice off | /voice stop", "yellow")
     if not install.ready():
@@ -21,7 +22,7 @@ async def command(app, arg):
             await asyncio.to_thread(install.install)
         except (OSError, RuntimeError) as e:
             return await app.note(f"voice: {e}", "red")
-    error = await asyncio.to_thread(client.start)
+    error = await asyncio.to_thread(client.start, session=True)
     got = None if error else await asyncio.to_thread(client.call, "attach", name="terminal")
     if error or not got or got.get("error"):
         return await app.note(f"voice: {error or (got or {}).get('error') or 'it does not answer'}", "red")
@@ -29,7 +30,7 @@ async def command(app, arg):
     app.voice_task = asyncio.create_task(listen(app, mark))      # not a Textual worker: Esc cancels those
     await asyncio.to_thread(client.call, "listen")
     cfg = settings()
-    await app.note(f"voice: listening. Say \"{(cfg['word'] or pack(chosen(cfg))['names'][0]).split(',')[0]}\" or press {cfg['hotkey'] or 'the orb'}; /voice again disconnects")
+    await app.note(f"voice: listening. Say \"{(cfg['word'] or pack(chosen(cfg))['names'][0]).split(',')[0]}\" or press {cfg['hotkey'] or 'the orb'}; /voice again turns it off")
 
 
 async def listen(app, mark):
