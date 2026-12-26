@@ -240,7 +240,7 @@ class Orb:
 
     def wanted(self, state, text, now):
         """Whether it is on the screen now."""
-        if state not in IDLE or text or self.open or self.drag:
+        if state not in IDLE or text or self.open or self.drag or self.talk.speaking or self.talk.brain.busy:      # muted, it still reads
             self.busy_at = now
         how = self.s.cfg["orb"]
         return how == "always" or how == "active" and now - self.busy_at < LINGER

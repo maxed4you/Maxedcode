@@ -28,6 +28,7 @@ CALLED = 8                               # seconds to start talking after being 
 ACK_AFTER = 1.4                          # seconds of silence after a request before "one second"
 PROGRESS = (18, 35, 60, 120)             # ... before it says what it is doing: ever more rarely, the last one repeats
 SIDE_FOLLOW = 8                          # seconds the name is not needed while it works
+HOLD = 0.6                               # seconds somebody talks over it before it falls silent to listen
 MORE = 1.1                               # seconds of silence when the phrase sounds unfinished
 
 EDITS = ("edit_file", "write_file", "patch", "apply_diff")
@@ -95,6 +96,7 @@ class Talk:
         self.cut = words.Sentences()
         self.streamed, self.count, self.gag, self.answered = "", 0, False, False
         self.was_speaking = False
+        self.over_at = self.mistaken = 0.0        # talked over since; until when that is not trusted (its own echo, "uh-huh")
         self.muted, self.running, self.state = False, True, ""
         self.heard = self.answer = ""
 
@@ -494,6 +496,7 @@ class Talk:
                 self.line.append((time.monotonic(), samples))
             return None
         if not text:
+            self.mistaken = time.monotonic() + 10
             return self.speaker.duck(False)
         if self.dictating:
             if not self.allowed("dictation", samples):
@@ -504,6 +507,7 @@ class Talk:
                                   awake=self.awake, busy=self.brain.busy, approval=bool(self.approval),
                                   speaking=self.speaker.saying(), barge=self.cfg["barge"])
         if what == "ignore":
+            self.mistaken = time.monotonic() + 10
             return self.speaker.duck(False)
         if not self.allowed(what, samples):
             return None
@@ -525,6 +529,7 @@ class Talk:
             self.hush()
             return self.say(self.phrases["yesno"])
         self.hush()
+        self.gag = self.gag or self.brain.busy and bool(self.streamed)       # what is still being written answers the old words
         if not self.said:
             self.brain.warm()
         self.said = (self.said + " " + said).strip()
@@ -532,16 +537,27 @@ class Talk:
         gone = 0.25 + getattr(self.ear, "took", 0.15)
         self.deadline = time.monotonic() + max(0.0, (self.cfg["pause"] if words.finished(said) else MORE + 0.4) - gone)
 
+    def make_way(self, now):
+        """Somebody talks over the voice: quieter at once, silent when it goes on. What was said decides then whether
+        the rest is dropped or read on from the same place."""
+        over = self.ear.talking and self.speaking and not self.muted and self.cfg["barge"] != "off"
+        if over or self.over_at:
+            self.over_at = (self.over_at or now) if over else 0.0
+            sure = self.cfg["barge"] == "any" and now > self.mistaken and not (self.owner and self.owner.on)
+            self.speaker.duck(over, over and sure and now - self.over_at > HOLD)
+
     def step(self, frame):
         """20 ms of sound, as Mic.read gives them (None: none came)."""
         if frame is not None and not self.muted:
             for ev in self.ear.feed(*frame):
-                if ev[0] == "start":
-                    if self.speaking and self.cfg["barge"] != "off":
-                        self.speaker.duck(True)
-                else:
+                if self.muted:                   # switched off while this was being recognized
+                    break
+                if ev[0] == "text":
                     self.on_text(*ev[1:])
+        elif self.muted and self.ear.talking:    # cut off in the middle of a phrase: its end never comes
+            self.ear.reset()
         now = time.monotonic()
+        self.make_way(now)
         if self.learning:
             self.on_line(now)
         if self.said and self.deadline and now >= self.deadline and not self.ear.talking:
@@ -580,9 +596,11 @@ class Talk:
                 time.sleep(0.2)
 
     def mute(self, on):
+        """Only the microphone: the turn goes on and its answer is read to the end."""
         self.muted = on
         if on:
-            self.stop()
+            self.said, self.deadline, self.awake_until, self.dictating = "", None, 0.0, 0.0
+            self.speaker.duck(False)
             self.mic.close()
         else:
             self.ear.reset()

@@ -1,5 +1,6 @@
 // Voice in the window (maxedcode/voice): the wave button connects the open chat to the microphone — what is said goes
-// into it, answers are read aloud as they are written; the microphone button dictates into the input. The voice is a
+// into it, answers are read aloud as they are written; the microphone button dictates into the input, and
+// during a talk it switches the microphone off and on. The voice is a
 // process of its own; this page follows its events and passes the turn's text to it.
 (function () {
   'use strict'
@@ -138,9 +139,16 @@
     else if (ev.type === 'quit') lost()
   }
   function lost() { attached = dictating = starting = false; state = ''; draw(); load() }
+  // "v-": a bare "think" is also the class of the chat's reasoning block, whose padding and scrollbars broke the button
   function draw() {
-    talk.className = 'round-btn voice-btn' + (attached ? ' on ' + state : starting ? ' starting' : '')
-    dict.className = 'round-btn voice-btn' + (dictating ? ' on dictate' : '')
+    talk.className = 'round-btn voice-btn' + (attached ? ' on v-' + state : starting ? ' starting' : '')
+    var muted = attached && state === 'off', key = !attached ? 'voiceDictate' : muted ? 'voiceUnmute' : 'voiceMute'
+    dict.className = 'round-btn voice-btn' + (dictating ? ' on v-dictate' : muted ? ' muted' : '')
+    if (dict.dataset.tTitle === key) return
+    dict.dataset.tTitle = key
+    dict.dataset.icon = muted ? 'micOff' : 'mic'
+    dict.innerHTML = mx.icon(dict.dataset.icon)
+    mx.title(dict, key)
   }
 
   // ── buttons ──
@@ -194,6 +202,10 @@
   }
   dict.onclick = function () {
     if (starting) return takeBack()
+    if (attached) {                          // a talk: only the microphone, the answer goes on
+      post({ do: 'mute', on: state !== 'off' }).then(function (r) { if (r.error) mx.toast(r.error, 4000) })
+      return
+    }
     if (dictating) { dictating = false; draw(); post({ do: 'dictate', on: false }); return }
     ready(function () {
       listenFrom(function () {

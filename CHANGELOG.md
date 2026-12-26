@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1
+
+- Voice: answers are read faster: the voice left about a second of silence between two sentences, now a short pause
+- Voice: talk over it and it falls silent after a moment instead of going on quietly; an "uh-huh" or its own echo lets it read on from the same place. With "Only its name" or "Answer only me" it still only gets quieter until your phrase is understood
+- Voice: an interrupted answer that is still being written is no longer read on
+- Voice: switching the microphone off no longer stops the answer. During a talk the microphone button by the input switches the microphone off and on (without a talk it dictates, as before)
+- App window: the talk button keeps its shape while the model thinks
+
 ## 1.4.0
 
 - Voice: "Answer only me" (Settings → Voice, or `maxed voice learn`). Read four lines aloud and other people and the television are

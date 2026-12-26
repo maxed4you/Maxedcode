@@ -252,6 +252,8 @@ agent/
    │                     ends the process when the orb or a device hangs. No Tk menu in orb.py: an open one holds the main loop.
    │                     owner.py — "answer only me" (setting `owner`, off by default): a voiceprint from 4 read lines (owner.json, no
    │                     recording), CAM++ in sherpa-onnx, 28 MB on first use; checked in Talk.allowed after text.decide; `maxed voice learn | forget`
+   │                     Mute is only the microphone (never stops the turn); the window's microphone button mutes during a talk, else dictates.
+   │                     Talked over (Talk.make_way): quieter at once, paused after HOLD, then dropped or read on from the same place
    ├─ slots.py           how many requests the model server takes at once and how many run now (/slots, /props, LM Studio's
    │                     api/v1/models ...); a turn's own slot is never free: between steps it holds the cached prompt
    ├─ chrome/            the user's own browser: extension/ (MV3, trimmed-down OpenSidekick), host.py (native messaging,

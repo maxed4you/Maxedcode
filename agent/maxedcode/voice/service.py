@@ -172,10 +172,14 @@ class Service:
         if what == "press":
             self.press()
         elif what == "listen":
+            if t.muted:
+                t.mute(False)
             t.called()
         elif what == "stop":
             t.stop()
         elif what == "dictate":
+            if t.muted and a.get("on"):
+                t.mute(False)
             t.dictate(bool(a.get("on")))
         elif what == "submit":
             t.submit(str(a.get("text") or "").strip()[:4000])

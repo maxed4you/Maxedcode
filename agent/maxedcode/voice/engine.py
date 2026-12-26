@@ -183,6 +183,23 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             return pcm, w.getframerate()
 
 
+def trim(np, x, rate, text):
+    """Supertonic puts about half a second of silence on each side of a phrase: over a second between two sentences.
+    What is left: a short pause, shorter after a comma. Soft first and last sounds stay (the margins)."""
+    w = max(1, rate // 100)
+    n = len(x) // w
+    if not n:
+        return x
+    loud = np.sqrt((x[:n * w].reshape(n, w) ** 2).mean(axis=1))
+    on = np.flatnonzero(loud > max(loud.max() * 0.01, 1e-4))
+    if not len(on):
+        return x
+    pause = 0.12 if text.rstrip()[-1:] in ",;:—、，،" else 0.28
+    start, end, rest = max(0, int(on[0]) * w - rate // 25), (int(on[-1]) + 1) * w, int(rate * pause)
+    tail = x[end:end + rest]
+    return np.concatenate([x[start:end], tail, np.zeros(rest - len(tail), dtype=x.dtype)])
+
+
 class Mouth:
     """The chosen voice; the Windows one steps in when the other fails."""
 
@@ -219,7 +236,7 @@ class Mouth:
             try:
                 samples, rate = self._get(kind, cfg).say(text, cfg)
                 if len(samples) and rate:
-                    return samples, rate
+                    return trim(libs()[0], samples, rate, text), rate
                 raise RuntimeError("no sound")
             except Exception:
                 if i == len(kinds) - 1:

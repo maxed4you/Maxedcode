@@ -89,6 +89,7 @@ class Speaker:
         self.ref = collections.deque()               # what was played, for the canceller
         self.ref_len = 0
         self.gain = self.target = 1.0
+        self.held = False                            # paused: the clips wait where they are
         self.stream, self.quiet_at = None, 0.0
         self.recent = collections.deque(maxlen=6)    # (when, text): what the microphone may still hear
         self.stream_lock = threading.Lock()
@@ -129,7 +130,7 @@ class Speaker:
         buf.fill(0)
         heard = np.zeros(round(frames * RATE / OUT_RATE) + 1, dtype=np.float32)
         with self.lock:
-            while at < frames and self.clips:
+            while at < frames and self.clips and not (self.held and self.gain < 0.01):
                 clip = self.clips[0]
                 pos = clip[3]
                 part = clip[0][pos:pos + frames - at]
@@ -183,13 +184,15 @@ class Speaker:
                 return ""
             return " ".join(t for at, t in self.recent if now - at < 30)
 
-    def duck(self, on):
-        self.target = 0.2 if on else 1.0
+    def duck(self, on, hold=False):
+        """Quieter while somebody talks over it; hold: silent, to go on from the same place."""
+        self.held = on and hold
+        self.target = 0.0 if self.held else 0.2 if on else 1.0
 
     def stop(self):
         with self.lock:
             self.clips.clear()
-        self.target = 1.0
+        self.held, self.target = False, 1.0
 
     def tick(self):
         """Closes the stream after a while of silence: an open one keeps Bluetooth headphones and the PC awake."""

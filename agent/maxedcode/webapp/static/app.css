@@ -963,9 +963,10 @@ body, .composer, .dialog, .menu { transition: background-color 0.2s ease, color 
 .voice-btn { margin-left: 4px; position: relative; }
 .voice-btn.on { background: var(--accent-hi); color: var(--accent-ink); }
 .voice-btn.on::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--accent-hi); opacity: 0; }
-.voice-btn.listen::after, .voice-btn.dictate::after { animation: voice-pulse 1.4s ease-out infinite; }
-.voice-btn.speak::after { animation: voice-pulse 0.7s ease-out infinite; }
-.voice-btn.think { opacity: 0.7; }
+.voice-btn.v-listen::after, .voice-btn.v-dictate::after { animation: voice-pulse 1.4s ease-out infinite; }
+.voice-btn.v-speak::after { animation: voice-pulse 0.7s ease-out infinite; }
+.voice-btn.muted { color: var(--err); }
+.voice-btn.v-think { opacity: 0.7; }
 .voice-btn.starting { animation: voice-wait 1s ease-in-out infinite alternate; }
 @keyframes voice-wait { from { opacity: 1; } to { opacity: 0.35; } }
 @keyframes voice-pulse { from { transform: scale(0.9); opacity: 0.8; } to { transform: scale(1.35); opacity: 0; } }

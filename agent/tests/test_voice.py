@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from maxedcode import slots, voice
-from maxedcode.voice import brain, client, install, languages, owner, service, talker, text as tx
+from maxedcode.voice import brain, client, engine, install, languages, owner, service, talker, text as tx
 from maxedcode.voice.service import Events, Service
 from maxedcode.voice.talk import SPOKEN_LIMIT, Talk
 
@@ -190,6 +190,51 @@ class Speech(unittest.TestCase):
             self.assertEqual("".join(tx.words(" ".join(self.pieces(text, step)))), want, step)
 
 
+class Silence(unittest.TestCase):
+    def test_the_edges_are_cut_the_words_stay(self):
+        try:
+            np = engine.libs()[0]
+        except ImportError:
+            self.skipTest("numpy comes with the voice")
+        rate = 1000
+        word, soft = np.full(500, 0.5, dtype=np.float32), np.full(100, 0.02, dtype=np.float32)
+        quiet = np.zeros(600, dtype=np.float32)
+        for text, pause in (("Готово.", 280), ("Сначала,", 120)):
+            for after in (quiet, quiet[:50]):            # a pause is there even when the voice left none
+                got = engine.trim(np, np.concatenate([quiet, soft, word, soft, after]), rate, text)
+                self.assertEqual(len(got), 40 + 700 + pause)
+                self.assertTrue((got[40:740] > 0).all())
+        self.assertEqual(len(engine.trim(np, quiet, rate, "x")), 600)
+
+
+class Paused(unittest.TestCase):
+    def test_it_goes_on_from_the_same_place(self):
+        try:
+            import numpy as np
+        except ImportError:
+            try:
+                np = engine.libs()[0]
+            except ImportError:
+                self.skipTest("numpy comes with the voice")
+        from maxedcode.voice.audio import Speaker
+        with patch("maxedcode.voice.audio.libs", lambda: (np, None)), patch.object(Speaker, "_open", lambda self: None):
+            s = Speaker({"volume": 1.0})
+            s.play(np.ones(44100, dtype=np.float32), 44100, "x")
+            out = np.zeros((441, 1), dtype=np.float32)
+            s.duck(True, True)
+            for _ in range(20):
+                s._fill(out, 441, None, None)
+            at = s.clips[0][3]
+            s._fill(out, 441, None, None)
+            self.assertEqual((s.clips[0][3], float(abs(out).max())), (at, 0.0))
+            self.assertTrue(s.saying())                  # what it was saying is still known: echo is told from a request
+            s.duck(False)
+            for _ in range(10):
+                s._fill(out, 441, None, None)
+            self.assertEqual(s.clips[0][3], at + 4410)
+            self.assertGreater(float(out.max()), 0.9)
+
+
 class FakeSpeaker:
     np = None
 
@@ -203,8 +248,8 @@ class FakeSpeaker:
     def saying(self, within=1.5):
         return self.now
 
-    def duck(self, on):
-        self.ducked = on
+    def duck(self, on, hold=False):
+        self.ducked, self.held = on, hold
 
     def stop(self):
         self.active, self.now = False, ""
@@ -339,6 +384,48 @@ class Conversation(unittest.TestCase):
         self.assertIn(("stop",), self.brain.did)
         self.talk.on_delta("И ещё мышь. ")                # what still comes is not said
         self.assertEqual(self.queued(), [])
+
+    def test_talked_over_it_falls_silent(self):
+        t, s = self.talk, self.speaker
+        s.active = self.ear.talking = True
+        t.make_way(100.0)
+        self.assertEqual((s.ducked, s.held), (True, False))
+        t.make_way(101.0)
+        self.assertEqual(s.held, not t.owner)            # with "answer only me" anybody else only makes it quieter
+        self.ear.talking = False                         # nothing came of it: it reads on
+        t.make_way(101.1)
+        self.assertEqual((s.ducked, s.held), (False, False))
+        for barge, mistaken in (("word", 0.0), ("any", 300.0)):          # only its name counts; it was its own echo
+            t.cfg["barge"], t.mistaken, self.ear.talking = barge, mistaken, True
+            t.make_way(200.0)
+            t.make_way(202.0)
+            self.assertEqual((s.ducked, s.held), (True, False))
+            self.ear.talking = False
+            t.make_way(203.0)
+
+    def test_the_old_answer_does_not_go_on_before_the_new_words_are_sent(self):
+        self.talk.submit("погода")
+        self.talk.on_delta("Сегодня облачно. ")
+        self.speaker.now = "Сегодня облачно."
+        self.talk.on_text("А в Кракове какая")
+        self.talk.on_delta("Завтра будет дождь. ")       # still written while the pause is waited for
+        self.assertEqual(self.queued(), [])
+
+    def test_the_microphone_off_leaves_the_answer(self):
+        self.talk.submit("расскажи")
+        self.talk.on_delta("Первое предложение ответа. Второе предложение ответа. ")
+        self.talk.said, self.talk.deadline = "недоска", time.monotonic()
+        self.ear.talking, reset = True, []
+        self.ear.reset = lambda: reset.append(1)
+        said = self.queued()
+        self.talk.mute(True)
+        self.talk.step(None)
+        self.assertEqual(self.queued(), said)
+        self.assertNotIn(("stop",), self.did())
+        self.assertEqual(len([x for x in self.did() if x[0] in ("start", "steer")]), 1)      # the half phrase is not sent
+        self.assertEqual((self.talk.state, reset), ("off", [1]))
+        self.talk.on_delta("Третье предложение ответа. ")
+        self.assertEqual(len(self.queued()), len(said) + 1)
 
     def test_a_new_request_during_the_answer_goes_into_the_turn(self):
         self.talk.submit("погода")
@@ -676,7 +763,7 @@ class Mark(unittest.TestCase):
         self.mod, o = orb, orb.Orb.__new__(orb.Orb)
         o.s = types.SimpleNamespace(cfg=dict(voice.DEFAULTS))
         o.talk = types.SimpleNamespace(approval=None, heard="", answer="", names=lambda: "джарвис,jarvis", mic=types.SimpleNamespace(error=""),
-                                       owner=None, stranger_at=0.0)
+                                       owner=None, stranger_at=0.0, speaking=False, brain=types.SimpleNamespace(busy=False))
         o.t, o.open, o.drag, o.seen, o.until, o.changed, o.busy_at = orb.TEXT["ru"], False, None, ("", ""), 0.0, 100.0, 100.0
         self.orb = o
 
@@ -691,6 +778,8 @@ class Mark(unittest.TestCase):
             self.assertFalse(self.on(state, 200), state)
         self.assertTrue(self.on("listen", 300))
         self.assertFalse(self.on("sleep", 310))
+        self.orb.talk.speaking = True                    # the microphone is off, the answer is still read
+        self.assertTrue(self.on("off", 400))
 
     def test_the_setting(self):
         self.orb.s.cfg["orb"] = "always"
