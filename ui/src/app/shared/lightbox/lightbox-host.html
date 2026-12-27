@@ -1,0 +1,46 @@
+@if (lightbox.picture(); as picture) {
+  <div
+    class="lightbox"
+    role="dialog"
+    aria-modal="true"
+    [attr.aria-label]="picture.name"
+    [class.zoomed]="scale()"
+    [class.many]="lightbox.pictures().length > 1"
+    (click)="backgroundClick($event)"
+  >
+    <div class="lb-bar">
+      <span class="lb-name">{{ picture.name }}</span>
+      <span class="lb-info">{{ info() }}</span>
+      <span class="grow"></span>
+      <button class="lb-zoom" [title]="'lbZoom' | language" (click)="toggleZoom()">{{ zoomText() }}</button>
+      @if (picture.path) {
+        <button class="icon-btn" [title]="'lbFolder' | language" [attr.aria-label]="'lbFolder' | language" (click)="openFolder()">
+          <mx-icon name="folderOpen" />
+        </button>
+      }
+      <button #closeButton class="icon-btn" [title]="'lbClose' | language" [attr.aria-label]="'lbClose' | language" (click)="lightbox.close()">
+        <mx-icon name="x" />
+      </button>
+    </div>
+    <div #stage class="lb-stage" (wheel)="onWheel($event)">
+      <img
+        #image
+        draggable="false"
+        [src]="picture.src"
+        [alt]="picture.name"
+        [style.width]="width()"
+        (load)="loaded()"
+        (pointerdown)="pointerDown($event)"
+        (pointermove)="pointerMove($event)"
+        (pointerup)="pointerUp($event)"
+        (pointercancel)="pointerCancel()"
+      />
+    </div>
+    <button class="icon-btn lb-prev" [title]="'lbPrev' | language" [attr.aria-label]="'lbPrev' | language" (click)="lightbox.step(-1)">
+      <mx-icon name="chevronLeft" />
+    </button>
+    <button class="icon-btn lb-next" [title]="'lbNext' | language" [attr.aria-label]="'lbNext' | language" (click)="lightbox.step(1)">
+      <mx-icon name="chevronRight" />
+    </button>
+  </div>
+}

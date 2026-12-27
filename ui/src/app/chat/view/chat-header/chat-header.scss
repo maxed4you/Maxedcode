@@ -1,0 +1,126 @@
+@use 'controls';
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px 0 28px;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  min-height: 76px;
+
+  // a chat with nothing yet: only the panel button stays
+  &.empty {
+    border-bottom-color: transparent;
+
+    .chat-title,
+    .chat-folder,
+    .views,
+    .split,
+    .more {
+      visibility: hidden;
+    }
+  }
+}
+
+.top-left {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.chat-title {
+  font-weight: 600;
+  color: var(--strong);
+  height: 26px;
+  line-height: 26px;
+  @include controls.one-line;
+}
+
+.chat-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  max-width: 260px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+
+  span:last-child {
+    @include controls.one-line;
+  }
+
+  &:hover {
+    color: var(--strong);
+    background: var(--hover);
+  }
+}
+
+.views {
+  display: flex;
+  gap: 32px;
+
+  button {
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 13px;
+    padding-bottom: 7px;
+    border-bottom: 2px solid transparent;
+
+    &.on {
+      color: var(--accent-hi);
+      border-bottom-color: var(--accent-hi);
+    }
+  }
+}
+
+.grow {
+  flex: 1;
+}
+
+// "open the folder" and its menu of programs, one button in two parts
+.split {
+  display: inline-flex;
+  border: 1px solid var(--btn-line);
+  border-radius: 8px;
+  overflow: hidden;
+  height: 24px;
+  margin-top: 2px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+
+    &:hover {
+      background: var(--hover);
+      color: var(--text);
+    }
+  }
+}
+
+.split-main {
+  width: 26px;
+}
+
+.split-more {
+  width: 18px;
+  border-left: 1px solid var(--btn-line);
+}
+
+.icon-btn {
+  @include controls.icon-button;
+}

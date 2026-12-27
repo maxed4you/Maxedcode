@@ -1,0 +1,9 @@
+<div class="think-item">
+  <button class="step-head" (click)="folded.set(!folded())">
+    <span class="ico"><mx-icon name="brain" /></span>
+    <span class="tname">{{ 'reasoning' | language }}</span>
+  </button>
+  @if (!folded() && !terse()) {
+    <div #box class="think">{{ text() }}</div>
+  }
+</div>

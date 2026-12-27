@@ -1,0 +1,21 @@
+<div class="user">
+  @for (quote of parts().quotes; track $index) {
+    <mx-quote-card class="quote in-message" [text]="quote" />
+  }
+  @if (parts().files.length) {
+    <div class="atts">
+      @for (file of parts().files; track $index) {
+        <mx-attachment-card [file]="file" [gallery]="parts().files" [inMessage]="true" [alone]="parts().files.length === 1" />
+      }
+    </div>
+  }
+  @if (parts().text) {
+    <div class="bubble">{{ parts().text }}</div>
+  }
+  <div class="meta">
+    @if (time(); as time) {
+      <span>{{ time | date: 'HH:mm' }}</span>
+    }
+    <button class="icon-btn" [title]="'copy' | language" (click)="copy()"><mx-icon name="copy" /></button>
+  </div>
+</div>

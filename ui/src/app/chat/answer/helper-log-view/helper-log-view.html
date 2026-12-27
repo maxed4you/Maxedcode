@@ -1,0 +1,42 @@
+<div class="helper-log" [class.open]="open()">
+  <div class="hl-head">
+    <button class="hl-title" (click)="toggle(); $event.stopPropagation()">
+      <span class="chev"><mx-icon name="chevron" size="s14" /></span>
+      <mx-icon name="brain" size="s14" />
+      <span>{{ 'helperSteps' | language }}</span>
+      @if (log().lastStep()) {
+        <span class="hl-count">{{ 'stepWord' | language }} {{ log().lastStep() }}</span>
+      }
+    </button>
+  </div>
+  @if (open()) {
+    <div class="hl-list">
+      @for (step of log().steps(); track step.step; let last = $last) {
+        <div class="hl-step" [class.live]="last && working()">
+          <div class="hl-top">
+            <span class="hl-n">{{ step.step }}</span>
+            <div class="hl-acts">
+              @for (act of step.acts; track $index) {
+                <div class="hl-act">{{ act }}</div>
+              } @empty {
+                @if (last && working()) {
+                  <div class="hl-act">{{ 'thinking' | language }}…</div>
+                }
+              }
+            </div>
+          </div>
+          @if (step.think) {
+            <div
+              class="hl-think"
+              [class.full]="step.open || (last && working())"
+              [title]="step.open ? '' : ('clickToExpand' | language)"
+              (click)="log().toggle(step.step); $event.stopPropagation()"
+            >
+              {{ step.think }}
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+</div>

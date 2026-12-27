@@ -1,0 +1,6 @@
+<div class="logo" aria-label="maxedcode" role="img">
+  @for (row of rows; track $index; let last = $last) {
+    <div class="logo-row">@for (piece of row; track $index) {<span [class.fill]="piece.fill">{{ piece.text }}</span>}<span class="code">{{ last ? ' code' : '     ' }}</span></div>
+  }
+</div>
+<div class="motto">{{ 'logoMotto' | language }}</div>

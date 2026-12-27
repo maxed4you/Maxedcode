@@ -47,6 +47,11 @@ export class Language {
     this.server.post('/api/lang', { lang: this.code() }).catch(() => undefined);
   }
 
+  /** texts.csv has this key. */
+  has(key: string): boolean {
+    return key in this.texts();
+  }
+
   /** The text of a key with its {placeholders} filled in; the key itself when texts.csv has no such row. */
   text(key: string, values?: Record<string, string | number>): string {
     return fillIn(this.texts()[key] ?? key, values);

@@ -1,0 +1,109 @@
+@use 'controls';
+@use 'motion';
+
+@include motion.fade-up;
+@include motion.fade-down;
+@include motion.spin;
+
+.answer {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 26px;
+  animation: fade-up 0.24s ease-out;
+}
+
+// "Worked 12s ▾": folds and opens the work list
+.work-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  align-self: flex-start;
+  padding: 2px 0;
+
+  &:hover {
+    color: var(--text);
+  }
+
+  .chev {
+    display: inline-flex;
+    transition: transform 0.15s;
+
+    .open & {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+.spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+
+.work-line {
+  height: 1px;
+  background: var(--line);
+  margin: 10px 0 14px;
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+
+  .open & {
+    animation: fade-down 0.16s ease-out;
+  }
+
+  > .reply {
+    margin: 2px 0 8px;
+  }
+}
+
+// the answer's text
+.text {
+  word-wrap: break-word;
+  line-height: 1.72;
+  font-size: var(--chat-size, 14px);
+}
+
+.notice {
+  font-size: 12.5px;
+  color: var(--warn);
+  padding: 3px 6px 3px 30px;
+}
+
+.error-box {
+  border: 1px solid var(--err);
+  color: var(--err);
+  border-radius: 10px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+
+  .icon-btn {
+    @include controls.icon-button(22px);
+  }
+
+  .use {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+}

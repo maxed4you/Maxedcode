@@ -1,0 +1,173 @@
+@use 'controls';
+@use 'motion';
+@use 'step-body';
+
+@include motion.fade-up;
+@include motion.fade-down;
+@include motion.spin;
+
+.step {
+  animation: fade-up 0.18s ease-out;
+
+  &.failed .tname {
+    color: var(--err);
+  }
+}
+
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 6px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--muted);
+  @include controls.soft-changes;
+
+  &:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+
+  .ico {
+    display: inline-flex;
+    color: var(--muted);
+  }
+
+  .tname {
+    color: var(--text);
+    flex: none;
+  }
+
+  .targ {
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+    @include controls.one-line;
+  }
+
+  .stats {
+    flex: none;
+    display: inline-flex;
+    gap: 6px;
+    font-size: 12px;
+
+    .add {
+      color: var(--ok);
+    }
+
+    .del {
+      color: var(--err);
+    }
+  }
+
+  .dur {
+    flex: none;
+    font-size: 11px;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .exit {
+    flex: none;
+    font-size: 11px;
+    color: var(--err);
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    padding: 0 5px;
+  }
+
+  .st {
+    display: inline-flex;
+
+    &.ok {
+      color: var(--ok);
+    }
+
+    &.err {
+      color: var(--err);
+    }
+  }
+}
+
+.spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+
+// a helper's latest line, under its step while it works
+.step-child {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 0 4px 30px;
+  @include controls.one-line;
+}
+
+.step-body {
+  display: flex;
+  padding: 2px 6px 8px 30px;
+  flex-direction: column;
+  gap: 6px;
+  animation: fade-down 0.16s ease-out;
+
+  pre {
+    @include step-body.code-box;
+  }
+
+  .label {
+    @include step-body.small-label;
+  }
+}
+
+.diff-add {
+  color: var(--ok);
+}
+
+.diff-del {
+  color: var(--err);
+}
+
+.diff-hunk {
+  color: var(--accent-hi);
+}
+
+.more-btn {
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--accent-hi);
+}
+
+// todo_write: the task list
+.todo {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0;
+  font-size: 13px;
+
+  li {
+    display: flex;
+    gap: 8px;
+    padding: 2px 0;
+
+    &.done {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+
+    &.now {
+      color: var(--strong);
+    }
+  }
+
+  .mark {
+    width: 14px;
+    flex: none;
+    color: var(--accent);
+  }
+}

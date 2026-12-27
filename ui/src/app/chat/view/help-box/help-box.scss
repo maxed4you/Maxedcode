@@ -1,0 +1,26 @@
+@use 'side-box';
+
+.side-q {
+  @include side-box.side-box;
+}
+
+.help-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 8px 0;
+  font-size: 13px;
+
+  code {
+    font-family: 'Cascadia Mono', Consolas, monospace;
+    color: var(--strong);
+  }
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}

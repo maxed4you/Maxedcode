@@ -1,0 +1,63 @@
+@use 'controls';
+@use 'step-body';
+
+.ask-card {
+  margin-top: 14px;
+  border: 1px solid var(--warn);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--side);
+
+  &.done {
+    border-color: var(--line);
+  }
+
+  &.denied .ap-state {
+    color: var(--err);
+  }
+
+  &.allowed .ap-state {
+    color: var(--ok);
+  }
+}
+
+.label {
+  font-size: 13px;
+  color: var(--strong);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.ap-body {
+  @include step-body.code-box(220px);
+  word-break: break-all;
+}
+
+.ask-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.btn {
+  @include controls.primary-button;
+  @include controls.small-button;
+
+  &.outline {
+    @include controls.outline-button;
+  }
+
+  &.danger {
+    @include controls.danger-button;
+  }
+}

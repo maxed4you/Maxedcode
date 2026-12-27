@@ -1,0 +1,10 @@
+<div class="side-q">
+  <div class="label">{{ 'helpHead' | language }}</div>
+  <div class="help-list">
+    @for (command of commands; track command.name) {
+      <code>/{{ command.name }}</code>
+      <span class="muted">{{ command.textKey | language }}</span>
+    }
+  </div>
+  <div class="muted small">{{ 'helpMore' | language }}</div>
+</div>

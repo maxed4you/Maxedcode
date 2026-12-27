@@ -1,0 +1,27 @@
+<div class="ask-card approval trust" [class.done]="state() === 'trusted'" [class.allowed]="state() === 'trusted'">
+  <div class="label">{{ 'trustHead' | language }}</div>
+  <div class="muted small">{{ request().folder }}</div>
+  <pre class="mono ap-body">@for (key of request().keys; track $index) {<span>{{ key === 'commands in its skills' ? ('trustSkills' | language) : key }}
+</span>}</pre>
+  <div class="muted small ap-state">
+    @switch (state()) {
+      @case ('trusted') {
+        {{ 'trustDone' | language }}
+      }
+      @case ('failed') {
+        {{ 'trustFail' | language }}
+      }
+      @default {
+        {{ 'trustWhy' | language }}
+      }
+    }
+  </div>
+  @if (state() !== 'trusted') {
+    <div class="ask-opts">
+      <button class="btn small" [disabled]="state() === 'sending'" (click)="trust()">{{ 'trustYes' | language }}</button>
+      @if (hasSettings()) {
+        <button class="btn small outline" (click)="showSettings()">{{ 'trustShow' | language }}</button>
+      }
+    </div>
+  }
+</div>

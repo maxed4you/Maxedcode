@@ -1,0 +1,33 @@
+<div
+  class="ask-card approval"
+  [class.done]="request().decision"
+  [class.denied]="request().decision === 'deny'"
+  [class.allowed]="request().decision && request().decision !== 'deny'"
+>
+  <div class="label">
+    {{ 'apHead' | language }} {{ actionKey() | language }}
+    @if (actionKey() === 'apTool') {
+      {{ request().tool }}
+    }
+  </div>
+  @if (isEdit() && request().input['path']) {
+    <div class="muted small">{{ request().input['path'] }}</div>
+  }
+  @if (lines().length) {
+    <mx-diff-view [lines]="lines()" />
+  } @else {
+    <pre class="mono ap-body">{{ body() }}</pre>
+  }
+  @if (request().decision) {
+    <div class="muted small ap-state">{{ answeredKey() | language }}</div>
+  } @else {
+    <div class="ask-opts">
+      <button class="btn small" [disabled]="sent()" (click)="answer('allow')">{{ 'apYes' | language }}</button>
+      <button class="btn small outline" [disabled]="sent()" (click)="answer('always')">
+        {{ (isCloud() ? 'apCloudAlways' : 'apAlways') | language }}
+      </button>
+      <button class="btn small danger" [disabled]="sent()" (click)="answer('deny')">{{ 'apNo' | language }}</button>
+    </div>
+    <div class="muted small ap-state">{{ 'apWaiting' | language }}</div>
+  }
+</div>

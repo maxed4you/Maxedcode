@@ -1,0 +1,11 @@
+@let session = openChats.current();
+<mx-chat-header [session]="session" [(view)]="view" />
+@if (!session.isEmpty()) {
+  <mx-chat-log [session]="session" [view]="view()" />
+}
+<div class="dock" [class.home]="session.isEmpty()">
+  @if (session.isEmpty()) {
+    <mx-start-screen />
+  }
+  <ng-content />
+</div>

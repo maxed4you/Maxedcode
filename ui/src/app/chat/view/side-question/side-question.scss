@@ -1,0 +1,10 @@
+@use 'side-box';
+
+.side-q {
+  @include side-box.side-box;
+}
+
+.question {
+  color: var(--muted);
+  margin-bottom: 8px;
+}

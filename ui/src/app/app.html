@@ -1,14 +1,14 @@
-<div id="app" class="home" [class.rail-mode]="layout.rail()">
+<div id="app" [class.rail-mode]="layout.rail()">
   <mx-sidebar />
   <main id="main">
+    @if (!status.connected()) {
+      <div class="conn">{{ 'connLost' | language }}</div>
+    }
     <div id="body">
-      <div id="center">
-        @if (!status.connected()) {
-          <div class="conn">{{ 'connLost' | language }}</div>
-        }
-      </div>
+      <mx-chat-view />
     </div>
   </main>
 </div>
 <mx-menu-host />
 <mx-toast-host />
+<mx-lightbox-host />

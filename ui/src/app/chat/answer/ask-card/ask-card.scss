@@ -1,0 +1,73 @@
+.ask-card {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  background: var(--side);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  font-size: 13px;
+  color: var(--strong);
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.ask-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+// an option: a radio button and its text
+.ask-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 6px;
+  border-radius: 9px;
+  font-size: 0.98em;
+  text-align: left;
+
+  &:hover:not(:disabled) {
+    background: var(--hover);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.75;
+  }
+
+  &.on {
+    opacity: 1;
+  }
+
+  .radio {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid var(--faint);
+    position: relative;
+  }
+
+  &:hover:not(:disabled) .radio {
+    border-color: var(--accent);
+  }
+
+  &.on .radio {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: inset 0 0 0 4px var(--side);
+  }
+}

@@ -795,3 +795,74 @@ window.stillWorking,maxedcode is still working (chats: {n}).,maxedcode ещё р
 window.stillWorkingDetail,"If it finishes in the background, open the window again to see the result.","Если оставить работу в фоне, откройте окно снова, чтобы увидеть результат."
 moreChats,More {n},Ещё {n}
 allFolders,All folders ({n}),Все папки ({n})
+tool.grep,Searched code,Искомый код
+tool.glob,Found files,Поиск файлов
+tool.read_file,Read a file,Прочитан файл
+tool.edit_file,Edited a file,Изменён файл
+tool.patch,Edited a file,Изменён файл
+tool.apply_diff,Edited a file,Изменён файл
+tool.write_file,Wrote a file,Записан файл
+tool.powershell,Command,Команда
+tool.bash,Command,Команда
+tool.py_run,Ran Python,Запуск Python
+tool.code_mode,Script,Скрипт
+tool.web_search,Web search,Поиск в интернете
+tool.fetch_url,Fetched a page,Открыта страница
+tool.browser,Browser,Браузер
+tool.computer,Computer,Компьютер
+tool.todo_write,Task list,План задач
+tool.subagent,Subagent,Подагент
+tool.remember,Memory note,Заметка в память
+tool.skill,Skill,Навык
+tool.ask_user,Question,Вопрос
+tool.py_source,Source,Исходник
+tool.tool_search,Tool search,Поиск инструмента
+tool.bg_output,Background job,Фоновая задача
+tool.bg_kill,Stopped a job,Остановлена задача
+tool.cloud_code,Cloud draft,Облачный черновик
+tool.exit_plan_mode,Plan ready,План готов
+tool.finish,Done,Готово
+toolNow.write_file,Writing a file,Запись файла
+toolNow.edit_file,Editing a file,Правка файла
+toolNow.patch,Editing a file,Правка файла
+toolNow.apply_diff,Editing a file,Правка файла
+toolNow.py_run,Running Python,Запуск Python
+toolNow.bg_kill,Stopping a job,Остановка задачи
+toolNow.read_file,Reading a file,Чтение файла
+toolNow.fetch_url,Fetching a page,Открытие страницы
+effort.off,Off,Выкл
+effort.on,On,Вкл
+effort.minimal,Minimal,Минимальное
+effort.low,Low,Низкое
+effort.medium,Medium,Среднее
+effort.high,High,Высокое
+effort.xhigh,Extra high,Очень высокое
+effort.max,Max,Максимум
+effort.ultra,Ultra,Ultra
+helperStepN,step {n},шаг {n}
+helperThinking,thinking,думает
+you,You,Вы
+user,User,Пользователь
+unit.b,B,Б
+unit.kb,KB,КБ
+unit.mb,MB,МБ
+explorer.mac,Finder,Finder
+explorer.linux,File manager,Файловый менеджер
+apps.explorer.mac,Finder (default),Finder (по умолчанию)
+apps.explorer.linux,File manager (default),Файловый менеджер (по умолчанию)
+apps.terminal.mac,Terminal,Терминал
+apps.terminal.linux,Terminal,Терминал
+apps.insiders,VS Code Insiders,VS Code Insiders
+apps.windsurf,Windsurf,Windsurf
+apps.pycharm,PyCharm,PyCharm
+openFolder.mac,Open in Finder,Открыть в Finder
+openFolder.linux,Open in the file manager,Открыть в файловом менеджере
+fsOpenWith.mac,Open with the default app,Открыть программой по умолчанию
+fsOpenWith.linux,Open with the default app,Открыть программой по умолчанию
+fsReveal.mac,Show in Finder,Показать в Finder
+fsReveal.linux,Show in the file manager,Показать в файловом менеджере
+fsDelete.mac,Move to the Trash,Удалить в корзину
+fsDelete.linux,Move to the Trash,Удалить в корзину
+fsDeleteAsk.mac,Move to the Trash?,Переместить в корзину?
+fsDeleteAsk.linux,Move to the Trash?,Переместить в корзину?
+logoMotto,local-first coding agent,локальный агент для программирования

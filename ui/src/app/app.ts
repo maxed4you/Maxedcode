@@ -1,11 +1,13 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { Appearance } from './appearance/appearance';
 import { ChatSessions } from './chat/session/chat-sessions';
+import { ChatView } from './chat/view/chat-view/chat-view';
 import { Chats } from './chats/chats';
 import { LanguagePipe } from './language/language-pipe';
 import { Layout } from './layout/layout';
 import { Projects } from './projects/projects';
 import { ServerStatus } from './server/server-status';
+import { LightboxHost } from './shared/lightbox/lightbox-host';
 import { MenuHost } from './shared/menu/menu-host';
 import { ToastHost } from './shared/toast/toast-host';
 import { Sidebar } from './sidebar/sidebar';
@@ -13,7 +15,7 @@ import { Sidebar } from './sidebar/sidebar';
 /** The window: the sidebar with projects and chats, the chat in the middle, the panel on the right. */
 @Component({
   selector: 'mx-root',
-  imports: [LanguagePipe, MenuHost, Sidebar, ToastHost],
+  imports: [ChatView, LanguagePipe, LightboxHost, MenuHost, Sidebar, ToastHost],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: {

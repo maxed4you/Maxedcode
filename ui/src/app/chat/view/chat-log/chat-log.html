@@ -1,0 +1,27 @@
+<div #scroller class="scroll" (scroll)="onScroll()">
+  <div #content class="log">
+    @if (view() === 'trace') {
+      <mx-trace-view [session]="session()" />
+    } @else {
+      @for (entry of session().entries(); track $index) {
+        @switch (entry.kind) {
+          @case ('user') {
+            <mx-user-message [text]="entry.text" [time]="entry.time" />
+          }
+          @case ('answer') {
+            <mx-answer-view [answer]="entry.answer" />
+          }
+          @case ('side') {
+            <mx-side-question [question]="entry.question" [answer]="entry.answer" />
+          }
+          @case ('help') {
+            <mx-help-box />
+          }
+        }
+      }
+    }
+  </div>
+  @if (showToBottom()) {
+    <button class="to-bottom" [title]="'toBottom' | language" (click)="toEnd()"><mx-icon name="arrowDown" /></button>
+  }
+</div>

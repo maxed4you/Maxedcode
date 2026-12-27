@@ -1,0 +1,56 @@
+@use 'controls';
+@use 'motion';
+
+@include motion.fade-up;
+
+:host {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.user {
+  max-width: 72%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0 0 18px;
+  animation: fade-up 0.2s ease-out;
+}
+
+.quote {
+  margin-bottom: 6px;
+}
+
+.atts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.bubble {
+  background: var(--panel);
+  border-radius: 18px;
+  padding: 9px 16px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  color: var(--strong);
+  font-size: var(--chat-size, 14px);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  padding-right: 8px;
+  min-height: 22px;
+
+  .icon-btn {
+    @include controls.icon-button(22px);
+  }
+}

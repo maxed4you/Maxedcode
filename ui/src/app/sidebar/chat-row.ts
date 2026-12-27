@@ -48,21 +48,15 @@ export class ChatRow {
   }
 
   protected saveName(title: string): void {
-    this.chats.rename(this.chat(), title).catch((error) => this.failed(error));
+    this.chatSessions.rename(this.chat(), title).catch((error) => this.failed(error));
   }
 
   protected toggleArchived(): void {
-    const archived = !this.chat().archived;
-    this.chats
-      .archive(this.chat(), archived)
-      .then(() => this.toasts.show(this.language.text(archived ? 'archived' : 'unarchive')))
-      .catch((error) => this.failed(error));
+    this.chatSessions.archive(this.chat(), !this.chat().archived).catch((error) => this.failed(error));
   }
 
   protected deleteChat(): void {
-    const question = this.language.text(this.chat().running ? 'deleteRunAsk' : 'deleteAsk');
-    if (!confirm(question)) return;
-    this.chats.remove(this.chat()).catch((error) => this.failed(error));
+    this.chatSessions.remove(this.chat()).catch((error) => this.failed(error));
   }
 
   private failed(error: unknown): void {

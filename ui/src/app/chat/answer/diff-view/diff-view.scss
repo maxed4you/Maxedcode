@@ -1,0 +1,17 @@
+@use 'step-body';
+
+pre {
+  @include step-body.code-box;
+}
+
+.diff-add {
+  color: var(--ok);
+}
+
+.diff-del {
+  color: var(--err);
+}
+
+.diff-hunk {
+  color: var(--accent-hi);
+}

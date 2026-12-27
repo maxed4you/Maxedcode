@@ -11,6 +11,12 @@
   min-width: 0;
 }
 
+#body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
 // the server does not answer: a line over the chat until it does again
 .conn {
   flex: none;

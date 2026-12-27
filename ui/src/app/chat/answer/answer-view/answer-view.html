@@ -1,0 +1,80 @@
+<div class="answer" [class.open]="answer().open()" [class.running]="running()">
+  @if (showHead()) {
+    <button class="work-head" (click)="answer().open.set(!answer().open())">
+      @switch (answer().phase()) {
+        @case ('running') {
+          <span class="spin"></span><span>{{ 'working' | language }} {{ time() }}</span>
+        }
+        @case ('stopped') {
+          <span>{{ 'stopped' | language }}@if (time()) { · {{ time() }}}</span>
+        }
+        @default {
+          <span>
+            @if (time()) {
+              {{ 'doneIn' | language }}{{ time() }}
+            } @else {
+              {{ 'done' | language }}
+            }
+          </span>
+        }
+      }
+      <span class="chev"><mx-icon name="chevron" size="s14" /></span>
+    </button>
+    <div class="work-line"></div>
+  }
+
+  @if (shownWork().length) {
+    <div class="work">
+      @for (item of shownWork(); track $index) {
+        @switch (item.kind) {
+          @case ('reasoning') {
+            <mx-reasoning-item [text]="item.text()" [terse]="terse()" />
+          }
+          @case ('reply') {
+            <div class="text reply"><mx-markdown [text]="item.text" /></div>
+          }
+          @case ('notice') {
+            <div class="notice">{{ noticeText(item) }}</div>
+          }
+          @case ('tool') {
+            <mx-tool-step-view [step]="item.step" />
+          }
+        }
+      }
+    </div>
+  }
+
+  @if (answer().text()) {
+    <div class="text"><mx-markdown [text]="answer().text()" /></div>
+  }
+  @for (error of answer().errors(); track $index) {
+    <div class="error-box">{{ error }}</div>
+  }
+  @for (request of answer().approvals(); track request.id) {
+    <mx-approval-card [request]="request" />
+  }
+  @for (request of answer().trusts(); track request.folder) {
+    <mx-trust-card [request]="request" />
+  }
+  @if (answer().question().length) {
+    <mx-ask-card [options]="answer().question()" (picked)="reply($event)" />
+  }
+  @if (!running() && answer().changedFiles().length) {
+    <mx-changed-files [files]="answer().changedFiles()" />
+  }
+
+  @if (showActions()) {
+    <div class="actions">
+      <button class="icon-btn" [title]="'copy' | language" (click)="copyAnswer()"><mx-icon name="copy" /></button>
+      @if (answer().turn !== null) {
+        <button class="icon-btn" [title]="'fork' | language" (click)="fork()"><mx-icon name="branch" /></button>
+      }
+      @if (tokens()) {
+        <span class="use"><mx-icon name="database" size="s14" />{{ 'usage' | language }} {{ tokens() }} {{ 'tok' | language }}</span>
+      }
+      @if (answer().endedAt(); as ended) {
+        <span>{{ ended | date: 'HH:mm' }}</span>
+      }
+    </div>
+  }
+</div>

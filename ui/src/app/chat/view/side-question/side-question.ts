@@ -1,0 +1,16 @@
+import { Component, input } from '@angular/core';
+import { LanguagePipe } from '../../../language/language-pipe';
+import { AnswerState } from '../../answer/answer-state';
+import { AnswerView } from '../../answer/answer-view/answer-view';
+
+/** A side question (/btw) and its answer, in the chat but out of its history. */
+@Component({
+  selector: 'mx-side-question',
+  imports: [AnswerView, LanguagePipe],
+  templateUrl: './side-question.html',
+  styleUrl: './side-question.scss',
+})
+export class SideQuestion {
+  readonly question = input.required<string>();
+  readonly answer = input.required<AnswerState>();
+}

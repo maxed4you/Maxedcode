@@ -1,0 +1,43 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.logo {
+  font: 24px/1 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  white-space: pre;
+  user-select: none;
+}
+
+// the colours of the terminal's logo: each row a step darker, the fill inside the letters almost black
+.logo-row:nth-child(1) {
+  color: #f6c3a6;
+}
+
+.logo-row:nth-child(2) {
+  color: #ec9a74;
+}
+
+.logo-row:nth-child(3) {
+  color: #d97757;
+}
+
+.logo-row:nth-child(4) {
+  color: #a9573b;
+}
+
+.fill {
+  color: #3b2219;
+}
+
+.code {
+  color: var(--strong);
+  font-weight: 700;
+}
+
+.motto {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--muted);
+}

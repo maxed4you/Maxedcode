@@ -1,0 +1,27 @@
+@use 'controls';
+
+.nr-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--warn);
+  border-radius: 10px;
+}
+
+.muted {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.btn {
+  @include controls.primary-button;
+  @include controls.small-button;
+}
+
+.pick {
+  @include controls.pick-button;
+  @include controls.small-pick;
+}

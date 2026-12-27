@@ -1,0 +1,3 @@
+<pre class="mono diff">@for (line of shown(); track $index) {<span [class.diff-add]="line[0] === '+'" [class.diff-del]="line[0] === '-'" [class.diff-hunk]="line[0] === '@'">{{ line[0] === '@' ? '' : line[0] + ' ' }}{{ line[1] }}
+</span>}@if (hidden()) {<span class="diff-hunk">… {{ hidden() }} {{ 'moreLines' | language }}
+</span>}</pre>

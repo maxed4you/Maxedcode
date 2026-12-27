@@ -1,0 +1,127 @@
+@use 'controls';
+@use 'motion';
+
+@include motion.fade-in;
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  background: rgba(8, 8, 10, 0.95);
+  color: #e8e8e8;
+  animation: fade-in 0.14s ease-out;
+
+  button {
+    color: #e8e8e8;
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.lb-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 12px 0 20px;
+  flex: none;
+}
+
+.lb-name {
+  font-weight: 500;
+  @include controls.one-line;
+}
+
+.lb-info {
+  color: #a6abb3;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.grow {
+  flex: 1;
+}
+
+.icon-btn {
+  @include controls.icon-button(34px);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+}
+
+.lb-zoom {
+  min-width: 56px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+}
+
+.lb-stage {
+  flex: 1;
+  min-height: 0;
+  margin: 0 64px 24px;
+  display: flex;
+  overflow: auto;
+
+  .zoomed & {
+    margin: 0;
+  }
+
+  img {
+    margin: auto;
+    flex: none;
+    border-radius: 4px;
+    cursor: zoom-in;
+    touch-action: none;
+    user-select: none;
+    background: repeating-conic-gradient(#2a2d32 0 25%, #202328 0 50%) 0 0 / 20px 20px;
+
+    .zoomed & {
+      cursor: grab;
+      border-radius: 0;
+
+      &:active {
+        cursor: grabbing;
+      }
+    }
+  }
+}
+
+// the arrows, only when there is more than one picture
+.lb-prev,
+.lb-next {
+  position: absolute;
+  top: 50%;
+  margin-top: -20px;
+  display: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(40, 42, 48, 0.8);
+
+  .many & {
+    display: inline-flex;
+  }
+}
+
+.lb-prev {
+  left: 12px;
+}
+
+.lb-next {
+  right: 12px;
+}

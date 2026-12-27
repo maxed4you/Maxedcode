@@ -2,12 +2,11 @@ import { Component, ElementRef, inject, signal, viewChild } from '@angular/core'
 import { ChatHit } from '../chats/interfaces/chat-hit';
 import { ChatSessions } from '../chat/session/chat-sessions';
 import { Chats } from '../chats/chats';
-import { Desktop } from '../desktop/desktop';
+import { Dialogs } from '../desktop/dialogs';
 import { Language } from '../language/language';
 import { LanguagePipe } from '../language/language-pipe';
 import { Layout } from '../layout/layout';
 import { Projects } from '../projects/projects';
-import { ServerApi } from '../server/server-api';
 import { Icon } from '../shared/icon/icon';
 import { SEPARATOR } from '../shared/menu/constants/separator';
 import { Menus } from '../shared/menu/menus';
@@ -34,8 +33,7 @@ export class Sidebar {
   private readonly settings = inject(WindowSettings);
   private readonly language = inject(Language);
   private readonly menus = inject(Menus);
-  private readonly desktop = inject(Desktop);
-  private readonly server = inject(ServerApi);
+  private readonly dialogs = inject(Dialogs);
   protected readonly layout = inject(Layout);
 
   private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('search');
@@ -126,13 +124,7 @@ export class Sidebar {
 
   /** An existing folder becomes a project: the system's folder dialog, then a new chat in it. */
   private async openProject(): Promise<void> {
-    const start = this.projects.folder();
-    const title = this.language.text('addFolder');
-    const picked = this.desktop.available
-      ? await this.desktop.pickFolder(start, title)
-      : (await this.server.post<{ path: string | null }>('/api/pick-folder', { start, title })).path;
-    if (!picked) return;
-    this.projects.setFolder(picked);
-    this.chatSessions.startNew();
+    const picked = await this.dialogs.pickFolder(this.projects.folder(), this.language.text('addFolder'));
+    if (picked) this.chatSessions.startIn(picked);
   }
 }

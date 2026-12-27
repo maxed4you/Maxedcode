@@ -1,0 +1,7 @@
+<div class="quote-card">
+  <div class="qtext">{{ text() }}</div>
+  <div class="qlabel"><mx-icon name="quoteMark" size="s14" /><span>{{ 'selText' | language }}</span></div>
+  @if (removable()) {
+    <button type="button" class="qx" [attr.aria-label]="'attRemove' | language" (click)="removed.emit()"><mx-icon name="x" /></button>
+  }
+</div>

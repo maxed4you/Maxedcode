@@ -1,0 +1,64 @@
+<div class="step" [class.open]="open() || step().notRun()" [class.failed]="step().failed()">
+  <button class="step-head" (click)="open.set(!open())">
+    <span class="ico"><mx-icon [name]="icon()" /></span>
+    <span class="tname">{{ title() }}</span>
+    <span class="targ">{{ target() }}</span>
+    @if (step().changes(); as changes) {
+      <span class="stats"><span class="add">+{{ changes.added }}</span><span class="del">−{{ changes.removed }}</span></span>
+    }
+    <span class="dur">{{ time() }}</span>
+    @if (step().exitCode(); as code) {
+      <span class="exit">exit {{ code }}</span>
+    }
+    <span class="st" [class.ok]="step().done() && !step().failed()" [class.err]="step().failed()">
+      @if (step().done()) {
+        <mx-icon [name]="step().failed() ? 'x' : 'check'" size="s14" />
+      } @else if (step().unfinished()) {
+        ·
+      } @else {
+        <span class="spin"></span>
+      }
+    </span>
+  </button>
+
+  @if (step().childLine() && !step().done()) {
+    <div class="step-child">↳ {{ childLine() }}</div>
+  }
+  @if (step().helperLog; as log) {
+    <mx-helper-log-view [log]="log" [working]="!step().done()" />
+  }
+
+  @if (open() || step().notRun()) {
+    <div class="step-body">
+      @if (step().edit; as lines) {
+        <div class="label">{{ 'changes' | language }} · {{ step().path }}</div>
+        <mx-diff-view [lines]="lines" />
+      } @else if (todos(); as todos) {
+        <ul class="todo">
+          @for (todo of todos; track $index) {
+            <li [class.done]="todo.status === 'done'" [class.now]="todo.status === 'in_progress'">
+              <span class="mark">{{ todo.status === 'done' ? '✓' : todo.status === 'in_progress' ? '▶' : '○' }}</span>
+              <span>{{ todo.content }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="label">{{ 'args' | language }} · {{ step().name }}</div>
+        <pre class="mono">{{ argsText() }}</pre>
+      }
+      @if (step().done()) {
+        <div class="label">{{ 'result' | language }}</div>
+        <pre class="mono">@if (resultDiff(); as lines) {@for (line of lines; track $index) {<span [class]="line.kind ? 'diff-' + line.kind : ''">{{ line.line }}
+</span>}} @else {<span>{{ shownResult() }}</span>}</pre>
+        @if (moreLines()) {
+          <button class="more-btn" (click)="showAll.set(true)">
+            {{ 'showAll' | language }} ({{ allLines() }} {{ 'linesWord' | language }})
+          </button>
+        }
+        @if (step().notRun()) {
+          <mx-not-run-card [step]="step()" />
+        }
+      }
+    </div>
+  }
+</div>

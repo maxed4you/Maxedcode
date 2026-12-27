@@ -1,0 +1,66 @@
+@use 'motion';
+
+@include motion.pop-in;
+
+:host {
+  display: block;
+  max-width: 100%;
+}
+
+.quote-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 220px;
+  max-width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--text);
+  animation: pop-in 0.16s ease-out;
+
+  // above a sent message: as wide as its text needs
+  :host(.in-message) & {
+    width: auto;
+    max-width: 320px;
+  }
+}
+
+.qtext {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.45;
+}
+
+.qlabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.qx {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--strong);
+  color: var(--bg);
+
+  &:hover {
+    background: var(--text);
+  }
+}

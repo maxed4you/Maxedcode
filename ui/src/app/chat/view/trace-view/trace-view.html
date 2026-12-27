@@ -1,0 +1,52 @@
+<div class="trace-bar">
+  <input
+    class="field trace-q"
+    spellcheck="false"
+    [placeholder]="'traceSearch' | language"
+    [value]="search()"
+    (input)="search.set($any($event.target).value)"
+  />
+  @if (found() !== null) {
+    <span class="muted">{{ found() }} {{ 'found' | language }}</span>
+  }
+  <button class="pick small" (click)="toggleAll()">{{ (allOpen() ? 'collapseAll' : 'expandAll') | language }}</button>
+</div>
+@for (turn of turns(); track turn.number) {
+  <div class="trace-turn">
+    <button class="trace-turn-head" (click)="toggle(turn.number)">{{ 'turnWord' | language }} {{ turn.number }}</button>
+    @if (isOpen(turn.number)) {
+      @for (message of turn.messages; track $index) {
+        <div class="trace-item" [class.hit]="search().trim()">
+          @switch (message.role) {
+            @case ('user') {
+              <div class="who">{{ 'user' | language }}</div>
+              <div class="bubble">{{ message.text }}</div>
+            }
+            @case ('assistant') {
+              <div class="who">maxedcode</div>
+              @if (message.ms) {
+                <div class="timing">{{ seconds(message.ms) }}</div>
+              }
+              @if (message.reasoning) {
+                <div class="label">{{ 'reasoning' | language }}</div>
+                <pre class="mono">{{ message.reasoning }}</pre>
+              }
+              @if (message.text) {
+                <div class="text"><mx-markdown [text]="message.text" /></div>
+              }
+              @for (call of message.calls ?? []; track $index) {
+                <div class="label">{{ call.name }}</div>
+                <pre class="mono">{{ prettyArgs(call.args) }}</pre>
+              }
+            }
+            @case ('tool') {
+              <div class="label">{{ 'result' | language }}</div>
+              <pre class="mono">@if (resultDiff(message.content ?? ''); as lines) {@for (line of lines; track $index) {<span [class]="line.kind ? 'diff-' + line.kind : ''">{{ line.line }}
+</span>}} @else {<span>{{ message.content }}</span>}</pre>
+            }
+          }
+        </div>
+      }
+    }
+  </div>
+}

@@ -1,0 +1,6 @@
+<div class="hero">
+  <mx-logo class="hero-brand" />
+  <button #folderButton class="hero-folder" [title]="folder()" (click)="folderMenu(folderButton)">
+    <mx-icon name="folderOpen" /><span>{{ projectName() }}</span><mx-icon name="chevron" size="s14" />
+  </button>
+</div>

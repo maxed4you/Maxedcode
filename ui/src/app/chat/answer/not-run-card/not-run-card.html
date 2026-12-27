@@ -1,0 +1,22 @@
+@switch (reason()) {
+  @case ('mcp') {
+    <div class="nr-card">
+      <div class="muted small">{{ 'nrMcp' | language }}</div>
+      @if (!allowed()) {
+        <button class="btn small" (click)="allowTool()">{{ 'nrAllow' | language }}</button>
+      }
+    </div>
+  }
+  @case ('rule') {
+    <div class="nr-card">
+      <div class="muted small">{{ 'nrAsk' | language }}</div>
+      <button class="pick small" (click)="openRules()">{{ 'nrRules' | language }}</button>
+    </div>
+  }
+  @case ('danger') {
+    <div class="nr-card">
+      <div class="muted small">{{ 'nrDanger' | language }}</div>
+      <button class="pick small" (click)="runInTerminal()">{{ 'nrTerminal' | language }}</button>
+    </div>
+  }
+}
