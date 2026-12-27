@@ -120,8 +120,8 @@ class UpdateTests(unittest.TestCase):
             port = s.getsockname()[1]
         env = {k: v for k, v in os.environ.items() if not k.startswith(("AGENT_", "MAXEDCODE_"))}
         env.update(USERPROFILE=str(home), HOME=str(home), AGENT_HOME=str(home / ".maxedcode"), PYTHONUTF8="1")
-        extra = ["--serve"] if os.name != "nt" else []
-        proc = subprocess.Popen([sys.executable, str(self.root / "boot.py"), "--app", *extra, "--port", str(port)], env=env,
+        # --serve: the bare server, as the window starts it (without it --app opens the window)
+        proc = subprocess.Popen([sys.executable, str(self.root / "boot.py"), "--app", "--serve", "--port", str(port)], env=env,
                                 cwd=str(home), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
 
         def ask(method, path, body=None, cookie=None):
