@@ -1,0 +1,76 @@
+// Short, quiet animations. Angular gives each component's @keyframes a name of its own, so a component that
+// animates includes the keyframes it uses:
+//   @use 'motion';
+//   @include motion.fade-in;
+//   .thing { animation: fade-in 0.18s ease-out; }
+// People who asked their system for less motion get none (styles.scss).
+
+@mixin fade-in {
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@mixin pop-in {
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@mixin fade-up {
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@mixin fade-down {
+  @keyframes fade-down {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@mixin spin {
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@mixin pulse {
+  @keyframes pulse {
+    50% {
+      opacity: 0.3;
+    }
+  }
+}

@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { FakeServerApi, fakeServer } from '../server/fake-server-api';
+import { FakeServerApi } from '../server/fake-server-api';
+import { fakeServer } from '../server/fake-server';
 import { ServerApi } from '../server/server-api';
-import { Language, fillIn } from './language';
+import { fillIn } from './fill-in';
+import { Language } from './language';
 import { LanguagePipe } from './language-pipe';
 
 const TEXTS = {

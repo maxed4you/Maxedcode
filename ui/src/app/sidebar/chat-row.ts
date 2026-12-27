@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { ChatSummary, Chats } from '../chats/chats';
+import { ChatSummary } from '../chats/interfaces/chat-summary';
+import { Chats } from '../chats/chats';
 import { timeAgo } from '../chats/time-ago';
 import { Language } from '../language/language';
 import { LanguagePipe } from '../language/language-pipe';
@@ -15,7 +16,7 @@ import { Toasts } from '../shared/toast/toasts';
   selector: 'mx-chat-row',
   imports: [Icon, InlineRename, LanguagePipe],
   templateUrl: './chat-row.html',
-  host: { style: 'display: contents' },
+  styleUrl: './chat-row.scss',
 })
 export class ChatRow {
   private readonly chats = inject(Chats);
@@ -29,6 +30,7 @@ export class ChatRow {
   readonly moveAsked = output<HTMLElement>();
 
   protected readonly renaming = signal(false);
+  protected readonly dragging = signal(false);
   protected readonly isOpen = computed(() => this.chats.openId() === this.chat().id);
   protected readonly unseen = computed(() => !!this.chats.unseen()[this.chat().id]);
   protected readonly age = computed(() => timeAgo(this.chat().ts, this.language));
@@ -38,6 +40,7 @@ export class ChatRow {
   }
 
   protected startDrag(event: DragEvent): void {
+    this.dragging.set(true);
     event.dataTransfer?.setData('text/x-chat', this.chat().id);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   }

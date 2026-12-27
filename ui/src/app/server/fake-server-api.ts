@@ -26,8 +26,3 @@ export class FakeServerApi {
     return Promise.resolve();
   }
 }
-
-/** The provider line for TestBed. */
-export function fakeServer(answers: Record<string, unknown> = {}): { provide: typeof ServerApi; useValue: FakeServerApi } {
-  return { provide: ServerApi, useValue: new FakeServerApi(answers) };
-}

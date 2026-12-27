@@ -4,9 +4,11 @@
   [class.nested]="nested()"
   [class.active]="isOpen()"
   [class.archived]="chat().archived"
+  [class.dragging]="dragging()"
   [title]="chat().title"
   (click)="openChat()"
   (dragstart)="startDrag($event)"
+  (dragend)="dragging.set(false)"
 >
   @if (chat().running) {
     <span class="spin"></span>

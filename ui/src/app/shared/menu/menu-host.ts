@@ -1,7 +1,10 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Icon } from '../icon/icon';
-import { MenuEntry, MenuItem, Menus, SEPARATOR, isHeading, isItem } from './menus';
+import { MenuEntry, MenuItem } from './interfaces/menu-entry';
+import { SEPARATOR } from './constants/separator';
+import { isHeading, isItem } from './menu-rows';
+import { Menus } from './menus';
 
 const ROWS_WITHOUT_SEARCH = 15;
 
@@ -10,6 +13,7 @@ const ROWS_WITHOUT_SEARCH = 15;
   selector: 'mx-menu-host',
   imports: [Icon, LanguagePipe],
   templateUrl: './menu-host.html',
+  styleUrl: './menu-host.scss',
   host: {
     '(document:mousedown)': 'closeOnClickOutside($event)',
     '(document:keydown)': 'useKey($event)',

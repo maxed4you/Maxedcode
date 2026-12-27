@@ -1,0 +1,24 @@
+// The pieces of a markdown line: marks, inline code, links and the paths that open in the window.
+strong {
+  color: var(--strong);
+  font-weight: 650;
+}
+
+code {
+  background: var(--raised);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: 0.88em;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+}
+
+a {
+  color: var(--accent-hi);
+}
+
+a.path,
+code.path {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}

@@ -6,7 +6,7 @@ import { Layout } from './layout/layout';
 import { Projects } from './projects/projects';
 import { ServerStatus } from './server/server-status';
 import { MenuHost } from './shared/menu/menu-host';
-import { ToastHost } from './shared/toast/toasts';
+import { ToastHost } from './shared/toast/toast-host';
 import { Sidebar } from './sidebar/sidebar';
 
 /** The window: the sidebar with projects and chats, the chat in the middle, the panel on the right. */
@@ -14,6 +14,7 @@ import { Sidebar } from './sidebar/sidebar';
   selector: 'mx-root',
   imports: [LanguagePipe, MenuHost, Sidebar, ToastHost],
   templateUrl: './app.html',
+  styleUrl: './app.scss',
   host: {
     '(document:keydown.control.equal)': 'appearance.stepFontSize(1); $event.preventDefault()',
     '(document:keydown.control.minus)': 'appearance.stepFontSize(-1); $event.preventDefault()',

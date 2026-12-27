@@ -1,0 +1,53 @@
+// Small controls many components draw the same way. A component puts the mixin on its own class, so the look is
+// written once and no global class is needed:
+//   @use 'controls';
+//   .icon-btn { @include controls.icon-button; }
+
+/// A square button with an icon: quiet until hovered (or `.on`).
+@mixin icon-button($size: 28px) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $size;
+  height: $size;
+  border-radius: 8px;
+  color: var(--muted);
+  flex: none;
+
+  &:hover,
+  &.on {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+
+/// maxedcode's ">_" badge.
+@mixin mark($size: 24px, $font-size: 12px, $radius: 22%) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: $size;
+  height: $size;
+  border-radius: $radius;
+  background: var(--accent);
+  color: #0a0a0a;
+  font: 600 #{$font-size}/1 'Cascadia Mono', Consolas, monospace;
+  flex: none;
+}
+
+/// A row of the sidebar's lists: hover and colour change softly.
+@mixin soft-changes {
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease,
+    opacity 0.14s ease,
+    border-color 0.14s ease;
+}
+
+/// One line of text that ends with "…" when it does not fit.
+@mixin one-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

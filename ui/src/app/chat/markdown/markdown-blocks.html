@@ -1,0 +1,108 @@
+@for (block of blocks(); track $index) {
+  @switch (block.kind) {
+    @case ('heading') {
+      @switch (block.level) {
+        @case (1) {
+          <h1><mx-markdown-inline [content]="block.content" /></h1>
+        }
+        @case (2) {
+          <h2><mx-markdown-inline [content]="block.content" /></h2>
+        }
+        @case (3) {
+          <h3><mx-markdown-inline [content]="block.content" /></h3>
+        }
+        @default {
+          <h4><mx-markdown-inline [content]="block.content" /></h4>
+        }
+      }
+    }
+    @case ('paragraph') {
+      <p>
+        @for (line of block.lines; track $index) {
+          @if (!$first) {
+            <br />
+          }
+          <mx-markdown-inline [content]="line" />
+        }
+      </p>
+    }
+    @case ('rule') {
+      <hr />
+    }
+    @case ('quote') {
+      <blockquote><mx-markdown-blocks [blocks]="block.blocks" /></blockquote>
+    }
+    @case ('callout') {
+      <div class="callout" [class]="'co-' + block.type">
+        <div class="callout-t">
+          <mx-icon [name]="block.icon" size="s14" />
+          @if (block.title.length) {
+            <mx-markdown-inline [content]="block.title" />
+          } @else {
+            {{ 'callout' + block.type.toUpperCase() | language }}
+          }
+        </div>
+        <mx-markdown-blocks [blocks]="block.blocks" />
+      </div>
+    }
+    @case ('table') {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              @for (cell of block.head; track $index) {
+                <th [style.text-align]="block.align[$index] || null"><mx-markdown-inline [content]="cell" /></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of block.rows; track $index) {
+              <tr>
+                @for (cell of row; track $index) {
+                  <td [style.text-align]="block.align[$index] || null"><mx-markdown-inline [content]="cell" /></td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    @case ('list') {
+      @if (block.ordered) {
+        <ol [attr.start]="block.start > 1 ? block.start : null">
+          <ng-container *ngTemplateOutlet="entries; context: { $implicit: block.entries }" />
+        </ol>
+      } @else {
+        <ul>
+          <ng-container *ngTemplateOutlet="entries; context: { $implicit: block.entries }" />
+        </ul>
+      }
+    }
+    @case ('code') {
+      <mx-code-block [block]="block" />
+    }
+  }
+}
+
+<ng-template #entries let-entries>
+  @for (entry of entries; track $index) {
+    <li [class.task]="entry.task" [class.done]="entry.task === 'done'">
+      @if (entry.task) {
+        <span class="box">
+          @if (entry.task === 'done') {
+            <mx-icon name="check" size="s12" />
+          }
+        </span>
+      }
+      @for (line of entry.lines; track $index) {
+        @if (!$first) {
+          <br />
+        }
+        <mx-markdown-inline [content]="line" />
+      }
+      @if (entry.nested) {
+        <mx-markdown-blocks [blocks]="[entry.nested]" />
+      }
+    </li>
+  }
+</ng-template>

@@ -1,0 +1,25 @@
+<div class="codeblock" [class.wrap]="wrapped()">
+  <div class="cb-head">
+    <span class="cb-lang">
+      <mx-icon name="code" size="s14" />
+      @if (block().name) {
+        {{ block().name }}
+      } @else {
+        {{ 'codeWord' | language }}
+      }
+    </span>
+    <span class="grow"></span>
+    @if (block().oneCommand) {
+      <button class="cb-btn" [title]="'toTerminal' | language" (click)="runInTerminal()">
+        <mx-icon name="terminal" size="s14" /><span>{{ 'toTerminal' | language }}</span>
+      </button>
+    }
+    <button class="cb-btn" [class.on]="wrapped()" [title]="'wrapLines' | language" (click)="wrapped.set(!wrapped())">
+      <mx-icon name="wrap" size="s14" />
+    </button>
+    <button class="cb-btn" [title]="'copy' | language" (click)="copyCode()">
+      <mx-icon [name]="copied() ? 'check' : 'copy'" size="s14" />
+    </button>
+  </div>
+  <pre><code>@for (piece of block().pieces; track $index) {<span [class]="piece.kind ? 't' + piece.kind : ''">{{ piece.text }}</span>}</code></pre>
+</div>

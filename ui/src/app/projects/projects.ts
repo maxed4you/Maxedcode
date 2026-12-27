@@ -1,16 +1,11 @@
 import { Service, computed, inject, signal } from '@angular/core';
-import { ChatSummary } from '../chats/chats';
+import { ChatSummary } from '../chats/interfaces/chat-summary';
 import { Language } from '../language/language';
 import { ServerApi } from '../server/server-api';
 import { WindowMemory } from '../window-memory/window-memory';
 import { WindowSettings } from '../window-settings/window-settings';
+import { ChatGroup } from './interfaces/chat-group';
 import { folderKey, lastName, parentFolder, sameFolder } from './paths';
-
-/** A folder of chats the user made inside a project. Only the window keeps it: nothing moves on the disk. */
-export interface ChatGroup {
-  id: string;
-  name: string;
-}
 
 /** What GET /api/info answers. */
 interface FolderInfo {

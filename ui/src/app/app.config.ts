@@ -1,6 +1,7 @@
 import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { Appearance } from './appearance/appearance';
-import { Language, systemLanguage } from './language/language';
+import { Language } from './language/language';
+import { systemLanguage } from './language/system-language';
 import { WindowSettings } from './window-settings/window-settings';
 
 /** Before the window shows anything: its settings file, then the texts of its language, then its look. */

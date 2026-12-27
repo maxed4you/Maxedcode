@@ -1,25 +1,8 @@
 import { Service, computed, inject, signal } from '@angular/core';
 import { ServerApi } from '../server/server-api';
 import { WindowMemory } from '../window-memory/window-memory';
-
-/** A chat as GET /api/sessions lists it. */
-export interface ChatSummary {
-  id: string;
-  title: string;
-  /** When it last changed, in seconds. */
-  ts: number;
-  /** The folder the chat works in. */
-  cwd: string;
-  project: string;
-  running: boolean;
-  archived?: boolean;
-}
-
-/** One chat found by the text it holds (GET /api/search): its id and a piece of text with the words marked. */
-export interface ChatHit {
-  id: string;
-  snippet: string;
-}
+import { ChatHit } from './interfaces/chat-hit';
+import { ChatSummary } from './interfaces/chat-summary';
 
 /**
  * The window's chats: the list the server keeps (~/.maxedcode/sessions), which one is open, and which ones

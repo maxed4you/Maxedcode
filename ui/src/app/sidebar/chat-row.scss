@@ -1,0 +1,89 @@
+@use 'controls';
+@use 'motion';
+
+@include motion.spin;
+@include motion.pulse;
+
+:host {
+  display: contents;
+}
+
+// One chat: its state, its name and age; on hover its buttons in place of the age.
+.chat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px 0 31px;
+  border-radius: 8px;
+  cursor: pointer;
+  @include controls.soft-changes;
+
+  &:hover,
+  &.active {
+    background: var(--hover);
+  }
+
+  &.nested {
+    padding-left: 48px;
+  }
+
+  &.dragging {
+    opacity: 0.45;
+  }
+
+  &.archived .name {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .name {
+    flex: 1;
+    @include controls.one-line;
+  }
+
+  .when {
+    font-size: 10px;
+    color: var(--muted);
+    flex: none;
+  }
+
+  .icon-btn {
+    @include controls.icon-button(22px);
+    display: none;
+  }
+
+  &:hover .icon-btn {
+    display: inline-flex;
+  }
+
+  &:hover .when {
+    display: none;
+  }
+}
+
+// a turn runs: a ring with a turning arc
+.spin {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  border-top-color: var(--muted);
+  animation: spin 0.9s linear infinite;
+}
+
+// it finished while another chat was open
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+  animation: pulse 1.2s infinite;
+
+  &.done {
+    background: var(--ok);
+    animation: none;
+  }
+}

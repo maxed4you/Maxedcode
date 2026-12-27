@@ -1,0 +1,141 @@
+@use 'controls';
+@use 'motion';
+
+@include motion.pop-in;
+
+// A menu: a card over the window with one row per choice.
+.menu {
+  position: fixed;
+  z-index: 30;
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow:
+    var(--hairline) 0 0 0 0.5px,
+    var(--shadow);
+  padding: 6px;
+  min-width: 150px;
+  max-width: 420px;
+  max-height: 60vh;
+  overflow-y: auto;
+  animation: pop-in 0.13s ease-out;
+  transform-origin: top left;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.mi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  @include controls.soft-changes;
+
+  &:hover,
+  &.sel {
+    background: var(--raised);
+  }
+
+  &.danger {
+    color: var(--err);
+  }
+
+  .txt {
+    flex: 1;
+    min-width: 0;
+    @include controls.one-line;
+  }
+
+  .val {
+    color: var(--muted);
+  }
+
+  .sub {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+  }
+}
+
+.head {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 6px 10px 2px;
+}
+
+.sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}
+
+// a long list keeps its search field on top
+.menu-find {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  margin-bottom: 4px;
+  background: var(--panel);
+}
+
+// rows with a long description: the rows stay one line, the highlighted row's full text sits below them
+.menu.with-detail {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  .menu-list {
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+}
+
+.menu-detail {
+  flex: none;
+  border-top: 0.5px solid var(--hairline);
+  margin: 4px -6px -6px;
+  padding: 9px 16px 10px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  white-space: normal;
+  max-height: 90px;
+  overflow-y: auto;
+}
+
+// a compact menu (the "/" list in the input): one short line per row
+.menu.compact {
+  max-height: min(360px, 42vh);
+  max-width: 560px;
+
+  .mi {
+    padding: 5px 10px;
+  }
+
+  .mi .txt {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .mi .sub {
+    display: inline;
+    margin-left: 0;
+    flex: 1;
+    min-width: 0;
+    @include controls.one-line;
+  }
+
+  .mi .val {
+    flex: none;
+    font-size: 11px;
+    color: var(--faint);
+  }
+}

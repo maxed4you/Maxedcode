@@ -1,0 +1,11 @@
+<input
+  #field
+  class="rename"
+  [value]="value()"
+  [placeholder]="placeholder()"
+  (keydown.enter)="finish(true)"
+  (keydown.escape)="finish(false)"
+  (keydown)="$event.stopPropagation()"
+  (blur)="finish(true)"
+  (click)="$event.stopPropagation()"
+/>

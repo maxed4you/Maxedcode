@@ -2,8 +2,8 @@ import { DOCUMENT, Service, computed, effect, inject, signal } from '@angular/co
 import { Desktop } from '../desktop/desktop';
 import { Language } from '../language/language';
 import { WindowSettings } from '../window-settings/window-settings';
+import { Theme } from './interfaces/theme';
 
-export type Theme = 'dark' | 'light' | 'system';
 
 const SMALLEST_FONT = 10;
 const LARGEST_FONT = 22;

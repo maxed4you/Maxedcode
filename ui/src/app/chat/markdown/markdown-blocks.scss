@@ -1,0 +1,181 @@
+// Markdown blocks: roomy but calm, in the window's palette.
+p {
+  margin: 0 0 14px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--strong);
+  margin: 24px 0 10px;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+h1 {
+  font-size: 1.6em;
+}
+
+h2 {
+  font-size: 1.35em;
+}
+
+h3 {
+  font-size: 1.15em;
+}
+
+h4 {
+  font-size: 1em;
+}
+
+ul,
+ol {
+  margin: 0 0 14px;
+  padding-left: 26px;
+}
+
+li {
+  margin: 4px 0;
+  padding-left: 2px;
+}
+
+ol > li::marker {
+  color: var(--accent-hi);
+  font-weight: 650;
+}
+
+ul > li::marker {
+  color: var(--accent);
+}
+
+// a task: a box instead of the bullet, ticked when done
+li.task {
+  list-style: none;
+  margin-left: -22px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+
+  .box {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1.5px solid var(--faint);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    top: 2px;
+  }
+
+  &.done {
+    color: var(--muted);
+
+    .box {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+  }
+}
+
+blockquote {
+  margin: 0 0 14px;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 22px 0;
+}
+
+// tables: a card, rows split by hairlines, no grid
+.table-wrap {
+  margin: 4px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-x: auto;
+  background: var(--side);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.95em;
+}
+
+th,
+td {
+  padding: 10px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+th {
+  color: var(--strong);
+  font-weight: 650;
+  background: var(--panel);
+  white-space: nowrap;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover td {
+  background: var(--hover);
+}
+
+// callouts: > [!NOTE] / [!TIP] / [!IMPORTANT] / [!WARNING] / [!CAUTION]
+@mixin callout-colors($border, $background, $title) {
+  border-color: $border;
+  background: $background;
+
+  .callout-t {
+    color: $title;
+  }
+}
+
+.callout {
+  margin: 4px 0 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid;
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  &.co-note,
+  &.co-important {
+    @include callout-colors(rgba(124, 179, 240, 0.35), rgba(124, 179, 240, 0.07), var(--tf));
+  }
+
+  &.co-tip {
+    @include callout-colors(rgba(152, 195, 121, 0.35), rgba(152, 195, 121, 0.07), var(--ok));
+  }
+
+  &.co-warning {
+    @include callout-colors(rgba(229, 192, 123, 0.4), rgba(229, 192, 123, 0.08), var(--warn));
+  }
+
+  &.co-caution {
+    @include callout-colors(rgba(224, 108, 117, 0.4), rgba(224, 108, 117, 0.08), var(--err));
+  }
+}
+
+.callout-t {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+  font-size: 0.92em;
+  margin-bottom: 4px;
+}

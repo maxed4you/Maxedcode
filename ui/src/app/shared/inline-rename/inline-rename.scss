@@ -1,0 +1,14 @@
+// The field takes the place of the row's name.
+:host {
+  display: contents;
+}
+
+.rename {
+  flex: 1;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 1px 6px;
+  outline: 0;
+}

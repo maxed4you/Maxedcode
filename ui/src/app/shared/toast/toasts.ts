@@ -1,4 +1,4 @@
-import { Component, Service, inject, signal } from '@angular/core';
+import { Service, signal } from '@angular/core';
 
 /** A short message at the bottom of the window that goes by itself ("Copied", "Failed: ..."). */
 @Service()
@@ -13,17 +13,4 @@ export class Toasts {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.message.set(null), milliseconds);
   }
-}
-
-/** Draws the toast (one place in the window: the app shell). */
-@Component({
-  selector: 'mx-toast-host',
-  template: `
-    @if (toasts.message(); as text) {
-      <div class="toast" role="status">{{ text }}</div>
-    }
-  `,
-})
-export class ToastHost {
-  protected readonly toasts = inject(Toasts);
 }

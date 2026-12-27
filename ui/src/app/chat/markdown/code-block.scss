@@ -1,0 +1,96 @@
+// A code block: a card with a header (language, wrap, copy, to the terminal) and highlighted code.
+$mono: 'Cascadia Mono', Consolas, monospace;
+
+.codeblock {
+  margin: 4px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--code);
+
+  &.wrap pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+}
+
+.cb-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 6px 0 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.cb-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text);
+  font-weight: 550;
+
+  mx-icon {
+    color: var(--accent-hi);
+  }
+}
+
+.cb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12px;
+
+  &:hover,
+  &.on {
+    color: var(--text);
+    background: var(--hover);
+  }
+}
+
+pre {
+  margin: 0;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font: 12.8px/1.65 $mono;
+  tab-size: 4;
+}
+
+code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  border-radius: 0;
+}
+
+// the highlighting's colours are theme variables (styles.scss): light and dark differ
+.tk {
+  color: var(--tk);
+}
+
+.ts {
+  color: var(--ts);
+}
+
+.tn {
+  color: var(--tn);
+}
+
+.tc {
+  color: var(--tc);
+  font-style: italic;
+}
+
+.tf {
+  color: var(--tf);
+}
+
+.tv {
+  color: var(--tv);
+}

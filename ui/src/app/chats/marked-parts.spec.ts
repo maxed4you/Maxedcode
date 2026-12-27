@@ -1,4 +1,4 @@
-import { markedParts } from './marked-parts-pipe';
+import { markedParts } from './marked-parts';
 
 describe('markedParts', () => {
   it('cuts a snippet into plain and found pieces', () => {

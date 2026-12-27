@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { ChatSummary } from '../chats/chats';
+import { ChatSummary } from '../chats/interfaces/chat-summary';
 import { Language } from '../language/language';
-import { fakeServer } from '../server/fake-server-api';
+import { fakeServer } from '../server/fake-server';
 import { WindowSettings } from '../window-settings/window-settings';
 import { Projects } from './projects';
 

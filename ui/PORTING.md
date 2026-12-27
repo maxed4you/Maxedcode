@@ -7,6 +7,13 @@ serving only the Angular build (`agent/maxedcode/webapp/ui`). This file goes wit
 Every text goes through the `language` pipe (templates) or `Language.text()` (code); new texts go into
 `agent/maxedcode/texts.csv`. No Russian or English sentence lives in a `.ts` or `.html` file.
 
+How the code is laid out (angular.dev's style guide, plus these rules of this project):
+- folders by domain (feature), never by type; a component's `.ts`, `.html` and `.scss` side by side
+- markup only in `.html` templates (no HTML or SVG built as text); styles only in `.scss` files
+- shared looks are SCSS mixins in `ui/src/styles` (`@use 'controls'`, `@use 'motion'`), not global classes
+- a file with a class exports only that class; exported interfaces go to the domain's `interfaces/`, exported
+  constants to its `constants/`, exported functions to files of their own
+
 ## Foundation
 - [x] server/ServerApi: JSON GET/POST, NDJSON streams
 - [x] language/Language + `language` pipe (GET /api/texts)
@@ -28,7 +35,7 @@ Every text goes through the `language` pipe (templates) or `Language.text()` (co
 - [ ] update button (auto-update)
 
 ## Chat (app.js 616-1420, 1761-2690, 2960-3120, 5477-5843)
-- [ ] markdown + code highlighting
+- [x] markdown + code highlighting (a tree drawn by templates)
 - [ ] answer: work list (reasoning, tool steps, diffs, todo), collapsible, timing, usage
 - [ ] turns: send, stream (POST /api/turn), watch (GET /api/watch), stop, steer, btw, queue
 - [ ] approvals (Manual / Accept edits)

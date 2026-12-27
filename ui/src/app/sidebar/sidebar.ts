@@ -1,5 +1,6 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { ChatHit, Chats } from '../chats/chats';
+import { ChatHit } from '../chats/interfaces/chat-hit';
+import { Chats } from '../chats/chats';
 import { Desktop } from '../desktop/desktop';
 import { Language } from '../language/language';
 import { LanguagePipe } from '../language/language-pipe';
@@ -7,7 +8,8 @@ import { Layout } from '../layout/layout';
 import { Projects } from '../projects/projects';
 import { ServerApi } from '../server/server-api';
 import { Icon } from '../shared/icon/icon';
-import { Menus, SEPARATOR } from '../shared/menu/menus';
+import { SEPARATOR } from '../shared/menu/constants/separator';
+import { Menus } from '../shared/menu/menus';
 import { ResizeHandle } from '../shared/resize-handle/resize-handle';
 import { WindowSettings } from '../window-settings/window-settings';
 import { ProjectList } from './project-list';
@@ -22,7 +24,7 @@ const SEARCH_DELAY = 250;
   selector: 'mx-sidebar',
   imports: [Icon, LanguagePipe, ProjectList, ResizeHandle],
   templateUrl: './sidebar.html',
-  host: { style: 'display: contents' },
+  styleUrl: './sidebar.scss',
 })
 export class Sidebar {
   private readonly chats = inject(Chats);

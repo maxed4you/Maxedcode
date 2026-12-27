@@ -1,14 +1,19 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { ChatHit, ChatSummary, Chats } from '../chats/chats';
+import { ChatHit } from '../chats/interfaces/chat-hit';
+import { ChatSummary } from '../chats/interfaces/chat-summary';
+import { Chats } from '../chats/chats';
 import { MarkedPartsPipe } from '../chats/marked-parts-pipe';
 import { Language } from '../language/language';
 import { LanguagePipe } from '../language/language-pipe';
 import { folderKey, sameFolder } from '../projects/paths';
-import { ChatGroup, Projects } from '../projects/projects';
+import { ChatGroup } from '../projects/interfaces/chat-group';
+import { Projects } from '../projects/projects';
 import { copyText } from '../shared/clipboard';
 import { Icon } from '../shared/icon/icon';
 import { InlineRename } from '../shared/inline-rename/inline-rename';
-import { MenuEntry, Menus, SEPARATOR } from '../shared/menu/menus';
+import { MenuEntry } from '../shared/menu/interfaces/menu-entry';
+import { SEPARATOR } from '../shared/menu/constants/separator';
+import { Menus } from '../shared/menu/menus';
 import { Toasts } from '../shared/toast/toasts';
 import { ChatRow } from './chat-row';
 
@@ -36,6 +41,7 @@ interface ProjectView {
   selector: 'mx-project-list',
   imports: [ChatRow, Icon, InlineRename, LanguagePipe, MarkedPartsPipe],
   templateUrl: './project-list.html',
+  styleUrl: './project-list.scss',
 })
 export class ProjectList {
   private readonly chats = inject(Chats);

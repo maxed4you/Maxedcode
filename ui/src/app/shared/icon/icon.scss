@@ -1,0 +1,28 @@
+// The icon takes no room of its own: its <svg> sits in the button or row as if put there directly. Its colour is
+// the text colour around it (stroke: currentColor), so a parent colours it by its own `color`.
+:host {
+  display: contents;
+}
+
+svg.i {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  // on the middle of its line, not on the text's baseline
+  vertical-align: middle;
+
+  &.s12 {
+    width: 12px;
+    height: 12px;
+  }
+
+  &.s14 {
+    width: 14px;
+    height: 14px;
+  }
+}

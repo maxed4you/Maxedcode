@@ -6,18 +6,8 @@ import { Component, ElementRef, afterNextRender, input, output, viewChild } from
  */
 @Component({
   selector: 'mx-inline-rename',
-  template: `<input
-    #field
-    class="rename"
-    [value]="value()"
-    [placeholder]="placeholder()"
-    (keydown.enter)="finish(true)"
-    (keydown.escape)="finish(false)"
-    (keydown)="$event.stopPropagation()"
-    (blur)="finish(true)"
-    (click)="$event.stopPropagation()"
-  />`,
-  host: { style: 'display: contents' },
+  templateUrl: './inline-rename.html',
+  styleUrl: './inline-rename.scss',
 })
 export class InlineRename {
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
