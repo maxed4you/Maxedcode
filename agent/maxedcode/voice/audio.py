@@ -218,7 +218,7 @@ class Mic:
         self.sound_at = 0.0                          # when it last gave anything but digital silence
         self.level = 0.0
         self.clean = None
-        with suppress(ImportError):          # no build of it for this computer (install.OPTIONAL): echo.py does it
+        with suppress(ImportError):          # not here (install.OPTIONAL: no build, no compiler): echo.py does it
             from pywebrtc_audio import AudioProcessor
             self.clean = AudioProcessor(sample_rate=RATE, echo_cancellation=True)
         self.clear = Canceller(self.np)
@@ -256,7 +256,8 @@ class Mic:
                 self._again()
             return None
         clear = self.clear.process(near, far)
-        x = self.clean.process(near, far) if self.clean else clear
+        # where speech is looked for: WebRTC's canceller, else the own one with its suppressor of the echo left
+        x = self.clean.process(near, far) if self.clean else self.clear.speech()
         self.level = max(float(self.np.sqrt((x * x).mean())), self.level * 0.85)
         return x, clear
 

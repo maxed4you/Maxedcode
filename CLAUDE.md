@@ -260,7 +260,11 @@ agent/
    │                     replaced: recognizers ASR (GigaAM v4 / Parakeet v3 / SenseVoice / Qwen3-ASR; setting `recognizer`, "" =
    │                     the spoken language's, languages.py) and voices that speak SPEECH (Supertonic 3; setting `speech`);
    │                     Silero VAD always. 320 MB to 1 GB. Only ready-made builds are installed (install.PACKAGES); WebRTC's
-   │                     echo canceller is OPTIONAL (no build for Windows on ARM): without it echo.py's canceller does its work. text.py — every decision about a phrase
+   │                     echo canceller is OPTIONAL: PyPI has no build for Windows on ARM, so it is built on the computer when a
+   │                     compiler is there (install.can_build: Visual Studio's C++ tools / a C++ compiler; voice/wheels keeps it;
+   │                     add_optional tops an older install up once, also at the service's start, .tried stops retries).
+   │                     Without it the microphone looks for speech in echo.Canceller.speech(): the Kalman filter's output with
+   │                     the echo it leaves suppressed (Speex-like leak estimate), else the voice hears itself and ducks. text.py — every decision about a phrase
    │                     (pure, tested; the words stop / yes / no and the ready phrases of 32 languages: phrases.json); talk.py — the conversation; engine.py/audio.py/echo.py — sound; brain.py — Local (its own
    │                     headless turns, project ~/.maxedcode/projects/Jarvis, one process started ahead: MAXEDCODE_STANDBY) or
    │                     Remote (the attached window / terminal runs the turn; web.py + ui/src/app/voice, tui.py). A yes to an

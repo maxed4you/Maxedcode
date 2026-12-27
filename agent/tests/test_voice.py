@@ -5,6 +5,7 @@ import tempfile
 import threading
 import time
 import types
+from types import SimpleNamespace as N
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -157,9 +158,11 @@ class Packages(unittest.TestCase):
     def setUp(self):
         self.lib = Path(tempfile.mkdtemp()) / "lib"
         self.addCleanup(lambda: __import__("shutil").rmtree(self.lib.parent, True))
-        patcher = patch.object(install, "LIB", self.lib)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        # nothing is built or kept on this computer: a test with a compiler here must not start a real build
+        for name, value in (("LIB", self.lib), ("WHEELS", self.lib.parent / "wheels"), ("can_build", lambda: False)):
+            patcher = patch.object(install, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def run_install(self, fails=()):
         asked = []
@@ -202,6 +205,111 @@ class Packages(unittest.TestCase):
         self.assertIn("pywebrtc-audio has no ready-made build for", install.install_error(uv))
         self.assertIn("sherpa-onnx has no ready-made build for", install.install_error(pip))
         self.assertIn("no internet", install.install_error("Connection reset by peer"))
+
+
+class OptionalBuilt(unittest.TestCase):
+    """WebRTC's canceller has no ready-made build for Windows on ARM: it is built here when a compiler is, once, and
+    kept (voice.WHEELS); without a compiler the voice does without it. An install that has the needed packages
+    already gets it too (add_optional), and a try that did not work is not repeated."""
+
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(root, True))
+        self.lib = root / "lib"
+        self.lib.mkdir()
+        (self.lib / ".ready").write_text("\n".join(install.PACKAGES), encoding="utf-8")
+        for name, value in (("LIB", self.lib), ("WHEELS", root / "wheels")):
+            patcher = patch.object(install, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def top_up(self, compiler=True, builds=True):
+        built = []
+
+        def pip(target, packages, *more):
+            return "" if built else "no usable wheels"
+
+        def build(package):
+            if builds:
+                built.append(package)
+            return "" if builds else "the compiler failed"
+        with patch.object(install, "pip_install", pip), patch.object(install, "can_build", lambda: compiler), \
+                patch.object(install, "build_wheel", build):
+            install.add_optional()
+        return built
+
+    def ready(self):
+        return (self.lib / ".ready").read_text(encoding="utf-8").splitlines()
+
+    def test_it_is_built_here_and_installed(self):
+        self.assertEqual(self.top_up(), list(install.OPTIONAL))
+        self.assertEqual(self.ready(), [*install.PACKAGES, *install.OPTIONAL])
+
+    def test_without_a_compiler_the_voice_does_without_it_and_does_not_try_again(self):
+        self.assertEqual(self.top_up(compiler=False), [])
+        self.assertEqual(self.ready(), list(install.PACKAGES))
+        self.assertEqual((self.lib / ".tried").read_text(encoding="utf-8").splitlines(), list(install.OPTIONAL))
+        with patch.object(install, "can_build") as asked:
+            install.add_optional()
+        asked.assert_not_called()
+
+    def test_a_failed_build_leaves_the_voice_ready(self):
+        self.top_up(builds=False)
+        self.assertTrue(install.packages_ready())
+
+    def test_one_built_before_is_used_as_a_ready_made_one(self):
+        install.WHEELS.mkdir()
+        with patch.object(install.subprocess, "run") as run:
+            run.return_value = N(returncode=0, stdout=b"", stderr=b"")
+            install.pip_install(self.lib, install.OPTIONAL, "--no-deps")
+        self.assertIn("--find-links", run.call_args.args[0])
+
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("numpy"), "numpy is not installed")
+class EchoLeft(unittest.TestCase):
+    """The own canceller in a simulated room: what is left of its echo where speech is looked for (speech()) is
+    taken out too, more than the filter alone does, most of all while it still learns; a person talking over the
+    voice is kept, so interrupting it still works."""
+    RATE = 16000
+
+    def talk(self, rng, seconds, loud):
+        import numpy as np
+        n = int(seconds * self.RATE)
+        x = np.convolve(rng.standard_normal(n), np.hanning(9), "same")
+        env, at = np.zeros(n), 0
+        while at < n:
+            on = int(rng.uniform(0.12, 0.25) * self.RATE)
+            env[at:at + on] = (np.hanning(on) * rng.uniform(0.5, 1.0))[:n - at]
+            at += on + int(rng.uniform(0.03, 0.12) * self.RATE)
+        return x * env * loud / (np.abs(x * env).max() + 1e-9)
+
+    def test_echo_goes_and_a_person_stays(self):
+        import numpy as np
+        from maxedcode.voice.echo import BLOCK, Canceller
+        rng, r = np.random.default_rng(0), self.RATE
+        far = self.talk(rng, 10, 0.5).astype(np.float32)
+        room = np.zeros(2400)
+        room[640] = 0.5
+        room[640:] += rng.standard_normal(1760) * np.exp(-np.arange(1760) / 700) * 0.08
+        echo = np.convolve(far, room)[:len(far)]
+        echo = echo + 0.05 * np.tanh(4 * echo)
+        person = np.zeros_like(far)
+        person[int(6.5 * r):int(8.0 * r)] = self.talk(rng, 1.5, 0.35)
+        near = (echo + person + rng.standard_normal(len(far)) * 1e-3).astype(np.float32)
+        c = Canceller(np)
+        clean, speech = [], []
+        for i in range(0, len(far) - BLOCK + 1, BLOCK):
+            clean.append(c.process(near[i:i + BLOCK], far[i:i + BLOCK]))
+            speech.append(c.speech())
+        clean, speech = np.concatenate(clean), np.concatenate(speech)
+
+        def db(a, b):
+            return 10 * np.log10((a ** 2).mean() / max((b ** 2).mean(), 1e-20))
+        first, only, both = slice(int(0.3 * r), int(1.5 * r)), slice(3 * r, int(6.4 * r)), slice(int(6.6 * r), int(7.9 * r))
+        self.assertGreater(db(near[first], speech[first]), db(near[first], clean[first]) + 6)   # while it learns
+        self.assertGreater(db(near[only], speech[only]), 30)
+        self.assertGreater(db(near[only], speech[only]), db(near[only], clean[only]) + 3)
+        self.assertGreater(-db(person[both], speech[both]), -2)       # the person talking over it: kept
 
 
 class Models(unittest.TestCase):

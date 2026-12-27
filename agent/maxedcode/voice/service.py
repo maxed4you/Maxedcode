@@ -58,6 +58,9 @@ class Service:
     def run(self):
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         threading.Thread(target=self.talk.loop, daemon=True).start()
+        # WebRTC's echo canceller for an install that has not got it (built here when it can: a minute, once);
+        # the voice uses it from its next start
+        threading.Thread(target=add_optional, daemon=True).start()
         threading.Thread(target=self.end, daemon=True).start()
         threading.Thread(target=self.leave_alone, daemon=True).start()
         if os.name == "nt":
@@ -338,6 +341,13 @@ def handler(service):
             except Exception as e:
                 self.reply(500, {"error": f"{type(e).__name__}: {e}"})
     return Handler
+
+
+def add_optional():
+    """install.add_optional, which never stops the voice: a build that does not work leaves it as it is."""
+    from . import install
+    with suppress(Exception):
+        install.add_optional()
 
 
 def main():

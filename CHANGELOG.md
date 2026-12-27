@@ -22,8 +22,11 @@
   settings file is, and offers to start it again (the last start: program, model, context), another model on this
   computer (`/local`), another server (`/server`) or to open the settings file. A message sent meanwhile stays in the
   input instead of waiting through every retry.
-- Voice: installs on every system, Windows on ARM too. WebRTC's echo canceller is installed only where a ready-made
-  build of it exists, else the voice's own canceller does its work; a needed package without a build is named.
+- Voice: installs on every system, Windows on ARM too; a needed package without a ready-made build is named.
+- Voice: it no longer hears itself (it went quieter for its own words and took them for a new phrase), and talking
+  over it still interrupts it. WebRTC's echo canceller, which PyPI has no build of for Windows on ARM, is built on the
+  computer when a compiler is there (Visual Studio Build Tools; about a minute, once, kept for the next install).
+  Without it the voice's own canceller now also suppresses the echo it leaves where speech is looked for.
 - SECURITY.md says it plainly: maxedcode is provided as is, without warranty or liability; problems are fixed when
   it is needed and possible.
 - Settings files: every part of maxedcode reads and writes the same user settings file (an outside agent added in the

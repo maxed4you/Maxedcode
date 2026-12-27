@@ -29,6 +29,7 @@ from pathlib import Path
 HOME = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode") / "voice"
 LIB = HOME / "lib" / f"py{sys.version_info[0]}{sys.version_info[1]}"      # wheels are per Python version
 MODELS = HOME / "models"
+WHEELS = HOME / "wheels"                 # packages built on this computer (install.py), used again
 SETTINGS = HOME / "settings.json"
 STATE = HOME / "service.json"            # {"port", "token", "pid"} of the running service
 LOG = HOME / "voice.log"
