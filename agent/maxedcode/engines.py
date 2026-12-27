@@ -78,7 +78,9 @@ DEFAULT_RECIPES = {
                        ["q4_0", "opt.q4_0_even_less"], ["fp16", "opt.fp16_more_exact"]],
                       "opt.basalt_cache_formats", flag="--kv {}"),
             launch._o("vision", "opt.pictures",
-                      [["", "opt.off_2"], ["dynamic", "opt.on_2"]], flag="--vision {}")]},
+                      [["", "opt.off_2"], ["dynamic", "opt.on_2"]], flag="--vision {}"),
+            # MTP: the pack's own drafter drafts several tokens at once (faster); --spec 0 turns it off
+            launch._o("spec", "opt.mtp", [["", "opt.mtp_pack"], ["0", "opt.mtp_off"]], "opt.mtp_hint", flag="--spec {}")]},
     "koboldcpp": {
         "label": "KoboldCpp", "file": r"koboldcpp[^/\\]*?(\.exe|\.py)?$", "exts": [".gguf"], "port": 5001, "auto": True,
         "command": '"{exe}" --model "{model}" --contextsize {ctx} --port {port} --skiplauncher', "options": []},
@@ -101,6 +103,13 @@ def recipes():
     if not isinstance(mine, dict):
         mine = {}
     missing = {k: v for k, v in DEFAULT_RECIPES.items() if k not in mine}
+    for name, recipe in DEFAULT_RECIPES.items():     # a built-in option the file lacks (a newer version's) is added
+        own = mine.get(name)
+        if isinstance(own, dict) and isinstance(own.get("options"), list):
+            keys = {o.get("key") for o in own["options"] if isinstance(o, dict)}
+            new = [o for o in recipe["options"] if o["key"] not in keys]
+            if new:
+                missing[name] = {**own, "options": own["options"] + new}
     if missing:                       # the first start, or a version with a new engine: written for the person to see
         with suppress(OSError):
             file.parent.mkdir(parents=True, exist_ok=True)

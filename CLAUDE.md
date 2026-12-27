@@ -50,8 +50,11 @@ agent), `mcp.json`, `permissions.json`, `app-config.json` (the window), `models.
 its models, its `active` one, each model's last `ctx`; `"found": true` rows are rewritten at every look
 (launch.write_models_list), a row without it was written by hand and is listed too, launch.own_models; load_state /
 save_state read and write the active models and contexts there, not in launch.json), `engines.json` (the engine
-recipes as data: engines.recipes() over DEFAULT_RECIPES, a missing built-in one written in, ENV_HELPERS for what is
-code), `launch.json` (Start models), `voice.json`,
+recipes as data: engines.recipes() over DEFAULT_RECIPES, a missing built-in one - or a built-in option an engine
+lacks - written in, ENV_HELPERS for what is code). MTP heads: launch.mtp_files / mtp_for (same model family) /
+with_mtp give Ollama's models to import "mtp" + "use_mtp" (models.json, a hand edit wins; set_mtp from the window's
+switch); ollama_import writes one FROM per part (Ollama refuses a split model from its first part), the projector
+and DRAFT <mtp> (name "-mtp"; refused: imported without it), `launch.json` (Start models), `voice.json`,
 `cloud.json` (no keys: those stay encrypted in the data folder), `trusted_folders.json`, `texts.csv` (every interface
 text; an update merges this version's texts in and keeps the person's own changes and languages: `texts.merge`). It is
 next to `program\` (next to `agent\` in a git copy, git-ignored; `AGENT_HOME\configs` when AGENT_HOME is set: tests;

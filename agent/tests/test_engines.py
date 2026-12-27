@@ -329,3 +329,11 @@ class RecipesFile(unittest.TestCase):
         self.file.write_text(json.dumps({"basalt": engines.DEFAULT_RECIPES["basalt"]}), encoding="utf-8")
         engines.recipes()
         self.assertEqual(sorted(json.loads(self.file.read_text(encoding="utf-8"))), ["basalt", "koboldcpp", "llama-server"])
+
+    def test_a_built_in_option_the_file_lacks_is_added_to_its_engine(self):
+        import json
+        old = {**engines.DEFAULT_RECIPES["basalt"], "options": [o for o in engines.DEFAULT_RECIPES["basalt"]["options"] if o["key"] != "spec"]}
+        self.file.write_text(json.dumps({**engines.DEFAULT_RECIPES, "basalt": old}), encoding="utf-8")
+        keys = [o["key"] for o in engines.recipes()["basalt"]["options"]]
+        self.assertIn("spec", keys)
+        self.assertIn("spec", [o["key"] for o in json.loads(self.file.read_text(encoding="utf-8"))["basalt"]["options"]])

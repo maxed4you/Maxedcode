@@ -18,6 +18,13 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- MTP heads (mtp-<model>-<quant>.gguf: the model drafts several tokens at once, faster answers with the same text):
+  a model of Ollama's list to import gets the head of its family from the model folders, with a switch in Start
+  models (on by default); models.json names the file ("mtp") and keeps the switch ("use_mtp"), both changeable by
+  hand. Ollama takes it at the import as a DRAFT line (the model is then named "...-mtp"; refused, it goes in
+  without). Basalt: a new option "MTP" (as the pack has it / off: --spec 0) in engines.json.
+- The Ollama import of a model in several parts failed ("has 1 shards, expected 4"): every part is named in the
+  Modelfile now. Qwen3.8-Flash-Next 125B (Q3_K_XL, with vision and MTP) loads in Ollama here: 86 s, 12 tokens/s.
 - configs/models.json lists every program of Start models (Basalt, Ollama, LM Studio, llama.cpp, your own engines),
   the models each one has and its active one, with each model's last context: rewritten at every look, a model added
   there by hand is kept and shown, an active model changed there is the one used. configs/engines.json holds the

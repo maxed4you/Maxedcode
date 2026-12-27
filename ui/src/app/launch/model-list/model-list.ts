@@ -4,7 +4,9 @@ import { sizeText } from '../../chat/message/size-text';
 import { Dialogs } from '../../desktop/dialogs';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
+import { fileName } from '../../chat/message/message-format';
 import { copyText } from '../../shared/clipboard';
+import { ToggleSwitch } from '../../shared/toggle-switch/toggle-switch';
 import { ChosenStart } from '../interfaces/chosen-start';
 import { LaunchModel } from '../interfaces/launch-model';
 import { LaunchServer } from '../interfaces/launch-server';
@@ -17,7 +19,7 @@ const USUAL_CONTEXTS = [16384, 32768, 65536];
  * context it takes), and the context to start with. A program that reads model files can be given a folder of them.
  */
 @Component({
-  imports: [LanguagePipe],
+  imports: [LanguagePipe, ToggleSwitch],
   selector: 'mx-model-list',
   styleUrl: './model-list.scss',
   templateUrl: './model-list.html',
@@ -51,6 +53,14 @@ export class ModelList {
 
   protected pickModel(model: LaunchModel): void {
     this.launcher.choose(this.server().kind, { model: model.id, ctx: undefined });
+  }
+
+  protected readonly fileName = fileName;
+
+  /** The MTP head on or off for the chosen model (models.json "use_mtp"). */
+  protected setMtp(on: boolean): void {
+    const model = this.chosen().model;
+    if (model) void this.launcher.change({ do: 'mtp', kind: this.server().kind, model: model.id, on });
   }
 
   protected pickContext(ctx: number): void {

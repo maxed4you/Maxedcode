@@ -54,6 +54,15 @@
     </div>
   </div>
 }
+@if (chosen().model?.mtp; as mtp) {
+  <div class="mtp">
+    <mx-toggle-switch [checked]="!!chosen().model?.use_mtp" [label]="'runMtp' | language" (checkedChange)="setMtp($event)" />
+    <span class="mtp-text">
+      <span>{{ 'runMtp' | language }}</span>
+      <span class="sub">{{ 'runMtpSub' | language: { file: fileName(mtp) } }}</span>
+    </span>
+  </div>
+}
 @if (readsFiles()) {
   <button type="button" class="btn small link add" [title]="(server().dirs ?? []).join('\n')" (click)="addFolder()">+ {{ 'ggufDir' | language }}</button>
 }

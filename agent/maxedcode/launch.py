@@ -266,6 +266,10 @@ def write_models_list(entries, st=None):
                                ("import", m.get("import")), ("ctx", last)):
                 if value:
                     row[key] = value
+            for key in ("mtp", "use_mtp"):          # the MTP file and its switch: a hand edit stays
+                value = (prev.get(m["id"]) or {}).get(key, m.get(key))
+                if value is not None:
+                    row[key] = value
             rows.append(row)
         found = {r["id"] for r in rows}
         rows += [m for m in before.get("models") or [] if isinstance(m, dict) and not m.get("found") and m.get("id") not in found]
@@ -1112,11 +1116,77 @@ def ollama_importable(have):
             big = [x.stat().st_size for x in gguf_parts(path) if x.stat().st_size > BLOB_MIN]
             if (st.st_dev, st.st_ino) in files or (big and all(size_ in sizes for size_ in big)):
                 continue
-            if ollama_name(path) in names:
+            if ollama_name(path) in names or ollama_name(path) + "-mtp" in names:
                 continue
             out.append({"id": str(path), "name": SHARD.sub("", path.name).removesuffix(".gguf"), "size": size,
                         "max_ctx": gguf_ctx(path), "vision": gguf_projector(path) is not None, "import": True})
     return out
+
+
+# MTP heads (mtp-<model>-<quant>.gguf): a small extra file that lets a model draft several tokens at once (faster
+# answers). Ollama takes one at the import (a DRAFT line of the Modelfile); models.json names it per model ("mtp", a
+# path; "" = none) with its switch ("use_mtp", on by default), both changed by hand or in Start models.
+QUANT_TAIL = re.compile(r"-(ud-)?(i?q\d[\w]*|f16|bf16|f32|mxfp4|nvfp4)$", re.I)
+
+
+def mtp_files():
+    """Every MTP head in the model folders."""
+    out = []
+    for root in gguf_dirs():
+        for dirpath, dirnames, files in os.walk(root):
+            if len(Path(dirpath).relative_to(root).parts) >= 5:
+                dirnames[:] = []
+            out += [Path(dirpath, f) for f in files if f.lower().startswith("mtp-") and f.lower().endswith(".gguf")]
+    return sorted(dict.fromkeys(out))
+
+
+def model_family(name):
+    """A model's name without its quantization: "Qwen3.8-Flash-Next-UD-Q4_K_XL" -> "qwen3.8-flash-next"."""
+    stem = SHARD.sub("", Path(str(name)).name)
+    stem = re.sub(r"\.gguf$", "", stem, flags=re.I)
+    return QUANT_TAIL.sub("", re.sub(r"^mtp-", "", stem, flags=re.I)).lower()
+
+
+def mtp_for(name, heads):
+    """The MTP head of a model among `heads`: the one of its family, or None."""
+    family = model_family(name)
+    return next((h for h in heads if family and model_family(h.name) == family), None)
+
+
+def with_mtp(models, mine):
+    """Ollama's models to import that an MTP head can speed up: "mtp" (the file: models.json's, else the one of its
+    family in the model folders) and "use_mtp" (its switch, on unless turned off)."""
+    rows = {r.get("id"): r for r in (mine.get("ollama") or {}).get("models") or [] if isinstance(r, dict)}
+    heads = None
+    for m in models:
+        if not m.get("import"):
+            continue
+        row = rows.get(m["id"]) or {}
+        path = row.get("mtp")
+        if path is None:
+            heads = mtp_files() if heads is None else heads
+            path = mtp_for(m["name"], heads)
+        if path and Path(str(path)).is_file():
+            m["mtp"], m["use_mtp"] = str(path), row.get("use_mtp", True) is not False
+
+
+def set_mtp(kind, model, on):
+    """The MTP switch of a model, in models.json."""
+    mine = read_models()
+    rows = mine.setdefault(kind, {"label": servers.LABELS.get(kind) or kind, "models": []}).setdefault("models", [])
+    row = next((r for r in rows if isinstance(r, dict) and r.get("id") == model), None)
+    if row is None:
+        row = {"id": model, "name": short_model(model), "found": True}
+        rows.append(row)
+    row["use_mtp"] = bool(on)
+    write_json(models_file(), mine)
+
+
+def mtp_choice(path):
+    """The MTP head a GGUF model is imported into Ollama with: its file when its switch is on, else None."""
+    m = {"id": str(path), "name": SHARD.sub("", Path(path).name), "import": True}
+    with_mtp([m], read_models())
+    return Path(m["mtp"]) if m.get("use_mtp") else None
 
 
 def _sha256(path, say, done, total):
@@ -1134,17 +1204,19 @@ def _sha256(path, say, done, total):
     return h.hexdigest(), done
 
 
-def ollama_import(path, say):
+def ollama_import(path, say, mtp=None):
     """A GGUF model of the model folders into Ollama, under ollama_name(path). Its files become Ollama's blobs by
     hard links (no copy of a 100 GB model, as the Qwen4 import was made by hand); only on another disk does Ollama
-    copy them, and only when the disk has room. Then `ollama create` writes the model: FROM its first part (Ollama
-    finds the other parts by their names) and the vision projector next to it. -> (name, error)"""
+    copy them, and only when the disk has room. Then `ollama create` writes the model: one FROM line per part (from
+    the first part alone Ollama 0.40 refuses a split model: "has 1 shards, expected 4"), the vision projector next to
+    it and, with mtp, its MTP head as DRAFT
+    (the name then ends in "-mtp"; refused, the model goes in without it). -> (name, error)"""
     exe = ollama_cli()
     if not exe:
         return None, "the ollama program is not found"
-    name = ollama_name(path)
+    name = ollama_name(path) + ("-mtp" if mtp else "")
     projector = gguf_projector(path)
-    files = gguf_parts(path) + ([projector] if projector else [])
+    files = gguf_parts(path) + ([projector] if projector else []) + ([Path(mtp)] if mtp else [])
     total = sum(f.stat().st_size for f in files)
     blobs = ollama_dir() / "blobs"
     blobs.mkdir(parents=True, exist_ok=True)
@@ -1163,13 +1235,16 @@ def ollama_import(path, say):
     folder = home() / "ollama-import"
     folder.mkdir(parents=True, exist_ok=True)
     modelfile = folder / f"{name}.Modelfile"
-    modelfile.write_text("".join(f"FROM {x}\n" for x in [gguf_parts(path)[0], *([projector] if projector else [])]),
-                         encoding="utf-8")
+    lines = [f"FROM {x}" for x in [*gguf_parts(path), *([projector] if projector else [])]] + ([f"DRAFT {mtp}"] if mtp else [])
+    modelfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
     say(f"ollama create {name}")
     code, out = run([exe, "create", name, "-f", str(modelfile)], timeout=7200)
+    if code != 0 and mtp:                         # an MTP head this Ollama does not take: the model without it
+        say("without its MTP head: " + ((out.strip().splitlines() or [""])[-1])[:200])
+        return ollama_import(path, say)
     if code != 0 and projector:                   # a projector this Ollama does not take: the model without it
         say("without its vision projector")
-        modelfile.write_text(f"FROM {gguf_parts(path)[0]}\n", encoding="utf-8")
+        modelfile.write_text("".join(f"FROM {x}\n" for x in gguf_parts(path)), encoding="utf-8")
         code, out = run([exe, "create", name, "-f", str(modelfile)], timeout=7200)
     if code != 0:
         return None, (out.strip().splitlines() or ["ollama create failed"])[-1][:300]
@@ -1240,7 +1315,7 @@ def ollama_start(model, ctx, say, opts=None):
     if servers.port_down(base) and not serve():
         return _fail("Ollama did not start: start it from the Start menu (or: ollama serve)")
     if str(model).lower().endswith(".gguf"):          # a GGUF file of the model folders: into Ollama first
-        model, err = ollama_import(model, say)
+        model, err = ollama_import(model, say, mtp_choice(model))
         if err:
             return _fail(f"Ollama did not import the model: {err}")
     err = load()
@@ -1583,6 +1658,8 @@ def catalog():
             info = running.get(kind)
             models = lists[kind].result() or []
             models += own_models(kind, models, by_hand)
+            if kind == "ollama":
+                with_mtp(models, by_hand)
             cli = clis[kind].result()
             loaded = {}
             if info:
@@ -1864,6 +1941,8 @@ def main(argv):
                 return 0
             print(json.dumps({**catalog(), "added": e["id"]}, ensure_ascii=False))
             return 0
+        elif command == "set" and body.get("do") == "mtp":         # the MTP switch of a model (models.json)
+            set_mtp(str(body.get("kind") or ""), str(body.get("model") or ""), bool(body.get("on")))
         elif command == "set" and body.get("do") == "engine-remove":
             engines.remove(str(body.get("id") or ""))
         elif command == "set" and body.get("do") == "path":

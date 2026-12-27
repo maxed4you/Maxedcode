@@ -602,7 +602,8 @@ class OllamaImport(unittest.TestCase):
             self.assertTrue(os.path.samefile(blob, f))                         # a link, not a copy
         self.assertEqual(ran[0][1:3], ["create", "qwen3.8-flash-next-ud-q4_k_xl"])
         modelfile = Path(ran[0][-1]).read_text(encoding="utf-8").splitlines()
-        self.assertEqual(modelfile, [f"FROM {self.first}", f"FROM {self.models / 'mmproj-F16.gguf'}"])
+        parts = launch.gguf_parts(self.first)                                  # every part: Ollama finds no other one
+        self.assertEqual(modelfile, [f"FROM {parts[0]}", f"FROM {parts[1]}", f"FROM {self.models / 'mmproj-F16.gguf'}"])
 
     def test_a_projector_ollama_refuses_leaves_the_model_without_it(self):
         ran = []
@@ -611,7 +612,7 @@ class OllamaImport(unittest.TestCase):
                 patch.object(launch, "run", lambda cmd, **kw: ran.append(Path(cmd[-1]).read_text(encoding="utf-8")) or next(answers)):
             name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None)
         self.assertEqual(err, "")
-        self.assertEqual(ran[-1].strip(), f"FROM {self.first}")
+        self.assertEqual(ran[-1].strip().splitlines(), [f"FROM {p}" for p in launch.gguf_parts(self.first)])
 
 
 class ModelsFile(unittest.TestCase):
@@ -660,3 +661,41 @@ class ModelsFile(unittest.TestCase):
         rows = self.read()["ollama"]["models"]
         self.assertEqual([(m["id"], m.get("found", False)) for m in rows], [("qwen4:35b-a3b", True), ("my-model:latest", False)])
         self.assertEqual(rows[0]["size_gb"], 52.2)
+
+
+class OllamaImportWithMtp(OllamaImport):
+    """An MTP head next to a model (mtp-<model>-<quant>.gguf) goes in with it as DRAFT, by its switch in models.json."""
+
+    def setUp(self):
+        super().setUp()
+        self.head = self.models / "mtp-Qwen3.8-Flash-Next-Q8_0.gguf"
+        self.head.write_bytes(b"m" * 300)
+        for name, value in (("models_file", lambda: self.root / "models.json"), ("gguf_dirs", lambda: [self.root / "models"])):
+            p = patch.object(launch, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_the_head_of_its_family_is_found_and_on(self):
+        m = {"id": str(self.first), "name": "Qwen3.8-Flash-Next-UD-Q4_K_XL", "import": True}
+        launch.with_mtp([m], {})
+        self.assertEqual((Path(m["mtp"]).name, m["use_mtp"]), ("mtp-Qwen3.8-Flash-Next-Q8_0.gguf", True))
+        self.assertIsNone(launch.mtp_for("Qwen4-35B-A3B-Q4_K_XL", [self.head]))
+        launch.set_mtp("ollama", str(self.first), False)                       # the switch in Start models
+        self.assertIsNone(launch.mtp_choice(self.first))
+        launch.set_mtp("ollama", str(self.first), True)
+        self.assertEqual(launch.mtp_choice(self.first), self.head)
+
+    def test_the_import_takes_it_as_draft_or_goes_in_without_it(self):
+        ran, answers = [], iter([(0, "success")])
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "ollama_cli", lambda: "ollama"), \
+                patch.object(launch, "run", lambda cmd, **kw: ran.append((cmd[2], Path(cmd[-1]).read_text(encoding="utf-8"))) or next(answers)):
+            name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None, self.head)
+        self.assertEqual(name, "qwen3.8-flash-next-ud-q4_k_xl-mtp")
+        self.assertIn(f"DRAFT {self.head}", ran[0][1])
+        answers = iter([(1, "unsupported draft architecture"), (0, "success")])
+        ran.clear()
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "ollama_cli", lambda: "ollama"), \
+                patch.object(launch, "run", lambda cmd, **kw: ran.append((cmd[2], Path(cmd[-1]).read_text(encoding="utf-8"))) or next(answers)):
+            name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None, self.head)
+        self.assertEqual((name, err), ("qwen3.8-flash-next-ud-q4_k_xl", ""))
+        self.assertNotIn("DRAFT", ran[-1][1])

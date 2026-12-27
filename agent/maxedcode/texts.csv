@@ -994,3 +994,9 @@ modelDown.notNow,Not now,Не сейчас
 modelDown.starting,Starting {label}… Your message waits in the input: press Enter once the model is ready.,"Запускаю {label}… Сообщение ждёт в поле ввода: нажмите Enter, когда модель будет готова."
 runImport,imports at the start,импорт при запуске
 runImportHint,"A GGUF file of your model folders: the first start brings it into Ollama by links to the same files, with no copy (a few minutes to read it once).","GGUF-файл из ваших папок моделей: при первом запуске он попадёт в Ollama ссылками на те же файлы, без копии (один раз прочитать его — несколько минут)."
+runMtp,MTP: faster answers,MTP: быстрее ответы
+runMtpSub,"Loads {file} with the model: it drafts several tokens at once and the model checks them, same text. Ollama takes it at the import (the model then ends in -mtp).","Загружает {file} вместе с моделью: она набрасывает сразу несколько токенов, модель их проверяет, текст тот же. Ollama берёт его при импорте (у модели тогда в конце имени -mtp)."
+opt.mtp,MTP (faster answers),MTP (быстрее ответы)
+opt.mtp_pack,"on, as the model pack has it","включено, как в сборке модели"
+opt.mtp_off,off,выключено
+opt.mtp_hint,"The pack's own drafter guesses several tokens at once and the model checks them: faster answers, the same text. Off: --spec 0.","Встроенный в сборку черновик угадывает сразу несколько токенов, а модель их проверяет: ответы быстрее, текст тот же. Выключено: --spec 0."
