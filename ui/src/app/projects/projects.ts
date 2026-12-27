@@ -60,6 +60,14 @@ export class Projects {
     }
   }
 
+  /** Another folder for the chats without a project (Settings -> General). */
+  async changeWorkspace(folder: string): Promise<void> {
+    const answer = await this.server.post<{ workspace?: string; error?: string }>('/api/workspace', { path: folder });
+    if (!answer.workspace) throw new Error(answer.error || '?');
+    if (sameFolder(this.folder(), this.workspace())) this.setFolder(answer.workspace);
+    this.workspace.set(answer.workspace);
+  }
+
   /** A new chat starts in this folder; it is shown again if it was hidden and goes first in the list. */
   setFolder(folder: string): void {
     const chosen = folder || this.home();

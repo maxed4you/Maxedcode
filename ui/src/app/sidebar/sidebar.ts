@@ -11,6 +11,7 @@ import { Icon } from '../shared/icon/icon';
 import { SEPARATOR } from '../shared/menu/constants/separator';
 import { Menus } from '../shared/menu/menus';
 import { ResizeHandle } from '../shared/resize-handle/resize-handle';
+import { Updates } from '../update/updates';
 import { WindowSettings } from '../window-settings/window-settings';
 import { ProjectList } from './project-list';
 
@@ -35,6 +36,7 @@ export class Sidebar {
   private readonly menus = inject(Menus);
   private readonly dialogs = inject(Dialogs);
   protected readonly layout = inject(Layout);
+  protected readonly updates = inject(Updates);
 
   private readonly searchField = viewChild<ElementRef<HTMLInputElement>>('search');
   private readonly projectList = viewChild.required(ProjectList);

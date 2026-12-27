@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, model, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
 import { Language } from '../../../language/language';
 import { LanguagePipe } from '../../../language/language-pipe';
 import { Layout } from '../../../layout/layout';
@@ -12,6 +12,7 @@ import { Toasts } from '../../../shared/toast/toasts';
 import { ChatSession } from '../../session/chat-session';
 import { downloadChat } from '../../session/download-chat';
 import { ChatSessions } from '../../session/chat-sessions';
+import { WindowSettings } from '../../../window-settings/window-settings';
 
 /** The programs that can open a folder, with their icon in the "Open in" menu. */
 const APP_ICONS: Record<string, string> = { explorer: 'folderColor', gitbash: 'terminal', terminal: 'terminal' };
@@ -33,13 +34,24 @@ export class ChatHeader {
   private readonly menus = inject(Menus);
   private readonly toasts = inject(Toasts);
   private readonly chatSessions = inject(ChatSessions);
+  private readonly settings = inject(WindowSettings);
   protected readonly layout = inject(Layout);
 
   readonly session = input.required<ChatSession>();
   readonly view = model<'chat' | 'trace'>('chat');
 
+  constructor() {
+    // the trace view turned off while it was shown: back to the chat
+    effect(() => {
+      if (!this.showViews() && untracked(this.view) === 'trace') this.view.set('chat');
+    });
+  }
+
   /** The programs found on this PC that can open a folder (GET /api/apps), asked once. */
   private readonly apps = signal<string[]>([]);
+
+  /** Settings -> Chat, "Show the trajectory": the chat / trace switch. */
+  protected readonly showViews = computed(() => this.settings.get('trace', true));
 
   protected readonly folder = computed(() => this.session().cwd() || this.projects.folder() || this.projects.workspace());
   protected readonly folderName = computed(() => this.projects.shortName(this.folder()));
@@ -97,9 +109,7 @@ export class ChatHeader {
   }
 
   private rename(): void {
-    const chat = this.chatSessions.summaryOf(this.session());
-    const title = chat && prompt(this.language.text('rename'), this.session().title());
-    if (chat && title?.trim()) this.chatSessions.rename(chat, title.trim()).catch((error) => this.failed(error));
+    this.chatSessions.askNewName(this.session());
   }
 
   private exportChat(): void {

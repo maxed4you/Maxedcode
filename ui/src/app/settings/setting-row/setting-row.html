@@ -1,0 +1,7 @@
+<div class="lbl">
+  <div [class.has-hint]="hint()" [title]="hint()">{{ label() }}</div>
+  @if (sub()) {
+    <div class="sub">{{ sub() }}</div>
+  }
+</div>
+<ng-content />

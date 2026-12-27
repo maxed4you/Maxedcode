@@ -123,6 +123,11 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   flex: 1;
 }
 
+// a downloaded version: installs it now, without waiting for the next start
+.update-btn {
+  color: var(--accent-hi);
+}
+
 .side-foot {
   display: flex;
   align-items: center;

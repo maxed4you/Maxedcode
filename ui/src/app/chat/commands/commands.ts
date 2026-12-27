@@ -123,7 +123,7 @@ export class Commands {
       return true;
     }
     if (name === 'save') {
-      this.rename(session, args);
+      this.chatSessions.askNewName(session, args);
       return true;
     }
     if (name === 'copy') {
@@ -158,17 +158,6 @@ export class Commands {
       .post<{ error?: string }>('/api/cli', { cwd: session.cwd(), ...body })
       .then((answer) => this.toasts.show(answer.error || done))
       .catch((error) => this.toasts.show(String(error.message ?? error)));
-  }
-
-  /** /save: a new name for the chat (asked for when none is given). */
-  private rename(session: ChatSession, title: string): void {
-    const chat = this.chatSessions.summaryOf(session);
-    if (!chat) {
-      this.toasts.show(this.language.text('btwNeedsChat'));
-      return;
-    }
-    const name = title || prompt(this.language.text('rename'), session.title())?.trim();
-    if (name) this.chatSessions.rename(chat, name).catch((error) => this.toasts.show(String(error.message ?? error)));
   }
 
   /** /copy: the whole chat (questions marked with ">"), /copy last: the last answer. */

@@ -48,7 +48,14 @@
     [smallest]="220"
     [largest]="widest"
   ></div>
-  <button class="side-foot" (click)="layout.settingsOpen.set(true)">
+  @if (updates.info(); as info) {
+    @if (info.installed && info.ready) {
+      <button class="side-foot update-btn" [title]="'updInstallTip' | language" (click)="updates.installNow(false)">
+        <mx-icon name="download" /><span class="label">{{ 'updInstall' | language }}{{ info.ready }}</span>
+      </button>
+    }
+  }
+  <button class="side-foot" (click)="layout.openSettings()">
     <mx-icon name="gear" /><span class="label">{{ 'settings' | language }}</span>
   </button>
 </aside>

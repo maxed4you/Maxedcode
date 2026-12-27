@@ -2,6 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { AgentSettings } from './agent-settings/agent-settings';
 import { Appearance } from './appearance/appearance';
 import { ChatSessions } from './chat/session/chat-sessions';
+import { OpenChats } from './chat/session/open-chats';
 import { SidePopup } from './chat/side-questions/side-popup/side-popup';
 import { ChatView } from './chat/view/chat-view/chat-view';
 import { Chats } from './chats/chats';
@@ -12,25 +13,26 @@ import { ServerStatus } from './server/server-status';
 import { LightboxHost } from './shared/lightbox/lightbox-host';
 import { MenuHost } from './shared/menu/menu-host';
 import { ToastHost } from './shared/toast/toast-host';
+import { SettingsDialog } from './settings/settings-dialog/settings-dialog';
 import { Sidebar } from './sidebar/sidebar';
+import { UpdateVeil } from './update/update-veil/update-veil';
+import { Updates } from './update/updates';
 
 /** The window: the sidebar with projects and chats, the chat in the middle, the panel on the right. */
 @Component({
   selector: 'mx-root',
-  imports: [ChatView, LanguagePipe, LightboxHost, MenuHost, SidePopup, Sidebar, ToastHost],
+  imports: [ChatView, LanguagePipe, LightboxHost, MenuHost, SettingsDialog, SidePopup, Sidebar, ToastHost, UpdateVeil],
   templateUrl: './app.html',
   styleUrl: './app.scss',
-  host: {
-    '(document:keydown.control.equal)': 'appearance.stepFontSize(1); $event.preventDefault()',
-    '(document:keydown.control.minus)': 'appearance.stepFontSize(-1); $event.preventDefault()',
-    '(document:keydown.control.alt.keyb)': 'layout.setRail(!layout.rail()); $event.preventDefault()',
-  },
+  host: { '(document:keydown)': 'shortcut($event)' },
 })
 export class App implements OnInit {
   private readonly projects = inject(Projects);
   private readonly chats = inject(Chats);
   private readonly chatSessions = inject(ChatSessions);
+  private readonly openChats = inject(OpenChats);
   private readonly agentSettings = inject(AgentSettings);
+  private readonly updates = inject(Updates);
   protected readonly status = inject(ServerStatus);
   protected readonly appearance = inject(Appearance);
   protected readonly layout = inject(Layout);
@@ -38,7 +40,36 @@ export class App implements OnInit {
   ngOnInit(): void {
     this.loadProjectsAndChats();
     this.agentSettings.load().catch(() => undefined);
+    this.updates.start();
     this.status.start();
+  }
+
+  /**
+   * The window's keyboard shortcuts (Settings -> Chat lists them). Keys are matched by their place on the keyboard
+   * (event.code), so they work in any keyboard layout.
+   */
+  protected shortcut(event: KeyboardEvent): void {
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (!ctrl) return;
+    const session = this.openChats.current();
+    const key = event.code;
+    const done = () => event.preventDefault();
+    if (event.altKey && key === 'KeyN') this.chatSessions.startNew();
+    else if (event.altKey && key === 'KeyK') this.layout.searchChats('');
+    else if (event.altKey && key === 'KeyB') this.layout.setRail(!this.layout.rail());
+    else if (event.altKey && key === 'KeyG') this.chatSessions.askNewName(session);
+    else if (event.shiftKey && key === 'KeyB') this.layout.togglePanel();
+    else if (event.shiftKey && key === 'KeyA') this.archiveOpenChat();
+    else if ((event.altKey && key === 'Comma') || key === 'Slash') this.layout.openSettings();
+    else if (!event.altKey && (key === 'Equal' || key === 'NumpadAdd')) this.appearance.stepFontSize(1);
+    else if (!event.altKey && (key === 'Minus' || key === 'NumpadSubtract')) this.appearance.stepFontSize(-1);
+    else return;
+    done();
+  }
+
+  private archiveOpenChat(): void {
+    const chat = this.chatSessions.summaryOf(this.openChats.current());
+    if (chat) this.chatSessions.archive(chat, !chat.archived).catch(() => undefined);
   }
 
   private async loadProjectsAndChats(): Promise<void> {

@@ -11,10 +11,12 @@
         <mx-icon name="folder" size="s14" /><span>{{ folderName() }}</span>
       </button>
     </div>
-    <nav class="views">
-      <button [class.on]="view() === 'chat'" (click)="view.set('chat')">{{ 'viewChat' | language }}</button>
-      <button [class.on]="view() === 'trace'" (click)="view.set('trace')">{{ 'viewTrace' | language }}</button>
-    </nav>
+    @if (showViews()) {
+      <nav class="views">
+        <button [class.on]="view() === 'chat'" (click)="view.set('chat')">{{ 'viewChat' | language }}</button>
+        <button [class.on]="view() === 'trace'" (click)="view.set('trace')">{{ 'viewTrace' | language }}</button>
+      </nav>
+    }
   </div>
   <span class="grow"></span>
   <div class="split">

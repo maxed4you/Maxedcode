@@ -1,0 +1,9 @@
+<button
+  type="button"
+  class="toggle"
+  role="switch"
+  [class.on]="checked()"
+  [attr.aria-checked]="checked()"
+  [attr.aria-label]="label()"
+  (click)="checked.set(!checked())"
+></button>

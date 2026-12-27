@@ -1,0 +1,13 @@
+@use 'controls';
+
+.pick {
+  @include controls.pick-button;
+
+  &.small {
+    @include controls.small-pick;
+  }
+
+  &:hover {
+    background: var(--hover);
+  }
+}

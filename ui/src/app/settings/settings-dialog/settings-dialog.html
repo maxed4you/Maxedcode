@@ -1,0 +1,39 @@
+@if (layout.settingsOpen()) {
+  <div class="modal" (mousedown)="clickOutside($event)">
+    <div class="dialog" role="dialog" aria-modal="true" [attr.aria-label]="'settings' | language">
+      <nav class="dialog-side">
+        <h2>{{ 'settings' | language }}</h2>
+        <div class="tabs">
+          @for (section of sections; track $index) {
+            @if (section === '-') {
+              <div class="tabs-sep"></div>
+            } @else {
+              <button
+                type="button"
+                [class.active]="layout.settingsSection() === section.key"
+                (click)="layout.settingsSection.set(section.key)"
+              >
+                <mx-icon [name]="section.icon" /><span>{{ section.textKey | language }}</span>
+              </button>
+            }
+          }
+        </div>
+      </nav>
+      <div class="dialog-main">
+        <button type="button" class="close" [attr.aria-label]="'lbClose' | language" (click)="layout.settingsOpen.set(false)">
+          <mx-icon name="x" />
+        </button>
+        <section class="tab">
+          @switch (layout.settingsSection()) {
+            @case ('general') {
+              <mx-general-section />
+            }
+            @case ('chat') {
+              <mx-chat-section />
+            }
+          }
+        </section>
+      </div>
+    </div>
+  </div>
+}

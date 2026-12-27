@@ -1,0 +1,10 @@
+<mx-section-head [title]="'secChat' | language" />
+@for (row of rows(); track row.key) {
+  <mx-setting-row [label]="row.textKey | language" [sub]="row.textKey + 'Sub' | language">
+    <mx-pick-button [options]="row.options" [value]="row.value" (valueChange)="settings.set(row.key, $event)" />
+  </mx-setting-row>
+}
+<mx-setting-row [label]="'traceToggle' | language" [sub]="'traceToggleSub' | language">
+  <mx-toggle-switch [checked]="trace()" (checkedChange)="settings.set('trace', $event)" />
+</mx-setting-row>
+<mx-setting-row [label]="'shortcuts' | language" [sub]="'shortcutsSub' | language" />

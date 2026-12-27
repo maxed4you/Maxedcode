@@ -119,6 +119,17 @@ export class ChatSessions {
     }
   }
 
+  /** Asks for a new name of the chat (the one given, else the system's prompt) and gives it. */
+  askNewName(session: ChatSession, given = ''): void {
+    const chat = this.summaryOf(session);
+    if (!chat) {
+      this.toasts.show(this.language.text('btwNeedsChat'));
+      return;
+    }
+    const title = given || prompt(this.language.text('rename'), session.title())?.trim();
+    if (title) this.rename(chat, title).catch((error) => this.toasts.show(String(error.message ?? error)));
+  }
+
   /** Moves a chat into the archive or back, and says so. */
   async archive(chat: ChatSummary, archived: boolean): Promise<void> {
     await this.chats.archive(chat, archived);

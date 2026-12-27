@@ -1,0 +1,9 @@
+@if (updates.installing(); as version) {
+  <div class="veil">
+    <div class="box">
+      <div class="spin"></div>
+      <b>{{ 'updInstalling' | language }} {{ version }}</b>
+      <span class="muted">{{ (updates.slow() ? 'updSlow' : 'updDontClose') | language }}</span>
+    </div>
+  </div>
+}
