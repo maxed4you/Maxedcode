@@ -18,11 +18,11 @@ You get three things:
 - **maxedcode CLI**: the same agent in any terminal (`maxed`), plus `maxed --print "..."` for scripts and CI
 - **browser extension**: the agent works in your own Chrome / Edge
 
-![maxedcode app: a chat with the agent's steps, and the chat's changes in the panel on the right](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/app.png)
+![maxedcode app: a chat with the agent's steps, and the chat's changes in the panel on the right](.github/assets/app.png)
 
 | maxedcode CLI | browser extension |
 |---|---|
-| [![maxedcode CLI in a terminal](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/cli.png)](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/cli.png) | [![the maxedcode side panel next to a web page](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/browser.png)](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/browser.png) |
+| [![maxedcode CLI in a terminal](.github/assets/cli.png)](.github/assets/cli.png) | [![the maxedcode side panel next to a web page](.github/assets/browser.png)](.github/assets/browser.png) |
 
 ## Why maxedcode
 
