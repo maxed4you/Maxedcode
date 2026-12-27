@@ -19,6 +19,9 @@ const browserTabs = require('./browser-tabs')
 const { textsFor } = require('./texts')
 
 const APP_ID = 'maxedcode.app'                                   // its own taskbar button and pin on Windows
+// Windows: the id Electron registers for clicks on its notifications. Without a fixed one it makes a new registry
+// entry every time its own Start menu shortcut is gone (removeElectronShortcut)
+const TOAST_ID = '{E4111EFE-0168-4F42-AD36-E9C0AB9BD360}'
 const HOME = path.join(os.homedir(), '.maxedcode-app')         // server logs, window size, the window's profile
 const DESKTOP_DIR = path.dirname(__dirname)                      // desktop/: the icons
 const ICON_PNG = path.join(DESKTOP_DIR, 'maxedcode.png')
@@ -81,13 +84,17 @@ if (options.createShortcuts) {
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()                    // this window is open already: it comes to the front ('second-instance' below)
 } else {
-  if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
+  if (process.platform === 'win32') {
+    app.setAppUserModelId(APP_ID)
+    app.setToastActivatorCLSID(TOAST_ID)
+  }
   app.on('second-instance', bringWindowToFront)
   app.on('window-all-closed', onAllWindowsClosed)
   app.whenReady().then(openWindow)
 }
 
 async function openWindow() {
+  removeElectronShortcut()
   copyOldWindowStorage()
   setMenu()
   if (process.platform === 'darwin' && app.dock) app.dock.setIcon(ICON_PNG)
@@ -281,6 +288,7 @@ function pageLanguage() {
 
 async function onAllWindowsClosed() {
   if (pageUrl) await server.tellWindowClosed(pageUrl, stopTurnsOnClose)
+  for (const note of notifications) note.close()   // a click on one after the window is gone would start an empty Electron
   app.quit()
 }
 
@@ -323,6 +331,34 @@ function notify(title, text) {
   note.on('click', bringWindowToFront)
   note.on('close', () => notifications.delete(note))
   note.show()
+  setTimeout(removeElectronShortcut, 3000)
+}
+
+/**
+ * Windows: whenever Electron shows a notification it writes a Start menu shortcut of its own, "Electron.lnk", to its
+ * bare program with our app id. Started from the Start menu that one opens an empty Electron, and it hides
+ * "maxedcode app" there (one entry per app id). It is removed: a shortcut with our app id, to this program, without
+ * arguments. "maxedcode app" starts Python and is never touched.
+ */
+function removeElectronShortcut() {
+  if (process.platform !== 'win32') return
+  const programs = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
+  let names = []
+  try {
+    names = fs.readdirSync(programs).filter((name) => name.toLowerCase().endsWith('.lnk'))
+  } catch (error) {
+    return
+  }
+  for (const name of names) {
+    const link = path.join(programs, name)
+    try {
+      const details = shell.readShortcutLink(link)
+      const toThisProgram = path.resolve(details.target || '').toLowerCase() === path.resolve(process.execPath).toLowerCase()
+      if (details.appUserModelId === APP_ID && toThisProgram && !details.args) fs.unlinkSync(link)
+    } catch (error) {
+      // not a shortcut it can read: left alone
+    }
+  }
 }
 
 /**

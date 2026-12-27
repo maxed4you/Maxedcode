@@ -18,6 +18,9 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- Windows: "maxedcode app" no longer disappears from the Start menu. Electron wrote a shortcut of its own,
+  "Electron", whenever it showed a notification; it opened an empty Electron and hid maxedcode's entry. The window
+  now removes it, and its notifications keep one fixed id instead of a new registry entry each time.
 - Voice: the words appear while you speak. A phrase being said is recognized so far every half second, in the
   background, with the same recognizer: dictated words grow in the input, in a talk they show over the input
   ("Hearing …") and next to the mark. The final recognition at the phrase's end is as quick as before.

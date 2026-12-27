@@ -91,7 +91,8 @@ window"), else the browser. `--update` rewrites `program/bin/maxed` and keeps th
 **App window:** one program for Windows, macOS and Linux on x64 and ARM64 — `python local_agent.py --app`
 (`webapp/window.py`). Three parts:
 * `desktop/electron/` — the Electron shell (plain JavaScript, no build): `main.js` (the window, its menu, title bar
-  theme, shortcuts on Windows), `preload.js` (`window.maxedcodeDesktop`: folder / file dialogs, real paths of dropped
+  theme, shortcuts on Windows; Electron writes a Start menu "Electron.lnk" to its bare program for every notification:
+  `removeElectronShortcut` takes it away, `TOAST_ID` keeps one notification id), `preload.js` (`window.maxedcodeDesktop`: folder / file dialogs, real paths of dropped
   files, notifications, theme, browser tabs), `server.js` (reuses the server of its port or starts one), `browser-tabs.js`
   (a Browser tab of the right panel is a real browser view laid over the tab's area), `texts.js` (texts.csv for the
   window's own menus and dialogs). Electron itself is not shipped: `webapp/electron.py` downloads the official build for
