@@ -79,6 +79,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Build the window's page, as a release has it
+        run: |
+          cd ui
+          npm ci
+          npm run build
       - name: install.sh, then the installed launcher
         shell: bash
         env:
