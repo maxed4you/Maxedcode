@@ -17,7 +17,7 @@ import { NewItem } from '../interfaces/new-item';
 import { PathInfo } from '../interfaces/path-info';
 import { Panel } from '../panel';
 import { parentFolder, samePath } from '../path-parts';
-import { Modals } from '../../shared/modal/modals';
+import { ModalService } from '../../shared/modal/modal';
 
 /**
  * One file explorer of the panel: the folder it shows, its history, the filter, the row chosen, the folders opened
@@ -28,7 +28,7 @@ import { Modals } from '../../shared/modal/modals';
 export class ExplorerState {
   private readonly server = inject(ServerApi);
   private readonly language = inject(Language);
-  private readonly modals = inject(Modals);
+  private readonly modal = inject(ModalService);
   private readonly toasts = inject(Toasts);
   private readonly menus = inject(Menus);
   private readonly panel = inject(Panel);
@@ -203,7 +203,7 @@ export class ExplorerState {
   }
 
   async remove(item: FileItem): Promise<void> {
-    const ok = await this.modals.confirm(this.language.text('fsDeleteAsk') + '\n' + item.path, { ok: this.language.text('modal.delete'), danger: true });
+    const ok = await this.modal.confirm({ content: this.language.text('fsDeleteAsk') + '\n' + item.path, confirmLabel: this.language.text('modal.delete'), danger: true });
     if (ok) await this.act({ do: 'delete', path: item.path });
   }
 

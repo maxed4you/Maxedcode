@@ -1,0 +1,23 @@
+<div class="card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <button type="button" class="close" [attr.aria-label]="'lbClose' | language" (click)="leave()"><mx-icon name="x" /></button>
+  @if (data.title) {
+    <h2 id="modal-title">{{ data.title }}</h2>
+  }
+  @if (data.content) {
+    <p class="text">{{ data.content }}</p>
+  }
+  @if (data.input !== undefined) {
+    <input class="field" spellcheck="false" autocomplete="off" cdkFocusInitial [attr.aria-label]="data.title" [formField]="field.value" (keydown.enter)="pressMain()" />
+  }
+  <div class="actions" [class.list]="data.buttons.length > 2">
+    @for (button of data.buttons; track button.name) {
+      @if (button.kind === 'main' && data.input === undefined) {
+        <button type="button" class="btn" cdkFocusInitial (click)="press(button)">{{ button.name }}</button>
+      } @else {
+        <button type="button" class="btn" [class.outline]="button.kind !== 'main' && button.kind !== 'danger'" [class.danger]="button.kind === 'danger'" (click)="press(button)">
+          {{ button.name }}
+        </button>
+      }
+    }
+  </div>
+</div>

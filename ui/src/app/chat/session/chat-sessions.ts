@@ -14,7 +14,7 @@ import { OpenChats } from './open-chats';
 import { SavedChats } from './saved-chats';
 import { Seats } from './seats';
 import { Turns } from './turns';
-import { Modals } from '../../shared/modal/modals';
+import { ModalService } from '../../shared/modal/modal';
 
 const LAST_CHAT = 'mx.chat'; // the open chat, kept across a reload of the page (sessionStorage)
 
@@ -31,7 +31,7 @@ export class ChatSessions {
   private readonly queues = inject(MessageQueues);
   private readonly drafts = inject(Drafts);
   private readonly language = inject(Language);
-  private readonly modals = inject(Modals);
+  private readonly modal = inject(ModalService);
   private readonly toasts = inject(Toasts);
 
   /** A new chat in the folder picked for new chats (an untouched new chat of that folder is kept). */
@@ -91,12 +91,15 @@ export class ChatSessions {
     let files = false;
     if (laterEdits) {
       const t = (key: string) => this.language.text(key);
-      const answer = await this.modals.choose('', t('forkFiles'), [
-        { id: 'chat', label: t('forkFilesNo') },
-        { id: 'files', label: t('forkFilesYes'), primary: true },
-      ]);
-      if (!answer) return; // Esc: no fork
-      files = answer === 'files';
+      const answer = await this.modal.openModal<boolean>({
+        content: t('forkFiles'),
+        buttons: [
+          { name: t('forkFilesNo'), action: () => false },
+          { name: t('forkFilesYes'), kind: 'main', action: () => true },
+        ],
+      });
+      if (answer === undefined) return; // left: no fork
+      files = answer;
     }
     const answer = await this.server.post<{ id?: string; error?: string; restored?: string[] }>('/api/fork', {
       session: session.id(),
@@ -137,7 +140,7 @@ export class ChatSessions {
       this.toasts.show(this.language.text('btwNeedsChat'));
       return;
     }
-    const title = given || (await this.modals.prompt(this.language.text('rename'), session.title(), this.language.text('save')))?.trim();
+    const title = given || (await this.modal.prompt({ title: this.language.text('rename'), value: session.title(), confirmLabel: this.language.text('save') }))?.trim();
     if (title) this.rename(chat, title).catch((error) => this.toasts.show(String(error.message ?? error)));
   }
 
@@ -151,8 +154,9 @@ export class ChatSessions {
   async remove(chat: ChatSummary): Promise<void> {
     const running = this.openChats.runningChat(chat.id);
     const isRunning = chat.running || !!running?.running();
-    const ok = await this.modals.confirm(this.language.text(isRunning ? 'deleteRunAsk' : 'deleteAsk'), {
-      ok: this.language.text('modal.delete'),
+    const ok = await this.modal.confirm({
+      content: this.language.text(isRunning ? 'deleteRunAsk' : 'deleteAsk'),
+      confirmLabel: this.language.text('modal.delete'),
       danger: true,
     });
     if (!ok) return;

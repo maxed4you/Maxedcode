@@ -344,8 +344,10 @@ home in `.dev/`) are in `ui/README.md`.
 - Folders by domain (chat/, sidebar/, panel/, settings/, launch/, voice/ ...), never by type. One component per folder.
   A file with a class exports only that class: exported interfaces go to the domain's `interfaces/`, exported constants
   to `constants/`, exported functions to files of their own (no utils.ts).
-- Questions go through `Modals` (`shared/modal`: `confirm`, `prompt`, `choose`, drawn by `ModalHost`), never the
-  browser's `confirm()` / `prompt()` or an Electron message box; the window's close question is asked by the page
+- Questions go through `ModalService` (`shared/modal`, the CDK Dialog as in project 253: `openModal(data)` opens the
+  one body `ServiceModal`, a button's `action()` gives the result, undefined when left; `confirm`, `prompt`; the
+  overlay's styles are `styles/_overlay.scss`), never the browser's `confirm()` / `prompt()` or an Electron message
+  box; the window's close question is asked by the page
   (`ask-close` / `page-heard` / `page-answer` in main.js and preload.js, the system box only when the page does not
   answer). Every `title` is shown by `TooltipHost` (`shared/tooltip`): it moves to `data-tip`, an icon-only element
   keeps it as its aria-label.

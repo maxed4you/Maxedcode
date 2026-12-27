@@ -3,8 +3,8 @@ import { Launcher } from '../launch/launcher';
 import { Language } from '../language/language';
 import { Layout } from '../layout/layout';
 import { ServerApi } from '../server/server-api';
-import { ModalChoice } from '../shared/modal/interfaces/modal-choice';
-import { Modals } from '../shared/modal/modals';
+import { DialogButtonData } from '../shared/modal/interfaces/dialog-button-data';
+import { ModalService } from '../shared/modal/modal';
 import { Toasts } from '../shared/toast/toasts';
 import { AgentSettings } from './agent-settings';
 import { ModelDown } from './interfaces/model-down';
@@ -24,7 +24,7 @@ export class ModelServerState {
   private readonly server = inject(ServerApi);
   private readonly agentSettings = inject(AgentSettings);
   private readonly launcher = inject(Launcher);
-  private readonly modals = inject(Modals);
+  private readonly modal = inject(ModalService);
   private readonly language = inject(Language);
   private readonly layout = inject(Layout);
   private readonly toasts = inject(Toasts);
@@ -68,21 +68,21 @@ export class ModelServerState {
   private async offerStart(offer: ModelDown): Promise<void> {
     const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
     const label = offer.label || t('modelDown.theServer');
-    const choices: ModalChoice[] = [];
+    const buttons: DialogButtonData[] = [];
     if (offer.again) {
       const ctx = offer.again.ctx ? ' · ' + t('modelDown.context', { ctx: contextLabel(offer.again.ctx) }) : '';
-      choices.push({ id: 'again', label: t('modelDown.again', { label: offer.again.label, what: offer.again.what }) + ctx, primary: true });
+      buttons.push({ name: t('modelDown.again', { label: offer.again.label, what: offer.again.what }) + ctx, kind: 'main', action: () => 'again' });
     }
-    choices.push(
+    buttons.push(
       !offer.again && offer.program
-        ? { id: 'launch', label: t('modelDown.program', { label: offer.program.label }), primary: true }
-        : { id: 'launch', label: t('modelDown.local') },
-      { id: 'conn', label: t('modelDown.server') },
-      { id: 'folder', label: t('modelDown.folder') },
-      { id: 'later', label: t('modelDown.notNow') },
+        ? { name: t('modelDown.program', { label: offer.program.label }), kind: 'main', action: () => 'launch' }
+        : { name: t('modelDown.local'), action: () => 'launch' },
+      { name: t('modelDown.server'), action: () => 'conn' },
+      { name: t('modelDown.folder'), action: () => 'folder' },
+      { name: t('modelDown.notNow'), action: () => 'later' },
     );
-    const text = t('modelDown.text', { base: offer.base }) + '\n' + t('modelDown.settings', { file: offer.settings ?? '' });
-    const pick = await this.modals.choose(t('modelDown.title', { label }), text, choices, 'later');
+    const content = t('modelDown.text', { base: offer.base }) + '\n' + t('modelDown.settings', { file: offer.settings ?? '' });
+    const pick = await this.modal.openModal<string>({ title: t('modelDown.title', { label }), content, buttons });
     if (pick === 'again' && offer.again) {
       const again = offer.again;
       this.toasts.show(t('modelDown.starting', { label: again.label }), 6000);

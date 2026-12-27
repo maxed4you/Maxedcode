@@ -1,0 +1,10 @@
+// The overlay every dialog sits in (shared/modal: the CDK Dialog): its centring and the dark backdrop behind it.
+// The dialog's own look is service-modal.scss. Global on purpose: the CDK puts the overlay at the end of <body>,
+// outside every component.
+@use '@angular/cdk' as cdk;
+
+@include cdk.overlay();
+
+.modal-backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}

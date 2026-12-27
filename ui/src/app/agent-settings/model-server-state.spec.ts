@@ -3,7 +3,8 @@ import { Layout } from '../layout/layout';
 import { FakeServerApi } from '../server/fake-server-api';
 import { fakeServer } from '../server/fake-server';
 import { ServerApi } from '../server/server-api';
-import { Modals } from '../shared/modal/modals';
+import { DialogData } from '../shared/modal/interfaces/dialog-data';
+import { ModalService } from '../shared/modal/modal';
 import { AgentSettings } from './agent-settings';
 import { ModelServerState } from './model-server-state';
 
@@ -18,11 +19,25 @@ const DOWN = {
 };
 const OFF = { base: DOWN.base, kind: 'basalt', local: true, up: false };
 
-function setUp(answers: Record<string, unknown>) {
-  TestBed.configureTestingModule({ providers: [fakeServer(answers)] });
+/** The dialog as a stand-in: it keeps what was asked and answers with the button whose result is `pick`. */
+class FakeModal {
+  asked: DialogData | null = null;
+  pick = 'later';
+
+  openModal(data: DialogData): Promise<unknown> {
+    this.asked = data;
+    const button = data.buttons.find((b) => b.action('') === this.pick);
+    return Promise.resolve(button?.action(''));
+  }
+}
+
+function setUp(answers: Record<string, unknown>, pick = 'later') {
+  const modal = new FakeModal();
+  modal.pick = pick;
+  TestBed.configureTestingModule({ providers: [fakeServer(answers), { provide: ModalService, useValue: modal }] });
   return {
     state: TestBed.inject(ModelServerState),
-    modals: TestBed.inject(Modals),
+    modal,
     server: TestBed.inject(ServerApi) as unknown as FakeServerApi,
   };
 }
@@ -35,21 +50,18 @@ describe('ModelServerState', () => {
   });
 
   it('off here: the message waits and the same choices as the terminal are offered', async () => {
-    const { state, modals } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN });
+    const { state, modal } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN });
     expect(await state.ready()).toBe(false);
     await new Promise((done) => setTimeout(done));
-    const open = modals.current()!.request;
-    expect(open.title).toBe('modelDown.title');
-    expect(open.choices.map((c) => c.id)).toEqual(['again', 'launch', 'conn', 'folder', 'later']);
-    expect(open.cancel).toBe('later'); // Esc and the cross: not now
-    expect(open.choices[0].primary).toBe(true);
+    const asked = modal.asked!;
+    expect(asked.title).toBe('modelDown.title');
+    expect(asked.buttons.map((b) => b.action(''))).toEqual(['again', 'launch', 'conn', 'folder', 'later']);
+    expect(asked.buttons[0].kind).toBe('main');
   });
 
   it('"start again" starts the same model with the same context', async () => {
-    const { state, modals, server } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN, 'POST /api/launch': { job: null } });
+    const { state, server } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN, 'POST /api/launch': { job: null } }, 'again');
     await state.ready();
-    await new Promise((done) => setTimeout(done));
-    modals.answer('again');
     await new Promise((done) => setTimeout(done));
     expect(server.posted.at(-1)).toEqual({
       path: '/api/launch',
@@ -58,10 +70,8 @@ describe('ModelServerState', () => {
   });
 
   it('"another server" opens the connection settings', async () => {
-    const { state, modals } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN });
+    const { state } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN }, 'conn');
     await state.ready();
-    await new Promise((done) => setTimeout(done));
-    modals.answer('conn');
     await new Promise((done) => setTimeout(done));
     const layout = TestBed.inject(Layout);
     expect([layout.settingsOpen(), layout.settingsSection()]).toEqual([true, 'conn']);

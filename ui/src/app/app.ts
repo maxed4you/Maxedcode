@@ -16,8 +16,7 @@ import { Projects } from './projects/projects';
 import { ServerStatus } from './server/server-status';
 import { LightboxHost } from './shared/lightbox/lightbox-host/lightbox-host';
 import { MenuHost } from './shared/menu/menu-host/menu-host';
-import { ModalHost } from './shared/modal/modal-host/modal-host';
-import { Modals } from './shared/modal/modals';
+import { ModalService } from './shared/modal/modal';
 import { TooltipHost } from './shared/tooltip/tooltip-host/tooltip-host';
 import { ToastHost } from './shared/toast/toast-host/toast-host';
 import { SettingsDialog } from './settings/settings-dialog/settings-dialog';
@@ -36,7 +35,6 @@ import { SidePanel } from './panel/side-panel/side-panel';
     LanguagePipe,
     LightboxHost,
     MenuHost,
-    ModalHost,
     SettingsDialog,
     SetupDialog,
     SidePanel,
@@ -61,7 +59,7 @@ export class App implements OnInit {
   private readonly modelServerState = inject(ModelServerState);
   private readonly desktop = inject(Desktop);
   private readonly language = inject(Language);
-  private readonly modals = inject(Modals);
+  private readonly modal = inject(ModalService);
   private readonly panel = inject(Panel);
   protected readonly status = inject(ServerStatus);
   protected readonly appearance = inject(Appearance);
@@ -87,16 +85,17 @@ export class App implements OnInit {
   /** The window closes while turns run: stop them, let them finish in the background, or stay open. */
   private askToClose(running: number): Promise<string> {
     const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
-    return this.modals.choose(
-      t('window.stillWorking', { n: running }),
-      t('window.stillWorkingDetail'),
-      [
-        { id: 'stop', label: t('window.stopAndClose'), primary: true, danger: true },
-        { id: 'background', label: t('window.letItFinish') },
-        { id: 'cancel', label: t('window.cancel') },
-      ],
-      'cancel',
-    );
+    return this.modal
+      .openModal<string>({
+        title: t('window.stillWorking', { n: running }),
+        content: t('window.stillWorkingDetail'),
+        buttons: [
+          { name: t('window.stopAndClose'), kind: 'danger', action: () => 'stop' },
+          { name: t('window.letItFinish'), kind: 'main', action: () => 'background' },
+          { name: t('window.cancel'), action: () => 'cancel' },
+        ],
+      })
+      .then((answer) => answer ?? 'cancel');
   }
 
   /**

@@ -2,6 +2,8 @@
 // belongs to a component (its own .scss) or to a shared mixin in styles/ (`@use 'controls'`): a global class here
 // would reach into every component (2026-12-27: old rules of the first page did, and changed the panel's tabs).
 
+@use 'overlay';     // the CDK overlay the dialogs sit in (shared/modal)
+
 // The colours of the dark and the light theme (the window's look, in the maxedcode terminal's palette).
 :root, [data-theme="dark"] {
   --bg: #0a0a0a; --side: #0a0a0a; --panel: #1a1d22; --raised: #2c3138; --hover: #1a1d22; --line: #2c3138;
