@@ -74,6 +74,15 @@ class BackFromTheBrowser(unittest.TestCase):
         self.assertIn("maxedcode", page)
 
 
+@unittest.skipIf(sys.version_info < (3, 11), "no ExceptionGroup before Python 3.11")
+class Status(unittest.TestCase):
+    def test_the_reason_inside_a_task_group_is_shown(self):
+        from maxedcode.tools.mcp import first_cause
+        inner = RuntimeError("not signed in: /mcp login sentry")
+        self.assertIs(first_cause(ExceptionGroup("unhandled errors in a TaskGroup", [ExceptionGroup("x", [inner])])), inner)
+        self.assertIs(first_cause(inner), inner)
+
+
 class WindowList(unittest.TestCase):
     def test_an_oauth_server_shows_whether_it_is_signed_in(self):
         from maxedcode import appcli

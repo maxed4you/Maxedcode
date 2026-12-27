@@ -1,6 +1,7 @@
 """MCP servers: config, startup, calls."""
 from contextlib import suppress
 import asyncio
+import builtins
 import json
 import os
 import shutil
@@ -9,6 +10,15 @@ from ..config import DEFER_TOOLS, HOME, MCP_DEFER, MCP_FILE
 MCP_CALL_TIMEOUT = float(os.environ.get("AGENT_MCP_TIMEOUT", "120"))   # one tool call at most (DeepSeek Harness: 60)
 MCP_RESTARTS = 3          # reconnects of a dropped server per session
 MCP_CONNECT_WAIT = 15     # seconds a call waits for a reconnecting server
+
+def first_cause(e):
+    """The error inside a group of them (the MCP package runs its parts in task groups): "not signed in" instead of
+    "unhandled errors in a TaskGroup (1 sub-exception)"."""
+    group = getattr(builtins, "BaseExceptionGroup", ())          # Python 3.11+
+    while isinstance(e, group) and e.exceptions:
+        e = e.exceptions[0]
+    return e
+
 
 # ───────────────────────── MCP ─────────────────────────
 class MCP:
@@ -116,6 +126,7 @@ class MCP:
                 st.update(tools=tools, client=cl, status=f"ok, tools: {len(tools)}")
                 await st["stop"].wait()
         except Exception as e:
+            e = first_cause(e)
             st["status"] = f"error: {type(e).__name__}: {e}"[:200]
         finally:
             st["client"] = None
