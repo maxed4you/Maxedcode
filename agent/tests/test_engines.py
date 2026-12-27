@@ -118,6 +118,15 @@ class Known(Case):
             self.assertEqual(servers.kind_of("http://127.0.0.1:1/v1", health={"loaded": False, "service": "basalt"}), "basalt")
             self.assertEqual(servers.kind_of("http://127.0.0.1:1/v1", health={"max_context": 9}), "strata")
 
+    def test_basalt_loading_is_no_koboldcpp(self):
+        # while it loads, its /health says nothing of Basalt; its answer to KoboldCpp's request names it
+        def answer(version):
+            return lambda url, *a, **k: {"result": "KoboldCpp", "version": version} if url.endswith("/api/extra/version") else None
+        with patch.object(servers, "get", answer("1.122.1-basalt-raw")):
+            self.assertEqual(servers.kind_of("http://127.0.0.1:1/v1", health={}), "basalt")
+        with patch.object(servers, "get", answer("1.80")):
+            self.assertEqual(servers.kind_of("http://127.0.0.1:1/v1", health={}), "koboldcpp")
+
     def test_a_server_started_by_hand_shows_under_one_engine(self):
         exe = self.basalt()
         launch.save_state({"engine_files": {"basalt": [str(exe)]}})
