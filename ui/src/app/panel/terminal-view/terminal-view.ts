@@ -64,7 +64,7 @@ export class TerminalView {
       this.terminal.open(box);
       new ResizeObserver(() => this.fitSize()).observe(box);
       this.fitSize();
-      this.start();
+      void this.start();
     });
     effect(() => {
       if (this.shown()) setTimeout(() => {
@@ -80,7 +80,7 @@ export class TerminalView {
     const tab = this.tab();
     if (tab.terminalId) {
       this.id = tab.terminalId;
-      this.read();
+      void this.read();
       return;
     }
     const { cols, rows } = this.terminal;
@@ -92,7 +92,7 @@ export class TerminalView {
       return;
     }
     this.id = opened.id;
-    this.read();
+    void this.read();
     if (tab.command) setTimeout(() => this.send(tab.command!), 700); // the shell's prompt first
   }
 
@@ -127,7 +127,7 @@ export class TerminalView {
 
   private send(data: string): void {
     this.queue += data;
-    this.sendQueued();
+    void this.sendQueued();
   }
 
   private async sendQueued(): Promise<void> {
@@ -137,7 +137,7 @@ export class TerminalView {
     this.sending = true;
     await this.server.post('/api/pty-write', { id: this.id, data }).catch(() => undefined);
     this.sending = false;
-    this.sendQueued();
+    void this.sendQueued();
   }
 
   /** Fits the rows and columns to the tab's size (not while it is hidden: it has no size then). */

@@ -9,7 +9,7 @@
       <button type="button" class="tab" [class.on]="panel.active() === tab.id" [title]="tab.target" (click)="panel.show(tab.id)">
         <mx-icon [name]="icons[tab.kind]" size="s14" />
         <span class="name">{{ tab.label }}</span>
-        <span class="x" role="button" [title]="'closeTab' | language" (click)="panel.close(tab.id); $event.stopPropagation()">
+        <span class="x" role="button" tabindex="0" (keydown.enter)="panel.close(tab.id); $event.stopPropagation()" [title]="'closeTab' | language" (click)="panel.close(tab.id); $event.stopPropagation()">
           <mx-icon name="x" size="s12" />
         </span>
       </button>

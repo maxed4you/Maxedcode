@@ -15,7 +15,7 @@
     [class.open]="row.open"
     [class.drop]="dropTarget() === row.key"
     [title]="row.folder"
-    (click)="toggle(row.key, row.open)"
+    role="button" tabindex="0" (click)="toggle(row.key, row.open)" (keydown.enter)="toggle(row.key, row.open)"
     (dragover)="allowDrop($event, row.key)"
     (dragleave)="dropTarget.set(null)"
     (drop)="dropChat($event, row.folder, '')"
@@ -46,7 +46,7 @@
           class="group-row"
           [class.open]="view.open"
           [class.drop]="dropTarget() === 'g:' + view.group.id"
-          (click)="toggle('g:' + view.group.id, view.open)"
+          role="button" tabindex="0" (click)="toggle('g:' + view.group.id, view.open)" (keydown.enter)="toggle('g:' + view.group.id, view.open)"
           (dragover)="allowDrop($event, 'g:' + view.group.id)"
           (dragleave)="dropTarget.set(null)"
           (drop)="dropChat($event, row.folder, view.group.id)"
@@ -81,7 +81,7 @@
         <mx-chat-row [chat]="chat" (moveAsked)="showMoveMenu(chat, $event)" />
       }
       @if (row.more) {
-        <div class="chat more" (click)="showMoreChats(row.key)">{{ 'moreChats' | language: { n: row.more } }}</div>
+        <div class="chat more" role="button" tabindex="0" (click)="showMoreChats(row.key)" (keydown.enter)="showMoreChats(row.key)">{{ 'moreChats' | language: { n: row.more } }}</div>
       }
     }
   </div>
@@ -91,7 +91,7 @@
   <div class="side-sub">{{ 'inText' | language }}</div>
   @for (found of hitsShown(); track found.hit.id) {
     <mx-chat-row [chat]="found.chat" (moveAsked)="showMoveMenu(found.chat, $event)" />
-    <div class="snippet" (click)="openChat(found.chat)">
+    <div class="snippet" role="button" tabindex="0" (click)="openChat(found.chat)" (keydown.enter)="openChat(found.chat)">
       @for (part of found.hit.snippet | markedParts; track $index) {
         @if (part.marked) {
           <mark>{{ part.text }}</mark>
@@ -104,7 +104,7 @@
 }
 
 @if (hiddenProjects()) {
-  <div class="folder-row muted" (click)="showAllProjects.set(true)">
+  <div class="folder-row muted" role="button" tabindex="0" (click)="showAllProjects.set(true)" (keydown.enter)="showAllProjects.set(true)">
     {{ 'allFolders' | language: { n: hiddenProjects() } }}
   </div>
 }

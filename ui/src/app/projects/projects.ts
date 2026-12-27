@@ -53,7 +53,7 @@ export class Projects {
     this.workspace.set(info.workspace);
     const gone = info.gone ?? [];
     if (gone.length) {
-      this.settings.set('folders', this.folders().filter((f) => !gone.some((g) => sameFolder(f, g))));
+      void this.settings.set('folders', this.folders().filter((f) => !gone.some((g) => sameFolder(f, g))));
     }
     if (!this.folder() || sameFolder(this.folder(), info.home) || gone.some((g) => sameFolder(this.folder(), g))) {
       this.folder.set(info.workspace || info.home);
@@ -74,10 +74,10 @@ export class Projects {
     this.folder.set(chosen);
     this.memory.set('folder', chosen);
     if (this.hidden().includes(folderKey(chosen))) {
-      this.settings.set('hiddenFolders', this.hidden().filter((key) => key !== folderKey(chosen)));
+      void this.settings.set('hiddenFolders', this.hidden().filter((key) => key !== folderKey(chosen)));
     }
     if (!this.folders().some((f) => sameFolder(f, chosen))) {
-      this.settings.set('folders', [chosen, ...this.folders()].slice(0, MOST_FOLDERS));
+      void this.settings.set('folders', [chosen, ...this.folders()].slice(0, MOST_FOLDERS));
     }
   }
 
@@ -128,12 +128,12 @@ export class Projects {
     const names = { ...this.names() };
     if (name && name !== this.shortName(folder)) names[folderKey(folder)] = name;
     else delete names[folderKey(folder)];
-    this.settings.set('folderNames', names);
+    void this.settings.set('folderNames', names);
   }
 
   hide(folder: string): void {
-    this.settings.set('hiddenFolders', [...this.hidden(), folderKey(folder)]);
-    this.settings.set('folders', this.folders().filter((f) => !sameFolder(f, folder)));
+    void this.settings.set('hiddenFolders', [...this.hidden(), folderKey(folder)]);
+    void this.settings.set('folders', this.folders().filter((f) => !sameFolder(f, folder)));
   }
 
   // ---------- the user's folders of chats inside a project ----------
@@ -151,14 +151,14 @@ export class Projects {
   /** A new folder in a project (with a chat in it, when given). -> the folder. */
   addGroup(project: string, chatId?: string): ChatGroup {
     const group = { id: 'g' + Date.now().toString(36), name: this.language.text('newGroup') };
-    this.settings.set('chatFolders', { ...this.groups(), [folderKey(project)]: [...this.groupsOf(project), group] });
+    void this.settings.set('chatFolders', { ...this.groups(), [folderKey(project)]: [...this.groupsOf(project), group] });
     if (chatId) this.moveChat(chatId, group.id);
     return group;
   }
 
   renameGroup(project: string, group: ChatGroup, name: string): void {
     const renamed = this.groupsOf(project).map((g) => (g.id === group.id ? { ...g, name } : g));
-    this.settings.set('chatFolders', { ...this.groups(), [folderKey(project)]: renamed });
+    void this.settings.set('chatFolders', { ...this.groups(), [folderKey(project)]: renamed });
   }
 
   /** Deletes a folder of chats: its chats stay, outside any folder. */
@@ -167,9 +167,9 @@ export class Projects {
     const left = this.groupsOf(project).filter((g) => g.id !== group.id);
     if (left.length) groups[folderKey(project)] = left;
     else delete groups[folderKey(project)];
-    this.settings.set('chatFolders', groups);
+    void this.settings.set('chatFolders', groups);
     const chats = Object.fromEntries(Object.entries(this.groupOfChat()).filter(([, id]) => id !== group.id));
-    this.settings.set('chatFolderOf', chats);
+    void this.settings.set('chatFolderOf', chats);
   }
 
   /** Puts a chat into a folder of its project ('' takes it out of any folder). */
@@ -177,7 +177,7 @@ export class Projects {
     const chats = { ...this.groupOfChat() };
     if (groupId) chats[chatId] = groupId;
     else delete chats[chatId];
-    this.settings.set('chatFolderOf', chats);
+    void this.settings.set('chatFolderOf', chats);
   }
 
   /** A new empty project folder in ~/.maxedcode/projects. -> its path. */

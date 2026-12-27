@@ -158,7 +158,7 @@ export class ChatSessions {
   reopenLast(): void {
     const id = sessionStorage.getItem(LAST_CHAT);
     const summary = id ? this.chats.list().find((chat) => chat.id === id) : undefined;
-    if (summary) this.open(summary);
+    if (summary) void this.open(summary);
     else this.startNew();
   }
 

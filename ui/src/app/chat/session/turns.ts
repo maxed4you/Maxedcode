@@ -65,7 +65,7 @@ export class Turns {
    */
   run(session: ChatSession, text: string, shown?: string): void {
     if (shown === undefined && this.turnCommands.startsTurn(text)) {
-      this.runCommand(session, text);
+      void this.runCommand(session, text);
       return;
     }
     const body = {
@@ -75,7 +75,7 @@ export class Turns {
       mode: session.mode(),
       effort: session.effort() || null,
     };
-    this.follow(session, shown || text, text, null, (onLine) => this.server.readLines('/api/turn', body, onLine));
+    void this.follow(session, shown || text, text, null, (onLine) => this.server.readLines('/api/turn', body, onLine));
   }
 
   private async runCommand(session: ChatSession, text: string): Promise<void> {
@@ -86,7 +86,7 @@ export class Turns {
   /** Follows a turn the server still runs, from its first line (the chat as of its start is drawn already). */
   resume(session: ChatSession, prompt: string, startedSeconds: number | undefined): void {
     const path = '/api/watch?session=' + encodeURIComponent(session.id() ?? '') + '&from=0';
-    this.follow(session, prompt, prompt, startedSeconds ? startedSeconds * 1000 : null, (onLine) => this.server.readLines(path, null, onLine));
+    void this.follow(session, prompt, prompt, startedSeconds ? startedSeconds * 1000 : null, (onLine) => this.server.readLines(path, null, onLine));
   }
 
   /** Ends the running turn on the server; queued messages stay and go next. */
@@ -101,7 +101,7 @@ export class Turns {
   deliver(session: ChatSession, message: QueuedMessage): void {
     const how = this.settings.get('busySend', 'steer');
     if (how === 'steer') {
-      this.steer(session, message);
+      void this.steer(session, message);
       return;
     }
     if (how === 'interrupt') {

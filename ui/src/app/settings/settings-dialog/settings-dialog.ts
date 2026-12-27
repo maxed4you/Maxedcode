@@ -58,7 +58,7 @@ export class SettingsDialog {
     // opened: the lists of the open chat's folder, read again (a file may have been edited by hand)
     effect(() => {
       if (!this.layout.settingsOpen()) return;
-      untracked(() => folderCli.load(openChats.current().cwd() || projects.folder(), true));
+      void untracked(() => folderCli.load(openChats.current().cwd() || projects.folder(), true));
     });
   }
 

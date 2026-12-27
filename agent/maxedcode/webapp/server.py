@@ -5,7 +5,7 @@
 
 The window (desktop/electron) starts this server with `--app --serve` in the background, or reuses it.
 
-The page (static/) talks to this server; the server runs maxedcode exactly as the CLI's headless mode does:
+The page (the Angular app in webapp/ui) talks to this server; the server runs maxedcode exactly as the CLI's headless mode does:
 one turn = `local_agent.py --print --output-format stream-json --session <id>` in the chat's folder, with
 AGENT_MODE (plan/auto) and AGENT_EFFORT. Its JSON lines are relayed to the page as they come. So the window
 has the CLI's prompt, tools, cache and sessions (~/.maxedcode/sessions): a chat started here opens in /history
@@ -37,10 +37,10 @@ from ..voice import web as voice
 from . import app_config
 from .pty import Pty
 
-# The window's page: the Angular app (ui/ in the repository, built into webapp/ui by `npm run build`); the older
-# page in static/ while the Angular one is being finished
-UI = Path(__file__).resolve().parent / "ui"
-STATIC = UI if (UI / "index.html").is_file() else Path(__file__).resolve().parent / "static"
+# The window's page: the Angular app of ui/ in the repository, built into webapp/ui (`npm run build` in ui/; the
+# release and the installer bring it built)
+PAGE = Path(__file__).resolve().parent / "ui"
+NOT_BUILT = "The window's page is not built yet: run `npm install` and `npm run build` in the ui folder."
 AGENT_DIR = Path(__file__).resolve().parents[2]
 AGENT = AGENT_DIR / "local_agent.py"
 # a server started again in place (restart) keeps the token: the open window and its cookie stay valid
@@ -1472,8 +1472,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def static(self, path):
         name = "index.html" if path in ("/", "") else path.lstrip("/")
-        f = (STATIC / name).resolve()
-        if STATIC not in f.parents or not f.is_file():
+        page = PAGE.resolve()           # its real path: a short name (C:\Users\STEVEK~1) would never match
+        f = (page / name).resolve()
+        if page not in f.parents or not f.is_file():
+            if name == "index.html":
+                return self.send(404, NOT_BUILT, "text/plain")
             return self.send(404, "not found", "text/plain")
         ctype = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype in ("application/javascript",):

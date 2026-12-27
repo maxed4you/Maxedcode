@@ -63,11 +63,11 @@ export class Launcher {
     this.data.set(answer ?? { servers: [], job: null, recent: [], ours: null, last: '', searched: true, error: 'no answer' });
     this.job.set(answer?.job ?? null);
     if (this.busy()) this.follow();
-    this.followTheOnlyServer();
+    void this.followTheOnlyServer();
     // the disks are looked through once by themselves: an engine nobody can name a place for shows up at once
     if (answer && !answer.searched && !this.lookedOnDisks) {
       this.lookedOnDisks = true;
-      this.findPrograms(false);
+      void this.findPrograms(false);
     }
   }
 

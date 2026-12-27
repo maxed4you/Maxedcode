@@ -9,16 +9,16 @@ import { LaunchOption } from '../interfaces/launch-option';
 import { LaunchServer } from '../interfaces/launch-server';
 import { Launcher } from '../launcher';
 
+/**
+ * "More settings" of a program's start (GPU offload, the cache format, own flags ...), kept per program. Folded
+ * until opened; says how many are changed.
+ */
 @Component({
   imports: [Icon, LanguagePipe, PickButton, SettingRow],
   selector: 'mx-launch-options',
   styleUrl: './launch-options.scss',
   templateUrl: './launch-options.html',
 })
-/**
- * "More settings" of a program's start (GPU offload, the cache format, own flags ...), kept per program. Folded
- * until opened; says how many are changed.
- */
 export class LaunchOptions {
   private readonly launcher = inject(Launcher);
   private readonly language = inject(Language);

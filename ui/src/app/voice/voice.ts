@@ -62,9 +62,9 @@ export class Voice {
 
   constructor() {
     inject(TurnListeners).add((session, line) => this.turnLine(session, line));
-    this.load().then(() => {
+    void this.load().then(() => {
       const info = this.info();
-      if (info?.ready && !info.running && this.settings.get('voiceAuto', false)) this.post({ do: 'start' });
+      if (info?.ready && !info.running && this.settings.get('voiceAuto', false)) void this.post({ do: 'start' });
     });
     window.addEventListener('pagehide', () => {
       if (!this.attached()) return;
@@ -80,7 +80,7 @@ export class Voice {
   }
 
   setEnabled(on: boolean): void {
-    this.settings.set('voice', on);
+    void this.settings.set('voice', on);
   }
 
   /** Downloads the voice's packages and models (~650 MB, once); followed until done. */
@@ -121,8 +121,8 @@ export class Voice {
       return;
     }
     this.attached.set(true);
-    this.followEvents();
-    this.post({ do: 'listen' });
+    void this.followEvents();
+    void this.post({ do: 'listen' });
     this.toasts.show(this.language.text('voice.connected'));
   }
 
@@ -136,7 +136,7 @@ export class Voice {
     }
     if (this.dictating()) {
       this.dictating.set(false);
-      this.post({ do: 'dictate', on: false });
+      void this.post({ do: 'dictate', on: false });
       return;
     }
     if (!(await this.ready())) return;
@@ -147,7 +147,7 @@ export class Voice {
       return;
     }
     this.dictating.set(true);
-    this.followEvents();
+    void this.followEvents();
     this.layout.focusInput();
   }
 
@@ -175,7 +175,7 @@ export class Voice {
 
   private takeBack(): void {
     this.starting.set(false);
-    this.post({ do: 'quit' });
+    void this.post({ do: 'quit' });
     this.toasts.show(this.language.text('voice.off'));
   }
 
@@ -216,7 +216,7 @@ export class Voice {
         this.turns.stop(session);
         break;
       case 'question': // no free slot of the model: the turn answers it after its step, as /btw
-        this.askTheTurn(session, event.question ?? '');
+        void this.askTheTurn(session, event.question ?? '');
         break;
       case 'side': // said while the turn runs and answered by the second voice: shown, not in the history
         if (!event.passed) this.showSide(session, event.text ?? '', event.answer ?? '');
@@ -275,7 +275,7 @@ export class Voice {
     this.dictating.set(false);
     this.starting.set(false);
     this.state.set('');
-    this.load();
+    void this.load();
   }
 
   // ── the chat's turn, read aloud ──

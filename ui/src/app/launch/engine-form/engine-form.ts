@@ -7,16 +7,16 @@ import { Icon } from '../../shared/icon/icon';
 import { Launcher } from '../launcher';
 import { RunningRow } from '../running-row/running-row';
 
+/**
+ * Adds an own engine: a program, its start script or shortcut, or just its folder is picked; the server says what
+ * it is (its models, flags, address are found by themselves); the form filled in from that is saved.
+ */
 @Component({
   imports: [FormField, Icon, LanguagePipe, RunningRow],
   selector: 'mx-engine-form',
   styleUrl: './engine-form.scss',
   templateUrl: './engine-form.html',
 })
-/**
- * Adds an own engine: a program, its start script or shortcut, or just its folder is picked; the server says what
- * it is (its models, flags, address are found by themselves); the form filled in from that is saved.
- */
 export class EngineForm {
   protected readonly launcher = inject(Launcher);
   private readonly language = inject(Language);
@@ -48,17 +48,17 @@ export class EngineForm {
   });
 
   protected next(): void {
-    this.launcher.inspect(this.fields().path.trim());
+    void this.launcher.inspect(this.fields().path.trim());
   }
 
   protected async pickFile(): Promise<void> {
     const [path] = await this.dialogs.pickFiles('');
-    if (path) this.launcher.inspect(path);
+    if (path) void this.launcher.inspect(path);
   }
 
   protected async pickFolder(): Promise<void> {
     const folder = await this.dialogs.pickFolder('', this.language.text('engPickDir'));
-    if (folder) this.launcher.inspect(folder);
+    if (folder) void this.launcher.inspect(folder);
   }
 
   protected async addModelFolder(): Promise<void> {
@@ -69,7 +69,7 @@ export class EngineForm {
   protected save(): void {
     const fields = this.fields();
     const engine = this.state()?.engine;
-    this.launcher.saveEngine({
+    void this.launcher.saveEngine({
       do: 'engine-save',
       ...engine,
       name: fields.name,

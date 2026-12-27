@@ -30,7 +30,7 @@
               class="hl-think"
               [class.full]="step.open || (last && working())"
               [title]="step.open ? '' : ('clickToExpand' | language)"
-              (click)="log().toggle(step.step); $event.stopPropagation()"
+              role="button" tabindex="0" (click)="log().toggle(step.step); $event.stopPropagation()" (keydown.enter)="log().toggle(step.step); $event.stopPropagation()"
             >
               {{ step.think }}
             </div>

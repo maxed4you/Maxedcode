@@ -27,6 +27,9 @@
 
   .chev {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
     transition: transform 0.15s;
 
     .open & {

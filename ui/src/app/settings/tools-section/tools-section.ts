@@ -30,16 +30,16 @@ const PRESETS = [
 
 const LONGEST_LINE = 160;
 
+/**
+ * Settings -> Tools: the folder's skills, custom commands, subagents and the built-in tools, a tab each. A row
+ * with a file opens it; an outside subagent (a program such as Claude Code) can be added and removed here.
+ */
 @Component({
   imports: [FilesNote, FormField, Icon, LanguagePipe, SectionHead, SettingsGroup, SettingsItem],
   selector: 'mx-tools-section',
   styleUrl: './tools-section.scss',
   templateUrl: './tools-section.html',
 })
-/**
- * Settings -> Tools: the folder's skills, custom commands, subagents and the built-in tools, a tab each. A row
- * with a file opens it; an outside subagent (a program such as Claude Code) can be added and removed here.
- */
 export class ToolsSection {
   private readonly language = inject(Language);
   private readonly layout = inject(Layout);
@@ -79,11 +79,11 @@ export class ToolsSection {
   protected open(entry: CliEntry): void {
     if (!entry.path) return;
     this.layout.settingsOpen.set(false);
-    this.panel.openPath(entry.path);
+    void this.panel.openPath(entry.path);
   }
 
   protected removeAgent(name: string): void {
-    this.folderCli.act({ do: 'agent-remove', name });
+    void this.folderCli.act({ do: 'agent-remove', name });
   }
 
   protected async addAgent(name = this.newAgent().name.trim(), command = this.newAgent().command.trim()): Promise<void> {
@@ -93,6 +93,6 @@ export class ToolsSection {
   }
 
   protected saveLimits(): void {
-    this.folderCli.act({ do: 'agent-limits', timeout: this.limits().timeout.trim(), out: this.limits().longest.trim() });
+    void this.folderCli.act({ do: 'agent-limits', timeout: this.limits().timeout.trim(), out: this.limits().longest.trim() });
   }
 }

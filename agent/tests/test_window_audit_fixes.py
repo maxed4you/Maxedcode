@@ -1,13 +1,11 @@
 """What an audit of the app window found, and messages sent into a running turn.
 
 The real server and the real headless agent run in subprocesses with a temporary home against a scripted local
-model server: no network, the real ~\\.maxedcode is never touched. The page's markdown runs under node when it is there.
+model server: no network, the real ~\\.maxedcode is never touched.
 """
 import contextlib
 import json
 import os
-import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,7 +18,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_stress_webapp import AGENT_DIR, NO_WINDOW, STATIC, App  # noqa: E402
+from test_stress_webapp import AGENT_DIR, NO_WINDOW, App  # noqa: E402
 
 
 class Model:
@@ -255,7 +253,8 @@ class SettingsFileTests(TempCase):
         for f in (user, perms, mcp, state):
             f.write_text(broken, encoding="utf-8")
         cfg.write_text("{}", encoding="utf-8")
-        with patch.object(appsettings, "USER_SETTINGS", user), patch.object(appsettings, "CONFIG_FILE", cfg), \
+        with patch.object(appsettings, "USER_SETTINGS", user), patch.object(config, "USER_SETTINGS", user), \
+             patch.object(appsettings, "CONFIG_FILE", cfg), \
              patch.object(config, "STATE_FILE", state), patch.object(config, "HOME", self.root), \
              patch.object(appcli, "PERMS_FILE", perms), patch.object(appcli, "MCP_FILE", mcp):
             for change in ({"auto_update": False}, {"model": "m"}, {"temperature": 0.5}):
@@ -427,39 +426,8 @@ class ForkTests(TempCase):
 
 
 # ── the page ──
-NODE = shutil.which("node")
-
-
-@unittest.skipUnless(NODE, "node is not installed")
-class PageTests(unittest.TestCase):
-    def js(self, code):
-        r = subprocess.run([NODE, "-"], input=code.encode("utf-8"), capture_output=True, timeout=20, creationflags=NO_WINDOW)
-        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace")[-1500:])
-        return json.loads(r.stdout.decode("utf-8"))
-
-    def test_markdown_never_hangs_and_links_stay_whole(self):
-        src = (STATIC / "app.js").read_text(encoding="utf-8")
-        start = src.index("  function esc(s)")
-        body = src[start:src.index("  document.addEventListener('click'", start)]
-        cases = ["- a\rb", "- a\u2028b", "1. x\u2029y", "- a\r\r\n- b", "see https://x.io/a/__init__.py ok",
-                 "[**b**](https://x.io/__a__/*c*)", "__bold__ and **more** C:\\a\\__init__.py"]
-        out = self.js("const icon=()=>'',t=k=>k,CALLOUT_ICON={},codeBlock=c=>c;\n" + body
-                      + f"\nconsole.log(JSON.stringify({json.dumps(cases)}.map(md)))")
-        self.assertIn("<li>a", out[0])
-        self.assertEqual(out[3].count("<li>"), 2)
-        self.assertIn('<a href="https://x.io/a/__init__.py" target="_blank" rel="noreferrer">https://x.io/a/__init__.py</a> ok', out[4])
-        self.assertIn('href="https://x.io/__a__/*c*" target="_blank" rel="noreferrer"><strong>b</strong></a>', out[5])
-        self.assertIn("<strong>bold</strong> and <strong>more</strong>", out[6])
-        self.assertIn('data-path="C:\\a\\__init__.py"', out[6])
-
-    def test_local_commands_are_no_turns(self):
-        src = (STATIC / "app.js").read_text(encoding="utf-8")
-        cmds = re.search(r"  var LOCAL_CMDS = .*", src)[0]
-        body = src[src.index("  function isLocal("):src.index("  function setView(")]
-        out = self.js(cmds + "\n" + body + """
-            const items = ['hi', '/context', '/compact now', '/contextual', 'and /undo'].map(x => ({role: 'user', text: x, local: isLocal(x)}))
-            console.log(JSON.stringify(statsFrom(items).turns))""")
-        self.assertEqual(out, 3)
+# The page's own checks (markdown never hangs, links stay whole; local commands are no turns) are in ui/:
+# markdown.spec.ts and local-command.spec.ts.
 
 
 if __name__ == "__main__":

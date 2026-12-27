@@ -44,14 +44,14 @@ export class App implements OnInit {
   protected readonly layout = inject(Layout);
 
   ngOnInit(): void {
-    this.loadProjectsAndChats();
-    this.panel.restore();
+    void this.loadProjectsAndChats();
+    void this.panel.restore();
     this.agentSettings
       .load()
       .then(() => {
         // the agent's server does not answer: once a look whether another one runs here (the launcher follows it)
         const settings = this.agentSettings.answer();
-        if (settings && !settings.server.online && !settings.setup_needed) this.launcher.load();
+        if (settings && !settings.server.online && !settings.setup_needed) void this.launcher.load();
       })
       .catch(() => undefined);
     this.updates.start();

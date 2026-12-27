@@ -18,6 +18,7 @@
         role="radio"
         tabindex="0"
         [class.on]="model.id === chosen().model?.id"
+        [attr.aria-checked]="model.id === chosen().model?.id"
         [title]="model.id"
         (click)="pickModel(model)"
         (keydown.enter)="pickModel(model)"

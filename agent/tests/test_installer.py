@@ -791,5 +791,48 @@ class PosixKeyTests(unittest.TestCase):
         self.assertEqual(install.lines_up(3), "\x1b[3F" if os.name == "nt" else "\r\x1b[3A")
 
 
+class WindowPage(unittest.TestCase):
+    """The window's page is built from ui/ (Angular) when a git working copy is installed and Node.js is here."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.here = self.root / "agent"
+        (self.here / "maxedcode" / "webapp").mkdir(parents=True)
+        (self.root / "ui").mkdir()
+        (self.root / "ui" / "package.json").write_text("{}", encoding="utf-8")
+        self.said = []
+        self.runs = []
+
+    def build(self, npm="npm", answer=0):
+        def run(cmd, env=None, cwd=None):
+            self.runs.append((cmd[1:], Path(cwd).name))
+            return answer
+        with patch.object(install, "HERE", self.here), patch.object(install.shutil, "which", lambda name: npm), \
+                patch.object(install, "run_logged", run), patch.object(install, "say", lambda *a: self.said.append(a)):
+            install.window_page()
+
+    def test_a_built_page_is_left_alone(self):
+        (self.here / "maxedcode" / "webapp" / "ui").mkdir()
+        (self.here / "maxedcode" / "webapp" / "ui" / "index.html").write_text("<p>", encoding="utf-8")
+        self.build()
+        self.assertEqual((self.runs, self.said), ([], []))
+
+    def test_it_is_built_with_npm(self):
+        self.build()
+        self.assertEqual(self.runs, [(["ci"], "ui"), (["run", "build"], "ui")])
+        self.assertEqual(self.said[-1][1], "ok")
+
+    def test_without_node_it_says_how(self):
+        self.build(npm=None)
+        self.assertEqual(self.runs, [])
+        self.assertIn("npm run build", self.said[-1][0])
+
+    def test_a_failed_build_is_told(self):
+        self.build(answer=1)
+        self.assertEqual(self.runs, [(["ci"], "ui")])
+        self.assertEqual(self.said[-1][1], "warn")
+
+
 if __name__ == "__main__":
     unittest.main()

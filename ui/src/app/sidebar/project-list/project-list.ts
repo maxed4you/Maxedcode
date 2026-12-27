@@ -117,7 +117,7 @@ export class ProjectList {
   }
 
   protected openChat(chat: ChatSummary): void {
-    this.chatSessions.open(chat);
+    void this.chatSessions.open(chat);
   }
 
   protected createProject(name: string): void {
@@ -220,7 +220,7 @@ export class ProjectList {
   }
 
   private copyPath(folder: string): void {
-    copyText(folder).then((ok) => ok && this.toasts.show(this.language.text('copied')));
+    void copyText(folder).then((ok) => ok && this.toasts.show(this.language.text('copied')));
   }
 
   private projectView(folder: string, all: string[], words: string, byName: boolean): ProjectView | null {

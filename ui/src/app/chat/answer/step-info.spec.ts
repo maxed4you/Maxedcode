@@ -27,6 +27,20 @@ describe('step info', () => {
     expect(stepFailed('Process exited with code 2')).toBe(true);
     expect(stepFailed('ok, exited with code 0')).toBe(false);
     expect(stepFailed('Traceback (most recent call last):')).toBe(true);
+    // the same cases as config.step_failed in Python (agent/tests/test_ui_walkthrough.py): a refused step that
+    // starts with a note was shown as a success once
+    const cases: [string, boolean][] = [
+      ["[Arguments normalized: path: 'hello.txt' -> 'C:\\\\x...']\nError: plan mode is read-only; describe it", true],
+      ['Wrote 2 lines to hello.txt', false],
+      ['[note]\n[x]\nError: y', true],
+      ['[Arguments normalized: a]\nWrote 3 lines', false],
+      ['[1, 2, 3]', false],
+      ['Error: no', true],
+      ['Tool error: x', true],
+      ['exit code 1', true],
+      ['', false],
+    ];
+    for (const [result, failed] of cases) expect(stepFailed(result), result).toBe(failed);
     expect(exitCode('exited with code 3')).toBe('3');
     expect(exitCode('exited with code 0')).toBeNull();
   });

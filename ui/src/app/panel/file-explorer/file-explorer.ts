@@ -42,11 +42,16 @@ export class FileExplorer {
     effect(() => {
       if (this.panel.filesChanged()) untracked(() => this.state.reload());
     });
-    // the path's end stays in sight
-    effect(() => {
+    // the path's end stays in sight: when the path changes, and when the bar gets its size (the tab was hidden)
+    effect((onCleanup) => {
       this.parts();
       const crumbs = this.crumbs()?.nativeElement;
-      if (crumbs) setTimeout(() => (crumbs.scrollLeft = crumbs.scrollWidth));
+      if (!crumbs) return;
+      const toEnd = () => (crumbs.scrollLeft = crumbs.scrollWidth);
+      const watch = new ResizeObserver(toEnd);
+      watch.observe(crumbs);
+      setTimeout(toEnd);
+      onCleanup(() => watch.disconnect());
     });
   }
 

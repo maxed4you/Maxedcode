@@ -26,6 +26,27 @@ describe('message parts', () => {
     expect(fileOfLine(fileLine(file))).toEqual({ ...file, sha: 'abcdef01' });
   });
 
+  it('gives back what it was given, again and again', () => {
+    const files = [
+      { path: 'C:\\my pics\\a b.png', name: 'a b.png' },
+      { path: 'C:\\x\\notes.md', name: 'notes.md' },
+      { path: 'C:\\x\\one, two.txt', name: 'one, two.txt' },
+    ];
+    const message = joinMessage('look\nhere', ['said\nbefore'], files);
+    const parts = splitMessage(message);
+    expect(parts.text).toBe('look\nhere');
+    expect(parts.quotes).toEqual(['said\nbefore']);
+    expect(parts.files.map((file) => [file.path, file.name])).toEqual(files.map((file) => [file.path, file.name]));
+    expect(joinMessage(parts.text, parts.quotes, parts.files)).toBe(message);
+  });
+
+  it('leaves alone what the user wrote', () => {
+    for (const text of ['see "a.png" and @here', '@someone', '"quoted words"', 'open "C:\\x\\a.png" please']) {
+      const parts = splitMessage(text);
+      expect([parts.text, parts.files]).toEqual([text, []]);
+    }
+  });
+
   it('does not take a path in a code block or a relative path for a file', () => {
     expect(splitMessage('```\n@C:\\x.py\n```').files).toEqual([]);
     expect(fileOfLine('@src/x.py')).toBeNull();

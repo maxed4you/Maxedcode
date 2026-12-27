@@ -42,7 +42,7 @@ export class Uploads {
         error: '',
       };
       this.list(session).update((all) => [...all, upload]);
-      this.send(session, upload);
+      void this.send(session, upload);
     }
   }
 
@@ -78,7 +78,7 @@ export class Uploads {
     const at = all.indexOf(old);
     if (at < 0) return false;
     this.list(session).set(all.map((one, n) => (n === at ? next : one)));
-    if (old.error && !next.error) this.send(session, next);
+    if (old.error && !next.error) void this.send(session, next);
     return true;
   }
 

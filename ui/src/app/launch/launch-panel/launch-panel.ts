@@ -19,16 +19,16 @@ import { WayForm } from '../way-form/way-form';
 import { WayList } from '../way-list/way-list';
 import { waysListed } from '../ways-listed';
 
+/**
+ * Start models on this PC: the last starts (one click each), the programs as tabs (a light: runs, installed,
+ * missing), and for the one shown its state, how it starts, the model and the context, and the one Start button.
+ */
 @Component({
   imports: [EngineForm, Icon, LanguagePipe, LaunchJob, LaunchOptions, ModelList, ProgramState, RunningRow, WayForm, WayList],
   selector: 'mx-launch-panel',
   styleUrl: './launch-panel.scss',
   templateUrl: './launch-panel.html',
 })
-/**
- * Start models on this PC: the last starts (one click each), the programs as tabs (a light: runs, installed,
- * missing), and for the one shown its state, how it starts, the model and the context, and the one Start button.
- */
 export class LaunchPanel {
   protected readonly launcher = inject(Launcher);
   private readonly language = inject(Language);
@@ -103,14 +103,14 @@ export class LaunchPanel {
     this.launcher.shownKind.set(recent.kind);
     this.launcher.engineForm.set(null);
     this.launcher.choose(recent.kind, { way: recent.way, model: recent.model, ctx: recent.ctx });
-    this.launcher.act({ do: 'start', kind: recent.kind, way: recent.way, model: recent.model, ctx: recent.ctx, opts: recent.model && server ? server.opts : null });
+    void this.launcher.act({ do: 'start', kind: recent.kind, way: recent.way, model: recent.model, ctx: recent.ctx, opts: recent.model && server ? server.opts : null });
   }
 
   protected start(): void {
     const server = this.server()!;
     const chosen = this.chosen()!;
     const builtin = this.builtin();
-    this.launcher.act({
+    void this.launcher.act({
       do: 'start',
       kind: server.kind,
       way: chosen.way,

@@ -3,6 +3,10 @@
 
 @include controls.buttons;
 
+@include controls.fields;
+
+@include controls.path-row;
+
 .engine-form {
   display: flex;
   flex-direction: column;

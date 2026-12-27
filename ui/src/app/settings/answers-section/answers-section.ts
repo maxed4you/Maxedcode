@@ -16,13 +16,13 @@ const SAMPLING = [
   { key: 'min_p', hintKey: 'minPSub' },
 ] as const;
 
+/** Settings -> Answers: the default effort level and the sampling of the model (Save writes settings.json). */
 @Component({
   imports: [FormField, LanguagePipe, PickButton, SectionHead, SettingRow],
   selector: 'mx-answers-section',
   styleUrl: './answers-section.scss',
   templateUrl: './answers-section.html',
 })
-/** Settings -> Answers: the default effort level and the sampling of the model (Save writes settings.json). */
 export class AnswersSection {
   private readonly agentSettings = inject(AgentSettings);
   private readonly language = inject(Language);

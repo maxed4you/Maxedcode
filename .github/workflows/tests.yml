@@ -46,6 +46,25 @@ jobs:
           node --check bin/maxedcode.js
           node bin/maxedcode.js --npm-version
 
+  window-page:
+    # the window's page (Angular, ui/): the linter, its unit tests and its build; the page is the same on every system
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx ng test --watch=false
+      - run: npm run build
+
   posix-install:
     # install.sh from this checkout into a temporary home: the venv and its packages, the launcher, the link,
     # the menu entries / maxedcode.app, README.txt, maxed --update (offline: nothing to do), maxed uninstall

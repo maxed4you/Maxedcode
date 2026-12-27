@@ -7,7 +7,6 @@ minutes, and the result is the same on every PC."""
 import json
 import os
 import shutil
-import subprocess
 import tempfile
 import threading
 import time
@@ -22,7 +21,6 @@ os.environ.setdefault("AGENT_HOME", _HOME.name)
 from maxedcode import launch, servers  # noqa: E402
 
 launch.home = lambda: Path(_HOME.name)
-APP_JS = Path(__file__).resolve().parents[1] / "maxedcode" / "webapp" / "static" / "app.js"
 
 
 class FakeServer:
@@ -443,21 +441,7 @@ class ConnectionAfterStart(unittest.TestCase):
         self.assertEqual(data["server"]["started_here"]["kind"], "lmstudio")
         self.assertEqual(data["effective"]["base_url"], "http://127.0.0.1:1234/v1")
 
-    def test_the_window_shows_the_address_and_where_it_was_started(self):
-        js = APP_JS.read_text(encoding="utf-8")
-        self.assertIn("t('addrFrom') + ' ' + shortAddr(eff.base_url)", js)
-        self.assertEqual(js.count("t('addrFrom')"), 1)       # said once: in the card, not again under the field
-        self.assertIn("server.started_here", js)
-        self.assertIn("j.result.saved === false", js)
-
-
-# ---------- what the window shows ----------
-
-class Shown(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("node"), "node is not installed")
-    def test_the_window_script_parses(self):
-        r = subprocess.run(["node", "--check", str(APP_JS)], capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr)
+# What the window shows of it (the address, "started here") is tested in ui/ (connection-now.spec.ts).
 
 
 if __name__ == "__main__":

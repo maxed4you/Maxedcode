@@ -1,6 +1,8 @@
 @use 'controls';
 @use 'step-body';
 
+@include controls.fields;
+
 :host {
   display: block;
 }

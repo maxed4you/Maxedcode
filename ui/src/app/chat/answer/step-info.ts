@@ -86,6 +86,8 @@ export function exitCode(result: string): string | null {
   return found && found[1] !== '0' ? found[1] : null;
 }
 
+// terminal colour codes are made of control characters
+// eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][A-Z0-9]/g;
 
 /** A terminal's colour codes taken out of a result. */

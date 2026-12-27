@@ -8,13 +8,13 @@ import { SectionHead } from '../section-head/section-head';
 import { SettingsGroup } from '../settings-group/settings-group';
 import { SettingsItem } from '../settings-item/settings-item';
 
+/** Settings -> MCP: the MCP servers the agent uses (mcp.json), to add and remove (the terminal's /mcp). */
 @Component({
   imports: [FilesNote, FormField, Icon, LanguagePipe, SectionHead, SettingsGroup, SettingsItem],
   selector: 'mx-mcp-section',
   styleUrl: './mcp-section.scss',
   templateUrl: './mcp-section.html',
 })
-/** Settings -> MCP: the MCP servers the agent uses (mcp.json), to add and remove (the terminal's /mcp). */
 export class McpSection {
   protected readonly folderCli = inject(FolderCli);
   /** The server being added. */
@@ -30,6 +30,6 @@ export class McpSection {
   }
 
   protected remove(name: string): void {
-    this.folderCli.act({ do: 'mcp-remove', name });
+    void this.folderCli.act({ do: 'mcp-remove', name });
   }
 }

@@ -63,7 +63,7 @@ export class GeneralSection {
   });
 
   protected setMode(mode: string): void {
-    this.settings.set('mode', mode);
+    void this.settings.set('mode', mode);
   }
 
   protected setEngine(engine: string): void {

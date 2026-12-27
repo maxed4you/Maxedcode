@@ -1,4 +1,9 @@
+@use 'settings';
 @use 'controls';
+
+@include controls.fields;
+
+@include settings.look;
 
 .set-add {
   display: flex;
@@ -59,4 +64,13 @@
 
 .btn.big {
   @include controls.primary-button;
+}
+
+// a memory file's text, edited in place
+.mem-text {
+  width: 100%;
+  min-height: 180px;
+  padding: 10px 12px;
+  line-height: 20px;
+  resize: vertical;
 }

@@ -9,6 +9,8 @@ export class Layout {
   /** The sidebar folded into a narrow column of buttons (remembered). */
   readonly rail = signal(this.memory.get('rail', false));
   readonly settingsOpen = signal(false);
+  /** The first-start dialog (no model server set up yet) is open. */
+  readonly setupOpen = signal(false);
   /** The side panel on the right (files, terminal, browser) is open (remembered). */
   readonly panelOpen = signal(this.memory.get('panelOpen', false));
   /** The settings section to show (general, chat, conn, cli ...). */

@@ -79,7 +79,7 @@ export class AnswerView {
   }
 
   protected fork(): void {
-    if (this.answer().turn !== null) this.chatSessions.fork(this.answer().turn!);
+    if (this.answer().turn !== null) void this.chatSessions.fork(this.answer().turn!);
   }
 
   /** An option of the agent's question goes as the next message (into the turn when one runs). */

@@ -2,7 +2,7 @@
   <div class="label">{{ 'runHow' | language }}</div>
   <div class="list">
     @for (way of server().ways; track way.id) {
-      <div class="choice" role="radio" tabindex="0" [class.on]="way.id === chosen().way" [title]="sub(way)" (click)="pick(way)" (keydown.enter)="pick(way)">
+      <div class="choice" role="radio" tabindex="0" [class.on]="way.id === chosen().way" [attr.aria-checked]="way.id === chosen().way" [title]="sub(way)" (click)="pick(way)" (keydown.enter)="pick(way)">
         <span class="radio"></span>
         <span class="info">
           <span class="name">{{ title(way) }}</span>

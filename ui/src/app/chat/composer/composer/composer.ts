@@ -132,11 +132,11 @@ export class Composer {
     // the "/" menu offers the skills and commands of the chat's folder
     effect(() => {
       const folder = this.session().cwd() || this.projects.folder();
-      if (folder) untracked(() => this.cliCommands.load(folder));
+      if (folder) void untracked(() => this.cliCommands.load(folder));
     });
     // the input is as tall as its text (a draft put back from outside too)
     afterRenderEffect(() => {
-      this.draft().text;
+      this.draft(); // read: the effect runs again when the draft changes
       this.autosize();
     });
     effect(() => {

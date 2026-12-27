@@ -113,7 +113,7 @@ setup wizard asks the install folder (default `~/.local/share/maxedcode`) and th
 - `maxed` is linked in `~/.local/bin`; if that folder is not in your PATH yet, setup adds it to your shell's start
   file (`~/.bashrc`, `~/.zshrc` ...) with a marker line that `maxed uninstall` takes out again
 - the app: "maxedcode" and "maxedcode CLI" in the app menu (Linux) or `~/Applications/maxedcode.app` (macOS);
-  `maxed app` opens its own window (pywebview: Qt on Linux, Cocoa on macOS) or, without it, a tab in your browser
+  `maxed app` opens its own window (Electron, downloaded once for this computer) or, without it, a tab in your browser
 
 No sudo is needed. `MAXEDCODE_YES=1` installs with the defaults, `MAXEDCODE_ARGS="--dir ~/tools/maxedcode"` passes
 installer options.
@@ -219,14 +219,18 @@ guide shows, with screenshots, which folder to load in `chrome://extensions` (De
 git clone https://github.com/maxed4you/Maxedcode
 cd Maxedcode
 python agent\local_agent.py          # the CLI; asks for the model server on first start
-python agent\local_agent.py --app    # the app's server only: prints a link for the browser
+cd ui; npm ci; npm run build; cd ..  # the app window's page (Angular; needs Node.js 24)
+python agent\local_agent.py --app    # the app window (Electron is downloaded once on the first start)
 python agent\run_all_tests.py        # the test suites
 ```
+Working on the window's page: see [ui/README.md](ui/README.md) (`npm start` shows it in your browser and rebuilds it
+on every change).
 
 | folder | what's inside |
 |---|---|
 | `agent\` | the agent: `local_agent.py`, the `maxedcode\` package, `install.py` (setup wizard), `tests\` |
-| `desktop\` | the app window: C# + WebView2, compiled and signed on the user's PC by setup |
+| `desktop\` | the app window: Electron (JavaScript), the same on Windows, macOS and Linux; Electron itself is downloaded once |
+| `ui\` | the app window's page: Angular 22, built into `agent\maxedcode\webapp\ui` |
 | `installer\` | `build.bat` builds `Maxedcode_setup.zip`; pushing a `v*` tag builds it on GitHub for the release |
 | `bin\` | the npm entry point |
 
@@ -235,4 +239,5 @@ Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 [Apache-2.0](LICENSE). The browser extension is based on [OpenSidekick](agent/maxedcode/chrome/extension/LICENSE-OpenSidekick.txt)
-(MIT); the WebView2 SDK files are redistributed under [Microsoft's license](desktop/app/lib/LICENSE-WebView2.txt).
+(MIT). The app window runs on [Electron](https://www.electronjs.org/) (MIT), downloaded from its official releases;
+the packages built into the window's page are listed in `3rdpartylicenses.txt` next to it.

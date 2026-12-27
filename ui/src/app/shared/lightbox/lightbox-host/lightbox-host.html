@@ -6,7 +6,9 @@
     [attr.aria-label]="picture.name"
     [class.zoomed]="scale()"
     [class.many]="lightbox.pictures().length > 1"
+    tabindex="-1"
     (click)="backgroundClick($event)"
+    (keydown.escape)="lightbox.close()"
   >
     <div class="lb-bar">
       <span class="lb-name">{{ picture.name }}</span>

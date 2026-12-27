@@ -93,10 +93,20 @@ def suite_command(pattern: str) -> list[str]:
     return [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", pattern, "-v"]
 
 
+# The suites run with a home of their own (AGENT_HOME): a test that forgets to point a settings file elsewhere
+# writes there, never into the user's ~/.maxedcode (2026-12-27: one wrote answer limits into the real settings.json).
+TEST_HOME = Path(tempfile.mkdtemp(prefix="maxedcode-tests-"))
+
+
+def test_env(env: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment of a suite: offline (tests never ask a model server or start one, the same result whether
+    Strata runs or not) and with its own home."""
+    return {**(env or os.environ), "MAXEDCODE_OFFLINE": "1", "AGENT_HOME": str(TEST_HOME)}
+
+
 def run(label: str, command: list[str], env: dict[str, str] | None = None) -> bool:
     print(f"\n{'=' * 76}\n[RUN] {label}\n$ {' '.join(command)}\n{'=' * 76}", flush=True)
-    # Tests never ask a model server or start one: the same result (and speed) whether Strata runs or not.
-    env = {**(env or os.environ), "MAXEDCODE_OFFLINE": "1"}
+    env = test_env(env)
     result = subprocess.run(command, cwd=ROOT, env=env, stdin=None)
     state = "PASS" if result.returncode == 0 else f"FAIL (exit {result.returncode})"
     print(f"[{state}] {label}", flush=True)
@@ -106,8 +116,9 @@ def run(label: str, command: list[str], env: dict[str, str] | None = None) -> bo
 def run_quiet(command: list[str]) -> tuple[bool, float, str]:
     """One suite with its output captured: (passed, seconds, output)."""
     started = time.monotonic()
-    # offline as in run(): a terminal under test followed another suite's fake server and saved it to config.json
-    result = subprocess.run(command, cwd=ROOT, env={**os.environ, "MAXEDCODE_OFFLINE": "1"},
+    # as in run(): offline (a terminal under test followed another suite's fake server and saved it to config.json)
+    # and with the tests' own home
+    result = subprocess.run(command, cwd=ROOT, env=test_env(),
                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
     return result.returncode == 0, time.monotonic() - started, result.stdout

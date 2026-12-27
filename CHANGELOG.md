@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- App window: one program for Windows, macOS and Linux, on x64 and ARM64 (Electron). It replaces the Windows-only
+  C# / WebView2 window and pywebview on Linux and macOS. Electron is downloaded once for your computer and shared by
+  every install; without it the app opens in your browser as before.
+- App window: the page is rebuilt in Angular, part by part, with the same look and behaviour: chats, answers and their
+  steps, the input (commands, files, queue, mode and effort), every settings section, the right panel (files, file
+  preview, a real terminal, a browser, the chat's changes with notes for the agent), the voice buttons.
+- Every interface text is in one file, `agent/maxedcode/texts.csv` (key, English, Russian): a language is a column, and a
+  changed text shows without a restart. The interface is English until you pick another language.
+- The window's own settings are kept in `~/.maxedcode/app-config.json`, a file you can also edit by hand.
+- Web search: back to "Auto, then Yahoo, then Bing" when an engine does not answer, and a choice of the engine in
+  Settings → General (Auto, Yahoo, Bing, DuckDuckGo, Google, Brave, Yandex, Mojeek, Wikipedia).
+- Voice: a "Voice" switch in Settings → General; when its models are missing, an "Install voice models" button with the
+  download's progress. The speech recognizer and the voice that speaks can be chosen in Settings → Voice; by default
+  they are the ones used before.
+- Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
+- Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- Settings files: every part of maxedcode reads and writes the same user settings file (an outside agent added in the
+  window was not seen when maxedcode ran with its own home folder).
+
 ## 1.4.1
 
 - Voice: answers are read faster: the voice left about a second of silence between two sentences, now a short pause

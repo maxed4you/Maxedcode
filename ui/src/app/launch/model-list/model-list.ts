@@ -12,16 +12,16 @@ import { Launcher } from '../launcher';
 
 const USUAL_CONTEXTS = [16384, 32768, 65536];
 
+/**
+ * The models a program's own start can load, a row each with what helps to choose (size, quantization, the most
+ * context it takes), and the context to start with. A program that reads model files can be given a folder of them.
+ */
 @Component({
   imports: [LanguagePipe],
   selector: 'mx-model-list',
   styleUrl: './model-list.scss',
   templateUrl: './model-list.html',
 })
-/**
- * The models a program's own start can load, a row each with what helps to choose (size, quantization, the most
- * context it takes), and the context to start with. A program that reads model files can be given a folder of them.
- */
 export class ModelList {
   private readonly launcher = inject(Launcher);
   private readonly language = inject(Language);
@@ -58,11 +58,11 @@ export class ModelList {
   }
 
   protected copyHint(): void {
-    copyText(this.pullHint());
+    void copyText(this.pullHint());
   }
 
   protected async addFolder(): Promise<void> {
     const folder = await this.dialogs.pickFolder('', this.language.text('ggufDir'));
-    if (folder) this.launcher.change({ do: 'gguf-dir', kind: this.server().kind, path: folder });
+    if (folder) void this.launcher.change({ do: 'gguf-dir', kind: this.server().kind, path: folder });
   }
 }

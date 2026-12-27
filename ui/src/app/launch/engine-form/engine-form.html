@@ -38,31 +38,31 @@
         <p class="hint">{{ hint() }}</p>
       }
       <div class="field-row">
-        <label>{{ 'wayNameLbl' | language }}</label>
-        <input class="field" spellcheck="false" [formField]="fieldsForm.name" />
+        <label for="engine-name">{{ 'wayNameLbl' | language }}</label>
+        <input id="engine-name" class="field" spellcheck="false" [formField]="fieldsForm.name" />
       </div>
       <div class="field-row">
-        <label [title]="'engCmdSub' | language">{{ 'wayCmd' | language }}</label>
-        <input class="field mono" spellcheck="false" [formField]="fieldsForm.command" />
+        <label for="engine-command" [title]="'engCmdSub' | language">{{ 'wayCmd' | language }}</label>
+        <input id="engine-command" class="field mono" spellcheck="false" [formField]="fieldsForm.command" />
       </div>
       <p class="hint">{{ (templated() ? 'engCmdSub' : 'engCmdPlain') | language }}</p>
       @if (templated()) {
         <div class="field-row">
-          <label [title]="'engDirsSub' | language">{{ 'engDirs' | language }}</label>
+          <label for="engine-dirs" [title]="'engDirsSub' | language">{{ 'engDirs' | language }}</label>
           <div class="pick-row">
-            <input class="field grow" spellcheck="false" [formField]="fieldsForm.dirs" />
+            <input id="engine-dirs" class="field grow" spellcheck="false" [formField]="fieldsForm.dirs" />
             <button type="button" class="btn small outline" (click)="addModelFolder()">{{ 'add' | language }}</button>
           </div>
         </div>
         <div class="field-row">
-          <label>{{ 'engExts' | language }}</label>
-          <input class="field" spellcheck="false" [formField]="fieldsForm.exts" />
+          <label for="engine-exts">{{ 'engExts' | language }}</label>
+          <input id="engine-exts" class="field" spellcheck="false" [formField]="fieldsForm.exts" />
         </div>
       }
       @if (!fields().command.includes('{port}')) {
         <div class="field-row">
-          <label [title]="'engBaseSub' | language">{{ 'wayBase' | language }}</label>
-          <input class="field" spellcheck="false" [placeholder]="'engBasePh' | language" [formField]="fieldsForm.base" />
+          <label for="engine-base" [title]="'engBaseSub' | language">{{ 'wayBase' | language }}</label>
+          <input id="engine-base" class="field" spellcheck="false" [placeholder]="'engBasePh' | language" [formField]="fieldsForm.base" />
         </div>
       }
       <div class="acts">

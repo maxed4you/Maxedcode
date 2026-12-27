@@ -1,7 +1,12 @@
+@use 'settings';
 @use 'controls';
 @use 'motion';
 
 @include motion.spin;
+
+@include controls.fields;
+
+@include settings.look;
 
 .set-group {
   font-size: 12px;

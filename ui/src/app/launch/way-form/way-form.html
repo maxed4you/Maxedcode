@@ -1,9 +1,10 @@
 <div class="way-form">
   <div class="title">{{ (draft().id ? 'wayEdit' : 'wayNew') | language }}</div>
   <div class="field-row">
-    <label>{{ 'wayCmd' | language }}</label>
+    <label for="way-command">{{ 'wayCmd' | language }}</label>
     <div class="pick-row">
       <input
+        id="way-command"
         class="field grow"
         spellcheck="false"
         [placeholder]="'wayCmdPh' | language"
@@ -14,12 +15,13 @@
     </div>
   </div>
   <div class="field-row">
-    <label>{{ 'wayNameLbl' | language }}</label>
-    <input class="field" spellcheck="false" [placeholder]="'wayName' | language" [formField]="draftForm.name" />
+    <label for="way-name">{{ 'wayNameLbl' | language }}</label>
+    <input id="way-name" class="field" spellcheck="false" [placeholder]="'wayName' | language" [formField]="draftForm.name" />
   </div>
   <div class="field-row">
-    <label>{{ 'wayBase' | language }}</label>
+    <label for="way-base">{{ 'wayBase' | language }}</label>
     <input
+      id="way-base"
       class="field"
       spellcheck="false"
       [placeholder]="server().base ? server().base.replace('http://', '') : '127.0.0.1:5001'"

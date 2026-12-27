@@ -49,7 +49,7 @@ export class FileLevel {
   constructor() {
     effect(() => {
       this.state.reloads();
-      this.load(this.folder(), this.state.hidden());
+      void this.load(this.folder(), this.state.hidden());
     });
     effect(() => {
       if (this.depth() === 0) this.counted.emit(this.rows().length);

@@ -32,11 +32,11 @@ export class Appearance {
   }
 
   setTheme(theme: Theme): void {
-    this.settings.set('theme', theme);
+    void this.settings.set('theme', theme);
   }
 
   setFontSize(size: number): void {
-    this.settings.set('fontSize', Math.max(SMALLEST_FONT, Math.min(LARGEST_FONT, Math.round(size) || 14)));
+    void this.settings.set('fontSize', Math.max(SMALLEST_FONT, Math.min(LARGEST_FONT, Math.round(size) || 14)));
   }
 
   /** Ctrl + and Ctrl -: one step bigger or smaller. */

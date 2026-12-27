@@ -108,7 +108,7 @@ export class LightboxHost {
 
   protected openFolder(): void {
     const path = this.lightbox.picture()?.path;
-    if (path) this.server.post('/api/open', { path: path.replace(/[\\/][^\\/]*$/, '') || '/', app: 'explorer' });
+    if (path) void this.server.post('/api/open', { path: path.replace(/[\\/][^\\/]*$/, '') || '/', app: 'explorer' });
   }
 
   protected onWheel(event: WheelEvent): void {

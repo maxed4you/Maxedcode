@@ -18,6 +18,8 @@ const ROWS_WITHOUT_SEARCH = 15;
     '(document:mousedown)': 'closeOnClickOutside($event)',
     '(document:keydown)': 'useKey($event)',
     '(window:resize)': 'menus.close()',
+    // a press that never reached the page (another program, the title bar) still closes the menu
+    '(window:blur)': 'menus.close()',
   },
 })
 export class MenuHost {

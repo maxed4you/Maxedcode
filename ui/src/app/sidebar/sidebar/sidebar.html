@@ -1,6 +1,6 @@
 <aside id="side" #side>
   <div class="brand">
-    <span class="mark" (click)="layout.rail() && layout.setRail(false)">&gt;_</span>
+    <span class="mark" role="button" tabindex="0" (click)="layout.rail() && layout.setRail(false)" (keydown.enter)="layout.rail() && layout.setRail(false)">&gt;_</span>
     <span class="brand-name">maxedcode</span>
     <span class="grow"></span>
     <button class="icon-btn" [title]="'toggleSide' | language" (click)="layout.setRail(true)">

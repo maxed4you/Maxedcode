@@ -23,16 +23,16 @@ interface Slots {
 const LOOK_AGAIN = 700; // ms while a download or a lesson goes on
 const SPEEDS: [number, string][] = [[0.9, '0.9×'], [1.05, '1×'], [1.2, '1.15×'], [1.35, '1.3×'], [1.5, '1.5×']];
 
+/**
+ * Settings -> Voice: the spoken language, the one download, and how the voice behaves: its name, the owner's
+ * voice, the hotkey, what it may do, how it sounds, when it may be interrupted, the microphone and speakers.
+ */
 @Component({
   imports: [FormField, LanguagePipe, PickButton, SectionHead, SettingRow, ToggleSwitch],
   selector: 'mx-voice-section',
   styleUrl: './voice-section.scss',
   templateUrl: './voice-section.html',
 })
-/**
- * Settings -> Voice: the spoken language, the one download, and how the voice behaves: its name, the owner's
- * voice, the hotkey, what it may do, how it sounds, when it may be interrupted, the microphone and speakers.
- */
 export class VoiceSection implements OnInit, OnDestroy {
   protected readonly voice = inject(Voice);
   private readonly agentSettings = inject(AgentSettings);
@@ -121,7 +121,7 @@ export class VoiceSection implements OnInit, OnDestroy {
   protected readonly speakerOptions = computed(() => this.deviceOptions(this.devices()?.out ?? []));
 
   ngOnInit(): void {
-    this.refresh();
+    void this.refresh();
   }
 
   ngOnDestroy(): void {
@@ -141,22 +141,22 @@ export class VoiceSection implements OnInit, OnDestroy {
 
   /** The numbers of the speed, voice, slots and follow choices go to the voice as numbers. */
   protected setNumber(key: string, value: string): void {
-    this.set({ [key]: Number(value) });
+    void this.set({ [key]: Number(value) });
   }
 
   protected async setLanguage(code: string): Promise<void> {
     await this.set({ language: code });
-    this.refresh();
+    void this.refresh();
   }
 
   /** Another model: what it needs to download shows at once. */
   protected async setModel(key: 'recognizer' | 'speech', id: string): Promise<void> {
     await this.set({ [key]: id });
-    this.refresh();
+    void this.refresh();
   }
 
   protected install(): void {
-    this.voice.install();
+    void this.voice.install();
   }
 
   protected async switchService(on: boolean): Promise<void> {
@@ -167,8 +167,8 @@ export class VoiceSection implements OnInit, OnDestroy {
   }
 
   protected setAuto(on: boolean): void {
-    this.windowSettings.set('voiceAuto', on);
-    if (on) this.voice.post({ do: 'keep' });
+    void this.windowSettings.set('voiceAuto', on);
+    if (on) void this.voice.post({ do: 'keep' });
   }
 
   protected setComputer(on: boolean): void {
@@ -177,25 +177,25 @@ export class VoiceSection implements OnInit, OnDestroy {
 
   protected setOwner(on: boolean): void {
     if (on && !this.info()?.known) this.learn();
-    else this.set({ owner: on }).then(() => this.refresh());
+    else void this.set({ owner: on }).then(() => this.refresh());
   }
 
   protected learn(): void {
     this.learning.set(true);
     this.quietLooks = 0;
-    this.voice.post({ do: 'learn', on: true }).then(() => this.watchLesson());
+    void this.voice.post({ do: 'learn', on: true }).then(() => this.watchLesson());
   }
 
   protected cancelLesson(): void {
-    this.voice.post({ do: 'learn', on: false });
+    void this.voice.post({ do: 'learn', on: false });
   }
 
   protected forget(): void {
-    this.voice.post({ do: 'forget' }).then(() => this.refresh());
+    void this.voice.post({ do: 'forget' }).then(() => this.refresh());
   }
 
   protected sample(): void {
-    this.voice.post({ do: 'say', text: this.info()?.sample });
+    void this.voice.post({ do: 'say', text: this.info()?.sample });
   }
 
   protected whyText(why: string): string {
@@ -209,8 +209,8 @@ export class VoiceSection implements OnInit, OnDestroy {
   private async refresh(): Promise<void> {
     const info = await this.voice.load();
     if (info?.running) {
-      this.voice.post<{ in?: string[]; out?: string[] }>({ do: 'devices' }).then((d) => d.in && this.devices.set({ in: d.in, out: d.out ?? [] }));
-      this.voice.post<Slots & { total?: number }>({ do: 'slots' }).then((r) => this.slots.set(r.total !== undefined ? r : null));
+      void this.voice.post<{ in?: string[]; out?: string[] }>({ do: 'devices' }).then((d) => d.in && this.devices.set({ in: d.in, out: d.out ?? [] }));
+      void this.voice.post<Slots & { total?: number }>({ do: 'slots' }).then((r) => this.slots.set(r.total !== undefined ? r : null));
     }
     if (info?.job?.busy) this.timer = setTimeout(() => this.refresh(), LOOK_AGAIN);
   }
@@ -230,7 +230,7 @@ export class VoiceSection implements OnInit, OnDestroy {
     this.learning.set(false);
     if (job.error) this.toasts.show(job.error === 'busy' ? this.t('voice.busy') : job.error, 5000);
     else this.toasts.show(this.t(info?.learned ? 'voice.learned' : 'voice.notLearned'), 4000);
-    this.refresh();
+    void this.refresh();
   }
 
   private modelOption(model: { id: string; name: string; mb: number; ready: boolean }): PickOption {

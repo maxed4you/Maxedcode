@@ -212,9 +212,10 @@ class SettingTests(unittest.TestCase):
         self.assertEqual((got["values"]["web_search"], got["effective"]["web_search"]), ("bing", "bing"))
 
     def test_every_engine_in_the_list_has_a_name_in_the_window(self):
-        page = (Path(web.__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
+        from maxedcode import texts
         for engine in config.WEB_SEARCH_ENGINES:
-            self.assertIn(f"searchEngine_{engine}", page)
+            for lang in ("en", "ru"):
+                self.assertNotEqual(texts.text(f"searchEngine_{engine}", lang), f"searchEngine_{engine}", (engine, lang))
 
 
 @unittest.skipUnless(os.environ.get("MAXEDCODE_LIVE_SEARCH") == "1", "asks real search engines: MAXEDCODE_LIVE_SEARCH=1")

@@ -2,6 +2,7 @@
 @use 'status';
 
 .conn-now {
+  background: var(--panel);
   display: flex;
   align-items: center;
   gap: 14px;

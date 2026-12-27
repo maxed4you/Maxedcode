@@ -1,5 +1,7 @@
 @use 'controls';
 
+@include controls.fields;
+
 .btn {
   @include controls.primary-button;
 }

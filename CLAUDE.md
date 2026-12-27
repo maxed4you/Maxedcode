@@ -3,9 +3,10 @@
 Guidance for Claude Code and other coding agents working in this repository.
 
 ## What it is
-**maxedcode** is a coding agent for Windows in the style of Claude Code / Cline CLI: a full-screen TUI built on `textual`, an app window and a browser extension. It works with any OpenAI-compatible API: local servers (llama.cpp, Ollama, LM Studio, vLLM, Strata), a server on the network, or a cloud API (OpenAI, Claude, Gemini, OpenRouter ...). Any model works, from big cloud ones to small local ones with a small context (32768 tokens by default), so much of the code goes into saving context, keeping the prompt cache warm and repairing malformed tool calls.
+**maxedcode** is a coding agent for Windows, macOS and Linux (x64 and ARM64) in the style of Claude Code / Cline CLI: a full-screen TUI built on `textual`, an app window (Electron + an Angular page) and a browser extension. It works with any OpenAI-compatible API: local servers (llama.cpp, Ollama, LM Studio, vLLM, Strata), a server on the network, or a cloud API (OpenAI, Claude, Gemini, OpenRouter ...). Any model works, from big cloud ones to small local ones with a small context (32768 tokens by default), so much of the code goes into saving context, keeping the prompt cache warm and repairing malformed tool calls.
 
-Developed on Python 3.14 (3.10+ supported), Windows + PowerShell 5.1. Comments, docstrings, the system prompt and UI text are in English (Russian text in the code appears only in regexes that recognize Russian user phrases).
+Developed on Python 3.14 (3.10+ supported), Windows + PowerShell 5.1; the agent is Python, the window's page is Angular
+(`ui/`, Node.js 24 to build it), the window around it is Electron (`desktop/electron/`). Comments, docstrings, the system prompt and UI text are in English (Russian text in the code appears only in regexes that recognize Russian user phrases).
 
 ## Running
 ```
@@ -31,8 +32,8 @@ ask npm for the latest version in the background (GitHub's latest release when n
 `maxedcode.zip` of its GitHub release, which appears some minutes after the npm package) is unpacked into
 `~\.maxedcode\update\<version>` and its packages are made sure of (`install.py --prepare`). At the next start
 `local_agent.py`, before importing anything else, installs it with `install.py --update` (program files only:
-config.json, data, shortcuts, PATH stay; pip only if a package is missing, the exe only if its C# changed — the window
-waits 30 s for its server) and runs again on the new code. Not while another maxedcode of the install runs
+config.json, data, shortcuts, PATH stay; pip only if a package is missing, Electron only if its version changed — the
+window waits 30 s for its server) and runs again on the new code. Not while another maxedcode of the install runs
 (`update/running/<pid>`), never under `--print`, never for a git working copy. Off: `"auto_update": false` in
 settings.json (Settings → General), `MAXEDCODE_NO_UPDATE=1`, `MAXEDCODE_OFFLINE=1`. Now, without waiting for the next
 start: Settings → General → "Force update" / the "Install X" button above Settings (`POST /api/update {install, force}` →
@@ -80,38 +81,48 @@ fallback `uv venv --seed --python 3.12`; `uv pip` is used when uv is there), `pr
 ~/.zshrc, ~/.bash_profile on macOS, fish) that uninstall takes out. Shortcuts: Linux `~/.local/share/applications/
 maxedcode.desktop` (app) + `maxedcode-cli.desktop` (Terminal=true), icon in `icons/hicolor/256x256/apps`; macOS
 `~/Applications/maxedcode.app` (Info.plist, `Contents/MacOS/maxedcode` = `exec program/bin/maxed app`, icns by
-sips + iconutil when present). The app on POSIX = `local_agent.py --app` (own window via pywebview: setup installs
-`pywebview[qt]` on Linux — QtPy + PyQt6 + PyQt6-WebEngine wheels — and `pywebview` on macOS, optional; else the
-browser). `--update` rewrites `program/bin/maxed` and keeps the venv, the link and the menu entries / .app (they only
-call `program/bin/maxed`). No exe, WebView2, `.lnk`, registry PATH, `.bat`, `move_legacy`/`rehost` there.
+sips + iconutil when present). The app = `local_agent.py --app`: the same Electron window as on Windows (see "App
+window"), else the browser. `--update` rewrites `program/bin/maxed` and keeps the venv, the link and the menu entries /
+.app (they only call `program/bin/maxed`). No `.lnk`, registry PATH, `.bat`, `move_legacy`/`rehost` there.
 
-**App window:** its own, no dependencies — `python local_agent.py --app` (`maxedcode/webapp/`: stdlib server +
-HTML/CSS/JS page). The app window is `desktop\app\maxedcode.exe`: the installer builds it in place (`build-exe.ps1`:
-`maxedcode.cs` + `program.cs`, csc) and signs it with its own certificate `CN=maxedcode` (CurrentUser\My, not added to
-trusted roots); an unsigned exe is blocked by Smart App Control, the signed one passed (2026-11-06).
-If that fails — `desktop\app\maxedcode.ps1` (the same C# compiled into memory + WebView2). Launch via the shortcut or
-`desktop\maxedcode-app.bat`. A folder dragged into the window gives its own path (WebView2 `postMessageWithAdditionalObjects`
-→ `Dropped` in `maxedcode.cs`); dropped on the sidebar, it opens as a project. Right panel: a real terminal
-(`webapp/pty.py` ConPTY + `static/vt.js`) and an embedded browser (its own WebView2 window over the tab).
+**App window:** one program for Windows, macOS and Linux on x64 and ARM64 — `python local_agent.py --app`
+(`webapp/window.py`). Three parts:
+* `desktop/electron/` — the Electron shell (plain JavaScript, no build): `main.js` (the window, its menu, title bar
+  theme, shortcuts on Windows), `preload.js` (`window.maxedcodeDesktop`: folder / file dialogs, real paths of dropped
+  files, notifications, theme, browser tabs), `server.js` (reuses the server of its port or starts one), `browser-tabs.js`
+  (a Browser tab of the right panel is a real browser view laid over the tab's area), `texts.js` (texts.csv for the
+  window's own menus and dialogs). Electron itself is not shipped: `webapp/electron.py` downloads the official build for
+  this system and processor once (checked by SHA-256) into `~/.maxedcode/electron/<version>-<system>-<arch>/`; the
+  version is the one `desktop/electron/package.json` names. Without Electron (no internet, a Linux without display,
+  `--browser`) the page opens in the web browser.
+* `ui/` — the page: Angular 22 (standalone, zoneless, signals), built by `npm run build` into
+  `agent/maxedcode/webapp/ui` (git-ignored; the release, the npm package and Maxedcode_setup bring it built, install.py
+  builds it from a git copy when Node.js is there). See "Window page (ui/)" below.
+* `maxedcode/webapp/server.py` — stdlib HTTP server: serves the page (`PAGE`) and answers its `/api/...` requests; the
+  agent's turns run as headless subprocesses.
+A folder dropped into the window gives its real path (`Desktop.pathsOfFiles`); dropped on the sidebar, it opens as a
+project. Right panel (`ui/src/app/panel`): files of the chat's folder, file preview, a real terminal (`webapp/pty.py`:
+ConPTY on Windows, a pseudo terminal on POSIX; drawn by xterm.js), a browser and the chat's changes with notes.
 Chats without a project each get their own folder `~\.maxedcode\chats\<id>` (created per turn; an empty one is deleted;
 old chats from `Documents\maxedcode` are moved at server start, `move_shared_chats`). A new project —
 `~\.maxedcode\projects\<name>`; the window's localStorage keeps its own chat folders and project names.
 Window modes Manual / Accept edits / Auto / Plan (default Plan): Manual and Accept edits ask in the chat — the `approval`
 event in stream-json, the answer as a file in `AGENT_APPROVAL_DIR` (`headless.approval_reason`). A window turn =
 `--print --output-format stream-json --session <id>` in the chat folder; Plan/Auto mode → `AGENT_MODE`, effort → `AGENT_EFFORT`;
-"Settings → maxedcode" — `maxedcode/appsettings.py`. The tool list is one list for TUI, headless and window
+"Settings → Connection / Answers" — `maxedcode/appsettings.py`. The tool list is one list for TUI, headless and window
 (`tools.catalog.session_catalog`): it is part of the system turn, and a different list used to reset the cache when
 switching CLI ↔ window. The turn belongs to the server (`webapp.server.Run`), not the page: leaving the chat and reloading
 do not stop it; the page comes back via `/api/watch` (turn lines from the start, then live), and `/api/stop` stops it.
-Closing the window with a turn running asks (exe: `/api/quit?check=1`): stop it and close (`&stop=1`) / let it finish in
+Closing the window with a turn running asks (`/api/quit?check=1`): stop it and close (`&stop=1`) / let it finish in
 the background / cancel. Then `/api/quit?now=1`: the server exits as soon as no turn runs, with no grace — a window
 reopened onto the old server kept a downloaded update from ever installing (it installs only at a new server's start).
 `update.others()` drops a `running/<pid>` file whose pid now belongs to a newer process (Windows reuses pids; a killed
 turn leaves its file). Window chats (`util.WINDOW_PREFIXES`: `app-`, `session-`) live next to the terminal sessions, but the
 lists are separate: `/history`, `/search` and `--continue` do not see them, and the window sees only them
 (`list_sessions(window=True)`). The stream-json format and headless flags are the contract with the window: change them
-together with `maxedcode/webapp/static/app.js`. Attachments go after the typed text, one reference per line (a quoted image
-path, `@path`, `[File "name" …]` for an upload): `joinMessage` writes them, `splitMessage` reads them back into cards,
+together with `ui/src/app/chat/session/turns.ts` (and its tests). Attachments go after the typed text, one reference per
+line (a quoted image path, `@path`, `[File "name" …]` for an upload): `joinMessage` writes them, `splitMessage` reads them
+back into cards (`ui/src/app/chat/message/message-format.ts`),
 `util.title_text` keeps them out of titles. A running turn also takes mid-turn asks through its control folder
 (`AGENT_CONTROL_DIR`, `~\.maxedcode-app\control\<sid>`): `/btw` during a turn is a file there, answered between the
 turn's steps as a `btw` line (the TUI's way, out of the history; a message sent during a turn is a file there too:
@@ -125,8 +136,8 @@ as the TUI's Tab switch.
 it looks for Python 3.10+ (registry, py, python, usual folders), skips the Python from the Microsoft Store (its entry in
 AppData/HKCU goes into a private copy — the program, shortcuts and PATH "disappeared"), and if none is found installs
 Python 3.12 for the user (winget, otherwise the installer from python.org); it passes the path back via a file.
-install.py itself installs the WebView2 Runtime if it is missing (a fresh Win10).
-`installer\build.bat` (`build.ps1`) builds `Maxedcode_setup.zip`: `Maxedcode_setup.exe` (`installer\setup.cs`, csc;
+`installer\build.bat` (`build.ps1`) builds the window page first when it is not built (`npm ci`, `npm run build` in `ui\`),
+then `Maxedcode_setup.zip`: `Maxedcode_setup.exe` (`installer\setup.cs`, csc;
 the program is the resource `app.zip`; signed with a self-signed certificate `CN=maxedcode`; the same steps: %TEMP% →
 `bootstrap.ps1` → `install.py` with the arguments; `install.bat` with the packaged program was removed on 2026-11-06 — it was
 being blocked) + `README.txt`; the build runs from `installer\app\` (the `app` folder is rebuilt from scratch every time;
@@ -235,15 +246,20 @@ agent/
    ├─ appsettings.py     app window "Settings → maxedcode": server, model (auto), temperature, effort, shared memory;
    │                     the last 3 servers before the current one (~\.maxedcode\recent_servers.json, no keys)
    ├─ appcli.py          app window "Settings → CLI commands": rules, MCP, hooks, memory, skills, commands, subagents, tools
-   ├─ webapp/            app window (--app): server.py (stdlib HTTP, turns via headless) + static/ (index.html, app.css, app.js)
+   ├─ webapp/            app window (--app): server.py (stdlib HTTP, turns via headless), window.py (opens the Electron
+   │                     window or the browser), electron.py (downloads Electron), pty.py (terminals), app_config.py
+   │                     (~/.maxedcode/app-config.json: the window's settings, editable by hand), ui/ (the built page)
    ├─ voice/             talk to it ("Jarvis", `maxed voice`, `/voice`, the two buttons by the input, Settings → Voice): a process of
    │                     its own that owns microphone and speakers (service.py: local port + token, hotkey, orb.py). Packages
-   │                     (sherpa-onnx, sounddevice, pywebrtc-audio) and models (Supertonic 3, Silero VAD and the recognizer of the spoken
-   │                     language: languages.py — GigaAM / Parakeet v3 / SenseVoice / Qwen3-ASR, 320 MB to 1 GB) go to
-   │                     ~/.maxedcode/voice on first use, never into install.py's DEPS. text.py — every decision about a phrase
+   │                     (sherpa-onnx, sounddevice, pywebrtc-audio) and models go to ~/.maxedcode/voice, never into install.py's
+   │                     DEPS: Settings → General → Voice (on/off; "Install voice models" with progress when they are missing),
+   │                     Settings → Voice, or `maxed voice install`. The models come from catalogs in install.py and can be
+   │                     replaced: recognizers ASR (GigaAM v4 / Parakeet v3 / SenseVoice / Qwen3-ASR; setting `recognizer`, "" =
+   │                     the spoken language's, languages.py) and voices that speak SPEECH (Supertonic 3; setting `speech`);
+   │                     Silero VAD always. 320 MB to 1 GB. text.py — every decision about a phrase
    │                     (pure, tested; the words stop / yes / no and the ready phrases of 32 languages: phrases.json); talk.py — the conversation; engine.py/audio.py/echo.py — sound; brain.py — Local (its own
    │                     headless turns, project ~/.maxedcode/projects/Jarvis, one process started ahead: MAXEDCODE_STANDBY) or
-   │                     Remote (the attached window / terminal runs the turn; web.py + static/voice.js, tui.py). A yes to an
+   │                     Remote (the attached window / terminal runs the turn; web.py + ui/src/app/voice, tui.py). A yes to an
    │                     approval counts only as a plain "да"/"yes" in silence. While a turn runs, talker.py answers what is said
    │                     in a free slot of the model server (TALK) or passes it to the turn (PASS); without a free slot a ready
    │                     phrase comes at once and the turn is asked the same after its step, as a /btw (<voice-aside>). Settings: ~/.maxedcode/voice/settings.json.
@@ -251,7 +267,7 @@ agent/
    │                     from Settings / `maxed voice` / "Start with the window" it stays. stop() also ends one that still loads; Service.end
    │                     ends the process when the orb or a device hangs. No Tk menu in orb.py: an open one holds the main loop.
    │                     owner.py — "answer only me" (setting `owner`, off by default): a voiceprint from 4 read lines (owner.json, no
-   │                     recording), CAM++ in sherpa-onnx, 28 MB on first use; checked in Talk.allowed after text.decide; `maxed voice learn | forget`
+   │                     recording), CAM++ in sherpa-onnx, 28 MB fetched when it learns the voice; checked in Talk.allowed after text.decide; `maxed voice learn | forget`
    │                     Mute is only the microphone (never stops the turn); the window's microphone button mutes during a talk, else dictates.
    │                     Talked over (Talk.make_way): quieter at once, paused after HOLD, then dropped or read on from the same place
    ├─ slots.py           how many requests the model server takes at once and how many run now (/slots, /props, LM Studio's
@@ -287,8 +303,32 @@ agent/
                          CommandPalette (Ctrl+P), EditorScreen, Cloud*Screen
                          (subagent tab / another session during a turn — not a modal, but #peek in app.py)
 tests/                   test_*.py, the suite list is in run_all_tests.py
+desktop/electron/        the window (Electron, plain JavaScript): main.js, preload.js, server.js, browser-tabs.js, texts.js
+ui/                      the window's page (Angular 22): src/app/<domain>/..., built into agent/maxedcode/webapp/ui
 ```
-Tests: `agent/tests/`, run them all with `python agent/run_all_tests.py`.
+Tests: `agent/tests/`, run them all with `python agent/run_all_tests.py` (every suite gets a temporary `AGENT_HOME`:
+a test never writes into the real ~/.maxedcode). The page: `npm run lint`, `npx ng test --watch=false` in `ui/`.
+
+## Window page (ui/)
+Angular 22 as angular.dev describes it: standalone components, zoneless, signals, `inject()`, `input()/output()/model()`,
+`@if/@for`, a `host` object instead of decorators, `@Service()` for singletons, Signal Forms (`form(signal)` +
+`[formField]`) for text fields. Build, tests and the browser workflow (`npm start` against a dev server with its own
+home in `.dev/`) are in `ui/README.md`.
+- Use the Angular CLI first: `npx ng g c|s|p|d|i <domain>/<name>` makes a component in a folder of its own with its
+  `.ts`, `.html`, `.scss` and `.spec.ts`; migrations (`ng g @angular/core:...`), `ng lint`, `ng test`, `ng config`.
+  Write by hand only what the CLI cannot make.
+- Folders by domain (chat/, sidebar/, panel/, settings/, launch/, voice/ ...), never by type. One component per folder.
+  A file with a class exports only that class: exported interfaces go to the domain's `interfaces/`, exported constants
+  to `constants/`, exported functions to files of their own (no utils.ts).
+- Markup only in `.html` templates (no HTML or SVG built as text, no innerHTML), styles only in `.scss` files next to
+  the component. Shared looks are mixins in `ui/src/styles` (`@use 'controls'`: buttons, fields, tags, path rows;
+  `'motion'`, `'menu'`, `'settings'` ...); the global `styles.scss` holds only the theme's colours, resets and the helpers
+  `.muted`, `.small`, `.grow` — a global class reaches into every component.
+- Every text goes through the `language` pipe (`{{ 'key' | language }}`) or `Language.text('key')`; the texts are the
+  rows of `agent/maxedcode/texts.csv` (key, en, ru; `.mac` / `.linux` variants), read live by the server. No sentence of
+  any language lives in a `.ts` or `.html` file. The interface is English until the user picks another language.
+- A promise nobody waits for is written `void this.load();` (`@typescript-eslint/no-floating-promises` in `ng lint`).
+- Every component has a test; helpers (pure functions) have tests of their own. `ng lint` passes with no errors.
 
 ## Rules for working with code
 - Minimal change, existing code style (short functions; docstrings and comments in English only; `contextlib.suppress`).

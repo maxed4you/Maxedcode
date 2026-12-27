@@ -32,6 +32,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Build the window's page (ui/ -> agent/maxedcode/webapp/ui)
+        shell: pwsh
+        run: |
+          cd ui
+          npm ci
+          npm run build
       - name: Installer tests
         if: hashFiles('agent/tests/test_installer.py') != ''
         shell: pwsh
@@ -72,6 +81,11 @@ jobs:
         with:
           node-version: "24"   # npm 11.5+ is needed for trusted publishing
           registry-url: "https://registry.npmjs.org"
+      - name: Build the window's page (ui/ -> agent/maxedcode/webapp/ui, which the package carries)
+        run: |
+          cd ui
+          npm ci
+          npm run build
       - name: Publish to npm
         run: |
           version="${GITHUB_REF_NAME#v}"

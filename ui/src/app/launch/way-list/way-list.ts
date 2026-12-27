@@ -10,16 +10,16 @@ import { Launcher } from '../launcher';
 import { WayForm } from '../way-form/way-form';
 import { waysListed } from '../ways-listed';
 
+/**
+ * The ways a program starts, a card each: its own start (a model and a context), a script found on the disks, a
+ * way of the user's own. Only shown when there is a choice; "+ Add a way" opens the form for an own one.
+ */
 @Component({
   imports: [Icon, LanguagePipe, WayForm],
   selector: 'mx-way-list',
   styleUrl: './way-list.scss',
   templateUrl: './way-list.html',
 })
-/**
- * The ways a program starts, a card each: its own start (a model and a context), a script found on the disks, a
- * way of the user's own. Only shown when there is a choice; "+ Add a way" opens the form for an own one.
- */
 export class WayList {
   protected readonly launcher = inject(Launcher);
   private readonly language = inject(Language);
@@ -56,7 +56,7 @@ export class WayList {
   }
 
   protected remove(way: LaunchWay): void {
-    this.launcher.change({ do: 'way-remove', id: way.id });
+    void this.launcher.change({ do: 'way-remove', id: way.id });
   }
 
   protected add(): void {

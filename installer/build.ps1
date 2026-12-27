@@ -9,6 +9,17 @@ $app  = Join-Path $here "app"
 
 if (-not (Test-Path (Join-Path $src "install.py"))) { Write-Warning "No agent files in $src"; exit 1 }
 
+# the window's page is built from ui\ (Angular) into agent\maxedcode\webapp\ui; it needs Node.js here, not on the
+# computers maxedcode is installed on
+$page = Join-Path $src "maxedcode\webapp\ui\index.html"
+if (-not (Test-Path $page)) {
+    if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Write-Warning "The window's page is not built and npm is not here: install Node.js, then run npm ci and npm run build in ui"; exit 1 }
+    Push-Location (Join-Path $root "ui")
+    npm ci; if ($LASTEXITCODE) { Pop-Location; Write-Warning "npm ci failed in ui"; exit 1 }
+    npm run build; if ($LASTEXITCODE) { Pop-Location; Write-Warning "the window's page did not build"; exit 1 }
+    Pop-Location
+}
+
 # not shipped: tests, dev docs, anything personal (sessions, memory, keys, history, caches)
 $EXCLUDE_DIRS  = @("tests", "__pycache__", ".git", ".maxedcode", ".pytest_cache", "sessions", ".agent-home",
                    "outputs", "checkpoints", "memory", "bg", "tags_cache")

@@ -5,16 +5,16 @@ import { LanguagePipe } from '../../language/language-pipe';
 import { LaunchServer } from '../interfaces/launch-server';
 import { Launcher } from '../launcher';
 
+/**
+ * An own way to start a program: a .bat/.sh/.ps1 or any command line, its name, and the address its server answers
+ * at (for "other" a must: nothing else says where it will be).
+ */
 @Component({
   imports: [FormField, LanguagePipe],
   selector: 'mx-way-form',
   styleUrl: './way-form.scss',
   templateUrl: './way-form.html',
 })
-/**
- * An own way to start a program: a .bat/.sh/.ps1 or any command line, its name, and the address its server answers
- * at (for "other" a must: nothing else says where it will be).
- */
 export class WayForm {
   private readonly launcher = inject(Launcher);
   private readonly dialogs = inject(Dialogs);

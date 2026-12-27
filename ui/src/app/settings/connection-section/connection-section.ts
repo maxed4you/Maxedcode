@@ -19,17 +19,17 @@ function sameServer(a: string, b: string): boolean {
   return !!a && key(a) === key(b);
 }
 
+/**
+ * Settings -> Connection: which model server the agent talks to. The servers of this PC (and, when asked, of the
+ * network) connect with one click; any address can be typed; the last ones are one click back; a cloud API takes
+ * a provider, a key and a model.
+ */
 @Component({
   imports: [ConnectionNow, FormField, LanguagePipe, PickButton, SectionHead, ServerRow, SettingRow],
   selector: 'mx-connection-section',
   styleUrl: './connection-section.scss',
   templateUrl: './connection-section.html',
 })
-/**
- * Settings -> Connection: which model server the agent talks to. The servers of this PC (and, when asked, of the
- * network) connect with one click; any address can be typed; the last ones are one click back; a cloud API takes
- * a provider, a key and a model.
- */
 export class ConnectionSection implements OnInit {
   private readonly agentSettings = inject(AgentSettings);
   private readonly language = inject(Language);
@@ -91,7 +91,7 @@ export class ConnectionSection implements OnInit {
   });
 
   ngOnInit(): void {
-    if (!this.servers.found()) this.servers.scan();
+    if (!this.servers.found()) void this.servers.scan();
   }
 
   protected isCurrent(server: FoundServer): boolean {

@@ -3,9 +3,15 @@
 /** ResizeObserver (the chat follows its growing end with it) does nothing in tests: nothing is laid out there. */
 if (!('ResizeObserver' in globalThis)) {
   class NoResizeObserver {
-    observe(): void {}
-    unobserve(): void {}
-    disconnect(): void {}
+    observe(): void {
+      // nothing to watch
+    }
+    unobserve(): void {
+      // nothing to stop watching
+    }
+    disconnect(): void {
+      // nothing to let go
+    }
   }
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = NoResizeObserver;
 }

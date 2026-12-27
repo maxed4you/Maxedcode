@@ -11,8 +11,16 @@
   animation: fade-up 0.24s ease-out;
 }
 
+// the block logo with "code" beside it, in the middle
 .hero-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   margin-bottom: 36px;
+  font-size: 26px;
+  font-weight: 600;
+  color: var(--strong);
 }
 
 .hero-folder {

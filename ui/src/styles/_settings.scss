@@ -1,0 +1,41 @@
+// The pieces of the settings sections: a group's heading (.set-group), a card of rows (.set-card) and the line to
+// add one more (.set-add: a field and a button).
+//   @use 'settings';
+//   @include settings.look;
+@mixin look {
+  .set-group {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin: 24px 0 8px;
+  }
+
+  .set-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 4px;
+    border: 0.5px solid var(--hairline);
+    border-radius: 16px;
+  }
+
+  .set-add {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 4px;
+
+    .field {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+    }
+
+    .field.short {
+      flex: none;
+      width: 140px;
+    }
+  }
+}

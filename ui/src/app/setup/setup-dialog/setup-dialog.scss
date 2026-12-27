@@ -5,6 +5,8 @@
 @include motion.fade-in;
 @include motion.pop-in;
 
+@include controls.fields;
+
 .modal {
   position: fixed;
   inset: 0;

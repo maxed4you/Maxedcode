@@ -14,7 +14,7 @@
     }
     @case ('code') {
       @if (piece.isPath) {
-        <code class="path" (click)="panel.openPath(piece.text)">{{ piece.text }}</code>
+        <code class="path" role="button" tabindex="0" (click)="panel.openPath(piece.text)" (keydown.enter)="panel.openPath(piece.text)">{{ piece.text }}</code>
       } @else {
         <code>{{ piece.text }}</code>
       }
@@ -23,7 +23,7 @@
       <a [href]="piece.url" target="_blank" rel="noreferrer"><mx-markdown-inline [content]="piece.content" /></a>
     }
     @case ('path') {
-      <a class="path" (click)="panel.openPath(piece.path); $event.preventDefault()">{{ piece.path }}</a>
+      <a class="path" role="button" tabindex="0" (click)="panel.openPath(piece.path); $event.preventDefault()" (keydown.enter)="panel.openPath(piece.path); $event.preventDefault()">{{ piece.path }}</a>
     }
   }
 }

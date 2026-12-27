@@ -16,16 +16,16 @@ interface BrowserState {
   error?: string;
 }
 
+/**
+ * Settings -> Browser: the agent works in the user's own Chrome or Edge through maxedcode's extension
+ * (agent/maxedcode/chrome). On: the steps to load the extension until it is connected.
+ */
 @Component({
   imports: [LanguagePipe, SectionHead, SettingRow, ToggleSwitch],
   selector: 'mx-browser-section',
   styleUrl: './browser-section.scss',
   templateUrl: './browser-section.html',
 })
-/**
- * Settings -> Browser: the agent works in the user's own Chrome or Edge through maxedcode's extension
- * (agent/maxedcode/chrome). On: the steps to load the extension until it is connected.
- */
 export class BrowserSection implements OnInit {
   private readonly server = inject(ServerApi);
 
@@ -34,7 +34,7 @@ export class BrowserSection implements OnInit {
   protected readonly copied = signal(false);
 
   ngOnInit(): void {
-    this.ask();
+    void this.ask();
   }
 
   protected async ask(change?: string): Promise<void> {

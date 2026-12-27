@@ -38,7 +38,10 @@ python run_all_tests.py loopguard  # only the suites whose name matches
   understand user phrases in other languages are fine).
 - Match the style around you: short functions, `contextlib.suppress`, CRLF files keep their line endings.
 - The `--print --output-format stream-json` format is a contract with the app window
-  (`maxedcode/webapp/static/app.js`): change both together.
+  (`ui/src/app/chat/session/turns.ts`): change both together.
+- The app window's page is Angular (`ui/`): see "Window page (ui/)" in CLAUDE.md for its rules (the Angular CLI first,
+  one component per folder, every text through the `language` pipe and `agent/maxedcode/texts.csv`). Before a pull
+  request run `npm run lint` and `npx ng test --watch=false` there.
 - Add or update a test in `agent/tests/` and run `python run_all_tests.py` before opening a pull request.
 
 ## License

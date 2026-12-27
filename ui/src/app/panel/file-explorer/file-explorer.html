@@ -11,7 +11,7 @@
   @if (typing()) {
     <mx-inline-rename [value]="state.folder()" (saved)="state.goTo($event)" (closed)="typing.set(false)" />
   } @else {
-    <div class="crumbs" [title]="state.folder()" (click)="typing.set(true)" #crumbs>
+    <div class="crumbs" [title]="state.folder()" role="button" tabindex="0" (click)="typing.set(true)" (keydown.enter)="typing.set(true)" #crumbs>
       @for (part of parts(); track part.path; let first = $first) {
         @if (!first) {
           <span class="sep">›</span>

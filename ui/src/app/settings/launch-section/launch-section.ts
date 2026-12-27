@@ -5,17 +5,17 @@ import { LanguagePipe } from '../../language/language-pipe';
 import { ConnectionNow } from '../connection-now/connection-now';
 import { SectionHead } from '../section-head/section-head';
 
+/** Settings -> Start models: what the agent uses now, and starting a model on this PC (looked up fresh when opened). */
 @Component({
   imports: [ConnectionNow, LanguagePipe, LaunchPanel, SectionHead],
   selector: 'mx-launch-section',
   styleUrl: './launch-section.scss',
   templateUrl: './launch-section.html',
 })
-/** Settings -> Start models: what the agent uses now, and starting a model on this PC (looked up fresh when opened). */
 export class LaunchSection implements OnInit {
   private readonly launcher = inject(Launcher);
 
   ngOnInit(): void {
-    this.launcher.load();
+    void this.launcher.load();
   }
 }

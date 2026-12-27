@@ -5,8 +5,9 @@ empty cell falls back to English, a missing key to the key itself. A key may als
 system, "<key>.mac" or "<key>.linux" (Finder instead of Explorer ...), which wins on that system.
 Values may hold {name} placeholders: text("engKnown", "ru", x="Basalt", n=3).
 
-The window's page and the desktop window read the same file (webapp/static/texts.js). Python reads it for the
-voice's own window and console (voice/orb.py, voice/__main__.py).
+The window's page gets them from the server (GET /api/texts), the desktop window reads the same file
+(desktop/electron/texts.js), and Python uses it for the voice's own window and console (voice/orb.py,
+voice/__main__.py).
 """
 import csv
 import sys

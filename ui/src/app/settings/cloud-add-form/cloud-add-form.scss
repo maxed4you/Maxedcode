@@ -2,6 +2,8 @@
 
 @include controls.buttons;
 
+@include controls.fields;
+
 .set-editor {
   margin-top: 8px;
   background: var(--panel);
@@ -51,4 +53,26 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+// a field with its name above it
+.set-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  > span {
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .field {
+    width: 100%;
+  }
+
+  .pick {
+    align-self: flex-start;
+  }
 }

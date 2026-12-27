@@ -183,7 +183,11 @@ export function parseInline(source: string): Inline[] {
   return buildTree(text, codes, paths, links);
 }
 
-type Container = { kind: 'root' | 'strong' | 'em' | 'del' | 'link'; content: Inline[]; url?: string };
+interface Container {
+  kind: 'root' | 'strong' | 'em' | 'del' | 'link';
+  content: Inline[];
+  url?: string;
+}
 
 function buildTree(text: string, codes: string[], paths: string[], links: string[]): Inline[] {
   const root: Container = { kind: 'root', content: [] };

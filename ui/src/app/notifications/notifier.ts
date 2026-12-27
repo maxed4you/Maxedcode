@@ -19,7 +19,7 @@ export class Notifier {
       this.desktop.notify(heading, text);
     } else if (typeof Notification !== 'undefined') {
       if (Notification.permission === 'granted') new Notification(heading, { body: text });
-      else if (Notification.permission === 'default') Notification.requestPermission();
+      else if (Notification.permission === 'default') void Notification.requestPermission();
     }
   }
 }

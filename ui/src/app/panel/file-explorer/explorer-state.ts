@@ -122,7 +122,7 @@ export class ExplorerState {
   /** A double click: into a folder, or a file opens in the system's own program. */
   enter(item: FileItem): void {
     if (item.dir) this.go(item.path);
-    else this.act({ do: 'start', path: item.path });
+    else void this.act({ do: 'start', path: item.path });
   }
 
   isOpen(item: FileItem): boolean {
@@ -202,7 +202,7 @@ export class ExplorerState {
 
   remove(item: FileItem): void {
     if (!confirm(this.language.text('fsDeleteAsk') + '\n' + item.path)) return;
-    this.act({ do: 'delete', path: item.path });
+    void this.act({ do: 'delete', path: item.path });
   }
 
   /** The keys of a chosen row: F2 renames, Delete deletes, Enter opens. */

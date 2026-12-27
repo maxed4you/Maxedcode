@@ -10,16 +10,16 @@ import { SectionHead } from '../section-head/section-head';
 import { SettingsGroup } from '../settings-group/settings-group';
 import { SettingsItem } from '../settings-item/settings-item';
 
+/**
+ * Settings -> Memory: the shared memory every chat and terminal session reads (MEMORY.md, saved with Save), the
+ * memory files of the chat's folder (a click opens one), and a note to add to them.
+ */
 @Component({
   imports: [FormField, LanguagePipe, SectionHead, SettingsGroup, SettingsItem],
   selector: 'mx-memory-section',
   styleUrl: './memory-section.scss',
   templateUrl: './memory-section.html',
 })
-/**
- * Settings -> Memory: the shared memory every chat and terminal session reads (MEMORY.md, saved with Save), the
- * memory files of the chat's folder (a click opens one), and a note to add to them.
- */
 export class MemorySection {
   private readonly agentSettings = inject(AgentSettings);
   private readonly language = inject(Language);
@@ -43,7 +43,7 @@ export class MemorySection {
 
   protected open(path: string): void {
     this.layout.settingsOpen.set(false);
-    this.panel.openPath(path);
+    void this.panel.openPath(path);
   }
 
   protected async saveNote(): Promise<void> {

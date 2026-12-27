@@ -13,16 +13,16 @@ import { SettingsItem } from '../settings-item/settings-item';
 const KINDS = ['allow', 'deny', 'ask'] as const;
 const LONGEST_RULE = 140;
 
+/**
+ * Settings -> Permissions: the rules that let a tool run without asking, forbid it, or always ask (the terminal's
+ * /permissions, /allow, /deny). Rules of the window's own file can be removed; those of settings.json are edited there.
+ */
 @Component({
   imports: [FilesNote, FormField, Icon, LanguagePipe, PickButton, SectionHead, SettingsGroup, SettingsItem],
   selector: 'mx-perms-section',
   styleUrl: './perms-section.scss',
   templateUrl: './perms-section.html',
 })
-/**
- * Settings -> Permissions: the rules that let a tool run without asking, forbid it, or always ask (the terminal's
- * /permissions, /allow, /deny). Rules of the window's own file can be removed; those of settings.json are edited there.
- */
 export class PermsSection {
   private readonly language = inject(Language);
   protected readonly folderCli = inject(FolderCli);
@@ -43,7 +43,7 @@ export class PermsSection {
   }
 
   protected remove(kind: string, rule: string): void {
-    this.folderCli.act({ do: 'rule-remove', kind, rule });
+    void this.folderCli.act({ do: 'rule-remove', kind, rule });
   }
 
   protected async add(): Promise<void> {

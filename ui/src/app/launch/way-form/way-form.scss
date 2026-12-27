@@ -2,6 +2,10 @@
 
 @include controls.buttons;
 
+@include controls.fields;
+
+@include controls.path-row;
+
 .way-form {
   display: flex;
   flex-direction: column;

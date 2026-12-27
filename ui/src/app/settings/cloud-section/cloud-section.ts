@@ -9,16 +9,16 @@ import { SettingRow } from '../setting-row/setting-row';
 import { SettingsGroup } from '../settings-group/settings-group';
 import { SettingsItem } from '../settings-item/settings-item';
 
+/**
+ * Settings -> Cloud: the /cloud helper's accounts (keys of any providers; the first is asked first), its options,
+ * and what each model is good for (the agent writes these after a web search; they can be edited).
+ */
 @Component({
   imports: [CloudAccountCard, CloudAddForm, LanguagePipe, SectionHead, SettingRow, SettingsGroup, SettingsItem, ToggleSwitch],
   selector: 'mx-cloud-section',
   styleUrl: './cloud-section.scss',
   templateUrl: './cloud-section.html',
 })
-/**
- * Settings -> Cloud: the /cloud helper's accounts (keys of any providers; the first is asked first), its options,
- * and what each model is good for (the agent writes these after a web search; they can be edited).
- */
 export class CloudSection implements OnInit {
   protected readonly cloud = inject(CloudAccounts);
 
@@ -36,10 +36,10 @@ export class CloudSection implements OnInit {
   });
 
   ngOnInit(): void {
-    this.cloud.load();
+    void this.cloud.load();
   }
 
   protected saveNote(model: string, note: string): void {
-    this.cloud.act({ do: 'note', model, note });
+    void this.cloud.act({ do: 'note', model, note });
   }
 }

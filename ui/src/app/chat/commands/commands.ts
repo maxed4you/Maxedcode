@@ -56,7 +56,7 @@ export class Commands {
     }
     switch (name) {
       case 'btw':
-        if (args) this.sideQuestions.ask(session, args);
+        if (args) void this.sideQuestions.ask(session, args);
         else this.toasts.show(this.language.text('btwUsage'));
         return true;
       case 'export':
@@ -127,7 +127,7 @@ export class Commands {
       return true;
     }
     if (name === 'copy') {
-      this.copyChat(session, args === 'last');
+      void this.copyChat(session, args === 'last');
       return true;
     }
     if (['search', 'history', 'sessions', 'resume'].includes(name)) {

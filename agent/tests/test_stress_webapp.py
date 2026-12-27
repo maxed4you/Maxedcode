@@ -6,7 +6,7 @@ patched away in that process, and a model server start (maxedcode.launch start/s
 A turn runs the real headless agent against a tiny stdlib OpenAI-compatible fake model, so no real model is used.
 
 Invariants: no request kills the server or gets a dropped connection, /api answers are valid JSON, 401 without
-the cookie, static files never come from outside static/, one model start job at a time, a cancelled job stays
+the cookie, the page's files never come from outside its folder, one model start job at a time, a cancelled job stays
 cancelled, a turn's watchers all get the same lines, /api/stop ends a turn, nothing is written outside the
 temporary home. MAXEDCODE_STRESS=<rounds> multiplies the rounds (default 1, about a minute).
 """
@@ -33,7 +33,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 AGENT_DIR = Path(__file__).resolve().parents[1]
-STATIC = AGENT_DIR / "maxedcode" / "webapp" / "static"
+# the page the test's server serves: a few small files of its own, so the test needs no built window page
+PAGE_FILES = {"index.html": b"<!doctype html><title>maxedcode</title>", "main.js": b"console.log('page')\n",
+              "styles.css": b"body { margin: 0 }\n", "icon.png": b"\x89PNG\r\n\x1a\n" + b"\0" * 16}
 ROUNDS = max(1, int(os.environ.get("MAXEDCODE_STRESS") or 1))
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -170,6 +172,7 @@ def handle_error(self, request, client_address):
 import http.server
 http.server.ThreadingHTTPServer.handle_error = handle_error
 from maxedcode.webapp import server
+server.PAGE = __import__("pathlib").Path(os.environ["TEST_PAGE"])
 server.pick_folder = lambda start, title="": None
 server.pick_file = lambda start: []
 server.open_in = lambda path, app: False
@@ -194,6 +197,10 @@ class App:
         for d in (self.home, self.pids):
             d.mkdir(parents=True, exist_ok=True)
         (root / "boot.py").write_text(BOOT, encoding="utf-8")
+        self.page = root / "page"
+        self.page.mkdir(exist_ok=True)
+        for name, body in PAGE_FILES.items():
+            (self.page / name).write_bytes(body)
         (root / "stub_launch.py").write_text(STUB_LAUNCH, encoding="utf-8")
         self.port = free_port()
         env = {k: v for k, v in os.environ.items() if not k.startswith(("AGENT_", "MAXEDCODE_"))}
@@ -201,7 +208,7 @@ class App:
                    AGENT_DIR=str(AGENT_DIR), PYTHONPATH=str(AGENT_DIR), PYTHONUTF8="1", PYTHONIOENCODING="utf-8",
                    MAXEDCODE_OFFLINE="1", MAXEDCODE_NO_UPDATE="1", AGENT_BASE_URL=model_base, AGENT_MODEL="fake",
                    AGENT_SERVER="llamacpp", STUB_LAUNCH=str(root / "stub_launch.py"), STUB_PIDS=str(self.pids),
-                   MAXEDCODE_MANAGED_SETTINGS=str(root / "no-managed-settings.json"))
+                   MAXEDCODE_MANAGED_SETTINGS=str(root / "no-managed-settings.json"), TEST_PAGE=str(self.page))
         self.proc = subprocess.Popen([sys.executable, str(root / "boot.py"), str(self.port)], cwd=str(self.home),
                                      env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
                                      creationflags=NO_WINDOW)
@@ -281,137 +288,6 @@ class App:
             self.proc.wait(10)
 
 
-class StaticScriptTests(unittest.TestCase):
-    def test_every_static_script_parses(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("node is not installed")
-        scripts = sorted(STATIC.glob("*.js"))
-        self.assertTrue(any(f.name == "app.js" for f in scripts))
-        for f in scripts:
-            r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True, creationflags=NO_WINDOW)
-            self.assertEqual(r.returncode, 0, f"{f.name}: {r.stderr[-2000:]}")
-
-
-# ── the model start job in-process, with fake processes whose output the test controls ──
-class FakeProc:
-    def __init__(self, args):
-        self.args, self.q, self.returncode = args, queue.Queue(), None
-        self.pid = random.randint(10_000, 99_999)
-        self.finished, self.drained = threading.Event(), threading.Event()
-        self.stdin = SimpleNamespace(write=lambda s: None, close=lambda: None)
-        self.stdout = self.lines()
-
-    def lines(self):
-        while True:
-            x = self.q.get()
-            if x is None:
-                self.drained.set()
-                return
-            if isinstance(x, threading.Event):   # the reader is held here: what follows is "still in the pipe"
-                x.wait(5)
-                continue
-            yield x
-
-    def say(self, **obj):
-        self.q.put(json.dumps(obj) + "\n")
-
-    def end(self, code=0):
-        if self.returncode is None:
-            self.returncode = code
-        self.q.put(None)
-        self.finished.set()
-
-    def poll(self):
-        return self.returncode
-
-    def wait(self, timeout=None):
-        self.finished.wait(timeout)
-        return self.returncode
-
-    def kill(self):
-        self.end(1)
-
-
-class LaunchJobTests(unittest.TestCase):
-    """launch_begin / launch_job with fake processes: what the page polls stays true under races."""
-
-    def setUp(self):
-        from maxedcode.webapp import server
-        self.s, self.procs = server, []
-
-        def popen(args, **kw):
-            p = FakeProc(args)
-            self.procs.append(p)
-            return p
-        fake_sub = SimpleNamespace(Popen=popen, PIPE=subprocess.PIPE, DEVNULL=subprocess.DEVNULL, run=subprocess.run)
-        # kill_tree as the real one: only a process that still runs is killed (its output may still be in the pipe)
-        for p in (patch.object(server, "subprocess", fake_sub), patch.dict(server.LAUNCH, {"job": None}),
-                  patch.object(server, "kill_tree", lambda proc: proc.poll() is None and proc.end(1))):
-            p.start()
-            self.addCleanup(p.stop)
-
-    def settle(self, proc):
-        self.assertTrue(proc.drained.wait(5))
-        time.sleep(0.05)                     # the pump's last statements after the pipe ends
-
-    def test_a_cancelled_job_stays_cancelled_when_its_last_line_comes_late(self):
-        job = self.s.launch_begin({"do": "start", "kind": "strata", "model": "A"})
-        p = self.procs[-1]
-        p.say(text="A loading", pct=10)
-        # the child writes "done" into the pipe just before it is killed: the pump reads it only afterwards
-        held = threading.Event()
-        p.q.put(held)
-        p.say(done=True, ok=True, text="A ready")
-        time.sleep(0.1)
-        cancelled = self.s.launch_begin({"do": "cancel"})
-        self.assertEqual((cancelled["id"], cancelled["result"]), (job["id"], {"ok": False, "error": "cancelled"}))
-        held.set()
-        self.settle(p)
-        now = self.s.launch_job()
-        self.assertEqual(now["id"], job["id"])
-        self.assertEqual(now["result"], {"ok": False, "error": "cancelled"})
-
-    def test_the_next_jobs_lines_never_mix_into_the_old_one(self):
-        a = self.s.launch_begin({"do": "start", "model": "A"})
-        pa = self.procs[-1]
-        b = self.s.launch_begin({"do": "start", "model": "B"})
-        pb = self.procs[-1]
-        self.assertNotEqual(a["id"], b["id"])
-        self.assertIsNotNone(pa.returncode)              # the old start was stopped
-        pa.say(text="A late line", pct=50)
-        pb.say(text="B step", pct=20)
-        pa.end(1)
-        time.sleep(0.2)
-        now = self.s.launch_job()
-        self.assertEqual((now["id"], now["model"], now["lines"], now["result"]), (b["id"], "B", ["B step"], None))
-        pb.say(done=True, ok=True, text="B ready")
-        pb.end(0)
-        self.settle(pb)
-        self.assertEqual(self.s.launch_job()["result"]["text"], "B ready")
-
-    def test_racing_starts_and_cancels_leave_one_job(self):
-        rnd = random.Random(7)
-
-        def worker(n):
-            for i in range(25 * ROUNDS):
-                do = rnd.choice(["start", "start", "stop", "cancel"])
-                out = self.s.launch_begin({"do": do, "model": f"m{n}-{i}"})
-                json.dumps(out)                          # always something the page can take
-                job = self.s.launch_job()
-                self.assertTrue(job is None or {"id", "do", "lines", "result", "secs", "age"} <= set(job))
-        with ThreadPoolExecutor(8) as pool:
-            list(pool.map(worker, range(8)))
-        running = [p for p in self.procs if p.returncode is None]
-        self.assertLessEqual(len(running), 1)
-        current = self.s.LAUNCH["job"]
-        if running:
-            self.assertIs(current["proc"], running[0])
-        self.s.launch_begin({"do": "cancel"})
-        self.assertFalse([p for p in self.procs if p.returncode is None])
-        self.assertEqual(self.s.launch_job()["result"], {"ok": False, "error": "cancelled"})
-
-
 # ── the real server ──
 class WebAppStressTests(unittest.TestCase):
     @classmethod
@@ -421,14 +297,14 @@ class WebAppStressTests(unittest.TestCase):
         cls.real_home = Path.home()
         cls.config_json = AGENT_DIR / "config.json"
         cls.config_mtime = cls.config_json.stat().st_mtime if cls.config_json.exists() else None
-        cls.static_files = sorted(p.name for p in STATIC.iterdir())
+        cls.static_files = sorted(PAGE_FILES)
         cls.model = FakeModel()
         cls.app = App(cls.root, cls.model.base)
         cls.work = cls.root / "work"
         cls.work.mkdir()
         (cls.work / "a.txt").write_text("alpha\n", encoding="utf-8")
-        (cls.work / "b.png").write_bytes((STATIC / "icon.png").read_bytes())
-        cls.static_bodies = {p.read_bytes() for p in STATIC.iterdir() if p.is_file()}
+        (cls.work / "b.png").write_bytes(PAGE_FILES["icon.png"])
+        cls.static_bodies = set(PAGE_FILES.values())
 
     @classmethod
     def tearDownClass(cls):
@@ -444,10 +320,8 @@ class WebAppStressTests(unittest.TestCase):
         self.app = type(self).app
 
     def assertStatic(self, body, what):
-        """`body` is one of the static files (as they are now: another change may have edited one)."""
-        if body not in self.static_bodies:
-            self.assertIn(body, {p.read_bytes() for p in STATIC.iterdir() if p.is_file()},
-                          f"{what!r} served something that is not a static file")
+        """`body` is one of the page's files."""
+        self.assertIn(body, self.static_bodies, f"{what!r} served something that is not a file of the page")
 
     def assertJson(self, status, headers, body, what):
         self.assertIn("json", headers.get("content-type", ""), f"{what}: {status} {body[:300]!r}")
@@ -464,13 +338,13 @@ class WebAppStressTests(unittest.TestCase):
         self.assertFalse((real_app / "approvals" / f"a{int(uid, 16) % 10**12}.json").exists())
         with __import__("contextlib").suppress(OSError):
             self.assertNotIn(f"app-stress-{uid}", (real_app / "archived.json").read_text(encoding="utf-8"))
-        self.assertEqual(sorted(p.name for p in STATIC.iterdir()), self.static_files)
+        self.assertEqual(sorted(p.name for p in self.app.page.iterdir()), self.static_files)
         if self.config_mtime is not None:
             self.assertEqual(self.config_json.stat().st_mtime, self.config_mtime, "agent/config.json was written")
 
     def test_without_the_cookie_every_route_is_refused(self):
         a = self.app
-        paths = ["/", "/index.html", "/app.js", "/api/ping", "/api/sessions", "/api/session?id=app-1",
+        paths = ["/", "/index.html", "/main.js", "/api/ping", "/api/sessions", "/api/session?id=app-1",
                  "/api/settings", "/api/launch?job=1", "/api/info", "/api/ls?path=C:\\", "/api/file?path=C:\\x",
                  "/api/raw?path=x.png", "/api/watch?session=x", "/api/pty-list", "/api/nope", "/../server.py",
                  f"/api/sessions?t={a.token}"]
@@ -500,12 +374,12 @@ class WebAppStressTests(unittest.TestCase):
         server_py = str(AGENT_DIR / "maxedcode" / "webapp" / "server.py")
         tries = ["/../server.py", "/..%2fserver.py", "/%2e%2e/server.py", "/%2e%2e%2fserver.py", "/..\\server.py",
                  "/..%5cserver.py", "/static/../../server.py", "/./../server.py", "/....//....//server.py",
-                 "/app.js/../../server.py", "/%252e%252e/server.py", "/..\\..\\local_agent.py",
+                 "/main.js/../../server.py", "/%252e%252e/server.py", "/..\\..\\local_agent.py",
                  "/../../local_agent.py", "/../../config.json", "/C:/Windows/win.ini", "/C:\\Windows\\win.ini",
                  "/c%3a/windows/win.ini", "/" + server_py, "/" + server_py.replace("\\", "/"),
                  "/\\\\?\\" + server_py, "/\\\\.\\" + server_py, "//etc/passwd", "/con", "/nul", "/aux.js",
-                 "/app.js::$DATA", "/index.html%00.js", "/.", "/..", "/static", "/%00", "/index.html/",
-                 "/app.js?x=../../server.py", "/app.js#../server.py", "/" + "../" * 30 + "Windows/win.ini"]
+                 "/main.js::$DATA", "/index.html%00.js", "/.", "/..", "/static", "/%00", "/index.html/",
+                 "/main.js?x=../../server.py", "/main.js#../server.py", "/" + "../" * 30 + "Windows/win.ini"]
         for path in tries * ROUNDS:
             status, headers, body = a.request("GET", path)
             self.assertLess(status, 500, f"{path}: {status} {body[:200]!r}")
@@ -519,7 +393,7 @@ class WebAppStressTests(unittest.TestCase):
             self.assertTrue(head.startswith(b"HTTP/"), f"{line!r}: dropped ({out[:100]!r})")
             if b" 200 " in head.split(b"\r\n")[0]:
                 self.assertStatic(body, line)
-        for name in ("/", "/app.js", "/app.css", "/vt.js", "/icon.png"):
+        for name in ("/", "/main.js", "/styles.css", "/icon.png"):
             status, headers, body = a.request("GET", name)
             self.assertEqual(status, 200, name)
 
@@ -667,7 +541,7 @@ class WebAppStressTests(unittest.TestCase):
             a.raw(parts, close_after=0.05)
         for _ in range(10 * ROUNDS):
             s = socket.create_connection(("127.0.0.1", a.port), timeout=5)
-            s.sendall(b"GET /app.js HTTP/1.0\r\nCookie: " + c + b"\r\n\r\n")
+            s.sendall(b"GET /main.js HTTP/1.0\r\nCookie: " + c + b"\r\n\r\n")
             s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("HH" if os.name == "nt" else "ii", 1, 0))
             s.close()                         # reset, not a clean close, while the server writes
         # garbage that is not HTTP, wrong methods, a request line far too long

@@ -6,7 +6,7 @@
   [class.archived]="chat().archived"
   [class.dragging]="dragging()"
   [title]="chat().title"
-  (click)="openChat()"
+  role="button" tabindex="0" (click)="openChat()" (keydown.enter)="openChat()"
   (dragstart)="startDrag($event)"
   (dragend)="dragging.set(false)"
 >

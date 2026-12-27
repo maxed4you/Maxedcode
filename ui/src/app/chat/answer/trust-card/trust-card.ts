@@ -41,6 +41,6 @@ export class TrustCard {
   }
 
   protected showSettings(): void {
-    this.panel.openPath(this.request().folder.replace(/[\\/]+$/, '') + '/.maxedcode/settings.json');
+    void this.panel.openPath(this.request().folder.replace(/[\\/]+$/, '') + '/.maxedcode/settings.json');
   }
 }

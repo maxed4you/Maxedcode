@@ -70,7 +70,7 @@ export class AttachmentCard {
     const file = this.file();
     if (!file.path) return;
     if (!this.isPicture()) {
-      this.panel.openPath(file.path);
+      void this.panel.openPath(file.path);
       return;
     }
     const pictures = this.gallery().filter((other) => other.path && PICTURE.test(other.name));

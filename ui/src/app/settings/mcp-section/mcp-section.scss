@@ -1,4 +1,9 @@
+@use 'settings';
 @use 'controls';
+
+@include controls.fields;
+
+@include settings.look;
 
 .set-add {
   display: flex;

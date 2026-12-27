@@ -2,7 +2,8 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
   "cli": {
-    "packageManager": "npm"
+    "packageManager": "npm",
+    "schematicCollections": ["angular-eslint"]
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -28,19 +29,14 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.scss",
-              "@xterm/xterm/css/xterm.css"
-            ],
+            "styles": ["src/styles.scss", "@xterm/xterm/css/xterm.css"],
             "outputPath": {
               "base": "../agent/maxedcode/webapp/ui",
               "browser": ""
             },
             "inlineStyleLanguage": "scss",
             "stylePreprocessorOptions": {
-              "includePaths": [
-                "src/styles"
-              ]
+              "includePaths": ["src/styles"]
             }
           },
           "configurations": {
@@ -86,9 +82,13 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "providersFile": "src/testing/test-providers.ts",
-            "setupFiles": [
-              "src/testing/test-setup.ts"
-            ]
+            "setupFiles": ["src/testing/test-setup.ts"]
+          }
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
           }
         }
       }

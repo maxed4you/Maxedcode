@@ -73,6 +73,7 @@ export class BrowserView {
     () =>
       !!this.menus.current() ||
       this.layout.settingsOpen() ||
+      this.layout.setupOpen() ||
       this.lightbox.isOpen() ||
       !!this.sideQuestions.popup() ||
       !!this.updates.installing(),

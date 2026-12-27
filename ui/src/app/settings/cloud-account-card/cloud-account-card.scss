@@ -3,6 +3,8 @@
 
 @include controls.buttons;
 
+@include controls.tags;
+
 .set-provider {
   border: 0.5px solid var(--hairline);
   border-radius: 20px;

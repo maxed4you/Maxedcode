@@ -6,16 +6,16 @@ import { Icon } from '../../shared/icon/icon';
 import { LaunchServer } from '../interfaces/launch-server';
 import { Launcher } from '../launcher';
 
+/**
+ * The state of the program shown: runs (what is loaded), off, not installed; whether maxedcode or the user started
+ * it; and its buttons: work with it, stop it, remember how it was started, edit or remove an own engine.
+ */
 @Component({
   imports: [Icon, LanguagePipe],
   selector: 'mx-program-state',
   styleUrl: './program-state.scss',
   templateUrl: './program-state.html',
 })
-/**
- * The state of the program shown: runs (what is loaded), off, not installed; whether maxedcode or the user started
- * it; and its buttons: work with it, stop it, remember how it was started, edit or remove an own engine.
- */
 export class ProgramState {
   protected readonly launcher = inject(Launcher);
   private readonly language = inject(Language);
@@ -38,7 +38,7 @@ export class ProgramState {
   protected removeEngine(): void {
     const server = this.server();
     if (confirm(this.language.text('engRemoveAsk').replace('{x}', server.label))) {
-      this.launcher.change({ do: 'engine-remove', id: server.kind }).then(() => this.launcher.shownKind.set(''));
+      void this.launcher.change({ do: 'engine-remove', id: server.kind }).then(() => this.launcher.shownKind.set(''));
     }
   }
 

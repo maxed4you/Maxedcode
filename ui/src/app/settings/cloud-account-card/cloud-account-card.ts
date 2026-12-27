@@ -6,13 +6,13 @@ import { LanguagePipe } from '../../language/language-pipe';
 import { PickButton } from '../../shared/pick-button/pick-button';
 import { SettingRow } from '../setting-row/setting-row';
 
+/** One cloud account: its provider and key state, its model, and its buttons (default, test, remove, refresh). */
 @Component({
   imports: [LanguagePipe, PickButton, SettingRow],
   selector: 'mx-cloud-account-card',
   styleUrl: './cloud-account-card.scss',
   templateUrl: './cloud-account-card.html',
 })
-/** One cloud account: its provider and key state, its model, and its buttons (default, test, remove, refresh). */
 export class CloudAccountCard {
   private readonly language = inject(Language);
   protected readonly cloud = inject(CloudAccounts);
@@ -25,7 +25,7 @@ export class CloudAccountCard {
 
   protected remove(): void {
     if (confirm(this.language.text('cloudRemoveAsk') + ' ' + this.account().label + '?')) {
-      this.cloud.act({ do: 'remove', id: this.account().id });
+      void this.cloud.act({ do: 'remove', id: this.account().id });
     }
   }
 }

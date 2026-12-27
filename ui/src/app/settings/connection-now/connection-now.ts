@@ -6,13 +6,13 @@ import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Layout } from '../../layout/layout';
 
-@Component({
-  imports: [LanguagePipe],
-  selector: 'mx-connection-now',
-  styleUrl: './connection-now.scss',
-  templateUrl: './connection-now.html',
-})
 /** "The agent works with: LM Studio · qwen3 · 32K": the first thing on the model settings, with a light. */
+@Component({
+  selector: 'mx-connection-now',
+  imports: [LanguagePipe],
+  templateUrl: './connection-now.html',
+  styleUrl: './connection-now.scss',
+})
 export class ConnectionNow {
   private readonly agentSettings = inject(AgentSettings);
   private readonly language = inject(Language);

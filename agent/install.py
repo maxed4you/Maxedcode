@@ -836,8 +836,25 @@ def choose_dir():
     return root
 
 
+def window_page():
+    """The window's page (ui/ of the repository, Angular), built into maxedcode/webapp/ui. A release and the npm
+    package bring it built; from a git working copy it is built here when Node.js is on this computer."""
+    if (HERE / "maxedcode" / "webapp" / "ui" / "index.html").exists():
+        return
+    source, npm = HERE.parent / "ui", shutil.which("npm")
+    if not (source / "package.json").exists() or not npm:
+        say("the window's page is not built: install Node.js, then run npm ci and npm run build in the ui folder", "warn")
+        return
+    say("building the window's page (ui, a minute or two) ...")
+    if run_logged([npm, "ci"], cwd=source) or run_logged([npm, "run", "build"], cwd=source):
+        say("the window's page did not build (see above): run npm ci and npm run build in the ui folder", "warn")
+    else:
+        say("the window's page is built", "ok")
+
+
 def copy_files(dest):
     """Puts the agent files into dest. Data (sessions, memory, settings.json, config.json) is left alone."""
+    window_page()
     if dest.resolve() == HERE:
         return
     say(f"copying files to {dest} ...")
@@ -881,12 +898,12 @@ def app_window(dest, shortcuts):
         say(f"app shortcuts not created: {(r.stderr or r.stdout).strip()[:300]}", "warn")
 
 
-def run_logged(cmd, env=None):
+def run_logged(cmd, env=None, cwd=None):
     """Runs a command, its output line by line into say() (console, setup window and log) -> exit code."""
     env = {**(env or os.environ), "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             text=True, encoding="utf-8", errors="replace", env=env)
+                             text=True, encoding="utf-8", errors="replace", env=env, cwd=cwd)
     except OSError as e:
         say(f"{cmd[0]}: {e}")
         return 1

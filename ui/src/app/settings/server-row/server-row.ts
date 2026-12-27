@@ -4,16 +4,16 @@ import { FoundServer } from '../../agent-settings/interfaces/found-server';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
 
+/**
+ * A model server in a list: a light, its name and models, and Connect (or "connected"). One that is installed but
+ * does not run only says so; its address can be put into the address field.
+ */
 @Component({
   imports: [LanguagePipe],
   selector: 'mx-server-row',
   styleUrl: './server-row.scss',
   templateUrl: './server-row.html',
 })
-/**
- * A model server in a list: a light, its name and models, and Connect (or "connected"). One that is installed but
- * does not run only says so; its address can be put into the address field.
- */
 export class ServerRow {
   private readonly language = inject(Language);
 

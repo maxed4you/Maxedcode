@@ -10,6 +10,10 @@ import { Layout } from '../../layout/layout';
 import { ServerApi } from '../../server/server-api';
 import { Icon } from '../../shared/icon/icon';
 
+/**
+ * The first start (a git clone opened as the window, no model server set up yet): which model server to use. The
+ * last ones used, the ones found on this PC (one that runs is the main choice), or an address typed by hand.
+ */
 @Component({
   imports: [FormField, Icon, LanguagePipe],
   selector: 'mx-setup-dialog',
@@ -17,10 +21,6 @@ import { Icon } from '../../shared/icon/icon';
   templateUrl: './setup-dialog.html',
   host: { '(document:keydown.escape)': 'open.set(false)' },
 })
-/**
- * The first start (a git clone opened as the window, no model server set up yet): which model server to use. The
- * last ones used, the ones found on this PC (one that runs is the main choice), or an address typed by hand.
- */
 export class SetupDialog {
   private readonly agentSettings = inject(AgentSettings);
   private readonly server = inject(ServerApi);
@@ -28,7 +28,8 @@ export class SetupDialog {
   private readonly layout = inject(Layout);
   protected readonly servers = inject(ModelServers);
 
-  protected readonly open = signal(false);
+  /** Open (kept in Layout: the panel's own browser hides while it is). */
+  protected readonly open = this.layout.setupOpen;
   protected readonly note = signal('');
   /** A server being started from here (its kind). */
   protected readonly starting = signal('');
@@ -49,7 +50,7 @@ export class SetupDialog {
       untracked(() => {
         if (this.open()) return;
         this.open.set(true);
-        this.servers.scan();
+        void this.servers.scan();
       });
     });
   }
@@ -67,13 +68,13 @@ export class SetupDialog {
   }
 
   protected use(found: FoundServer): void {
-    this.save(found.base, found.kind, this.pinnedModel(found));
+    void this.save(found.base, found.kind, this.pinnedModel(found));
   }
 
   /** A recent local server is used again; a cloud needs its key: Settings -> Connection opens. */
   protected useRecent(recent: RecentServer): void {
     if (!recent.cloud) {
-      this.save(recent.base_url, recent.server ?? '', recent.model ?? null);
+      void this.save(recent.base_url, recent.server ?? '', recent.model ?? null);
       return;
     }
     this.open.set(false);
@@ -84,7 +85,7 @@ export class SetupDialog {
     this.starting.set(found.kind);
     const answer = await this.server.post<{ base?: string }>('/api/servers', { start: found.kind }).catch(() => ({ base: undefined }));
     this.starting.set('');
-    if (answer.base) this.save(answer.base, found.kind, null);
+    if (answer.base) void this.save(answer.base, found.kind, null);
     else this.note.set(this.language.text('setupNoStart') + (found.how ?? ''));
   }
 
@@ -93,7 +94,7 @@ export class SetupDialog {
     if (!address) return;
     if (!/^https?:\/\//i.test(address)) address = 'http://' + address;
     if (!/\/v1\/?$/.test(address) && !/:\/\/[^/]+\/./.test(address)) address = address.replace(/\/$/, '') + '/v1';
-    this.save(address, '', null);
+    void this.save(address, '', null);
   }
 
   /** LM Studio and Ollama list every downloaded model: the loaded one is pinned (another makes them load it). */

@@ -3,6 +3,8 @@
 
 @include controls.buttons;
 
+@include controls.tags;
+
 :host {
   display: flex;
   flex-direction: column;

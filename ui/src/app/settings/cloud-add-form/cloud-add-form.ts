@@ -8,16 +8,16 @@ import { PickButton } from '../../shared/pick-button/pick-button';
 /** "Your own address": a provider the helper does not know, reached at the address typed. */
 const CUSTOM = '__custom__';
 
+/**
+ * Adds a cloud key: the provider (found from the key itself on "auto"), an address for one of your own, the key,
+ * the model. The key goes into the system's protected storage, never into a settings file.
+ */
 @Component({
   imports: [FormField, LanguagePipe, PickButton],
   selector: 'mx-cloud-add-form',
   styleUrl: './cloud-add-form.scss',
   templateUrl: './cloud-add-form.html',
 })
-/**
- * Adds a cloud key: the provider (found from the key itself on "auto"), an address for one of your own, the key,
- * the model. The key goes into the system's protected storage, never into a settings file.
- */
 export class CloudAddForm {
   private readonly language = inject(Language);
   private readonly cloud = inject(CloudAccounts);

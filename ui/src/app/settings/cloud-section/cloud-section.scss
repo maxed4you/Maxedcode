@@ -2,6 +2,8 @@
 
 @include controls.buttons;
 
+@include controls.fields;
+
 .providers {
   display: flex;
   flex-direction: column;

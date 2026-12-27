@@ -38,7 +38,7 @@ export class ChatRow {
   protected readonly age = computed(() => timeAgo(this.chat().ts, this.language));
 
   protected openChat(): void {
-    this.chatSessions.open(this.chat());
+    void this.chatSessions.open(this.chat());
   }
 
   protected startDrag(event: DragEvent): void {

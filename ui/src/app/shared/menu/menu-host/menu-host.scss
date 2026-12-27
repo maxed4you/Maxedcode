@@ -5,6 +5,9 @@
 @include motion.pop-in;
 
 // A menu: a card over the window with one row per choice.
+
+@include controls.fields;
+
 .menu {
   @include menu.card;
   animation: pop-in 0.13s ease-out;

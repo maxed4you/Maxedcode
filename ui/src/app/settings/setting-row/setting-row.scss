@@ -47,3 +47,10 @@
   text-decoration: underline dotted color-mix(in srgb, var(--muted) 55%, transparent);
   text-underline-offset: 4px;
 }
+
+// a name with more about it in its tooltip
+.lbl .has-hint {
+  cursor: help;
+  text-decoration: underline dotted color-mix(in srgb, var(--muted) 55%, transparent);
+  text-underline-offset: 4px;
+}

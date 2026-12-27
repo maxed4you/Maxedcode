@@ -32,7 +32,7 @@ export class Updates {
 
   /** At the start: says what was just installed or downloaded, and asks again a few times later. */
   start(): void {
-    this.load(true);
+    void this.load(true);
     for (const delay of ASK_AGAIN_AFTER) setTimeout(() => this.info()?.ready || this.load(false), delay);
   }
 
@@ -58,7 +58,7 @@ export class Updates {
     if (!answer.restarting) {
       const known: Record<string, string> = { busy: 'updBusy', others: 'updOthers' };
       this.toasts.show(known[answer.error ?? ''] ? this.language.text(known[answer.error!]) : answer.error || this.language.text('opFailed'), 7000);
-      this.load(false);
+      void this.load(false);
       return;
     }
     this.installing.set(answer.restarting);

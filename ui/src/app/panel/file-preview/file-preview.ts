@@ -50,10 +50,10 @@ export class FilePreview {
   constructor() {
     effect(() => {
       const path = this.path();
-      untracked(() => this.load(path));
+      void untracked(() => this.load(path));
     });
     const timer = setInterval(() => {
-      if (this.shown() && !document.hidden) this.reloadWhenChanged();
+      if (this.shown() && !document.hidden) void this.reloadWhenChanged();
     }, LOOK_AGAIN);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
@@ -69,6 +69,6 @@ export class FilePreview {
   private async reloadWhenChanged(): Promise<void> {
     const before = this.file()?.mtime;
     const info = await this.server.get<PathInfo>('/api/mtime?path=' + encodeURIComponent(this.path())).catch(() => null);
-    if (info?.mtime && before && info.mtime !== before) this.load();
+    if (info?.mtime && before && info.mtime !== before) void this.load();
   }
 }

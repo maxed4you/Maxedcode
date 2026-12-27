@@ -1,6 +1,8 @@
 @use 'controls';
 @use 'status';
 
+@include controls.tags;
+
 .found-row {
   display: flex;
   align-items: center;

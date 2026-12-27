@@ -27,7 +27,7 @@ export class AgentSettings {
 
   async load(): Promise<void> {
     this.answer.set(await this.server.get<AgentSettingsAnswer>('/api/settings'));
-    this.loadEfforts();
+    void this.loadEfforts();
   }
 
   /** Changes some settings; the answer is the settings as they are now (or an error). */
@@ -35,7 +35,7 @@ export class AgentSettings {
     const answer = await this.server.post<AgentSettingsAnswer>('/api/settings', changes);
     if (!answer.error) {
       this.answer.set(answer);
-      this.loadEfforts(); // another model server may offer other levels
+      void this.loadEfforts(); // another model server may offer other levels
     }
     return answer;
   }

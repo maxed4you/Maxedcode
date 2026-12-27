@@ -1,7 +1,14 @@
-<div class="set-item" [class.link]="link()" (click)="link() && opened.emit()">
+<div
+  class="set-item"
+  [class.link]="link()"
+  [attr.role]="link() ? 'button' : null"
+  [attr.tabindex]="link() ? 0 : null"
+  (click)="open($event)"
+  (keydown.enter)="open($event)"
+>
   <span [class.set-item-name]="!empty()" [class.set-item-sub]="empty()" [title]="title()">{{ name() }}</span>
   @if (sub()) {
     <span class="set-item-sub">{{ sub() }}</span>
   }
-  <span class="set-item-act" (click)="$event.stopPropagation()"><ng-content /></span>
+  <span class="set-item-act"><ng-content /></span>
 </div>

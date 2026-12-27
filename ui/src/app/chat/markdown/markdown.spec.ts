@@ -72,6 +72,19 @@ describe('parseInline', () => {
     expect(parseInline('`C:\\work\\a.py`')).toEqual([{ kind: 'code', text: 'C:\\work\\a.py', isPath: true }]);
   });
 
+  it('never hangs on odd line ends, and links keep their underscores and stars', () => {
+    // the old page hung on a lone \r and on U+2028 / U+2029, and cut links at "__" and "*"
+    for (const text of ['- a\rb', '- a\u2028b', '1. x\u2029y', '- a\r\r\n- b']) expect(parseMarkdown(text).length).toBeGreaterThan(0);
+    expect(parseInline('see https://x.io/a/__init__.py ok')[1]).toEqual({
+      kind: 'link',
+      url: 'https://x.io/a/__init__.py',
+      content: [{ kind: 'text', text: 'https://x.io/a/__init__.py' }],
+    });
+    const named = parseInline('[**b**](https://x.io/__a__/*c*)')[0];
+    expect(named.kind === 'link' && named.url).toBe('https://x.io/__a__/*c*');
+    expect(parseInline('__bold__ and **more**').filter((piece) => piece.kind === 'strong').length).toBe(2);
+  });
+
   it('a mark character in the text cannot fake a node', () => {
     expect(parseInline('a\uE0050\uE006b')).toEqual([{ kind: 'text', text: 'a0b' }]);
   });

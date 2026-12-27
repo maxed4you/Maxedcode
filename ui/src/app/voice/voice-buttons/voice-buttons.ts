@@ -3,16 +3,16 @@ import { LanguagePipe } from '../../language/language-pipe';
 import { Icon } from '../../shared/icon/icon';
 import { Voice } from '../voice';
 
+/**
+ * The two voice buttons by the input: the wave connects the chat to the voice (it pulses while the voice listens
+ * or speaks), the microphone dictates into the input, or during a talk mutes the microphone.
+ */
 @Component({
   imports: [Icon, LanguagePipe],
   selector: 'mx-voice-buttons',
   styleUrl: './voice-buttons.scss',
   templateUrl: './voice-buttons.html',
 })
-/**
- * The two voice buttons by the input: the wave connects the chat to the voice (it pulses while the voice listens
- * or speaks), the microphone dictates into the input, or during a talk mutes the microphone.
- */
 export class VoiceButtons {
   protected readonly voice = inject(Voice);
 

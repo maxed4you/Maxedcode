@@ -7,16 +7,16 @@ import { Launcher } from '../launcher';
 /** A job that ended this long ago (s) is not shown any more. */
 const SHOWN_AFTER_END = 180;
 
+/**
+ * The start or stop of the program shown: what it does now, how long, a bar of how far a model load is, and the
+ * program's own last line under it. A start of another program, or one that ended minutes ago, is not shown.
+ */
 @Component({
   imports: [LanguagePipe],
   selector: 'mx-launch-job',
   styleUrl: './launch-job.scss',
   templateUrl: './launch-job.html',
 })
-/**
- * The start or stop of the program shown: what it does now, how long, a bar of how far a model load is, and the
- * program's own last line under it. A start of another program, or one that ended minutes ago, is not shown.
- */
 export class LaunchJob {
   protected readonly launcher = inject(Launcher);
   private readonly language = inject(Language);
