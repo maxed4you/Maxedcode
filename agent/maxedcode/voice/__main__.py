@@ -4,28 +4,16 @@ import sys
 import time
 
 from . import client, install, language, owner, save
+from .. import texts
 
-RU = {"packages": "Пакеты", "vad": "Детектор речи", "tts": "Голос",
-      **{k: "Распознавание речи" for k in install.ASR}, "unpack": "распаковка",
-      "first": "Первый запуск: скачаю распознавание и голос, около {mb} МБ. Всё работает на этом компьютере.",
-      "on": "Джарвис слушает. Скажи «Джарвис» или нажми {key}. Остановить: maxed voice stop", "off": "Остановлен.",
-      "none": "Не запущен.", "gone": "Пакеты и модели удалены.",
-      "speaker": "Модель голоса", "read": "Прочитай вслух", "short": "слишком коротко, ещё раз", "other": "не похоже на прошлую фразу, ещё раз",
-      "learned": "Голос выучен: теперь отвечаю только тебе. Отвечать всем: maxed voice forget", "forgot": "Голос забыт: отвечаю всем.",
-      "unlearned": "Голос не выучен: я ничего не услышал."}
-EN = {"packages": "Packages", "vad": "Speech detector", "tts": "Voice",
-      **{k: "Speech recognition" for k in install.ASR}, "unpack": "unpacking",
-      "first": "First start: downloading recognition and the voice, about {mb} MB. Everything runs on this PC.",
-      "on": "Jarvis is listening. Say \"Jarvis\" or press {key}. To stop: maxed voice stop", "off": "Stopped.",
-      "none": "Not running.", "gone": "Packages and models removed.",
-      "speaker": "Voice model", "read": "Read aloud", "short": "too short, once more", "other": "unlike the line before, once more",
-      "learned": "Your voice is learned: only you are answered now. To answer everybody: maxed voice forget", "forgot": "The voice is forgotten: everybody is answered.",
-      "unlearned": "The voice was not learned: nothing was heard."}
+def words():
+    """What it says in a terminal, in the window's language (texts.csv: voiceCli.*)."""
+    return texts.group("voiceCli", language())
 
 
 def teller(as_json=False):
     """Prints how far a download is."""
-    t, last = RU if language() == "ru" else EN, [None]
+    t, last = words(), [None]
 
     def say(what, part):
         step = (what, int(part * 100))
@@ -36,7 +24,8 @@ def teller(as_json=False):
             print(json.dumps({"what": what, "part": round(part, 3)}), flush=True)
         else:
             name, _, more = what.partition(" ")
-            print(f"\r{t.get(name, name)}{', ' + t[more] if more else ''}: {step[1]:3}%   ", end="" if part < 1 else "\n", flush=True)
+            name = t.get(name) or (t["asr"] if name in install.ASR else name)
+            print(f"\r{name}{', ' + t[more] if more else ''}: {step[1]:3}%   ", end="" if part < 1 else "\n", flush=True)
     return say
 
 
@@ -60,7 +49,7 @@ def learn(t):
 
 def main(argv):
     what = argv[0] if argv else "start"
-    t = RU if language() == "ru" else EN
+    t = words()
     if what == "run":
         from .service import main as serve
         return serve()

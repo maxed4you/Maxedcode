@@ -87,6 +87,7 @@ class Talk:
         self.by_side = False                      # what is being said comes from the second voice, not from the turn
         self.lock = threading.RLock()
         self.awake_until = 0.0
+        self.engaged = False                     # called since it last went to sleep: with "listen": "always" it stays
         self.said, self.deadline = "", None       # words waiting for the pause to end
         self.approval = None                      # {"id", "text"}
         self.dictating = 0.0                      # until when words go into an input field instead
@@ -115,7 +116,9 @@ class Talk:
 
     @property
     def awake(self):
-        return time.monotonic() < self.awake_until or bool(self.said)
+        """Listening without its name: called and set to listen without stopping, within "follow" seconds of the last
+        words, or in the middle of what is being said."""
+        return (self.engaged and self.cfg["listen"] == "always") or time.monotonic() < self.awake_until or bool(self.said)
 
     def show(self):
         """The state for the orb and the window; told only when it changes."""
@@ -267,6 +270,7 @@ class Talk:
         self.gag = self.brain.busy
         self.dictating = 0.0
         self.awake_until = time.monotonic() + CALLED
+        self.engaged = True
         self.sound("wake")
         self.brain.warm()
         self.emit("called")
@@ -428,7 +432,7 @@ class Talk:
         self.awake_until = time.monotonic() + self.cfg["follow"]
 
     def sleep(self):
-        self.said, self.deadline, self.awake_until = "", None, 0.0
+        self.said, self.deadline, self.awake_until, self.engaged = "", None, 0.0, False
         self.sound("sleep")
 
     def dictate(self, on):

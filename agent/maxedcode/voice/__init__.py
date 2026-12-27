@@ -39,6 +39,9 @@ DEFAULTS = {
     "language": "",                      # what is spoken with it (languages.py); "" = the window's / the system's
     "word": "",                          # what it wakes up to, several separated by commas; "" = Jarvis, as each language writes it
     "wake": True,                        # listen for the word all the time (off: only the hotkey and the buttons)
+    "listen": "always",                  # once called (the name, the talk button, the hotkey): "always" listens without
+                                         # the name until the voice is turned off or put to sleep; "name": after
+                                         # "follow" seconds of quiet it waits for its name again
     "owner": False,                      # answer only the voice it has learned (owner.py); off: everybody
     "recognizer": "",                    # the speech recognizer (install.ASR); "" = the one of the spoken language
     "speech": "supertonic3",             # the voice that speaks (install.SPEECH)
@@ -63,7 +66,7 @@ DEFAULTS = {
     "threads": 4,                        # measured: more is not faster
     "device": "cpu",                     # sherpa-onnx provider: "openvino" for an Intel NPU needs its own build
 }
-CHOICES = {"orb": ("active", "always", "off"), "barge": ("any", "word", "off"), "mode": ("auto", "manual", "accept-edits", "plan"),
+CHOICES = {"listen": ("always", "name"), "orb": ("active", "always", "off"), "barge": ("any", "word", "off"), "mode": ("auto", "manual", "accept-edits", "plan"),
            "effort": ("off", "low", "medium", "high"), "device": ("cpu", "openvino", "cuda", "coreml", "directml")}
 RANGES = {"voice": (-1, 9), "speed": (0.6, 1.8), "volume": (0.0, 1.0), "steps": (2, 12), "pause": (0.3, 2.0),
           "follow": (0, 120), "threads": (1, 16), "slots": (0, 64)}

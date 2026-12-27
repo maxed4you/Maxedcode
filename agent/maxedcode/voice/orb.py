@@ -14,6 +14,7 @@ import tkinter as tk
 from contextlib import suppress
 
 from . import HOME, language
+from .. import texts
 from .text import to_speech
 
 PLACE = HOME / "orb.json"
@@ -21,20 +22,6 @@ KEY = "#010203"                          # this colour is transparent
 BG, FG, DIM, RAISED = "#111827", "#e5e7eb", "#9ca3af", "#1f2937"
 COLORS = {"sleep": "#4b5563", "listen": "#0284c7", "dictate": "#0891b2", "think": "#7c3aed", "speak": "#059669",
           "ask": "#d97706", "learn": "#db2777", "off": "#374151", "nomic": "#dc2626"}
-TEXT = {
-    "ru": {"off": "Микрофон выключен", "nomic": "Нет микрофона", "listen": "Слушаю", "think": "Думаю", "dictate": "Диктовка",
-           "speak": "Говорю", "ask": "Жду ответа", "sleep": "Жду, когда позовут", "yes": "Да", "no": "Нет",
-           "mute": "Выключить микрофон", "unmute": "Включить микрофон", "new": "Новый разговор", "quit": "✕  Закрыть",
-           "call": "Скажи «{name}» или нажми {key}", "call_name": "Скажи «{name}»", "call_key": "Чтобы позвать: {key}",
-           "back": "Включить: {key}", "learn": "Запоминаю голос", "read": "Прочитай вслух ({n} из {of}):",
-           "short": "Слишком коротко, ещё раз.", "other": "Не похоже на прошлую фразу, ещё раз.", "stranger": "Другой голос, не отвечаю"},
-    "en": {"off": "Microphone is off", "nomic": "No microphone", "listen": "Listening", "think": "Thinking", "dictate": "Dictation",
-           "speak": "Speaking", "ask": "Waiting for your answer", "sleep": "Waiting to be called", "yes": "Yes", "no": "No",
-           "mute": "Microphone off", "unmute": "Microphone on", "new": "New conversation", "quit": "✕  Close",
-           "call": "Say \"{name}\" or press {key}", "call_name": "Say \"{name}\"", "call_key": "To call it: {key}",
-           "back": "Turn it on: {key}", "learn": "Learning your voice", "read": "Read aloud ({n} of {of}):",
-           "short": "Too short, once more.", "other": "Unlike the line before, once more.", "stranger": "Another voice, not answering"},
-}
 SIZE, WIDE = 56, 340
 IDLE = ("sleep", "off", "nomic")
 NOTE = 7                                 # seconds a hint stands next to it
@@ -45,7 +32,7 @@ OPEN_AFTER, CLOSE_AFTER = 0.35, 0.7      # the mouse over it / away from it
 class Orb:
     def __init__(self, service):
         self.s, self.talk = service, service.talk
-        self.t = TEXT[language()]
+        self.t = texts.group("orb", language())       # texts.csv: orb.*
         if os.name == "nt":
             with suppress(Exception):
                 import ctypes

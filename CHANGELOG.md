@@ -18,6 +18,10 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- Voice: a setting for how it listens (Settings → Voice → Listening): without stopping until the voice is turned off
+  (the default: in a talk it no longer fell asleep while its button still showed the talk on), or waiting for its name
+  after a pause. A microphone with the system's noise suppression, which gives exact silence between phrases, is no
+  longer shown as "No microphone". The mark's and `maxed voice`'s texts are in texts.csv too.
 - Start models / `/local`: Ollama's models are listed while it is off again: since Ollama 0.13 they are in
   `manifests-v2` (with their size now), and `OLLAMA_MODELS` may put them anywhere. GGUF files in folders the search of
   the disks found (a folder of one's own, such as `C:\LocalModels\models`) are offered to llama.cpp too, each once,

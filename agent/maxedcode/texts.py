@@ -45,6 +45,13 @@ def languages():
     return [lang for lang in names if texts.get("languageName", {}).get(lang)]
 
 
+def group(prefix, lang):
+    """The texts whose keys start with "<prefix>." in `lang`, by the rest of their keys, {placeholders} left to fill:
+    the voice's mark and its command line ask for theirs this way (group("orb", "ru")["listen"])."""
+    start = prefix + "."
+    return {key[len(start):]: text for key, text in for_language(lang).items() if key.startswith(start)}
+
+
 def for_language(lang):
     """Every text in `lang` (an empty cell in English), with this system's variants in place of their keys: what
     the window's page translates with (GET /api/texts?lang=ru)."""

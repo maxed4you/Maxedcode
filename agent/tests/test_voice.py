@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from maxedcode import slots, voice
+from maxedcode import slots, texts, voice
 from maxedcode.voice import brain, client, engine, install, languages, owner, service, talker, text as tx
 from maxedcode.voice.service import Events, Service
 from maxedcode.voice.talk import SPOKEN_LIMIT, Talk
@@ -954,7 +954,7 @@ class Mark(unittest.TestCase):
         o.s = types.SimpleNamespace(cfg=dict(voice.DEFAULTS))
         o.talk = types.SimpleNamespace(approval=None, heard="", answer="", names=lambda: "джарвис,jarvis", mic=types.SimpleNamespace(error=""),
                                        owner=None, stranger_at=0.0, speaking=False, brain=types.SimpleNamespace(busy=False))
-        o.t, o.open, o.drag, o.seen, o.until, o.changed, o.busy_at = orb.TEXT["ru"], False, None, ("", ""), 0.0, 100.0, 100.0
+        o.t, o.open, o.drag, o.seen, o.until, o.changed, o.busy_at = texts.group("orb", "ru"), False, None, ("", ""), 0.0, 100.0, 100.0
         self.orb = o
 
     def on(self, state, now):
@@ -983,8 +983,11 @@ class Mark(unittest.TestCase):
         self.assertNotIn("Джарвис", self.orb.how_to_call())
         cfg["hotkey"] = ""
         self.assertEqual(self.orb.how_to_call(), "")
-        self.assertEqual(set(self.mod.TEXT["ru"]), set(self.mod.TEXT["en"]))
-        self.assertLessEqual(set(self.mod.COLORS), set(self.mod.TEXT["ru"]))
+        # its texts are rows of texts.csv (orb.*): every state it colours has its words, in both languages
+        ru, en = texts.group("orb", "ru"), texts.group("orb", "en")
+        self.assertEqual(set(ru), set(en))
+        self.assertLessEqual(set(self.mod.COLORS), set(ru))
+        self.assertNotEqual(ru["listen"], en["listen"])
 
 
 class FakeOwner:
@@ -1100,6 +1103,62 @@ class Voiceprint(unittest.TestCase):
             o.cfg["owner"] = False
             o.embed = None
             self.assertTrue(o.mine([0] * 16000))
+
+
+class Listening(Conversation):
+    """Called once (its name, the talk button, the hotkey), "listen": "always" keeps it listening without its name
+    until it is turned off or sent to sleep; "name" waits for its name again after "follow" seconds (2026-12-27: in a
+    talk from the window it fell asleep while its button still showed the talk on)."""
+
+    def test_always_it_does_not_fall_asleep(self):
+        self.talk.cfg["listen"] = "always"
+        self.talk.called()
+        self.talk.awake_until = time.monotonic() - 100          # long after the last words
+        self.assertTrue(self.talk.awake)
+        self.talk.sleep()                                        # "sleep", or "stop" said in silence
+        self.assertFalse(self.talk.awake)
+
+    def test_by_name_it_sleeps_after_a_while(self):
+        self.talk.cfg["listen"] = "name"
+        self.talk.called()
+        self.assertTrue(self.talk.awake)
+        self.talk.awake_until = time.monotonic() - 1
+        self.assertFalse(self.talk.awake)
+
+    def test_not_called_yet_it_waits_for_its_name(self):
+        self.talk.cfg["listen"] = "always"
+        self.assertFalse(self.talk.awake)
+
+    def test_the_setting_is_checked(self):
+        self.assertEqual(voice.clean({"listen": "name"}), {"listen": "name"})
+        with self.assertRaises(ValueError):
+            voice.clean({"listen": "sometimes"})
+
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("numpy"), "numpy is not installed")
+class QuietMicrophone(unittest.TestCase):
+    """A microphone that gives exact zeros between phrases (the system's noise suppression) is no missing one."""
+
+    def mic(self):
+        import numpy as np
+        from maxedcode.voice import audio
+        with patch.object(audio, "libs", lambda: (np, None)):
+            m = audio.Mic({"mic": ""}, types.SimpleNamespace(take=lambda n: np.zeros(n, np.float32)))
+        m.sound_at = m.last = time.monotonic()
+        return m, np
+
+    def test_silence_after_sound_is_no_fault(self):
+        m, np = self.mic()
+        m._take(np.full((320, 1), 0.01, np.float32), 320, None, None)
+        m.sound_at -= 30                                         # half a minute of zeros since
+        m._take(np.zeros((320, 1), np.float32), 320, None, None)
+        self.assertEqual(m.error, "")
+
+    def test_one_that_never_gave_a_sound_is_said(self):
+        m, np = self.mic()
+        m.sound_at -= 30
+        m._take(np.zeros((320, 1), np.float32), 320, None, None)
+        self.assertIn("silence", m.error)
 
 
 if __name__ == "__main__":

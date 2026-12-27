@@ -925,3 +925,47 @@ voice.speechSub,The model the agent speaks with; others can be added later,"Мо
 voice.byLanguage,Auto: {x},Авто: {x}
 voice.downloaded,downloaded,скачана
 closeTab,Close the tab,Закрыть вкладку
+voice.listen,Listening,Как слушать
+voice.listenSub,Once called or started from the talk button,После обращения или включения кнопкой разговора
+voice.listenAlways,"Without stopping, until the voice is off","Без остановки, пока голос не выключен"
+voice.listenName,Waits for its name after a pause,После паузы ждёт своё имя
+orb.off,Microphone is off,Микрофон выключен
+orb.nomic,No microphone,Нет микрофона
+orb.listen,Listening,Слушаю
+orb.think,Thinking,Думаю
+orb.dictate,Dictation,Диктовка
+orb.speak,Speaking,Говорю
+orb.ask,Waiting for your answer,Жду ответа
+orb.sleep,Waiting to be called,"Жду, когда позовут"
+orb.yes,Yes,Да
+orb.no,No,Нет
+orb.mute,Microphone off,Выключить микрофон
+orb.unmute,Microphone on,Включить микрофон
+orb.new,New conversation,Новый разговор
+orb.quit,✕  Close,✕  Закрыть
+orb.call,"Say ""{name}"" or press {key}",Скажи «{name}» или нажми {key}
+orb.call_name,"Say ""{name}""",Скажи «{name}»
+orb.call_key,To call it: {key},Чтобы позвать: {key}
+orb.back,Turn it on: {key},Включить: {key}
+orb.learn,Learning your voice,Запоминаю голос
+orb.read,Read aloud ({n} of {of}):,Прочитай вслух ({n} из {of}):
+orb.short,"Too short, once more.","Слишком коротко, ещё раз."
+orb.other,"Unlike the line before, once more.","Не похоже на прошлую фразу, ещё раз."
+orb.stranger,"Another voice, not answering","Другой голос, не отвечаю"
+voiceCli.packages,Packages,Пакеты
+voiceCli.vad,Speech detector,Детектор речи
+voiceCli.tts,Voice,Голос
+voiceCli.asr,Speech recognition,Распознавание речи
+voiceCli.unpack,unpacking,распаковка
+voiceCli.first,"First start: downloading recognition and the voice, about {mb} MB. Everything runs on this PC.","Первый запуск: скачаю распознавание и голос, около {mb} МБ. Всё работает на этом компьютере."
+voiceCli.on,"Jarvis is listening. Say ""Jarvis"" or press {key}. To stop: maxed voice stop",Джарвис слушает. Скажи «Джарвис» или нажми {key}. Остановить: maxed voice stop
+voiceCli.off,Stopped.,Остановлен.
+voiceCli.none,Not running.,Не запущен.
+voiceCli.gone,Packages and models removed.,Пакеты и модели удалены.
+voiceCli.speaker,Voice model,Модель голоса
+voiceCli.read,Read aloud,Прочитай вслух
+voiceCli.short,"too short, once more","слишком коротко, ещё раз"
+voiceCli.other,"unlike the line before, once more","не похоже на прошлую фразу, ещё раз"
+voiceCli.learned,Your voice is learned: only you are answered now. To answer everybody: maxed voice forget,Голос выучен: теперь отвечаю только тебе. Отвечать всем: maxed voice forget
+voiceCli.forgot,The voice is forgotten: everybody is answered.,Голос забыт: отвечаю всем.
+voiceCli.unlearned,The voice was not learned: nothing was heard.,Голос не выучен: я ничего не услышал.
