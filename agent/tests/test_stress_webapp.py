@@ -175,6 +175,11 @@ server.pick_file = lambda start: []
 server.open_in = lambda path, app: False
 server.recycle = lambda p: shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
 os.startfile = lambda *a, **k: None
+if os.name == "nt":
+    # The terminal test checks the server's pseudo console, not PowerShell. Windows PowerShell's own line editor
+    # (PSReadLine 2.0) dies of a stack overflow when USERPROFILE is an empty folder, as this test's home is.
+    from maxedcode.webapp import conpty
+    conpty.shell = lambda: os.path.join(os.environ["SystemRoot"], "System32", "cmd.exe")
 server.main(["server", "--serve", "--port", sys.argv[1]])   # --serve: the bare server on every system (no window, no browser)
 '''
 

@@ -1446,7 +1446,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/pty-write":
                 term["pty"].write(str(data.get("data") or ""))
             elif path == "/api/pty-resize":
-                term["pty"].resize(int(data.get("cols") or 80), int(data.get("rows") or 24))
+                term["pty"].resize(*terminal_size(data, 80, 24))
             else:
                 with RUNS_LOCK:
                     PTYS.pop(data.get("id"), None)
@@ -1658,11 +1658,22 @@ class Handler(BaseHTTPRequestHandler):
         return self.send(code, {"text": text} if text is not None else {"error": error})
 
 
+def terminal_size(data, cols=100, rows=30):
+    """The terminal size the page asks for, kept within sane bounds: in a console a few characters wide PowerShell's
+    line editor crashes (stack overflow), and Windows keeps a console's size in 16 bits. -> (cols, rows)"""
+    def bounded(value, default, lowest, highest):
+        try:
+            return min(max(int(value), lowest), highest)
+        except (TypeError, ValueError):
+            return default
+    return bounded(data.get("cols"), cols, 20, 1000), bounded(data.get("rows"), rows, 5, 500)
+
+
 def pty_open(data):
     """A new terminal in the chat's folder: the user's shell on a pseudo console."""
     cwd = folder(ensure_dir(data.get("cwd")))
     tid = "t" + secrets.token_hex(4)
-    term = Pty(cwd, int(data.get("cols") or 100), int(data.get("rows") or 30))
+    term = Pty(cwd, *terminal_size(data))
     with RUNS_LOCK:
         PTYS[tid] = {"pty": term, "cwd": cwd}
     return {"id": tid, "cwd": cwd}
