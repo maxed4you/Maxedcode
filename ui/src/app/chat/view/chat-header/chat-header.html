@@ -25,6 +25,15 @@
     </button>
     <button #openInButton class="split-more" (click)="openInMenu(openInButton)"><mx-icon name="chevron" size="s14" /></button>
   </div>
+  @if (changes().files) {
+    <button
+      class="changes-btn"
+      [title]="('changes' | language) + ': ' + changes().files + ' ' + ('filesN' | language)"
+      (click)="panel.openChanges()"
+    >
+      <span class="added">+{{ changes().added }}</span> <span class="removed">−{{ changes().removed }}</span>
+    </button>
+  }
   <button #moreButton class="icon-btn more" [title]="'moreActions' | language" (click)="moreMenu(moreButton)">
     <mx-icon name="dots" />
   </button>

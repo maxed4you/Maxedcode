@@ -1,0 +1,50 @@
+@let creating = creatingHere();
+@if (creating) {
+  <div class="row creating" [style.padding-left.px]="indent()">
+    <span class="twist"></span>
+    <mx-icon [name]="creating.kind === 'mkdir' ? 'folder' : 'file'" size="s14" />
+    <mx-inline-rename
+      [placeholder]="(creating.kind === 'mkdir' ? 'fsNewFolder' : 'fsNewFile') | language"
+      (saved)="state.finishCreate($event)"
+      (closed)="state.creating.set(null)"
+    />
+  </div>
+}
+@for (item of rows(); track item.path) {
+  @let open = item.dir && state.isOpen(item);
+  <div
+    class="row"
+    draggable="true"
+    [class.chosen]="state.selected()?.path === item.path"
+    [style.padding-left.px]="indent()"
+    [title]="item.path"
+    (click)="state.choose(item)"
+    (dblclick)="state.enter(item); $event.preventDefault()"
+    (contextmenu)="menu($event, item)"
+    (dragstart)="state.dragStart($event, item)"
+  >
+    <span class="twist" [class.down]="open">
+      @if (item.dir) {
+        <mx-icon name="chevronRight" size="s12" />
+      }
+    </span>
+    @if (item.dir) {
+      <span class="folder"><mx-icon [name]="open ? 'folderOpen' : 'folder'" size="s14" /></span>
+    } @else {
+      <mx-icon name="file" size="s14" />
+    }
+    @if (state.renaming() === item.path) {
+      <mx-inline-rename [value]="item.name" (saved)="state.finishRename(item, $event)" (closed)="state.renaming.set('')" />
+    } @else {
+      <span class="name">{{ item.name }}</span>
+    }
+    <span class="size">{{ size(item) }}</span>
+    <span class="time">{{ time(item) }}</span>
+  </div>
+  @if (open) {
+    <mx-file-level [folder]="item.path" [depth]="depth() + 1" />
+  }
+}
+@if (loaded() && !rows().length && depth() === 0 && !creating) {
+  <div class="empty">{{ (state.filter() ? 'fsNoMatch' : 'fsEmpty') | language }}</div>
+}

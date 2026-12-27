@@ -29,7 +29,8 @@
               }
             ],
             "styles": [
-              "src/styles.scss"
+              "src/styles.scss",
+              "@xterm/xterm/css/xterm.css"
             ],
             "outputPath": {
               "base": "../agent/maxedcode/webapp/ui",

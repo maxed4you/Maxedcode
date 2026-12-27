@@ -1,0 +1,25 @@
+<div class="compass"><mx-icon name="compass" size="s46" /></div>
+<button type="button" class="card" (click)="panel.openFiles()">
+  <mx-icon name="folderColor" size="s20" />
+  <span class="words">
+    <span class="title">{{ 'wsFiles' | language }}</span>
+    <span class="sub">{{ 'wsFilesSub' | language }}</span>
+  </span>
+  <span class="key">Ctrl + Alt + P</span>
+</button>
+<button type="button" class="card" (click)="panel.openTerminal()">
+  <mx-icon name="terminal" size="s20" class="terminal" />
+  <span class="words">
+    <span class="title">{{ 'newTerm' | language }}</span>
+    <span class="sub">{{ 'newTermSub' | language }}</span>
+  </span>
+  <span class="key">Ctrl + `</span>
+</button>
+<button type="button" class="card" (click)="panel.openBrowser()">
+  <mx-icon name="globe" size="s20" class="browser" />
+  <span class="words">
+    <span class="title">{{ 'browser' | language }}</span>
+    <span class="sub">{{ 'browserSub' | language }}</span>
+  </span>
+  <span class="key">Ctrl + Alt + T</span>
+</button>

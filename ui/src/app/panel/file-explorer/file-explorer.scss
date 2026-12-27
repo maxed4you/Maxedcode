@@ -1,0 +1,97 @@
+@use 'controls';
+
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 12px;
+  flex: none;
+}
+
+.icon-btn {
+  @include controls.icon-button(28px);
+
+  &:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  &.on {
+    color: var(--accent);
+  }
+}
+
+.crumbs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  cursor: text;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+.crumb {
+  padding: 2px 4px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--raised);
+  }
+}
+
+.sep {
+  color: var(--faint);
+  padding: 0 1px;
+}
+
+.filter {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 0.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  font-size: 12.5px;
+  outline: none;
+
+  &:focus {
+    border-color: var(--accent);
+  }
+}
+
+.tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 8px 16px;
+  font-size: 13px;
+  outline: none;
+}
+
+.foot {
+  flex: none;
+  padding: 4px 14px 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}

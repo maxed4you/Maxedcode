@@ -1,0 +1,31 @@
+@let shownFile = file();
+<div class="head">
+  <span class="path">{{ path() }}</span>
+  @if (isMarkdown()) {
+    <button type="button" class="pick small" (click)="drawn.set(!drawn())">{{ (drawn() ? 'source' : 'rendered') | language }}</button>
+  }
+  <button type="button" class="icon-btn" [title]="'bReload' | language" (click)="load()">
+    <mx-icon name="refresh" />
+  </button>
+</div>
+<div class="body">
+  @if (!shownFile) {
+    <div class="note">{{ 'loading' | language }}</div>
+  } @else if (shownFile.error) {
+    <div class="note">{{ shownFile.error }}</div>
+  } @else if (picture()) {
+    <img class="picture" [src]="picture()" [alt]="path()" />
+  } @else if (shownFile.binary) {
+    <div class="note">{{ 'binary' | language }} · {{ sizeShown() }}</div>
+  } @else if (isMarkdown() && drawn()) {
+    <div class="markdown"><mx-markdown [text]="shownFile.text ?? ''" /></div>
+  } @else {
+    <div class="code">
+      <pre class="numbers">{{ lineNumbers() }}</pre>
+      <pre class="text">{{ shownFile.text }}</pre>
+    </div>
+  }
+  @if (shownFile?.cut) {
+    <div class="note">{{ 'cut' | language }}</div>
+  }
+</div>

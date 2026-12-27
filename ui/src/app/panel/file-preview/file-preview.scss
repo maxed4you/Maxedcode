@@ -1,0 +1,80 @@
+@use 'controls';
+
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 6px 14px;
+  flex: none;
+}
+
+.path {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.icon-btn {
+  @include controls.icon-button(28px);
+}
+
+.pick {
+  @include controls.small-pick;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0 12px 12px;
+  border: 0.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--code);
+}
+
+.note {
+  padding: 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.picture {
+  display: block;
+  max-width: 100%;
+  margin: 12px auto;
+}
+
+.markdown {
+  padding: 12px 18px;
+}
+
+.code {
+  display: flex;
+  min-width: max-content;
+
+  pre {
+    margin: 0;
+    padding: 10px 12px;
+    font: 12px/18px 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+    white-space: pre;
+  }
+}
+
+.numbers {
+  position: sticky;
+  left: 0;
+  color: var(--faint);
+  text-align: right;
+  user-select: none;
+  border-right: 0.5px solid var(--line);
+  background: var(--code);
+}

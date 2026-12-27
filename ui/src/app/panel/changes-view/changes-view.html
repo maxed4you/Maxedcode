@@ -1,0 +1,51 @@
+<div class="head">
+  <span class="muted">{{ files().length }} {{ 'filesN' | language }}</span>
+  <button type="button" class="btn small" [disabled]="!notes().length" (click)="sendNotes()">
+    {{ 'sendNotes' | language }}@if (notes().length) { ({{ notes().length }})}
+  </button>
+</div>
+@if (!files().length) {
+  <div class="empty">{{ 'noChanges' | language }}</div>
+}
+<div class="files">
+  @for (file of files(); track file.path; let fileIndex = $index) {
+    <details class="file" [open]="files().length <= 6">
+      <summary>
+        <span class="path">{{ file.path }}</span>
+        <span class="added">+{{ file.added }}</span>
+        <span class="removed">−{{ file.removed }}</span>
+        <button type="button" class="icon-btn" [title]="'openFile' | language" (click)="panel.openFile(file.path); $event.preventDefault()">
+          <mx-icon name="external" size="s14" />
+        </button>
+      </summary>
+      @for (edit of file.edits; track $index; let editIndex = $index) {
+        <div class="edit">
+          @for (line of edit.slice(0, mostLines); track $index; let lineIndex = $index) {
+            @let at = fileIndex + ':' + editIndex + ':' + lineIndex;
+            <div class="line" [class]="lineClass(line)">
+              <span class="sign">{{ line[0] === ' ' ? '' : line[0] }}</span>
+              <span class="text">{{ line[1] }}</span>
+              <button type="button" class="add-note" [title]="'addNote' | language" (click)="writingAt.set(at)">+</button>
+            </div>
+            @for (note of notesOn(file.path, line[1]); track $index) {
+              <div class="note done">💬 {{ note.text }}</div>
+            }
+            @if (writingAt() === at) {
+              <div class="note">
+                <textarea
+                  #field
+                  rows="2"
+                  [placeholder]="'notePlaceholder' | language"
+                  (keydown.control.enter)="addNote(file.path, line[1], field)"
+                  (keydown.meta.enter)="addNote(file.path, line[1], field)"
+                  (keydown.escape)="writingAt.set('')"
+                ></textarea>
+                <button type="button" class="btn small" (click)="addNote(file.path, line[1], field)">{{ 'add' | language }}</button>
+              </div>
+            }
+          }
+        </div>
+      }
+    </details>
+  }
+</div>

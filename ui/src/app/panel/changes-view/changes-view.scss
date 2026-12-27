@@ -1,0 +1,156 @@
+@use 'controls';
+
+@include controls.buttons;
+
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px 8px 14px;
+  flex: none;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.empty {
+  margin: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.files {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 12px 12px;
+}
+
+.file {
+  margin-bottom: 8px;
+  border: 0.5px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px 6px 12px;
+    cursor: pointer;
+    font-size: 12.5px;
+  }
+}
+
+.path {
+  flex: 1;
+  min-width: 0;
+  @include controls.one-line;
+}
+
+.added {
+  color: var(--ok);
+}
+
+.removed {
+  color: var(--err);
+}
+
+.icon-btn {
+  @include controls.icon-button(24px);
+}
+
+.edit {
+  border-top: 0.5px solid var(--line);
+  background: var(--code);
+  font: 12px/18px 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+  overflow-x: auto;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  min-width: max-content;
+  padding-right: 6px;
+
+  &.added {
+    background: rgba(63, 185, 80, 0.12);
+    color: inherit;
+  }
+
+  &.removed {
+    background: rgba(248, 81, 73, 0.12);
+    color: inherit;
+  }
+
+  &.gap {
+    color: var(--faint);
+  }
+
+  &:hover .add-note {
+    opacity: 1;
+  }
+}
+
+.sign {
+  width: 18px;
+  flex: none;
+  text-align: center;
+  color: var(--muted);
+  user-select: none;
+}
+
+.text {
+  flex: 1;
+  white-space: pre;
+}
+
+.add-note {
+  margin-left: 8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+  line-height: 18px;
+  opacity: 0;
+}
+
+.note {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 4px 8px 6px 18px;
+  font: 12.5px/1.4 inherit;
+
+  &.done {
+    color: var(--muted);
+  }
+
+  textarea {
+    flex: 1;
+    padding: 6px 8px;
+    border: 0.5px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: inherit;
+    font: inherit;
+    resize: vertical;
+    outline: none;
+
+    &:focus {
+      border-color: var(--accent);
+    }
+  }
+}

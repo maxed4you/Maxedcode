@@ -1,0 +1,55 @@
+<form class="bar" (submit)="go($event)">
+  <button type="button" class="icon-btn" [disabled]="!canGoBack()" [title]="'bBack' | language" (click)="back()">
+    <mx-icon name="chevronLeft" />
+  </button>
+  <button type="button" class="icon-btn" [disabled]="!canGoForward()" [title]="'bForward' | language" (click)="forward()">
+    <mx-icon name="chevronRight" />
+  </button>
+  <button type="button" class="icon-btn" [disabled]="blank()" [title]="'bReload' | language" (click)="reload()">
+    <mx-icon [name]="loading() ? 'x' : 'refresh'" />
+  </button>
+  <div class="address">
+    <input #field spellcheck="false" [placeholder]="'bAddress' | language" [value]="address()" />
+    <button type="submit" class="icon-btn go" [title]="'bGo' | language"><mx-icon name="link" /></button>
+  </div>
+  <button type="button" class="icon-btn" [disabled]="blank()" [title]="'bExternal' | language" (click)="openOutside()">
+    <mx-icon name="external" />
+  </button>
+  @if (!desktop.available) {
+    <button
+      type="button"
+      class="icon-btn"
+      [class.off]="!sandboxed()"
+      [title]="(sandboxed() ? 'bSandboxOff' : 'bSandboxOn') | language"
+      (click)="toggleSandbox()"
+    >
+      <mx-icon name="shield" />
+    </button>
+  }
+</form>
+@if (!sandboxed()) {
+  <div class="line warn">{{ 'bSandboxWarn' | language }}</div>
+}
+@if (failure()) {
+  <div class="line fail">{{ failure() }}</div>
+}
+<div class="area" #area>
+  @if (blank()) {
+    @if (lastPage(); as last) {
+      <div class="restore">
+        <div class="muted">{{ 'bPrevious' | language }}</div>
+        <div class="title">{{ last.title }}</div>
+        <div class="muted url">{{ last.url }}</div>
+        <button type="button" class="btn primary" (click)="open(last.url)">{{ 'bRestore' | language }}</button>
+      </div>
+    } @else {
+      <div class="hint">{{ 'bStart' | language }}</div>
+    }
+  } @else if (frameUrl(); as url) {
+    @if (sandboxed()) {
+      <iframe [src]="url" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" [title]="tab().label"></iframe>
+    } @else {
+      <iframe [src]="url" referrerpolicy="no-referrer" [title]="tab().label"></iframe>
+    }
+  }
+</div>

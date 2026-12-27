@@ -8,6 +8,7 @@ import { WindowSettings } from '../../window-settings/window-settings';
 import { ChatSession } from './chat-session';
 import { OpenChats } from './open-chats';
 import { Turns } from './turns';
+import { settled } from '../../../testing/settled';
 
 const NAMED = [
   { type: 'session', id: 'app-7', cwd: 'C:\\work' },
@@ -38,7 +39,6 @@ async function setUp(answers: Record<string, unknown> = {}, streams: Record<stri
   return { session, turns: TestBed.inject(Turns), server: TestBed.inject(ServerApi) as unknown as FakeServerApi };
 }
 
-const settled = () => new Promise((done) => setTimeout(done, 0));
 
 describe('Turns', () => {
   it('sends the message with the chat\'s mode and effort, and follows its answer to the end', async () => {

@@ -1,0 +1,135 @@
+@use 'controls';
+
+@include controls.buttons;
+
+:host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  padding: 0 6px;
+  border-bottom: 0.5px solid var(--line);
+  flex: none;
+}
+
+.icon-btn {
+  @include controls.icon-button(28px);
+
+  &:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  &.off {
+    color: var(--err);
+  }
+}
+
+.address {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0 4px;
+
+  input {
+    width: 100%;
+    height: 28px;
+    padding: 0 32px 0 10px;
+    border: 0.5px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: inherit;
+    font-size: 12.5px;
+    outline: none;
+
+    &:focus {
+      border-color: var(--accent);
+    }
+  }
+
+  .go {
+    position: absolute;
+    right: 0;
+    top: 0;
+    opacity: 0;
+  }
+
+  &:focus-within .go {
+    opacity: 1;
+  }
+}
+
+.line {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 12px;
+  border-bottom: 0.5px solid var(--line);
+}
+
+.warn {
+  color: var(--muted);
+}
+
+.fail {
+  color: var(--err);
+}
+
+.area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+
+.hint {
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.restore {
+  margin: auto;
+  max-width: 320px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+
+  .title {
+    color: var(--strong);
+    font-size: 13.5px;
+  }
+
+  .url {
+    font-size: 11.5px;
+    word-break: break-all;
+  }
+
+  .btn {
+    margin-top: 8px;
+    align-self: center;
+  }
+}
+
+.muted {
+  color: var(--muted);
+}

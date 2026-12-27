@@ -19,11 +19,13 @@ import { SetupDialog } from './setup/setup-dialog/setup-dialog';
 import { Sidebar } from './sidebar/sidebar/sidebar';
 import { UpdateVeil } from './update/update-veil/update-veil';
 import { Updates } from './update/updates';
+import { Panel } from './panel/panel';
+import { SidePanel } from './panel/side-panel/side-panel';
 
 /** The window: the sidebar with projects and chats, the chat in the middle, the panel on the right. */
 @Component({
   selector: 'mx-root',
-  imports: [ChatView, LanguagePipe, LightboxHost, MenuHost, SettingsDialog, SetupDialog, SidePopup, Sidebar, ToastHost, UpdateVeil],
+  imports: [ChatView, LanguagePipe, LightboxHost, MenuHost, SettingsDialog, SetupDialog, SidePanel, SidePopup, Sidebar, ToastHost, UpdateVeil],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(document:keydown)': 'shortcut($event)' },
@@ -36,12 +38,14 @@ export class App implements OnInit {
   private readonly agentSettings = inject(AgentSettings);
   private readonly updates = inject(Updates);
   private readonly launcher = inject(Launcher);
+  private readonly panel = inject(Panel);
   protected readonly status = inject(ServerStatus);
   protected readonly appearance = inject(Appearance);
   protected readonly layout = inject(Layout);
 
   ngOnInit(): void {
     this.loadProjectsAndChats();
+    this.panel.restore();
     this.agentSettings
       .load()
       .then(() => {
@@ -69,6 +73,9 @@ export class App implements OnInit {
     else if (event.altKey && key === 'KeyB') this.layout.setRail(!this.layout.rail());
     else if (event.altKey && key === 'KeyG') this.chatSessions.askNewName(session);
     else if (event.shiftKey && key === 'KeyB') this.layout.togglePanel();
+    else if (event.altKey && key === 'KeyP') this.panel.openFiles();
+    else if (event.altKey && key === 'KeyT') this.panel.openBrowser();
+    else if (key === 'Backquote') this.panel.openTerminal();
     else if (event.shiftKey && key === 'KeyA') this.archiveOpenChat();
     else if ((event.altKey && key === 'Comma') || key === 'Slash') this.layout.openSettings();
     else if (!event.altKey && (key === 'Equal' || key === 'NumpadAdd')) this.appearance.stepFontSize(1);

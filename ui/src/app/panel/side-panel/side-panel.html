@@ -1,0 +1,47 @@
+<div class="resize" mxResizeHandle [panel]="box" widthKey="panelW" [smallest]="320" [largest]="widest" [fromRight]="true"></div>
+<section class="box" #box>
+  <nav class="tab-bar">
+    <button type="button" [class.on]="panel.active() === startPage" (click)="panel.show(startPage)">
+      <mx-icon name="compass" size="s14" />
+      <span>{{ 'start' | language }}</span>
+    </button>
+    @for (tab of panel.tabs(); track tab.id) {
+      <button type="button" class="tab" [class.on]="panel.active() === tab.id" [title]="tab.target" (click)="panel.show(tab.id)">
+        <mx-icon [name]="icons[tab.kind]" size="s14" />
+        <span class="name">{{ tab.label }}</span>
+        <span class="x" role="button" [title]="'closeTab' | language" (click)="panel.close(tab.id); $event.stopPropagation()">
+          <mx-icon name="x" size="s12" />
+        </span>
+      </button>
+    }
+  </nav>
+  <div class="body">
+    @if (panel.active() === startPage) {
+      <mx-panel-start />
+    }
+    @for (tab of panel.tabs(); track tab.id) {
+      <div class="page" [hidden]="panel.active() !== tab.id">
+        @switch (tab.kind) {
+          @case ('files') {
+            <mx-file-explorer [root]="tab.target" />
+          }
+          @case ('file') {
+            <mx-file-preview [path]="tab.target" [shown]="layout.panelOpen() && panel.active() === tab.id" />
+          }
+          @case ('terminal') {
+            <!-- the terminal (xterm.js) is loaded when the first one opens -->
+            @defer (on immediate) {
+              <mx-terminal-view [tab]="tab" [shown]="layout.panelOpen() && panel.active() === tab.id" />
+            }
+          }
+          @case ('browser') {
+            <mx-browser-view [tab]="tab" [shown]="layout.panelOpen() && panel.active() === tab.id" />
+          }
+          @case ('changes') {
+            <mx-changes-view />
+          }
+        }
+      </div>
+    }
+  </div>
+</section>

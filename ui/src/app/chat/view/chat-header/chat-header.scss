@@ -124,3 +124,25 @@
 .icon-btn {
   @include controls.icon-button;
 }
+
+// the chat's changes: +added −removed lines, opens them in the panel
+.changes-btn {
+  height: 28px;
+  padding: 0 10px;
+  margin-right: 4px;
+  border: 0.5px solid var(--line);
+  border-radius: 8px;
+  font: 600 12px/1 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  .added {
+    color: var(--ok);
+  }
+
+  .removed {
+    color: var(--err);
+  }
+}

@@ -2,6 +2,8 @@ import { Component, computed, effect, inject, input, model, signal, untracked } 
 import { Language } from '../../../language/language';
 import { LanguagePipe } from '../../../language/language-pipe';
 import { Layout } from '../../../layout/layout';
+import { chatChanges } from '../../../panel/chat-changes';
+import { Panel } from '../../../panel/panel';
 import { Projects } from '../../../projects/projects';
 import { ServerApi } from '../../../server/server-api';
 import { copyText } from '../../../shared/clipboard';
@@ -36,6 +38,7 @@ export class ChatHeader {
   private readonly chatSessions = inject(ChatSessions);
   private readonly settings = inject(WindowSettings);
   protected readonly layout = inject(Layout);
+  protected readonly panel = inject(Panel);
 
   readonly session = input.required<ChatSession>();
   readonly view = model<'chat' | 'trace'>('chat');
@@ -51,6 +54,15 @@ export class ChatHeader {
   private readonly apps = signal<string[]>([]);
 
   /** Settings -> Chat, "Show the trajectory": the chat / trace switch. */
+  /** What the chat's edits changed so far: a button opens them in the panel. */
+  protected readonly changes = computed(() => {
+    const files = chatChanges(this.session().entries());
+    return {
+      files: files.length,
+      added: files.reduce((sum, file) => sum + file.added, 0),
+      removed: files.reduce((sum, file) => sum + file.removed, 0),
+    };
+  });
   protected readonly showViews = computed(() => this.settings.get('trace', true));
 
   protected readonly folder = computed(() => this.session().cwd() || this.projects.folder() || this.projects.workspace());

@@ -1,0 +1,45 @@
+<div class="bar">
+  <button type="button" class="icon-btn" [disabled]="!state.canGoBack()" [title]="'bBack' | language" (click)="state.back()">
+    <mx-icon name="chevronLeft" />
+  </button>
+  <button type="button" class="icon-btn" [disabled]="!state.canGoForward()" [title]="'bForward' | language" (click)="state.forward()">
+    <mx-icon name="chevronRight" />
+  </button>
+  <button type="button" class="icon-btn" [title]="'fsUp' | language" (click)="state.up()">
+    <mx-icon name="arrowUp" />
+  </button>
+  @if (typing()) {
+    <mx-inline-rename [value]="state.folder()" (saved)="state.goTo($event)" (closed)="typing.set(false)" />
+  } @else {
+    <div class="crumbs" [title]="state.folder()" (click)="typing.set(true)" #crumbs>
+      @for (part of parts(); track part.path; let first = $first) {
+        @if (!first) {
+          <span class="sep">›</span>
+        }
+        <button type="button" class="crumb" (click)="state.go(part.path); $event.stopPropagation()">{{ part.name }}</button>
+      }
+    </div>
+  }
+  <button type="button" class="icon-btn" [title]="'bReload' | language" (click)="state.reload()">
+    <mx-icon name="refresh" />
+  </button>
+</div>
+<div class="bar tools">
+  <input class="filter" spellcheck="false" [placeholder]="'fsFilter' | language" (input)="filterBy($event)" />
+  <button type="button" class="icon-btn" [title]="'fsNewFile' | language" (click)="state.create('touch', state.folder())">
+    <mx-icon name="filePlus" />
+  </button>
+  <button type="button" class="icon-btn" [title]="'fsNewFolder' | language" (click)="state.create('mkdir', state.folder())">
+    <mx-icon name="folderPlus" />
+  </button>
+  <button type="button" class="icon-btn" [class.on]="state.hidden()" [title]="'fsHidden' | language" (click)="state.toggleHidden()">
+    <mx-icon name="eye" />
+  </button>
+  <button type="button" class="icon-btn" [title]="'explorer' | language" (click)="state.revealFolder()">
+    <mx-icon name="folderColor" />
+  </button>
+</div>
+<div class="tree" tabindex="0" (keydown)="state.key($event)" (contextmenu)="emptyMenu($event)">
+  <mx-file-level [folder]="state.folder()" [depth]="0" (counted)="count.set($event)" />
+</div>
+<div class="foot">{{ count() }} {{ 'fsItems' | language }}</div>
