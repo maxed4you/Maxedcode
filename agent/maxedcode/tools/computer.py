@@ -194,10 +194,15 @@ def terminal(hwnd, exe):
     return exe in TERMINALS or _class(hwnd) == CONSOLE
 
 
+def own(exe, title):
+    """maxedcode's own window; as a window of Edge (webapp/window.edge_window) only its title tells."""
+    return exe in OWN or title.strip().lower() == "maxedcode"
+
+
 def forbidden(hwnd, do):
     """Why the tool must not act on this window, else None."""
     exe = _exe(hwnd)
-    if exe in OWN or _title(hwnd).strip().lower() == "maxedcode":
+    if own(exe, _title(hwnd)):
         return "Error: this is maxedcode's own window: it is for the user only."
     if do in ("click", "type", "key") and terminal(hwnd, exe):
         return "Error: not in a terminal window. Run commands with the shell tool."
@@ -301,8 +306,8 @@ def target(a, do):
     else:
         hwnd = user32.GetForegroundWindow()
         w = next((x for x in found if x["hwnd"] == hwnd), None)
-        if w is None or w["exe"] in OWN:             # the user talks to maxedcode: the window behind it is meant
-            w = next((x for x in found if x["exe"] not in OWN and not terminal(x["hwnd"], x["exe"]) and not x["min"]), None)
+        if w is None or own(w["exe"], w["title"]):             # the user talks to maxedcode: the window behind it is meant
+            w = next((x for x in found if not own(x["exe"], x["title"]) and not terminal(x["hwnd"], x["exe"]) and not x["min"]), None)
         if w is None:
             return None, "Error: no window is open. Use do=open."
     return w, forbidden(w["hwnd"], do)

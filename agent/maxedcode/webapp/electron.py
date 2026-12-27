@@ -123,6 +123,9 @@ def install(app_dir, say=print, progress=None, seconds=None):
     -> the program, or None when it could not be had (no internet, an unsupported system ...): said why.
     progress(done, total) follows the download in bytes. seconds: give up after that long; what has arrived stays, and
     the next call goes on from there."""
+    if blocked():
+        say("Smart App Control is on: the app window is a window of Microsoft Edge")
+        return None
     found = find(app_dir)
     if found:
         return found
@@ -197,7 +200,6 @@ def fetch(wanted, say, progress, deadline):
         unpack(archive, unpacked)
         if sys.platform == "win32":
             (unpacked / "electron.exe").rename(unpacked / "maxedcode.exe")
-            sign_on_this_pc(unpacked / "maxedcode.exe", say)
         shutil.rmtree(target, ignore_errors=True)        # what an interrupted earlier try left
         move(unpacked, target)
     finally:
@@ -301,33 +303,18 @@ def unpack(archive, target):
                 os.chmod(path, mode)
 
 
-# Windows' Smart App Control blocks programs that are neither signed nor known to it, and Electron's own
-# electron.exe is not signed. A signature made with this PC's own certificate is enough for it to run.
-SIGN_SCRIPT = r"""
-$cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
-    Where-Object { $_.Subject -eq 'CN=maxedcode' -and $_.NotAfter -gt (Get-Date).AddDays(30) } |
-    Sort-Object NotAfter -Descending | Select-Object -First 1
-if (-not $cert) {
-    $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=maxedcode' -CertStoreLocation Cert:\CurrentUser\My `
-        -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddYears(5)
-}
-$signed = Set-AuthenticodeSignature -FilePath $env:MX_FILE -Certificate $cert -HashAlgorithm SHA256
-if (-not $signed.SignerCertificate) { throw $signed.StatusMessage }
-"""
-
-
-def sign_on_this_pc(program, say=print):
-    """Signs the window's program with this PC's own code-signing certificate "CN=maxedcode" (made once in the
-    user's certificate store, its key cannot be exported, nothing is added to the trusted roots)."""
+def blocked():
+    """True when Windows' Smart App Control is on. It lets no program run that has no paid signature and is not known to
+    Microsoft: neither Electron's own electron.exe nor one signed on this PC starts (tried with 45.8.2, 2026-12-27).
+    Nothing is downloaded then; the page gets a window of Edge (window.edge_window)."""
+    if sys.platform != "win32":
+        return False
+    import winreg
     try:
-        result = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", SIGN_SCRIPT],
-                                env={**os.environ, "MX_FILE": str(program)}, capture_output=True, text=True,
-                                errors="replace", timeout=120)
-    except (OSError, subprocess.SubprocessError) as e:
-        say(f"the app window is not signed ({e}): Smart App Control, when on, may block it")
-        return
-    if result.returncode != 0:
-        say(f"the app window is not signed ({result.stderr.strip()[:200]}): Smart App Control, when on, may block it")
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\CI\Policy") as key:
+            return winreg.QueryValueEx(key, "VerifiedAndReputablePolicyState")[0] == 1      # 2: it only watches
+    except OSError:
+        return False
 
 
 def in_use(program):

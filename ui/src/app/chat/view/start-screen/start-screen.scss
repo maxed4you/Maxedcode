@@ -1,3 +1,4 @@
+@use 'controls';
 @use 'motion';
 
 @include motion.fade-up;
@@ -11,7 +12,7 @@
   animation: fade-up 0.24s ease-out;
 }
 
-// the block logo with "code" beside it, in the middle
+// the badge and the name, in the middle
 .hero-brand {
   display: flex;
   align-items: center;
@@ -21,6 +22,10 @@
   font-size: 26px;
   font-weight: 600;
   color: var(--strong);
+
+  .mark {
+    @include controls.mark(34px, 17px, 8px);
+  }
 }
 
 .hero-folder {

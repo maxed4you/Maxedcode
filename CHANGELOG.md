@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.2
 
 - App window: one program for Windows, macOS and Linux, on x64 and ARM64 (Electron). It replaces the Windows-only
   C# / WebView2 window and pywebview on Linux and macOS. Electron is downloaded once for your computer and shared by
@@ -8,6 +8,9 @@
 - Updating from 1.4 and older keeps your projects, their names, language, theme and other window settings (on macOS the
   list of projects starts empty; the chats stay), and turns the "maxedcode app" shortcuts and the taskbar pin to the new
   window.
+- With Windows' Smart App Control on, which lets neither Electron nor the old window run, the app is a window of
+  Microsoft Edge.
+- The default temperature is 1 for every model (it was 0.6, and 0.3 for DeepSeek). A temperature you set yourself stays.
 - App window: the page is rebuilt in Angular, part by part, with the same look and behaviour: chats, answers and their
   steps, the input (commands, files, queue, mode and effort), every settings section, the right panel (files, file
   preview, a real terminal, a browser, the chat's changes with notes for the agent), the voice buttons.

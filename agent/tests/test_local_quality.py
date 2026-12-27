@@ -210,6 +210,13 @@ class ServerResolveTests(unittest.TestCase):
     """Without the server's model id no model_settings profile matched ("local"); min_p was hard-coded."""
 
     def test_profile_min_p_and_server_model_id(self):
+        self.assertEqual(config.SAMPLING["temperature"], float(os.environ.get("AGENT_TEMP", "1")))
+        with patch.object(config, "RUNTIME", {}):
+            for old in config.OLD_SETUP_PROFILES:           # setup wrote it: the default; changed by the user: theirs
+                with patch.dict(config.SETTINGS, {"model_settings": {"m": old}}):
+                    self.assertEqual(config.sampling_for("m")["temperature"], config.SAMPLING["temperature"])
+                with patch.dict(config.SETTINGS, {"model_settings": {"m": {**old, "max_turns": 31}}}):
+                    self.assertEqual(config.sampling_for("m")["temperature"], old["temperature"])
         profiles = {"model_settings": {"qwen": {"min_p": 0.0, "temperature": 1.0}}}
         # the user's own /sampling (state.json) would win over the profile: not part of this test
         with patch.dict(config.SETTINGS, profiles), patch.object(config, "MODEL", "qwen3.8-flash-next"),                 patch.dict(config.RUNTIME, {}, clear=True):

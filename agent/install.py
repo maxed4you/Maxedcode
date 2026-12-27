@@ -81,8 +81,8 @@ STRATA_HOME = "https://github.com/Niko1221/Strata/releases"
 STRATA_SETTINGS = {
     "max_turns": 30,
     "model_settings": {
-        "qwen": {"edit_format": "exact", "temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "max_turns": 30},
-        "deepseek": {"edit_format": "udiff", "temperature": 0.3, "top_k": 20, "max_turns": 30},
+        "qwen": {"edit_format": "exact", "temperature": 1.0, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "max_turns": 30},
+        "deepseek": {"edit_format": "udiff", "temperature": 1.0, "top_k": 20, "max_turns": 30},
     },
 }
 CTX_SIZES = [8192, 16384, 32768, 65536, 131072]
@@ -936,18 +936,22 @@ def app_window(dest, shortcuts, download=True):
     if program is None:
         if shortcuts and WINDOWS:
             app_links(dest, new=True)
+        if electron.blocked():
+            say("maxedcode app window ready (a window of Microsoft Edge: Smart App Control is on)", "ok")
+            return
         say("the app window is not downloaded yet: it is, at the first start of maxedcode app (the CLI works without "
             "it)", "warn")
         return
     if not (shortcuts and WINDOWS):
         say("maxedcode app window ready", "ok")
         return
-    r = subprocess.run([str(program), str(app_dir), "--create-shortcuts", f"--python={program_python(dest)}",
-                        f"--agent={dest / 'local_agent.py'}"], capture_output=True, text=True, errors="replace")
-    if r.returncode == 0:
+    try:
+        ok = subprocess.run([str(program), str(app_dir), "--create-shortcuts", f"--python={program_python(dest)}",
+                             f"--agent={dest / 'local_agent.py'}"], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):       # Windows does not let it run
+        ok = False
+    if ok or app_links(dest, new=True):
         say("maxedcode app window ready: \"maxedcode app\" on the desktop and in Start", "ok")
-    else:
-        say(f"app shortcuts not created: {(r.stderr or r.stdout).strip()[:300]}", "warn")
 
 
 def run_logged(cmd, env=None, cwd=None):

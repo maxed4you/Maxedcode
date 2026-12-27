@@ -90,8 +90,9 @@ a cut download goes on later from its `.part`), `--update` never does (the waiti
 window starts its server as `--app --port N` with the output in a file: it gets the server (`window.old_window_asks`),
 not a second window. `desktop\app` stays until that window is closed (`window.remove_old_window`), `install.app_links`
 turns its shortcuts and taskbar pin to the new window, `main.js` copies its Local Storage once and `WindowSettings`
-moves the settings in it into app-config.json. A window that dies at once (a missing library, Smart App Control) → the
-browser (`window.runs`).
+moves the settings in it into app-config.json. A window that dies at once (a missing library) → the
+browser (`window.runs`). Smart App Control on (`electron.blocked`): it blocks Electron, signed on the PC or not, so nothing
+is downloaded and the page opens in an `--app` window of Edge (`window.edge_window`).
 
 **App window:** one program for Windows, macOS and Linux on x64 and ARM64 — `python local_agent.py --app`
 (`webapp/window.py`). Three parts:

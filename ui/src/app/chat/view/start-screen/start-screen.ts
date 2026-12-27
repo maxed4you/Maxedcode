@@ -5,7 +5,6 @@ import { Language } from '../../../language/language';
 import { sameFolder } from '../../../projects/paths';
 import { Projects } from '../../../projects/projects';
 import { Icon } from '../../../shared/icon/icon';
-import { Logo } from '../../../shared/logo/logo';
 import { MenuEntry } from '../../../shared/menu/interfaces/menu-entry';
 import { Menus } from '../../../shared/menu/menus';
 import { ChatSessions } from '../../session/chat-sessions';
@@ -15,7 +14,7 @@ const MOST_FOLDERS = 12;
 /** A new chat's start screen above the input: the name, and the project the chat will work in (a click changes it). */
 @Component({
   selector: 'mx-start-screen',
-  imports: [Icon, Logo],
+  imports: [Icon],
   templateUrl: './start-screen.html',
   styleUrl: './start-screen.scss',
 })

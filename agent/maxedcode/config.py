@@ -208,7 +208,7 @@ ENV_BLOCK = (f"<env>\n{_os_line()}\n"
              # Kept neutral: a paragraph about "this CLI" made small models talk about it in unrelated chats.
              f"Model server (OpenAI-compatible): {BASE_URL}; config: {HOME / 'config.json'}\n</env>")
 # Sampling. Without explicit values the server can run almost greedily, which makes Q2 loop.
-SAMPLING = {"temperature": float(os.environ.get("AGENT_TEMP", "0.6")), "top_p": float(os.environ.get("AGENT_TOP_P", "0.95")),
+SAMPLING = {"temperature": float(os.environ.get("AGENT_TEMP", "1")), "top_p": float(os.environ.get("AGENT_TOP_P", "0.95")),
             "presence_penalty": float(os.environ.get("AGENT_PRESENCE", "0"))}
 TOP_K = int(os.environ.get("AGENT_TOP_K", "20"))
 
@@ -230,9 +230,19 @@ def model_profile(model=None):
     return max(matches, key=lambda item: len(item[0]))[1] if matches else {}
 
 
+# What setup wrote into settings.json up to 1.4.1. Such a profile is not the user's choice: its temperature is the
+# default (1) now; one changed in any way is used as it is.
+OLD_SETUP_PROFILES = (
+    {"edit_format": "exact", "temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0.0, "max_turns": 30},
+    {"edit_format": "udiff", "temperature": 0.3, "top_k": 20, "max_turns": 30},
+)
+
+
 def sampling_for(model=None):
     """Base sampling with optional per-model overrides from settings.json."""
     profile = model_profile(model)
+    if profile in OLD_SETUP_PROFILES:
+        profile = {k: v for k, v in profile.items() if k != "temperature"}
     result = dict(SAMPLING)
     for key in ("temperature", "top_p", "presence_penalty", "frequency_penalty"):
         value = profile.get(key, profile.get("temp") if key == "temperature" else None)

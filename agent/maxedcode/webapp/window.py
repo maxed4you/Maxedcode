@@ -7,7 +7,8 @@ starts the window and returns.
 When no window can be had, the page opens in the default web browser instead:
 * `--browser` or MAXEDCODE_APP_BROWSER=1 asks for that;
 * Linux without a display (an SSH session) has nowhere to show a window;
-* Electron could not be downloaded (no internet on the first start).
+* Electron could not be downloaded (no internet on the first start) or Windows does not let it run (Smart App Control).
+On Windows that is a window of Microsoft Edge without tabs and address bar (edge_window), which looks like the app.
 Then the server is started here (`--app --serve`, output in ~/.maxedcode-app/server-<port>.log) and told that its
 page is a browser tab: nobody reports a tab's closing, so the server exits once no page has asked anything for a
 while. `--no-window` only prints the page address (tests, a remote browser).
@@ -105,6 +106,8 @@ def start_window(port):
     if folder is None:
         say("desktop/electron is missing from this copy of maxedcode")
         return False
+    if electron.blocked():
+        return False
     program = electron.find(folder) or download(folder)
     if program is None:
         return False
@@ -123,6 +126,37 @@ def start_window(port):
         say(f"the window did not start: {e}")
         return False
     return runs(process)
+
+
+def edge_window(url):
+    """The page in a window of its own of Microsoft Edge (every Windows 10 / 11 has it, signed by Microsoft), with a
+    profile of its own. -> True when it opened."""
+    if os.name != "nt":
+        return False
+    program = next((p for p in (Path(os.environ.get(root) or "C:/none") / "Microsoft/Edge/Application/msedge.exe"
+                                for root in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")) if p.is_file()), None)
+    if program is None:
+        return False
+    profile = APP_HOME / "edge"
+    command = [str(program), f"--app={url}", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check"]
+    if not profile.exists():
+        command.append("--window-size=1500,950")          # later it remembers its own size
+        copy_old_storage(profile / "Default" / "Local Storage")
+    try:
+        subprocess.Popen(command, cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, close_fds=True, **detached())
+    except OSError:
+        return False
+    return True
+
+
+def copy_old_storage(target):
+    """The settings of the window of 1.4 and older, once (as copyOldWindowStorage in desktop/electron/main.js)."""
+    source = APP_HOME / "webview2" / "EBWebView" / "Default" / "Local Storage"
+    try:
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns("LOCK"))
+    except (OSError, shutil.Error):
+        shutil.rmtree(target, ignore_errors=True)         # none there, or it is open: the page starts afresh
 
 
 def runs(process, seconds=2):
@@ -282,6 +316,9 @@ def launch(argv):
         return 1
     if how == "none":
         say(url)
+        return 0
+    if how == "window" and edge_window(url):
+        quit_server(url, browser=True)
         return 0
     if not plat.open_path(url):
         # no browser here (an SSH session): the address is printed, the server stays until stopped

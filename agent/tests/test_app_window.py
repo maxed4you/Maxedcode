@@ -44,12 +44,13 @@ class ChooseTests(unittest.TestCase):
 class LaunchTests(unittest.TestCase):
     URL = "http://127.0.0.1:3077/?t=abc"
 
-    def launch(self, how, started=True, opened=True):
+    def launch(self, how, started=True, opened=True, edge=False):
         calls = []
         with patch.object(window, "choose", lambda argv: how), \
                 patch.object(window, "start_window", lambda port: calls.append(("window", port)) or started), \
                 patch.object(window, "ensure_server", lambda port: calls.append(("server", port)) or self.URL), \
                 patch.object(window, "quit_server", lambda url, browser=False: calls.append(("quit", browser))), \
+                patch.object(window, "edge_window", lambda url: edge and not calls.append(("edge", url))), \
                 patch.object(window.plat, "open_path", lambda url: calls.append(("browser", url)) or opened), \
                 patch.object(window, "say", lambda text: calls.append(("say", text))):
             self.assertEqual(window.launch(["--app"]), 0)
@@ -62,6 +63,20 @@ class LaunchTests(unittest.TestCase):
         calls = self.launch("window", started=False)
         self.assertEqual(calls, [("window", 3077), ("server", 3077), ("browser", self.URL),
                                  ("say", "opened in your web browser"), ("quit", True)])
+
+    def test_windows_without_electron_gets_a_window_of_edge(self):
+        calls = self.launch("window", started=False, edge=True)
+        self.assertEqual(calls, [("window", 3077), ("server", 3077), ("edge", self.URL), ("quit", True)])
+        self.assertNotIn("edge", [c[0] for c in self.launch("browser", edge=True)])       # the browser was asked for
+
+    def test_smart_app_control_downloads_nothing(self):
+        said = []
+        with patch.object(electron, "blocked", lambda: True), \
+                patch.object(electron, "fetch", side_effect=AssertionError("a download")), \
+                patch.object(window, "download", side_effect=AssertionError("a download")):
+            self.assertIsNone(electron.install(APP_DIR, said.append))
+            self.assertFalse(window.start_window(3077))
+        self.assertIn("Edge", said[0])
 
     def test_asked_for_the_browser(self):
         self.assertEqual(self.launch("browser")[0], ("server", 3077))
@@ -83,6 +98,7 @@ class StartWindowTests(unittest.TestCase):
                 patch.object(window.electron, "needs_no_sandbox", lambda path: no_sandbox), \
                 patch.object(window.subprocess, "Popen", lambda command, **kw: started.append((command, kw))), \
                 patch.object(window, "runs", lambda process: True), \
+                patch.object(window.electron, "blocked", lambda: False), \
                 patch.object(window.electron, "find", lambda folder: None), \
                 patch.object(window.electron, "clean_up", lambda path: None), \
                 patch.object(window, "download", lambda folder: program), \
@@ -158,7 +174,7 @@ class ElectronDownloadTests(unittest.TestCase):
             z.writestr("resources/default_app.asar", b"app")
         self.archive = buffer.getvalue()
         self.messages = []
-        self.patches = [patch.object(electron, "CACHE", self.cache),
+        self.patches = [patch.object(electron, "CACHE", self.cache), patch.object(electron, "blocked", lambda: False),
                         patch.object(electron.sys, "platform", "linux"),
                         patch.object(electron, "processor", lambda: "arm64")]
         for p in self.patches:
