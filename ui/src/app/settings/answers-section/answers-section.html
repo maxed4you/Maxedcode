@@ -1,0 +1,26 @@
+<mx-section-head [title]="'answers' | language" />
+@if (answer(); as answer) {
+  @if (answer.error) {
+    <div class="error-box">{{ answer.error }}</div>
+  } @else {
+    <mx-setting-row [label]="'effortDefault' | language" [hint]="'effortSub' | language">
+      <mx-pick-button [options]="effortOptions()" [formField]="valuesForm.effort" />
+    </mx-setting-row>
+    @for (field of sampling; track field.key) {
+      <mx-setting-row [label]="field.key === 'temperature' ? ('temperature' | language) : field.key" [hint]="field.hintKey | language">
+        <input class="field" spellcheck="false" [placeholder]="placeholder(field.key)" [formField]="valuesForm[field.key]" />
+      </mx-setting-row>
+    }
+    @if (noSampling()) {
+      <p class="set-hint">{{ 'noSampling' | language }}</p>
+    }
+    <div class="save-row">
+      <button type="button" class="btn" [disabled]="!changed().length || saving()" (click)="save()">
+        {{ (saving() ? 'saving' : 'save') | language }}
+      </button>
+      <span class="muted">{{ status() }}</span>
+    </div>
+  }
+} @else {
+  <p class="muted">{{ 'loading' | language }}</p>
+}

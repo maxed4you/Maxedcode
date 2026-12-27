@@ -1,0 +1,49 @@
+@use 'controls';
+
+.set-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  min-width: 0;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &.link {
+    cursor: pointer;
+  }
+}
+
+.set-item-name {
+  flex: none;
+  max-width: 45%;
+  color: var(--strong);
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: 12.5px;
+  @include controls.one-line;
+}
+
+.set-item-sub {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  @include controls.one-line;
+}
+
+.set-item-act {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+
+  &:empty {
+    display: none;
+  }
+}

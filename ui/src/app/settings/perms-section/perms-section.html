@@ -1,0 +1,29 @@
+<mx-section-head [title]="'rulesHead' | language" [intro]="'rulesSub' | language" />
+@if (folderCli.error()) {
+  <div class="error-box">{{ folderCli.error() }}</div>
+}
+@if (folderCli.data(); as data) {
+  @for (group of groups(); track group.kind) {
+    <mx-settings-group [title]="group.title">
+      @for (one of group.rules; track one.rule) {
+        <mx-settings-item [name]="shown(one.rule)" [title]="one.rule">
+          @if (one.own) {
+            <button type="button" class="icon-btn" [title]="'remove' | language" (click)="remove(group.kind, one.rule)"><mx-icon name="x" /></button>
+          } @else {
+            <span class="from-file">{{ 'fromSettings' | language }}</span>
+          }
+        </mx-settings-item>
+      } @empty {
+        <mx-settings-item [name]="'none' | language" [empty]="true" />
+      }
+    </mx-settings-group>
+  }
+  <div class="set-add">
+    <mx-pick-button [options]="kindOptions" [formField]="ruleForm.kind" />
+    <input class="field" spellcheck="false" [placeholder]="'rulePh' | language" [formField]="ruleForm.rule" />
+    <button type="button" class="btn" (click)="add()">{{ 'add' | language }}</button>
+  </div>
+  <mx-files-note [paths]="[data.files['rules']]" />
+} @else {
+  <p class="muted">{{ 'loading' | language }}</p>
+}

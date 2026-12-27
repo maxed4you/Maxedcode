@@ -1,0 +1,35 @@
+.set-group {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 24px 0 8px;
+}
+
+.set-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  margin: -2px 0 8px;
+}
+
+.set-card {
+  border: 0.5px solid var(--hairline);
+  border-radius: 16px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.tag.cmd {
+  margin-left: 10px;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 0.5px solid var(--hairline);
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}

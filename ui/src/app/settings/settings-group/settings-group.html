@@ -1,0 +1,12 @@
+@if (title()) {
+  <div class="set-group">
+    {{ parts().name }}
+    @if (parts().command) {
+      <span class="tag cmd">{{ parts().command }}</span>
+    }
+  </div>
+}
+@if (hint()) {
+  <p class="set-hint">{{ hint() }}</p>
+}
+<div class="set-card"><ng-content /></div>

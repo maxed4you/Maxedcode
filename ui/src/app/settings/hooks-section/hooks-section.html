@@ -1,0 +1,17 @@
+<mx-section-head [title]="'hooksHead' | language" [intro]="'hooksSub' | language" />
+@if (folderCli.data(); as data) {
+  <mx-settings-group>
+    @for (hook of data.hooks; track $index) {
+      <mx-settings-item
+        [name]="hook.event + (hook.matcher ? ' · ' + hook.matcher : '')"
+        [sub]="(hook.command || hook.description || '').slice(0, 160)"
+        [title]="hook.path || ''"
+      />
+    } @empty {
+      <mx-settings-item [name]="'none' | language" [empty]="true" />
+    }
+  </mx-settings-group>
+  <mx-files-note [paths]="[data.files['settings']]" />
+} @else {
+  <p class="muted">{{ 'loading' | language }}</p>
+}

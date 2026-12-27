@@ -1,0 +1,42 @@
+@use 'controls';
+
+.set-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+
+  .field {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+
+    &.short {
+      flex: none;
+      width: 140px;
+    }
+  }
+}
+
+.btn {
+  @include controls.primary-button;
+  @include controls.small-button;
+}
+
+.icon-btn {
+  @include controls.icon-button(24px);
+}
+
+.error-box {
+  border: 1px solid var(--err);
+  color: var(--err);
+  border-radius: 10px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.muted {
+  color: var(--muted);
+}

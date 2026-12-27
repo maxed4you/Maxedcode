@@ -1,0 +1,33 @@
+@use 'controls';
+
+.btn {
+  @include controls.primary-button;
+}
+
+.save-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.set-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+
+.error-box {
+  border: 1px solid var(--err);
+  color: var(--err);
+  border-radius: 10px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  font-size: 13px;
+}

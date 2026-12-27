@@ -1,0 +1,82 @@
+@use 'controls';
+
+.set-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 4px;
+
+  .field {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+
+    &.short {
+      flex: none;
+      width: 140px;
+    }
+  }
+}
+
+.btn {
+  @include controls.primary-button;
+  @include controls.small-button;
+}
+
+.icon-btn {
+  @include controls.icon-button(24px);
+}
+
+.error-box {
+  border: 1px solid var(--err);
+  color: var(--err);
+  border-radius: 10px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.btn.outline {
+  @include controls.outline-button;
+}
+
+.set-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  margin: 14px 0 0;
+}
+
+// the lists as tabs, with how many each has
+.set-tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 0.5px solid var(--hairline);
+  margin: 4px 0 14px;
+
+  button {
+    font-size: 13px;
+    line-height: 20px;
+    padding: 7px 1px 9px;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    white-space: nowrap;
+
+    &.on {
+      color: var(--strong);
+      border-bottom-color: var(--strong);
+    }
+  }
+
+  .count {
+    margin-left: 6px;
+    font-size: 11px;
+    color: var(--faint);
+  }
+}

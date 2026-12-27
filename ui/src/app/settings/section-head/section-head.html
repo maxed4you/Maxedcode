@@ -1,7 +1,7 @@
 <h2 class="set-title">
-  {{ title() }}
-  @if (command()) {
-    <span class="tag cmd">{{ command() }}</span>
+  {{ parts().name }}
+  @if (parts().command) {
+    <span class="tag cmd">{{ parts().command }}</span>
   }
 </h2>
 @if (intro()) {

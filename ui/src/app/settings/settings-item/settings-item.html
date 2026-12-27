@@ -1,0 +1,7 @@
+<div class="set-item" [class.link]="link()" (click)="link() && opened.emit()">
+  <span [class.set-item-name]="!empty()" [class.set-item-sub]="empty()" [title]="title()">{{ name() }}</span>
+  @if (sub()) {
+    <span class="set-item-sub">{{ sub() }}</span>
+  }
+  <span class="set-item-act" (click)="$event.stopPropagation()"><ng-content /></span>
+</div>

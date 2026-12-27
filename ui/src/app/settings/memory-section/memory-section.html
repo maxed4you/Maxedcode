@@ -1,0 +1,23 @@
+<mx-section-head [title]="'secMemory' | language" [intro]="'memoryIntro' | language" />
+@if (folderCli.error()) {
+  <div class="error-box">{{ folderCli.error() }}</div>
+}
+<mx-settings-group [title]="'memory' | language" [hint]="'memorySub' | language" />
+<textarea class="field mem-text" spellcheck="false" [formField]="textsForm.memory"></textarea>
+<div class="save-row">
+  <button type="button" class="btn big" [disabled]="!changed()" (click)="save()">{{ 'save' | language }}</button>
+  <span class="muted">{{ status() }}</span>
+</div>
+@if (folderCli.data(); as data) {
+  <mx-settings-group [title]="'memHead' | language" [hint]="'memSub' | language">
+    @for (file of data.memory; track file.path) {
+      <mx-settings-item [name]="file.path" [sub]="file.label + ' · ' + file.lines + ' ' + ('linesWord' | language)" [link]="true" (opened)="open(file.path)" />
+    } @empty {
+      <mx-settings-item [name]="'none' | language" [empty]="true" />
+    }
+  </mx-settings-group>
+  <div class="set-add">
+    <input class="field" spellcheck="false" [placeholder]="'notePh' | language" [formField]="textsForm.note" />
+    <button type="button" class="btn" (click)="saveNote()">{{ 'saveNote' | language }}</button>
+  </div>
+}
