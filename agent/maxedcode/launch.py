@@ -44,7 +44,7 @@ import urllib.parse
 from contextlib import suppress
 from pathlib import Path
 
-from . import servers
+from . import efforts, servers
 
 KINDS = ("lmstudio", "ollama", "llamacpp")     # the ones with a builtin start
 OTHER = "other"                                          # any other server: own ways only
@@ -191,7 +191,7 @@ def save_state(data):
     """launch.json; the active models and the contexts go to models.json (store_choices)."""
     data = dict(data)
     actives, ctxs = data.pop("model", None) or {}, data.pop("ctx", None) or {}
-    write_json(state_file(), data)
+    write_json(state_file(), {"$schema": "./launch.schema.json", **data})
     store_choices(actives, ctxs)
 
 
@@ -214,6 +214,10 @@ def read_models():
     return {}
 
 
+def write_models(data):
+    write_json(models_file(), {"$schema": "./models.schema.json", **data})
+
+
 def store_choices(actives, ctxs):
     """Each program's active model and each model's last context into models.json."""
     mine = read_models()
@@ -230,7 +234,7 @@ def store_choices(actives, ctxs):
         with suppress(TypeError, ValueError):
             row["ctx"] = int(ctx)
     if json.dumps(mine, sort_keys=True) != before:
-        write_json(models_file(), mine)
+        write_models(mine)
 
 
 def own_models(kind, have, mine):
@@ -266,7 +270,7 @@ def write_models_list(entries, st=None):
                                ("import", m.get("import")), ("ctx", last)):
                 if value:
                     row[key] = value
-            for key in ("mtp", "use_mtp"):          # the MTP file and its switch: a hand edit stays
+            for key in ("mtp", "use_mtp", "levels", "think"):    # the MTP file, the switches: a hand edit stays
                 value = (prev.get(m["id"]) or {}).get(key, m.get(key))
                 if value is not None:
                     row[key] = value
@@ -276,7 +280,7 @@ def write_models_list(entries, st=None):
         active = before.get("active") or (st.get("model") or {}).get(kind) or ""
         new[kind] = {"label": e.get("label") or kind, "active": active, "models": rows}
     if json.dumps(new, sort_keys=True) != json.dumps(old, sort_keys=True):
-        write_json(models_file(), new)
+        write_models(new)
 
 
 def write_json(path, data):
@@ -1033,6 +1037,7 @@ def ollama_own_models():
                     if k.endswith(".context_length") and isinstance(v, int):
                         m["max_ctx"] = v
                 m["vision"] = "vision" in (info.get("capabilities") or [])
+                m["levels"] = efforts.from_entry(info)
                 if "embedding" in (info.get("capabilities") or []) and "completion" not in (info.get("capabilities") or []):
                     m["embed"] = True
         with cf.ThreadPoolExecutor(8) as pool:
@@ -1170,16 +1175,55 @@ def with_mtp(models, mine):
             m["mtp"], m["use_mtp"] = str(path), row.get("use_mtp", True) is not False
 
 
-def set_mtp(kind, model, on):
-    """The MTP switch of a model, in models.json."""
+def set_switch(kind, model, key, on):
+    """A switch of a model in models.json: "use_mtp" (its MTP head) or "think" (reasoning)."""
     mine = read_models()
     rows = mine.setdefault(kind, {"label": servers.LABELS.get(kind) or kind, "models": []}).setdefault("models", [])
     row = next((r for r in rows if isinstance(r, dict) and r.get("id") == model), None)
     if row is None:
         row = {"id": model, "name": short_model(model), "found": True}
         rows.append(row)
-    row["use_mtp"] = bool(on)
-    write_json(models_file(), mine)
+    row[key] = bool(on)
+    write_models(mine)
+
+
+def with_thinking(programs, mine):
+    """The models whose reasoning can be switched off: "reasoning", and "think" (the switch, on unless turned off).
+    Known from the program ("levels": kept in models.json once the model has run) or from the model's name."""
+    for e in programs:
+        kept = {r.get("id"): r for r in (mine.get(e["kind"]) or {}).get("models") or [] if isinstance(r, dict)}
+        for m in e.get("models") or []:
+            row = kept.get(m["id"]) or {}
+            levels = efforts.clean(row.get("levels")) or m.get("levels")
+            if not levels and m.get("loaded") and e.get("running"):
+                levels = _safe(lambda: efforts.detect(e["base"], "", (e.get("loaded") or {}).get("model") or "",
+                                                      e["kind"].rpartition(":")[2]))
+            if levels:
+                m["levels"] = levels
+            levels = levels or efforts.from_name(m.get("name") or m["id"]) or []
+            if "none" in levels and len(levels) > 1:
+                m["reasoning"], m["think"] = True, row.get("think") is not False
+
+
+def thinking_off(base, model, kind):
+    """Whether reasoning is switched off in Start models for the model the agent talks to."""
+    if not is_local(base):
+        return False
+    st = load_state()
+    o = ours(st)
+    if not kind and o and str(o["base"]).rstrip("/") == str(base).rstrip("/"):
+        kind = o.get("server") or o.get("kind") or ""
+    for program, e in read_models().items():
+        if not kind or program != kind and program.rpartition(":")[2] != kind:
+            continue
+        rows = [r for r in e.get("models") or [] if isinstance(r, dict) and r.get("id")]
+        if kind in servers.JIT_KINDS:          # many models at one address: the request names the one
+            row = next((r for r in rows if servers.same_model(r["id"], model)), None)
+        else:                                  # one model at a time: the program's active one
+            row = next((r for r in rows if r["id"] == e.get("active")), None)
+        if row and row.get("think") is False:
+            return True
+    return False
 
 
 def mtp_choice(path):
@@ -1315,9 +1359,13 @@ def ollama_start(model, ctx, say, opts=None):
     if servers.port_down(base) and not serve():
         return _fail("Ollama did not start: start it from the Start menu (or: ollama serve)")
     if str(model).lower().endswith(".gguf"):          # a GGUF file of the model folders: into Ollama first
+        off = any(r.get("id") == str(model) and r.get("think") is False
+                  for r in (read_models().get("ollama") or {}).get("models") or [] if isinstance(r, dict))
         model, err = ollama_import(model, say, mtp_choice(model))
         if err:
             return _fail(f"Ollama did not import the model: {err}")
+        if off:                                       # the switch goes along to the name it has in Ollama now
+            set_switch("ollama", model, "think", False)
     err = load()
     # the window is read back; the other variables only take effect at a start of the server
     other = {k: v for k, v in env.items() if k != "OLLAMA_CONTEXT_LENGTH"}
@@ -1712,6 +1760,7 @@ def catalog():
         if e["running"]:
             e["by_app"] = bool(o and (e["kind"] == o.get("kind") or str(e.get("base")).rstrip("/") == str(o["base"]).rstrip("/")))
     names = {e["kind"]: e["label"] for e in result}
+    with_thinking(result, by_hand)
     write_models_list([e for e in result if e["kind"] != OTHER], st)
     return {"servers": result, "last": st.get("kind") or "", "searched": bool(st.get("searched")),
             "recent": [{**r, "label": names[r["kind"]]} for r in st.get("recent") or []
@@ -1848,7 +1897,7 @@ def is_down(base):
 
 def current_server():
     """The model server the agent uses now, read fresh (a window's server runs for days while its settings change):
-    AGENT_BASE_URL, configs/settings.json, configs/config.json, as config.py orders them. -> (base_url, kind)"""
+    AGENT_BASE_URL, configs/settings.json, configs/connection.json, as config.py orders them. -> (base_url, kind)"""
     from . import configs
 
     def read(file):
@@ -1941,8 +1990,9 @@ def main(argv):
                 return 0
             print(json.dumps({**catalog(), "added": e["id"]}, ensure_ascii=False))
             return 0
-        elif command == "set" and body.get("do") == "mtp":         # the MTP switch of a model (models.json)
-            set_mtp(str(body.get("kind") or ""), str(body.get("model") or ""), bool(body.get("on")))
+        elif command == "set" and body.get("do") in ("mtp", "think"):         # a switch of a model (models.json)
+            set_switch(str(body.get("kind") or ""), str(body.get("model") or ""),
+                       "use_mtp" if body["do"] == "mtp" else "think", bool(body.get("on")))
         elif command == "set" and body.get("do") == "engine-remove":
             engines.remove(str(body.get("id") or ""))
         elif command == "set" and body.get("do") == "path":

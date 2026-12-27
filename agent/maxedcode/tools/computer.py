@@ -5,7 +5,7 @@ screen. A window is read as text first (UI Automation: every button, field and l
 without vision works too; a screenshot is for what has no text. The numbers live in this process only: a new turn
 reads the window again.
 
-The tool is in the catalog only when the user turned it on (settings.json "computer_tool"), like browser.
+The tool is in the catalog only when the user turned it on (voice.json "computer_tool"), like browser.
 
 What it never does, whatever the model asks: act on maxedcode's own window (it would press its own approval
 buttons), type into a terminal or the Run box (the shell tool has the checks for commands), fill a password field.

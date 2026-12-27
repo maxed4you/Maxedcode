@@ -1,4 +1,4 @@
-"""Hooks. Events from settings.json: PreToolUse, PostToolUse, UserPromptSubmit, SessionStart,
+"""Hooks. Events from hooks.json: PreToolUse, PostToolUse, UserPromptSubmit, SessionStart,
 Stop, SubagentStop, PreCompact.
 
 Hook = a command. It gets JSON on stdin (session_id, cwd, event, tool_name, tool_input; for

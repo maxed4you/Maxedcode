@@ -164,11 +164,15 @@ program\            everything else
 configs\            every setting, and nothing else
 ```
 
-`configs\` holds every setting you can change: `config.json` (the model server), `settings.json` (the agent),
-`mcp.json` (MCP servers), `permissions.json`, `app-config.json` (the window), `models.json` (every program - Basalt,
-Ollama, LM Studio, llama.cpp, your engines - with its models and its active one; add a model by hand),
+`configs\` holds every setting you can change. Each section of Settings has its own file with every option in it, the
+ones you never changed too: `general.json`, `chat.json`, `connection.json` (the model server), `answers.json`,
+`cloud.json`, `tools.json` (outside agents), `mcp.json`, `hooks.json`, `permissions.json`, `voice.json`, `browser.json`.
+Next to each file is its schema (`general.schema.json` ...): what every option means, the values it takes and its
+default; VS Code and other editors show it as hints while you type. `null` means "not set". Change the `.json`, not the
+schema: every version writes its schemas again. Also there: `settings.json` (rare options that are not in the window),
+`app-config.json` (the window's list of projects), `models.json` (every program - Basalt, Ollama, LM Studio, llama.cpp, your engines - with its models and its active one; add a model by hand),
 `engines.json` (the engines and how each one starts; add one by hand), `launch.json` (Start models),
-`voice.json`, `cloud.json`, `trusted_folders.json` and `texts.csv` (every text of the interface: add a column for a
+`trusted_folders.json` and `texts.csv` (every text of the interface: add a column for a
 new language). Edit them by hand, in the app (Settings shows a change at once), or ask the agent to. Your chats and
 memory live in `%USERPROFILE%\.maxedcode`. Updating or reinstalling keeps both; an update keeps your own changes to
 `texts.csv`.

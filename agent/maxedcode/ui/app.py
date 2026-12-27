@@ -244,7 +244,7 @@ def sampling_text(model):
     t.append("\n")
     for key, value, env, profile_keys in rows:
         if key in RUNTIME:
-            src, style = "/sampling override (state.json)", "#e5c07b"
+            src, style = "/sampling override (answers.json)", "#e5c07b"
         elif any(k in profile for k in profile_keys):
             src, style = "model_settings in settings.json", "#98c379"
         elif env and os.environ.get(env):
@@ -2152,7 +2152,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     await self.note(f"not set: {' '.join(bad)} · use temp, top_k, top_p, presence, frequency", "yellow")
             if changed:
                 save_state()
-            await self.note(Text.assemble(("applied now, saved to state.json\n", "#98c379"), sampling_text(S["model"])))
+            await self.note(Text.assemble(("applied now, saved to answers.json\n", "#98c379"), sampling_text(S["model"])))
             self.refresh_status()
         elif cmd == "/context":
             report = Text(self.context_report(), style=NOTE_STYLES["cyan"])
@@ -2320,7 +2320,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                       for k, v in skills.settings_agents().items()]
             await self.note("\n".join(lines) or
                             'no agents. Files: .maxedcode/agents/*.md (the subagent and agent_chat tools pick them). '
-                            'An external program (e.g. the Claude Code CLI) goes in settings.json: '
+                            'An external program (e.g. the Claude Code CLI) goes in configs/tools.json: '
                             '"agents": {"claude": {"command": "claude", "args": ["-p", "{message}"]}}', "cyan")
         elif cmd == "/hooks":
             s = []
@@ -2328,7 +2328,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 for h in hs:
                     for k in h.get("hooks") or []:
                         s.append(f"{e} [{h.get('matcher') or '*'}] {k.get('command')}")
-            await self.note("\n".join(s) or "no hooks in settings.json", "cyan")
+            await self.note("\n".join(s) or "no hooks in hooks.json", "cyan")
         elif cmd == "/ask":
             if arg.strip():
                 permissions.add("ask", arg.strip())
@@ -3056,7 +3056,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 ("modes", "/act", "Manual mode", "Asks before every edit and command."),
                 ("modes", "/auto", "Auto mode", "Runs tools without asking."),
                 ("rules", "/permissions", "Permissions", "allow / deny / ask rules for tools (/allow, /deny add one)."),
-                ("rules", "/hooks", "Hooks", "Commands run on agent events, from settings.json."),
+                ("rules", "/hooks", "Hooks", "Commands run on agent events, from hooks.json."),
                 ("tools", "/mcp", "MCP servers", "Extra tools from MCP servers: /mcp add name command."),
                 ("tools", "/skill", "Skills", "Packaged instructions the agent loads when it needs them."),
                 ("tools", "/tools", "Tools", "The tool catalog in the prompt."),
@@ -3082,7 +3082,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
     async def server_cmd(self, arg):
         """/server: the model server of the main agent. No argument: the servers found on this PC (running ones,
         installed ones that are started from here) or a typed address; /server <ip|url> switches at once.
-        Saved where the window and the next start read it (config.json, or settings.json when pinned there)."""
+        Saved where the window and the next start read it (connection.json, or settings.json when pinned there)."""
         from .. import servers
         pick, kind, model, api_key = arg, "", None, ""
         if not pick:

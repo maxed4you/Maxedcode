@@ -46,8 +46,8 @@ class UpdateTests(unittest.TestCase):
             p = patch.object(update, name, value)
             p.start()
             self.addCleanup(p.stop)
-        for p in (patch.object(update.configs, "SETTINGS", self.data / "settings.json"),
-                  patch.object(update.configs, "copy_old", lambda: [])):
+        for p in (patch.object(update.sections.configs, "DIR", self.data),
+                  patch.object(update.sections.configs, "copy_old", lambda: [])):
             p.start()
             self.addCleanup(p.stop)
         for var in ("MAXEDCODE_NO_UPDATE", "MAXEDCODE_OFFLINE", "MAXEDCODE_UPDATED"):
@@ -90,7 +90,7 @@ class UpdateTests(unittest.TestCase):
         self.assertIsNone(update.install_root(REPO / "agent"))          # the git working copy
         self.assertTrue(update.enabled())
         (self.data).mkdir(parents=True, exist_ok=True)
-        (self.data / "settings.json").write_text('{"auto_update": false}')
+        (self.data / "general.json").write_text('{"auto_update": false}')
         self.assertFalse(update.enabled())
         self.assertTrue(update.enabled(manual=True))                      # maxed --update still works
         os.environ["MAXEDCODE_OFFLINE"] = "1"
@@ -311,7 +311,7 @@ class UpdateTests(unittest.TestCase):
 
     def test_turned_off_installs_nothing(self):
         self.stage("99.0.0")
-        (self.data / "settings.json").write_text('{"auto_update": false}')
+        (self.data / "general.json").write_text('{"auto_update": false}')
         self.assertIsNone(update.apply(say=lambda t: None))
         self.assertEqual(update.version_of(self.program), VERSION)
 

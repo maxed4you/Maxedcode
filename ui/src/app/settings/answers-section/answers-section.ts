@@ -16,7 +16,7 @@ const SAMPLING = [
   { key: 'min_p', hintKey: 'minPSub' },
 ] as const;
 
-/** Settings -> Answers: the default effort level and the sampling of the model (Save writes settings.json). */
+/** Settings -> Answers: the default effort level and the sampling of the model (Save writes answers.json). */
 @Component({
   imports: [FormField, LanguagePipe, PickButton, SectionHead, SettingRow],
   selector: 'mx-answers-section',
@@ -29,7 +29,7 @@ export class AnswersSection {
 
   protected readonly sampling = SAMPLING;
   protected readonly answer = this.agentSettings.answer;
-  /** The values as saved in settings.json ('' = not set: the model's settings or the defaults decide). */
+  /** The values as saved in answers.json ('' = not set: the model's settings or the defaults decide). */
   private readonly saved = computed(() => {
     const values = this.answer()?.values ?? {};
     const text = (key: string) => (values[key] === null || values[key] === undefined ? '' : String(values[key]));

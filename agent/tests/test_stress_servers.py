@@ -325,16 +325,17 @@ class SettingsValues(unittest.TestCase):
     """The window's settings form with any values: a ValueError naming the field, or saved; the files stay JSON."""
     def setUp(self):
         from maxedcode import appsettings
+        from maxedcode import sections
         self.s = appsettings
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root, True)
-        self.files = {"USER_SETTINGS": root / "settings.json", "CONFIG_FILE": root / "config.json",
+        self.files = {"USER_SETTINGS": root / "settings.json", "CONFIG_FILE": root / "connection.json",
                       "MEMORY_FILE": root / "MEMORY.md", "RECENT_FILE": root / "recent.json"}
         for name, path in self.files.items():
             p = patch.object(appsettings, name, path)
             p.start()
             self.addCleanup(p.stop)
-        for p in (patch.object(appsettings.config, "STATE_FILE", root / "state.json"),
+        for p in (patch.object(sections.configs, "DIR", root),
                   patch.object(servers, "find_base", lambda addr, key="", timeout=2: addr)):
             p.start()
             self.addCleanup(p.stop)

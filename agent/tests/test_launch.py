@@ -1,6 +1,7 @@
 """Run a model on this PC (maxedcode/launch.py): contexts offered, the remembered choice, GGUF files found and
 read, a busy port never freed by killing an unknown program, and the LM Studio start (one slot, nothing
 reloaded when it already serves the choice). No server is started: commands are faked."""
+import json
 import os
 import struct
 import tempfile
@@ -11,7 +12,7 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-launch-tests-")
 os.environ.setdefault("AGENT_HOME", _HOME.name)
 
-from maxedcode import launch, servers  # noqa: E402
+from maxedcode import configs, launch, servers  # noqa: E402
 
 # config may be imported already with another home (several suites in one process): never the real one
 launch.home = lambda: Path(_HOME.name)
@@ -520,8 +521,8 @@ class ServerDown(unittest.TestCase):
     def test_the_server_in_use_is_read_fresh_from_the_settings(self):
         from maxedcode import configs
         with tempfile.TemporaryDirectory() as d, patch.object(configs, "SETTINGS", Path(d, "settings.json")), \
-                patch.object(configs, "SERVER", Path(d, "config.json")), patch.dict(os.environ, {"AGENT_BASE_URL": "", "AGENT_SERVER": ""}):
-            Path(d, "config.json").write_text('{"base_url": "http://127.0.0.1:8080/v1", "server": "basalt"}', encoding="utf-8")
+                patch.object(configs, "SERVER", Path(d, "connection.json")), patch.dict(os.environ, {"AGENT_BASE_URL": "", "AGENT_SERVER": ""}):
+            Path(d, "connection.json").write_text('{"base_url": "http://127.0.0.1:8080/v1", "server": "basalt"}', encoding="utf-8")
             self.assertEqual(launch.current_server(), ("http://127.0.0.1:8080/v1", "basalt"))
             Path(d, "settings.json").write_text('{"base_url": "http://127.0.0.1:11434/v1", "server": "Ollama"}', encoding="utf-8")
             self.assertEqual(launch.current_server(), ("http://127.0.0.1:11434/v1", "ollama"))     # settings.json wins
@@ -663,6 +664,62 @@ class ModelsFile(unittest.TestCase):
         self.assertEqual(rows[0]["size_gb"], 52.2)
 
 
+class ReasoningSwitch(unittest.TestCase):
+    """Start models -> Reasoning: which models can answer without thinking, and what the agent sends then."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        for p in (patch.object(configs, "MODELS", root / "models.json"), patch.object(launch, "models_file", lambda: configs.MODELS),
+                  patch.object(launch, "state_file", lambda: root / "launch.json")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_which_models_have_it(self):
+        programs = [{"kind": "auto:basalt", "running": True, "base": "http://127.0.0.1:8080/v1", "loaded": {"model": "nano"}, "models": [
+            {"id": "a", "name": "Qwen4-35B"}, {"id": "b", "name": "gpt-oss-20b"}, {"id": "c", "name": "Nano"},
+            {"id": "d", "name": "Nano2", "loaded": True}, {"id": "e", "name": "Told"}]}]
+        mine = {"auto:basalt": {"models": [{"id": "a", "think": False}, {"id": "e", "levels": ["none", "on"]}]}}
+        with patch.object(launch.efforts, "detect", return_value=["none", "low", "high"]) as asked:
+            launch.with_thinking(programs, mine)
+        asked.assert_called_once_with("http://127.0.0.1:8080/v1", "", "nano", "basalt")       # only the one that runs
+        models = {m["id"]: m for m in programs[0]["models"]}
+        self.assertEqual({k: m.get("think") for k, m in models.items()}, {"a": False, "b": None, "c": None, "d": True, "e": True})
+        launch.write_models_list([{**programs[0], "label": "Basalt"}])
+        kept = {m["id"]: m for m in launch.read_models()["auto:basalt"]["models"]}
+        self.assertEqual(kept["d"]["levels"], ["none", "low", "high"])            # known when it does not run, too
+        self.assertIn("$schema", json.loads(configs.MODELS.read_text(encoding="utf-8")))
+
+    def test_the_switch_is_found_for_the_model_in_use(self):
+        here = "http://127.0.0.1:8080/v1"
+        launch.save_state({"model": {"auto:basalt": "C:/m/a.basalt", "ollama": "x"}})
+        launch.set_switch("auto:basalt", "C:/m/a.basalt", "think", False)
+        launch.set_switch("ollama", "q:latest", "think", False)
+        self.assertTrue(launch.thinking_off(here, "a", "basalt"))
+        self.assertTrue(launch.thinking_off("http://127.0.0.1:11434/v1", "q", "ollama"))
+        self.assertFalse(launch.thinking_off("http://127.0.0.1:11434/v1", "x", "ollama"))
+        self.assertFalse(launch.thinking_off("http://10.0.0.5:8080/v1", "a", "basalt"))      # another computer's
+        launch.save_state({"model": {"auto:basalt": "C:/m/b.basalt"}})
+        self.assertFalse(launch.thinking_off(here, "b", "basalt"))
+
+    def test_off_sends_none_whatever_level_is_chosen(self):
+        from maxedcode import config
+        launch.save_state({"model": {"auto:basalt": "a"}})
+        with patch.object(config, "BASE_URL", "http://127.0.0.1:8080/v1"), patch.object(config, "SERVER_KIND", "basalt"), \
+                patch.object(config, "MODEL", "qwen4"), patch.object(config, "_EFFORTS_FOR", None), \
+                patch.object(config, "_ANNOUNCED", False), patch.object(config, "SERVER_EFFORTS", []), \
+                patch.object(servers, "advertised_efforts", return_value=["none", "low", "high"]) as levels:
+            for on, want in ((False, {"low": "none", "high": "none", "ultra": "none"}), (True, {"low": "low", "high": "high", "ultra": "high"})):
+                launch.set_switch("auto:basalt", "a", "think", on)
+                config.detect_server_efforts()
+                self.assertEqual({e: config.wire_effort(e) for e in want}, want)
+            launch.set_switch("auto:basalt", "a", "think", False)
+            levels.return_value = ["low", "high"]                  # it always thinks: nothing to switch off
+            config.detect_server_efforts()
+            self.assertEqual(config.wire_effort("high"), "high")
+
+
 class OllamaImportWithMtp(OllamaImport):
     """An MTP head next to a model (mtp-<model>-<quant>.gguf) goes in with it as DRAFT, by its switch in models.json."""
 
@@ -680,9 +737,9 @@ class OllamaImportWithMtp(OllamaImport):
         launch.with_mtp([m], {})
         self.assertEqual((Path(m["mtp"]).name, m["use_mtp"]), ("mtp-Qwen3.8-Flash-Next-Q8_0.gguf", True))
         self.assertIsNone(launch.mtp_for("Qwen4-35B-A3B-Q4_K_XL", [self.head]))
-        launch.set_mtp("ollama", str(self.first), False)                       # the switch in Start models
+        launch.set_switch("ollama", str(self.first), "use_mtp", False)                       # the switch in Start models
         self.assertIsNone(launch.mtp_choice(self.first))
-        launch.set_mtp("ollama", str(self.first), True)
+        launch.set_switch("ollama", str(self.first), "use_mtp", True)
         self.assertEqual(launch.mtp_choice(self.first), self.head)
 
     def test_the_import_takes_it_as_draft_or_goes_in_without_it(self):

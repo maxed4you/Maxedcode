@@ -10,7 +10,7 @@ import os
 import re
 from pathlib import Path
 from contextlib import suppress
-from .config import PERMS_FILE, PROTECTED, SETTINGS
+from .config import PERMS_FILE, PROTECTED, SETTINGS, load_json
 from . import config, servers, shelltool
 
 READ = ("read_file", "grep")
@@ -382,7 +382,7 @@ def load():
 def save(rules):
     with suppress(Exception):
         PERMS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        PERMS_FILE.write_text(json.dumps(rules, ensure_ascii=False, indent=2), encoding="utf-8")
+        PERMS_FILE.write_text(json.dumps({**load_json(PERMS_FILE), **rules}, ensure_ascii=False, indent=2), encoding="utf-8")
 
 def match(rule, name, key):
     tool, _, pat = rule.partition("(")

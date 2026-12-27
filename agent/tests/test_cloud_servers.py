@@ -80,13 +80,13 @@ class InstallerCloudTests(unittest.TestCase):
 class WindowSettingsTests(unittest.TestCase):
     def setUp(self):
         tmp = Path(tempfile.mkdtemp())
-        self.cfg, self.user, self.state = tmp / "config.json", tmp / "settings.json", tmp / "state.json"
+        self.cfg, self.user = tmp / "connection.json", tmp / "settings.json"
         self.cfg.write_text(json.dumps({"base_url": "http://127.0.0.1:8080/v1", "server": "strata"}), encoding="utf-8")
         for name, path in (("CONFIG_FILE", self.cfg), ("USER_SETTINGS", self.user)):
             p = patch.object(appsettings, name, path)
             p.start()
             self.addCleanup(p.stop)
-        p = patch.object(appsettings.config, "STATE_FILE", self.state)
+        p = patch.object(appsettings.configs, "DIR", tmp)
         p.start()
         self.addCleanup(p.stop)
 
@@ -104,7 +104,7 @@ class WindowSettingsTests(unittest.TestCase):
             appsettings.apply({"base_url": "192.168.0.10"})
         cfg = self.saved()
         self.assertEqual(cfg["base_url"], "http://192.168.0.10:1234/v1")
-        self.assertNotIn("server", cfg)          # an old kind is dropped: found again at the next run
+        self.assertIsNone(cfg["server"])          # an old kind is dropped: found again at the next run
         find.assert_called_once_with("192.168.0.10", "")
 
 

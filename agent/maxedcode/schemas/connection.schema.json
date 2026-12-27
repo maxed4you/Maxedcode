@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "connection.json",
+  "description": "Settings -> Connection: the model server.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "base_url": {
+      "description": "Address of the model server, e.g. http://127.0.0.1:8080/v1. null: not chosen yet.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "model": {
+      "description": "Model id. null: the one the server has loaded.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "api_key": {
+      "description": "Key of a cloud, or of a server that asks for one.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "server": {
+      "description": "Kind of the server (strata, lmstudio, ollama, llamacpp, basalt, anthropic ...). null: found out by itself.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "ctx": {
+      "description": "Context window in tokens, used when the server does not tell its own. null: 32768.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1024,
+      "default": null
+    }
+  }
+}

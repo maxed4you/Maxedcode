@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "mcp.json",
+  "description": "Settings -> MCP servers.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "mcpServers": {
+      "description": "{name: {command, args, env}} for a program, {name: {url, headers, auth}} for an address.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      },
+      "default": {}
+    }
+  }
+}

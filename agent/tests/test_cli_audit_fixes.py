@@ -536,7 +536,7 @@ class SmallTests(unittest.TestCase):
             pick = app.screen
             self.assertEqual(pick.title_, "Basalt is not running")
             self.assertEqual(pick.opts[0], "Start Basalt again: mistral-nano · context 32K")
-            self.assertTrue(any("config.json" in o for o in pick.opts))
+            self.assertTrue(any("connection.json" in o for o in pick.opts))
             pick.dismiss(pick.opts[0])
             await AppCase.until(pilot, lambda: start.await_count == 1)
             self.assertEqual(start.await_args.args, (basalt, "builtin", "mistral-nano", 32768, "mistral-nano"))

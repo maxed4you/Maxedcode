@@ -12,7 +12,7 @@ const DOWN = {
   down: true,
   label: 'Basalt',
   base: 'http://127.0.0.1:8080/v1',
-  settings: 'C:/maxed/configs/config.json',
+  settings: 'C:/maxed/configs/connection.json',
   configs: 'C:/maxed/configs',
   program: { kind: 'auto:basalt', label: 'Basalt' },
   again: { kind: 'auto:basalt', label: 'Basalt', way: 'builtin', model: 'C:/models/Mistral.basalt', name: '', ctx: 262144, what: 'Mistral' },

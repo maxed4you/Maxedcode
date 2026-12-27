@@ -21,4 +21,7 @@ export interface LaunchModel {
   /** Its MTP head (a file that lets it draft several tokens at once), and whether it is loaded with it. */
   mtp?: string;
   use_mtp?: boolean;
+  /** Its reasoning can be switched off, and whether it is on. */
+  reasoning?: boolean;
+  think?: boolean;
 }

@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .. import plat, texts, trust, util
+from .. import plat, sections, texts, trust, util
 from ..voice import web as voice
 from . import app_config
 from .pty import Pty
@@ -367,7 +367,8 @@ def clean_title(text):
 APP_PREFIXES = util.WINDOW_PREFIXES
 # A chat works in a project folder the user picked; without one it works in its own folder <chats>\<chat id>, made
 # when a turn or the user needs it and removed again while empty. <chats> is ~\.maxedcode\chats, next to the CLI's
-# sessions and memory, or the folder chosen in Settings -> General (kept in WORKSPACE_FILE).
+# sessions and memory, or the folder chosen in Settings -> General: chats_folder in general.json,
+# and WORKSPACE_FILE for the browser extension's host (chrome/host.py).
 WORKSPACE_FILE = Path.home() / ".maxedcode-app" / "workspace.txt"
 # The window's language (its own localStorage holds it): the browser extension follows it (chrome/host.py)
 LANG_FILE = Path.home() / ".maxedcode-app" / "lang.txt"
@@ -383,7 +384,7 @@ OLD_JUNK = {"debug.log", ".tmp"}      # DSH's own files there
 def shared_folder():
     """The folder of chats without a project."""
     with suppress(OSError):
-        p = Path(WORKSPACE_FILE.read_text(encoding="utf-8").strip())
+        p = Path(sections.get("general")["chats_folder"] or WORKSPACE_FILE.read_text(encoding="utf-8").strip())
         if p.is_absolute() and p.is_dir():
             return p
     return SHARED_DEFAULT
@@ -454,6 +455,7 @@ def set_shared_folder(path):
         raise ValueError("not a folder")
     WORKSPACE_FILE.parent.mkdir(parents=True, exist_ok=True)
     WORKSPACE_FILE.write_text(str(p), encoding="utf-8")
+    sections.write("general", {"chats_folder": str(p)})
     return str(p)
 
 
@@ -1230,7 +1232,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {"error": str(error)})
         if url.path == "/api/settings":
             return self.send(200, settings())
-        if url.path == "/api/app-config":    # the window's own settings file (app_config.py)
+        if url.path == "/api/app-config":    # the window's own settings (app_config.py)
             return self.send(200, app_config.read())
         if url.path == "/api/texts":         # the interface texts in one language (maxedcode/texts.csv)
             lang = query.get("lang") or "en"
@@ -1395,7 +1397,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, module("maxedcode.servers", "start", str(data.get("start") or ""), timeout=200))
         if path == "/api/launch":           # start / stop / cancel a model server: {"do", "kind", "way", "model", "ctx"}
             if data.get("do") in ("way-save", "way-remove", "path", "gguf-dir", "inspect", "engine-save", "engine-remove", "mtp",
-                                  "remember"):       # own ways and engines, files, folders: the catalog after
+                                  "think", "remember"):       # own ways and engines, files, folders, switches: the catalog after
+                if data["do"] == "think":
+                    EFFORTS_CACHE["at"] = 0.0         # the levels to offer changed
                 return self.send(200, {**module("maxedcode.launch", "set", body=data, timeout=90), "job": launch_job()})
             return self.send(200, {"job": launch_begin(data)})
         if path == "/api/cli":

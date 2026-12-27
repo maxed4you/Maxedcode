@@ -57,7 +57,7 @@ class WindowModeTests(unittest.TestCase):
 
 
 class AppSettingsTests(unittest.TestCase):
-    """The window's settings page writes the CLI's own files: config.json, state.json, settings.json and the
+    """The window's settings page writes the CLI's own files: connection.json, answers.json, settings.json and the
     global MEMORY.md every session loads."""
 
     def setUp(self):
@@ -66,16 +66,16 @@ class AppSettingsTests(unittest.TestCase):
         from maxedcode import appsettings, servers
         self.s = appsettings
         root = Path(tempfile.mkdtemp())
-        self.user, self.cfg, self.state = root / "settings.json", root / "config.json", root / "state.json"
+        self.user, self.cfg, self.answers = root / "settings.json", root / "connection.json", root / "answers.json"
         self.memory = root / "memory" / "MEMORY.md"
         self.recent = root / "recent_servers.json"
         self.user.write_text('{"max_turns": 30, "model": "pinned"}', encoding="utf-8")
-        self.state.write_text('{"effort": "medium", "sampling": {"top_k": 40}}', encoding="utf-8")
+        self.answers.write_text('{"effort": "medium", "top_k": 40}', encoding="utf-8")
         for p in (patch.object(appsettings, "USER_SETTINGS", self.user), patch.object(appsettings, "CONFIG_FILE", self.cfg),
                   patch.object(appsettings, "MEMORY_FILE", self.memory),
                   patch.object(appsettings, "RECENT_FILE", self.recent),
                   patch.object(servers, "find_base", side_effect=lambda addr, key="", timeout=2: addr),
-                  patch.object(appsettings.config, "STATE_FILE", self.state),
+                  patch.object(appsettings.configs, "DIR", root),
                   patch.object(appsettings, "server_models", return_value=[]),
                   patch.object(appsettings.config, "resolve_server", return_value={"ctx": 65536, "model": "local"})):
             p.start()
@@ -87,9 +87,10 @@ class AppSettingsTests(unittest.TestCase):
     def test_each_field_goes_where_the_cli_keeps_it(self):
         self.s.apply({"temperature": "0.3", "effort": "high", "base_url": "http://h:1/v1", "model": "qwen",
                       "memory": "The user is not a programmer: answer in plain words."})
-        self.assertEqual(self.read(self.state), {"effort": "high", "sampling": {"top_k": 40, "temperature": 0.3}})
-        self.assertEqual(self.read(self.cfg), {"base_url": "http://h:1/v1"})
-        # a value the user pinned in settings.json is edited there (it wins over config.json)
+        saved = self.read(self.answers)
+        self.assertEqual((saved["effort"], saved["top_k"], saved["temperature"], saved["top_p"]), ("high", 40, 0.3, None))
+        self.assertEqual(self.read(self.cfg), {"base_url": "http://h:1/v1", "server": None})
+        # a value the user pinned in settings.json is edited there (it wins over connection.json)
         self.assertEqual(self.read(self.user), {"max_turns": 30, "model": "qwen"})
         self.assertIn("plain words", self.memory.read_text(encoding="utf-8"))
         data = self.s.get()
@@ -101,7 +102,7 @@ class AppSettingsTests(unittest.TestCase):
         self.assertNotIn("model", self.read(self.user))
         with self.assertRaises(ValueError):
             self.s.apply({"max_turns": 10})
-        # the rest of the CLI's /sampling goes where /sampling writes it: state.json
+        # the rest of the CLI's /sampling goes where /sampling writes it: answers.json
         self.s.apply({"top_k": 10, "top_p": 0.9, "min_p": 0.05})
         with self.assertRaises(ValueError):
             self.s.apply({"top_p": 3})
@@ -118,7 +119,7 @@ class AppSettingsTests(unittest.TestCase):
         self.s.apply({"base_url": "http://h2:1/v1", "model": "m2"})
         self.assertEqual([x["base_url"] for x in self.s.get()["server"]["recent"]],
                          ["http://h5:1/v1", "http://h4:1/v1", "http://h3:1/v1"])
-        # a server set by the installer or the CLI (config.json) is kept when the window reads its settings
+        # a server set by the installer or the CLI (connection.json) is kept when the window reads its settings
         self.cfg.write_text('{"base_url": "http://cli:8080/v1"}', encoding="utf-8")
         self.assertEqual(self.s.get()["server"]["recent"][0]["base_url"], "http://h2:1/v1")
 
@@ -127,7 +128,7 @@ class AppSettingsTests(unittest.TestCase):
             self.s.apply({"temperature": "5", "effort": "high", "nope": 1})
         self.assertIn("temperature", str(error.exception))
         self.assertIn("nope", str(error.exception))
-        self.assertEqual(self.read(self.state)["effort"], "medium")
+        self.assertEqual(self.read(self.answers)["effort"], "medium")
         self.assertFalse(self.cfg.exists())
 
 

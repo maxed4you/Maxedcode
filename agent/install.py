@@ -1,9 +1,9 @@
 """maxedcode installer: install folder, where the model runs (Strata on this PC by default / another local server /
-another PC on the network by IP / custom URL / cloud), model and context, config.json, Python packages, shortcut
+another PC on the network by IP / custom URL / cloud), model and context, connection.json, Python packages, shortcut
 and PATH (maxed from any folder).
 
   python install.py                     interactive wizard: arrow keys + Enter (Maxedcode_setup.exe from the setup zip runs it)
-  python install.py --configure         only change server/model (config.json next to this file)
+  python install.py --configure         only change server/model (configs/connection.json)
   python install.py --yes               no questions: Strata on this PC (http://127.0.0.1:8080/v1), model and context auto
   python install.py --yes --dir D:\\Maxedcode --base-url 192.168.0.10:1234 --model qwen3   no questions, another server
 
@@ -56,7 +56,7 @@ MACOS = sys.platform == "darwin"
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from maxedcode import configs, servers, texts  # noqa: E402  (stdlib only: works before the packages are installed)
+from maxedcode import configs, sections, servers, texts  # noqa: E402  (stdlib only: works before the packages are installed)
 
 # the program: <root>\program; next to it <root>\configs, every setting a person may change (maxedcode/configs.py);
 # root has only the two launchers, README.txt, program\ and configs\. The data (sessions, memory) is in DATA_DIR,
@@ -818,14 +818,14 @@ def bring_settings(dest):
 
 
 def load_cur(dest):
-    """Current settings: configs/config.json, and settings.bat of old installs (AGENT_BASE_URL, AGENT_MODEL)."""
+    """Current settings: configs/connection.json, and settings.bat of old installs (AGENT_BASE_URL, AGENT_MODEL)."""
     cur = {}
     bring_settings(dest)
-    file = configs_dir(dest) / "config.json"
+    file = configs_dir(dest) / "connection.json"
     if not file.exists():     # an old-layout install: its settings come along
         file = next((d / "config.json" for d in legacy_installs(dest) if (d / "config.json").exists()), file)
     with suppress(Exception):
-        cur = json.loads(file.read_text(encoding="utf-8"))
+        cur = {k: v for k, v in json.loads(file.read_text(encoding="utf-8-sig")).items() if v is not None}      # null: not set
     with suppress(OSError):
         for k, v in re.findall(r'set "AGENT_(\w+)=([^"]*)"', (dest / "settings.bat").read_text(encoding="utf-8", errors="replace")):
             if k in ("BASE_URL", "MODEL", "CTX", "HOME"):
@@ -974,8 +974,8 @@ def write_texts(dest, before):
 
 
 def write_config(dest, cur, base, key, model, ctx, kind=""):
-    """config.json (other keys are kept; model None = taken from the server); an old settings.bat is renamed,
-    otherwise it would override config.json. "server": the kind, so a run does not have to find it out."""
+    """configs/connection.json (other keys are kept; model None = taken from the server); an old settings.bat is renamed,
+    otherwise it would override connection.json. "server": the kind, so a run does not have to find it out."""
     cfg = {**cur, "base_url": base, "api_key": key, "model": model, "ctx": ctx, "server": kind}
     for k in ("model", "server"):
         if not cfg[k]:
@@ -986,20 +986,21 @@ def write_config(dest, cur, base, key, model, ctx, kind=""):
             cfg["home"] = str(Path.home() / ".local-agent")   # history of old installs started via the old launcher
         with suppress(OSError):
             legacy.replace(dest / "settings.bat.old")
-    file = configs_dir(dest) / "config.json"
+    file = configs_dir(dest) / "connection.json"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
     say(f"settings saved: {file}", "ok")
 
 
 def write_strata_settings(dest):
-    """First install with Strata: configs/settings.json with the model profiles (never overwrites an existing one)."""
+    """First install with Strata: configs/settings.json with the model profiles (never touches one that sets anything)."""
     f = configs_dir(dest) / "settings.json"
-    if f.exists():
-        return
-    with suppress(OSError):
+    with suppress(OSError, ValueError):
+        now = sections.read(f)
+        if set(now) - {"$schema", "version"}:
+            return
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(STRATA_SETTINGS, indent=2), encoding="utf-8")
+        f.write_text(json.dumps({**now, **STRATA_SETTINGS}, indent=2), encoding="utf-8")
         say(f"model profiles for Strata: {f}", "ok")
 
 
@@ -1095,11 +1096,14 @@ Start it with one of the two files in this folder:
   maxedcode CLI.bat   the CLI: the same agent in a terminal window
 
 configs\\ holds every setting, and nothing else - change them by hand, in the app, or ask the agent to:
-  config.json (the model server), settings.json (the agent), mcp.json (MCP servers), permissions.json,
-  app-config.json (the window), models.json (every program - Basalt, Ollama, LM Studio, llama.cpp, your
+  a file for each section of Settings, with every option in it: general.json, chat.json, connection.json (the
+  model server), answers.json, cloud.json, tools.json (outside agents), mcp.json, hooks.json, permissions.json,
+  voice.json, browser.json. NAME.schema.json next to it tells what each option means and its default.
+  Also there: settings.json (rare options that are not in the window), app-config.json (the window's list of
+  projects), models.json (every program - Basalt, Ollama, LM Studio, llama.cpp, your
   engines - its models and its active one; add a model by hand), engines.json (the engines and how each one
-  starts; add one by hand), launch.json (Start models: program files, model folders, ways to start), voice.json,
-  cloud.json, trusted_folders.json, texts.csv (every text of the interface: a new language is one more column).
+  starts; add one by hand), launch.json (Start models: program files, model folders, ways to start),
+  trusted_folders.json, texts.csv (every text of the interface: a new language is one more column).
 Everything else is in program\\ - there is nothing to open there.
 Your chats and memory are in {home}. Settings and chats are kept when you install again or update.
 
@@ -1317,9 +1321,11 @@ UV_PYTHON = "3.12"
 POSIX_README = """maxedcode
 =========
 
-configs/ holds every setting, and nothing else (config.json, settings.json, mcp.json, permissions.json,
-app-config.json, models.json, engines.json, launch.json, voice.json, cloud.json, trusted_folders.json, texts.csv) - change them by hand,
-in the app, or ask the agent to. Everything else is in program/ - there is nothing to open there. Your chats
+configs/ holds every setting, and nothing else - change them by hand, in the app, or ask the agent to. A file for
+each section of Settings, with every option in it: general.json, chat.json, connection.json (the model server),
+answers.json, cloud.json, tools.json, mcp.json, hooks.json, permissions.json, voice.json, browser.json;
+NAME.schema.json next to it tells what each option means and its default. Also there: settings.json (rare
+options), app-config.json, models.json, engines.json, launch.json, trusted_folders.json, texts.csv. Everything else is in program/ - there is nothing to open there. Your chats
 and memory are in {home}. Settings and chats are kept when you install again or update.
 
 START (in any terminal; setup links ~/.local/bin/maxed to program/bin/maxed)
@@ -1878,7 +1884,7 @@ def is_checkout(dest):
 
 def refresh_launchers(dest):
     """--launchers (maxed shortcuts, sync button 1): the two launchers, README.txt, shortcuts and PATH of this
-    install, without touching config.json or asking anything."""
+    install, without touching connection.json or asking anything."""
     if is_checkout(dest) or dest.name != PROGRAM:
         sys.exit(f"{dest} is not an installed program folder: run --launchers from <install folder>\\program")
     write_launchers(dest)
@@ -2080,12 +2086,12 @@ def parse():
                    help="only rewrite the launchers, README.txt, shortcuts and PATH of this folder (no questions)")
     p.add_argument("--console", action="store_true", help="the console wizard instead of the setup window")
     p.add_argument("--first-run", action="store_true",
-                   help="first start of a copy without config.json (a git clone): server, model, packages")
+                   help="first start of a copy without a chosen server (a git clone): server, model, packages")
     p.add_argument("--uninstall", action="store_true",
                    help="remove the install (this one, or --dir): program, shortcuts, PATH entry, browser bridge")
     p.add_argument("--purge", action="store_true", help="with --uninstall: also remove chats, memory and settings")
     p.add_argument("--update", action="store_true",
-                   help="update the install (--dir) to this version's files, nothing asked: config.json, chats, "
+                   help="update the install (--dir) to this version's files, nothing asked: connection.json, chats, "
                         "settings, shortcuts and PATH stay (auto-update, npm update)")
     p.add_argument("--prepare", action="store_true",
                    help="only make sure this version's Python packages import (pip when they do not) and its "
@@ -2199,7 +2205,7 @@ def mark_dir(dest):
 
 def run_update():
     """--update: this version's program files into the install, with nothing asked and nothing chosen again;
-    config.json (the server), the data, shortcuts and PATH stay as they are. Quick on purpose: the app window waits
+    connection.json (the server), the data, shortcuts and PATH stay as they are. Quick on purpose: the app window waits
     for its server, so pip runs only when a package is missing, and Electron is already here (--prepare got it)."""
     root = Path(ARGS.dir).expanduser().resolve() if ARGS.dir else DEFAULT_DIR
     dest = root / PROGRAM
@@ -2226,7 +2232,7 @@ def run_update():
 
 
 def run_install(dest, cur, base, key, models, kind, model, ctx, want):
-    """The install itself, the same for the console wizard and the setup window: files, packages, config.json,
+    """The install itself, the same for the console wizard and the setup window: files, packages, connection.json,
     launchers, shortcuts, the app window, PATH, the test request. Everything it says goes through say()."""
     log(f"install: dest={dest} base={base} kind={kind} model={model} ctx={ctx} want={want}")
     stale = []
@@ -2262,7 +2268,7 @@ def run_install(dest, cur, base, key, models, kind, model, ctx, want):
         chat_test(base, key, model or (models[0] if models and len(models) == 1 else "local"))
     for v in ("AGENT_BASE_URL", "AGENT_MODEL", "AGENT_API_KEY", "AGENT_CTX"):
         if os.environ.get(v):
-            say(f"environment variable {v}={os.environ[v]} overrides config.json", "warn")
+            say(f"environment variable {v}={os.environ[v]} overrides connection.json", "warn")
     return True
 
 

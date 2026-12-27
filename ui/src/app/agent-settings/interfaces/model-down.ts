@@ -4,7 +4,7 @@ export interface ModelDown {
   /** The program that serves its address ("Basalt"), '' when none here is known. */
   label?: string;
   base: string;
-  /** configs/config.json and its folder. */
+  /** configs/connection.json and its folder. */
   settings?: string;
   configs?: string;
   /** Its program here, when one can start it. */

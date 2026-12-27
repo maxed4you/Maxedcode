@@ -415,7 +415,7 @@ provider,Where the model runs,Где работает модель
 providerSub,Your own server (this PC or the network) or a cloud API,Свой сервер (этот ПК или сеть) или облачный API
 provOwn,Own server,Свой сервер
 apiKey,API key,API-ключ
-apiKeySub,For a cloud or a server with a key; kept in configs\config.json,Для облака или сервера с ключом; хранится в configs\config.json
+apiKeySub,For a cloud or a server with a key; kept in configs\connection.json,Для облака или сервера с ключом; хранится в configs\connection.json
 noSampling,"This model picks its words itself and refuses requests with temperature, top_p, top_k and min_p: they are not sent to it.","Эта модель сама решает, как выбирать слова, и отказывается от запросов с temperature, top_p, top_k и min_p: они ей не отправляются."
 keyNew,this provider's key (or already added in Cloud),ключ этого провайдера (или уже добавлен в «Облако»)
 modelPick,- pick a model -,— выберите модель —
@@ -502,7 +502,7 @@ commandsHead,Custom commands: /commands,Свои команды — /commands
 commandsSub,.md files in .maxedcode/commands (the project's or ~/.maxedcode). In the chat: /name arguments.,Файлы .md в .maxedcode/commands (проекта или ~/.maxedcode). В чате: /имя аргументы.
 agentsHead,Agents: /agents,Агенты — /agents
 agentsSub,"Definitions in .maxedcode/agents: the subagent tool picks them, and the agent can converse with them through agent_chat.",Описания в .maxedcode/agents: их выбирает инструмент subagent; переписываться с ними агент может через agent_chat.
-extAgentsSub,External agents: programs the agent talks to through agent_chat (e.g. Claude Code: the claude command). Kept in settings.json; the terminal shows them in /agents.,"Внешние агенты — программы, с которыми агент общается через agent_chat (например, Claude Code: команда claude). Хранятся в settings.json; в терминале видны в /agents."
+extAgentsSub,External agents: programs the agent talks to through agent_chat (e.g. Claude Code: the claude command). Kept in configs\tools.json; the terminal shows them in /agents.,"Внешние агенты — программы, с которыми агент общается через agent_chat (например, Claude Code: команда claude). Хранятся в configs\tools.json; в терминале видны в /agents."
 extAgentName,name,имя
 extAgentCmd,"a command with arguments, e.g. claude -p {message}","команда с аргументами, например claude -p {message}"
 presetsHead,Ready-made — one click adds the agent:,Готовые — один клик добавит агента:
@@ -510,7 +510,7 @@ agentLimits,"External agent answer limits (empty = default: 300 s, 8000 chars):"
 agentTimeoutPh,"time, seconds 10–3600","время, сек 10–3600"
 agentOutPh,"answer, chars 500–200000","ответ, символов 500–200000"
 hooksHead,Hooks: /hooks,Хуки — /hooks
-hooksSub,Commands from settings.json run on agent events (view only).,"Команды из settings.json, которые запускаются на события агента (только просмотр)."
+hooksSub,Commands from configs\hooks.json run on agent events (view only).,"Команды из configs\hooks.json, которые запускаются на события агента (только просмотр)."
 toolsHead,Tools: /tools,Инструменты — /tools
 toolsSub,What the agent can call (part of the prompt prefix).,Что агент умеет вызывать (входит в начало промта).
 cmdSkill,Skill,Навык
@@ -996,6 +996,8 @@ runImport,imports at the start,импорт при запуске
 runImportHint,"A GGUF file of your model folders: the first start brings it into Ollama by links to the same files, with no copy (a few minutes to read it once).","GGUF-файл из ваших папок моделей: при первом запуске он попадёт в Ollama ссылками на те же файлы, без копии (один раз прочитать его — несколько минут)."
 runMtp,MTP: faster answers,MTP: быстрее ответы
 runMtpSub,"Loads {file} with the model: it drafts several tokens at once and the model checks them, same text. Ollama takes it at the import (the model then ends in -mtp).","Загружает {file} вместе с моделью: она набрасывает сразу несколько токенов, модель их проверяет, текст тот же. Ollama берёт его при импорте (у модели тогда в конце имени -mtp)."
+runThink,Reasoning,Рассуждения
+runThinkSub,"On: the model thinks as deep as the effort level says. Off: it answers at once, without thinking.","Включены: модель думает так глубоко, как задаёт уровень усилия. Выключены: отвечает сразу, без рассуждений."
 opt.mtp,MTP (faster answers),MTP (быстрее ответы)
 opt.mtp_pack,"on, as the model pack has it","включено, как в сборке модели"
 opt.mtp_off,off,выключено

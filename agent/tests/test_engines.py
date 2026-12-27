@@ -312,7 +312,7 @@ class RecipesFile(unittest.TestCase):
         import json
         self.assertEqual(engines.recipe_of("C:/x/basalt.exe"), "basalt")
         data = json.loads(self.file.read_text(encoding="utf-8"))
-        self.assertEqual(sorted(data), ["basalt", "koboldcpp", "llama-server"])
+        self.assertEqual(sorted(data), ["$schema", "basalt", "koboldcpp", "llama-server"])
         data["basalt"]["command"] = '"{exe}" serve "{model}" --port {port} --max-context {ctx} --kv int8'
         data["mine"] = {"label": "My engine", "file": r"my-engine(\.exe)?$", "exts": [".gguf"], "port": 9000,
                         "command": '"{exe}" --model "{model}" --port {port}', "auto": True}
@@ -328,7 +328,7 @@ class RecipesFile(unittest.TestCase):
         import json
         self.file.write_text(json.dumps({"basalt": engines.DEFAULT_RECIPES["basalt"]}), encoding="utf-8")
         engines.recipes()
-        self.assertEqual(sorted(json.loads(self.file.read_text(encoding="utf-8"))), ["basalt", "koboldcpp", "llama-server"])
+        self.assertEqual(sorted(json.loads(self.file.read_text(encoding="utf-8"))), ["$schema", "basalt", "koboldcpp", "llama-server"])
 
     def test_a_built_in_option_the_file_lacks_is_added_to_its_engine(self):
         import json

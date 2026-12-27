@@ -134,7 +134,7 @@ class StrataDefaultTests(unittest.TestCase):
     def test_silent_install_saves_strata_when_it_is_not_running(self):
         root = Path(self.tmp.name) / "maxedcode"
         self.silent(root)
-        cfg = json.loads((root / "configs" / "config.json").read_text(encoding="utf-8"))
+        cfg = json.loads((root / "configs" / "connection.json").read_text(encoding="utf-8"))
         self.assertEqual(sorted(f.name for f in root.iterdir()),
                          ["README.txt", "configs", "maxedcode CLI.bat", "maxedcode app.bat", "program"])
         self.assertIn("texts.csv", [f.name for f in (root / "configs").iterdir()])   # the texts, to change by hand
@@ -230,7 +230,7 @@ class StrataDefaultTests(unittest.TestCase):
     def test_unpinned_model_drops_an_old_one(self):
         with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()):
             install.write_config(Path(d, "program"), {"model": "old", "home": "x"}, install.STRATA_URL, "local", None, 8192)
-            cfg = json.loads((Path(d) / "configs" / "config.json").read_text(encoding="utf-8"))
+            cfg = json.loads((Path(d) / "configs" / "connection.json").read_text(encoding="utf-8"))
         self.assertEqual(cfg, {"home": "x", "base_url": install.STRATA_URL, "api_key": "local", "ctx": 8192})
 
     def test_strata_address_is_recognized(self):
@@ -513,7 +513,7 @@ class PosixInstallTests(unittest.TestCase):
         self.assertIn(f"{self.root}/program/bin/maxed", readme)
         self.assertIn('export PATH="$HOME/.local/bin:$PATH"', readme)
         self.assertNotIn(".bat", readme)
-        cfg = json.loads((self.root / "configs" / "config.json").read_text(encoding="utf-8"))
+        cfg = json.loads((self.root / "configs" / "connection.json").read_text(encoding="utf-8"))
         self.assertEqual(cfg["base_url"], install.STRATA_URL)
         self.assertEqual((self.tmp / "dir.txt").read_text(encoding="utf-8"), str(self.root))   # npm learns the folder
 
@@ -600,7 +600,7 @@ class PosixInstallTests(unittest.TestCase):
         self.install()
         maxed = self.root / "program" / "bin" / "maxed"
         maxed.write_text("old\n", encoding="utf-8")
-        cfg = (self.root / "configs" / "config.json").read_text(encoding="utf-8")
+        cfg = (self.root / "configs" / "connection.json").read_text(encoding="utf-8")
         (self.root / "program" / ".venv").mkdir()
         before = sorted(p.name for p in (self.home / ".local" / "share" / "applications").iterdir())
         install.ARGS = argparse.Namespace(dir=str(self.root))
@@ -610,7 +610,7 @@ class PosixInstallTests(unittest.TestCase):
         self.assertTrue(maxed.read_text(encoding="utf-8").startswith("#!/bin/sh"))
         if os.name != "nt":
             self.assertEqual(stat.S_IMODE(maxed.stat().st_mode), 0o755)
-        self.assertEqual((self.root / "configs" / "config.json").read_text(encoding="utf-8"), cfg)
+        self.assertEqual((self.root / "configs" / "connection.json").read_text(encoding="utf-8"), cfg)
         self.assertTrue((self.root / "program" / ".venv").is_dir())
         self.assertEqual(sorted(p.name for p in (self.home / ".local" / "share" / "applications").iterdir()), before)
 

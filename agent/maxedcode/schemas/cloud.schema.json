@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "cloud.json",
+  "description": "Settings -> Cloud: helpers of /cloud. The keys are not here: they stay encrypted in the data folder.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "enabled": {
+      "description": "Whether the agent may ask a cloud model for help. Turned on when a provider is added.",
+      "type": "boolean",
+      "default": false
+    },
+    "allow_subagents": {
+      "description": "Subagents may ask the cloud too.",
+      "type": "boolean",
+      "default": true
+    },
+    "auto_approve": {
+      "description": "Send a task to the cloud without asking first.",
+      "type": "boolean",
+      "default": false
+    },
+    "max_tokens": {
+      "description": "Longest cloud answer, in tokens.",
+      "type": "integer",
+      "minimum": 256,
+      "maximum": 65536,
+      "default": 8192
+    },
+    "base_url": {
+      "description": "Address of the first provider.",
+      "type": "string",
+      "default": "https://generativelanguage.googleapis.com/v1beta/openai/"
+    },
+    "model": {
+      "description": "Model of the first provider.",
+      "type": "string",
+      "default": "gemini-3.8-flash"
+    },
+    "accounts": {
+      "description": "Providers: id, label, base_url, model, models. Add them in the window: a key goes with each.",
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "default": []
+    },
+    "notes": {
+      "description": "Your notes on what a model is good for: {model: note}.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    }
+  }
+}

@@ -54,10 +54,19 @@
     </div>
   </div>
 }
+@if (chosen().model?.reasoning) {
+  <div class="switch think">
+    <mx-toggle-switch [checked]="!!chosen().model?.think" [label]="'runThink' | language" (checkedChange)="setThinking($event)" />
+    <span class="switch-text">
+      <span>{{ 'runThink' | language }}</span>
+      <span class="sub">{{ 'runThinkSub' | language }}</span>
+    </span>
+  </div>
+}
 @if (chosen().model?.mtp; as mtp) {
-  <div class="mtp">
+  <div class="switch mtp">
     <mx-toggle-switch [checked]="!!chosen().model?.use_mtp" [label]="'runMtp' | language" (checkedChange)="setMtp($event)" />
-    <span class="mtp-text">
+    <span class="switch-text">
       <span>{{ 'runMtp' | language }}</span>
       <span class="sub">{{ 'runMtpSub' | language: { file: fileName(mtp) } }}</span>
     </span>

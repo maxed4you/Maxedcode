@@ -275,7 +275,7 @@ def kind_of(base, key="", timeout=2, health=None):
     kobold = get(r + "/api/extra/version", key, timeout)
     if isinstance(kobold, dict):
         # Basalt answers KoboldCpp's requests too ("1.122.1-basalt-raw"): while it loads its /health does not say
-        # "basalt", and it was taken for KoboldCpp then and saved so in config.json
+        # "basalt", and it was taken for KoboldCpp then and saved so in connection.json
         return "basalt" if "basalt" in str(kobold.get("version") or "").lower() else "koboldcpp"
     props = get(r + "/props", key, timeout)
     if isinstance(props, dict) and ("default_generation_settings" in props or "build_info" in props):
@@ -542,7 +542,7 @@ def describe(base, key="", kind="", model=None, timeout=3):
         with suppress(Exception):
             online = model_ids(base, key, timeout) is not None
     ctx_from = ""
-    if cloud and not ctx:               # never the number left in config.json: that is another server's window
+    if cloud and not ctx:               # never the number left in connection.json: that is another server's window
         ctx, known = cloud_ctx(use)
         ctx_from = "model" if known else "assumed"
     return {"kind": kind, "ctx": ctx, "model": loaded, "props": props, "online": online, "use": use,

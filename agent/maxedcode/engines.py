@@ -113,7 +113,7 @@ def recipes():
     if missing:                       # the first start, or a version with a new engine: written for the person to see
         with suppress(OSError):
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(json.dumps({**mine, **missing}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            file.write_text(json.dumps({"$schema": "./engines.schema.json", **mine, **missing}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         mine = {**mine, **missing}
     stamp = json.dumps(mine, sort_keys=True)
     if _READ["stamp"] == stamp:

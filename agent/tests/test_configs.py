@@ -41,7 +41,7 @@ class OldSettings(unittest.TestCase):
 
     def test_setup_moves_them_under_their_new_names(self):
         done = configs.move_old(self.program, self.folder, copy=False, old=self.old)
-        self.assertEqual(sorted(f.name for f in done), ["cloud.json", "config.json", "settings.json", "voice.json"])
+        self.assertEqual(sorted(f.name for f in done), ["cloud.json", "connection.json", "settings.json", "voice.json"])
         self.assertEqual((self.folder / "voice.json").read_text(encoding="utf-8"), '{"language": "ru"}')
         self.assertFalse((self.old / "settings.json").exists())
         self.assertFalse((self.program / "config.json").exists())
@@ -52,7 +52,7 @@ class OldSettings(unittest.TestCase):
         configs.move_old(self.program, self.folder, copy=True, old=self.old)
         self.assertEqual((self.folder / "settings.json").read_text(encoding="utf-8"), '{"mine": 1}')
         self.assertTrue((self.old / "settings.json").exists())
-        self.assertTrue((self.folder / "config.json").exists() and (self.program / "config.json").exists())
+        self.assertTrue((self.folder / "connection.json").exists() and (self.program / "config.json").exists())
 
 
 class Texts(unittest.TestCase):

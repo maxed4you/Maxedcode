@@ -11,7 +11,7 @@
               when it is the one installed (a repair) or its install failed before. The window's server then installs
               it itself and starts again in place (webapp.server.restart).
 
-Off: "auto_update": false in configs\\settings.json (the app: Settings -> General), MAXEDCODE_NO_UPDATE=1,
+Off: "auto_update": false in configs\\general.json (the app: Settings -> General), MAXEDCODE_NO_UPDATE=1,
 MAXEDCODE_OFFLINE=1. Never for a git working copy or a copy outside an install (<root>\\program). Only npm and GitHub
 are asked, with a generic User-Agent: nothing about the user, the PC or the projects. Stdlib only.
 The same on Linux / macOS: install.py --update runs with the Python of the install's venv (program/.venv), writes
@@ -30,7 +30,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-from . import configs
+from . import sections
 from .version import VERSION
 
 REPO = "maxed4you/Maxedcode"
@@ -74,10 +74,10 @@ def _read(path):
 
 
 def _settings():
-    """configs/settings.json; settings kept where an earlier version kept them come over first, or a turned-off
+    """configs/general.json; settings kept where an earlier version kept them come over first, or a turned-off
     auto_update would be missed by the first start of this version."""
-    configs.copy_old()
-    return _read(configs.SETTINGS)
+    sections.prepare()
+    return sections.get("general")
 
 
 def enabled(manual=False):

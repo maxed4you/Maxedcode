@@ -5,7 +5,7 @@ No UI, everything is auto-approved, the answer goes to stdout. Flags:
   --max-turns N                            loop limit
   --allowed-tools "grep,read_file,..."     only these tools
   --continue / -c                          continue the last session of this cwd
-Hooks from settings.json work here too (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse,
+Hooks from hooks.json work here too (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse,
 SubagentStop, PreCompact, Stop).
 """
 import asyncio
@@ -48,7 +48,7 @@ MAX_TURNS = 50
 ALLOWED = set()
 FORMAT = "text"
 MCPS = None
-# AGENT_EFFORT, else the TUI's last /effort (state.json): the effort is rendered into the system turn, so the
+# AGENT_EFFORT, else the TUI's last /effort (answers.json): the effort is rendered into the system turn, so the
 # same level keeps the prefix cache shared with the CLI. Without any the Qwen template reasons at xhigh.
 EFFORT = config.norm_effort(state.S["effort"])
 # The desktop window's mode switch (Manual / Accept edits / Auto / Plan, as the TUI's): set, the prompt is wrapped

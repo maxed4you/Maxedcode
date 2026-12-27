@@ -814,16 +814,17 @@ class Slots(unittest.TestCase):
 class Files(unittest.TestCase):
     def test_settings_are_checked(self):
         with tempfile.TemporaryDirectory() as d, patch.object(voice, "HOME", Path(d)), \
-                patch.object(voice, "SETTINGS", Path(d) / "settings.json"):
+                patch.object(voice, "SETTINGS", Path(d) / "voice.json"), \
+                patch.object(voice.configs, "DIR", Path(d)):
             self.assertEqual(voice.save({"voice": "3", "wake": False})["voice"], 3)
             self.assertIs(voice.settings()["wake"], False)
             for bad in ({"voice": 55}, {"mode": "yolo"}, {"nope": 1}, {"language": "xx"}, {"speed": "fast"}):
                 with self.assertRaises(ValueError):
                     voice.save(bad)
             for old, new in ((True, "active"), (False, "off")):          # what 1.3.1 saved
-                (Path(d) / "settings.json").write_text(json.dumps({"orb": old}), encoding="utf-8")
+                (Path(d) / "voice.json").write_text(json.dumps({"orb": old}), encoding="utf-8")
                 self.assertEqual(voice.settings()["orb"], new)
-            (Path(d) / "settings.json").write_text('{"voice": 99, "follow": 5, "x": 1}', encoding="utf-8")
+            (Path(d) / "voice.json").write_text('{"voice": 99, "follow": 5, "x": 1}', encoding="utf-8")
             self.assertEqual((voice.settings()["voice"], voice.settings()["follow"]), (0, 5))
 
     def test_the_chat_shows_only_the_words(self):

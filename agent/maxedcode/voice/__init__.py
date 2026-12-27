@@ -26,7 +26,7 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-from .. import configs
+from .. import configs, sections
 
 HOME = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode") / "voice"
 LIB = HOME / "lib" / f"py{sys.version_info[0]}{sys.version_info[1]}"      # wheels are per Python version
@@ -124,14 +124,8 @@ def clean(changes):
 
 def save(changes):
     good = clean(changes)
-    data = {}
-    with suppress(OSError, ValueError):
-        data = json.loads(SETTINGS.read_text(encoding="utf-8"))
-    data.update(good)
     HOME.mkdir(parents=True, exist_ok=True)
-    tmp = SETTINGS.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, SETTINGS)
+    sections.write("voice", good)
     return settings()
 
 

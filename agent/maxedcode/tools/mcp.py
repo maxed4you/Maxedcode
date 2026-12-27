@@ -5,7 +5,7 @@ import builtins
 import json
 import os
 import shutil
-from ..config import DEFER_TOOLS, HOME, MCP_DEFER, MCP_FILE
+from ..config import DEFER_TOOLS, HOME, MCP_DEFER, MCP_FILE, load_json
 
 MCP_CALL_TIMEOUT = float(os.environ.get("AGENT_MCP_TIMEOUT", "120"))   # one tool call at most (DeepSeek Harness: 60)
 MCP_RESTARTS = 3          # reconnects of a dropped server per session
@@ -73,7 +73,7 @@ class MCP:
     @staticmethod
     def save(servers):
         MCP_FILE.parent.mkdir(parents=True, exist_ok=True)
-        MCP_FILE.write_text(json.dumps({"mcpServers": servers}, ensure_ascii=False, indent=2), encoding="utf-8")
+        MCP_FILE.write_text(json.dumps({**load_json(MCP_FILE), "mcpServers": servers}, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def start(self, name, c):
         self.stop(name)

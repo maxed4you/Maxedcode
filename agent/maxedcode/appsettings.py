@@ -5,8 +5,9 @@
 
 Only what a user should touch: the server address, the model (empty = auto, as in the CLI: the server's only
 model), the temperature, the default effort, the shared memory and the web search engine. Each lives where the CLI keeps it, so a
-change shows up in both: the server and model in config.json (or settings.json when pinned there), temperature
-and effort (plus top_p, top_k, min_p) in state.json (what /sampling and /effort write), the memory in the global MEMORY.md that every CLI
+change shows up in both: each in the file of its section in configs/ (sections.py): the server and model in
+connection.json (or settings.json when pinned there), temperature, effort, top_p, top_k and min_p in answers.json
+(what /sampling and /effort write); the memory in the global MEMORY.md that every CLI
 and window session loads. Tuned values stay out on purpose: per-model profiles in model_settings, the context
 (read from the server), turn limits and tool switches, which change the cached prompt.
 """
@@ -17,7 +18,7 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-from . import config, configs
+from . import config, configs, sections
 from .state import EFFORTS
 
 USER_SETTINGS = config.USER_SETTINGS     # where config.SETTINGS reads the user layer
@@ -95,16 +96,16 @@ FIELDS = {
     "model": ("server", _text),
     "api_key": ("server", _text),         # written, never read back to the page (it only learns has_key)
     "server": ("server", _text),          # the server kind (servers.LABELS), set by the first-start picker
-    "temperature": ("sampling", _temperature),
-    "top_p": ("sampling", lambda v: _unit(v, "top_p")),            # the CLI's /sampling top_p=…
-    "top_k": ("sampling", _top_k),
-    "min_p": ("sampling", lambda v: _unit(v, "min_p")),
-    "effort": ("state", _effort),
+    "temperature": ("answers", _temperature),
+    "top_p": ("answers", lambda v: _unit(v, "top_p")),            # the CLI's /sampling top_p=…
+    "top_k": ("answers", _top_k),
+    "min_p": ("answers", lambda v: _unit(v, "min_p")),
+    "effort": ("answers", _effort),
     "memory": ("memory", _memory),
-    "computer_tool": ("user", _bool),     # tools/computer.py: windows, buttons, keyboard of this PC (default off)
-    "auto_update": ("user", _bool),       # maxedcode/update.py reads it from settings.json (off: false)
+    "computer_tool": ("voice", _bool),     # tools/computer.py: windows, buttons, keyboard of this PC (default off)
+    "auto_update": ("general", _bool),    # maxedcode/update.py reads it from general.json (off: false)
     "short_paths": ("user", _bool),       # CLI: a dropped file is a short 📎 chip in the input (/paths; off: false)
-    "web_search": ("user", _search_engine),   # tools/web.py: the search engine asked first (unset: auto)
+    "web_search": ("general", _search_engine),   # tools/web.py: the search engine asked first
 }
 
 
@@ -143,7 +144,7 @@ def recent_servers():
 
 
 def remember(user=None, cfg=None):
-    """Puts the chosen server (settings.json over config.json) first in RECENT_FILE; written only on a change,
+    """Puts the chosen server (settings.json over connection.json) first in RECENT_FILE; written only on a change,
     so a server set by the installer or the CLI is kept too, the next time the window reads its settings."""
     user = _read(USER_SETTINGS) if user is None else user
     cfg = _read(CONFIG_FILE) if cfg is None else cfg
@@ -172,7 +173,8 @@ def started_here(base):
 
 
 def get():
-    user, cfg, state = _read(USER_SETTINGS), _read(CONFIG_FILE), _read(config.STATE_FILE)
+    user, cfg = _read(USER_SETTINGS), _read(CONFIG_FILE)
+    answers, general = sections.get("answers"), sections.get("general")
     remember(user, cfg)
     memory = ""
     with suppress(OSError):
@@ -180,16 +182,12 @@ def get():
     values = {
         "base_url": user.get("base_url", cfg.get("base_url")),
         "model": user.get("model", cfg.get("model")),
-        "temperature": (state.get("sampling") or {}).get("temperature"),
-        "top_p": (state.get("sampling") or {}).get("top_p"),
-        "top_k": (state.get("sampling") or {}).get("top_k"),
-        "min_p": (state.get("sampling") or {}).get("min_p"),
-        "effort": state.get("effort"),
+        **{k: answers[k] for k in ("temperature", "top_p", "top_k", "min_p", "effort")},
         "memory": memory,
-        "auto_update": user.get("auto_update"),
-        "computer_tool": user.get("computer_tool"),
+        "auto_update": general["auto_update"],
+        "computer_tool": sections.get("voice")["computer_tool"],
         "short_paths": user.get("short_paths"),
-        "web_search": user.get("web_search"),
+        "web_search": general["web_search"],
     }
     models = server_models()
     detected = config.resolve_server()          # what a run does: the window and, unset, the only model
@@ -200,16 +198,16 @@ def get():
         "top_p": config.sampling_for(detected["model"]).get("top_p"),
         "top_k": config.top_k_for(detected["model"]),
         "min_p": config.min_p_for(detected["model"]),
-        "effort": config.norm_effort(state.get("effort") or "medium"),
+        "effort": config.norm_effort(answers["effort"]),
         "memory": "",
-        "web_search": user.get("web_search") or "auto",
+        "web_search": general["web_search"],
     }
     from . import servers
     key = user.get("api_key", cfg.get("api_key")) or ""
     server = {"online": bool(models), "models": models, "ctx": detected["ctx"], "ctx_source": config.CTX_SRC,
               "has_key": key not in ("", "local"), "key_end": key[-4:] if len(key) > 12 else "",
               "clouds": [[label, url] for label, (_, url) in servers.CLOUD.items()]}
-    files = {"config": str(CONFIG_FILE), "state": str(config.STATE_FILE), "memory": str(MEMORY_FILE)}
+    files = {"config": str(CONFIG_FILE), "answers": str(sections.path("answers")), "memory": str(MEMORY_FILE)}
     # nothing chose a server yet (a git clone started as the window): the page opens the first-start picker
     setup = not (values["base_url"] or os.environ.get("AGENT_BASE_URL"))
     server["kind"] = detected.get("kind", "")
@@ -240,9 +238,9 @@ def apply(changes):
         raise ValueError("; ".join(bad))
     kinds = {FIELDS[key][0] for key in clean}           # a file that does not parse is not written over
     for path in ((USER_SETTINGS, CONFIG_FILE) if kinds & {"server", "user"} else ()) + \
-            ((config.STATE_FILE,) if kinds & {"sampling", "state"} else ()):
+            tuple(sections.path(name) for name in kinds & set(sections.FILLED)):
         config.load_json(path, strict=True)
-    user, cfg, state = _read(USER_SETTINGS), _read(CONFIG_FILE), _read(config.STATE_FILE)
+    user, cfg = _read(USER_SETTINGS), _read(CONFIG_FILE)
     if clean.get("base_url"):
         # any address: "192.168.0.10", "pc:1234", ".../chat/completions" -> the URL that answers
         from . import servers
@@ -263,23 +261,24 @@ def apply(changes):
                 clean["api_key"] = key or None
             if not clean.get("model"):
                 clean["model"] = theirs or None
-    touched = set()
+    touched, chosen = set(), {}
     for key, value in clean.items():
         where = FIELDS[key][0]
         if where == "memory":
             _write(MEMORY_FILE, value or "")
             continue
         if where == "server":
-            # settings.json wins over config.json (config._get), so a value pinned there is edited there
+            # settings.json wins over connection.json (config._get), so a value pinned there is edited there
             target, name = (user, "user") if key in user else (cfg, "cfg")
         elif where == "user":
             target, name = user, "user"
-        elif where == "sampling":
-            target, name = state.setdefault("sampling", {}), "state"
         else:
-            target, name = state, "state"
+            chosen.setdefault(where, {})[key] = value
+            continue
         touched.add(name)
-        if value is None:
+        if value is None and name == "cfg":
+            target[key] = None                 # stays in connection.json as an option that is not set
+        elif value is None:
             target.pop(key, None)
         else:
             target[key] = value
@@ -289,8 +288,8 @@ def apply(changes):
         _write(CONFIG_FILE, cfg)
     if touched & {"user", "cfg"}:
         remember(user, cfg)
-    if "state" in touched:
-        _write(config.STATE_FILE, state)
+    for name, values in chosen.items():
+        sections.write(name, values)
 
 
 def main(argv):

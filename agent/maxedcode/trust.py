@@ -35,7 +35,7 @@ def _load():
 def _save(d):
     with suppress(OSError):
         _file().parent.mkdir(parents=True, exist_ok=True)
-        _file().write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        _file().write_text(json.dumps({"$schema": "./trusted_folders.schema.json", **d}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _norm(p):

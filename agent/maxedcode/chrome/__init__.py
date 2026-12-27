@@ -3,7 +3,7 @@ switch that turns both on.
 
     python -m maxedcode.chrome on       register the host for Chrome, Edge, Brave, Chromium, Yandex, Vivaldi (HKCU,
                                         no admin; macOS / Linux: the manifest in each browser's user folder) and
-                                        turn the browser tool on (settings.json "browser_tool")
+                                        turn the browser tool on (browser.json "browser_tool")
     python -m maxedcode.chrome off      remove both
     python -m maxedcode.chrome status   JSON: on, registered, connected browsers, the extension folder
     python -m maxedcode.chrome guide    open the step-by-step guide (guide/index.html) in the default browser
@@ -20,7 +20,7 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-from .. import configs
+from .. import sections
 
 if os.name == "nt":
     import winreg
@@ -36,7 +36,6 @@ DIR = Path.home() / ".maxedcode-app" / "browser"
 def live_dir():
     """Where running hosts announce themselves (host.py LIVE): a test browser uses its own folder."""
     return Path(os.environ.get("MAXEDCODE_BROWSER_LIVE") or DIR)
-SETTINGS = configs.SETTINGS
 SETTING = "browser_tool"
 # registry roots where each browser looks for native messaging hosts (HKCU\<root>\NativeMessagingHosts\<name>)
 BROWSERS = {
@@ -215,28 +214,12 @@ def hosts():
                                         -max(float(h.get("focused") or 0), float(h.get("started") or 0))))
 
 
-def _settings():
-    with suppress(OSError, ValueError):
-        data = json.loads(SETTINGS.read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return data
-    return {}
-
-
 def tool_on():
-    return str(os.environ.get("AGENT_BROWSER") or _settings().get(SETTING) or "").lower() in ("1", "true", "yes", "on")
+    return str(os.environ.get("AGENT_BROWSER") or sections.get("browser")[SETTING]).lower() in ("1", "true", "yes", "on")
 
 
 def set_tool(on):
-    data = _settings()
-    if on:
-        data[SETTING] = True
-    else:
-        data.pop(SETTING, None)
-    SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    tmp = SETTINGS.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, SETTINGS)
+    sections.write("browser", {SETTING: bool(on)})
 
 
 def status():

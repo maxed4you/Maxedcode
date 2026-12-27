@@ -1,19 +1,18 @@
 """The settings a person may change: by hand, in the window, or by asking the agent to. All of them live in one
 folder, configs/, next to program/ in an installation (next to agent/ in a git copy), and nothing else lives there:
 
-    config.json           the model server: address, key, model, context (install.py and the window write it)
-    settings.json         the agent: limits, tools, hooks, web search, external agents, auto-update ...
-    mcp.json              MCP servers
-    permissions.json      allow / deny / ask rules
-    app-config.json       the window's own choices
+    general.json, chat.json, connection.json (the model server), answers.json, cloud.json (/cloud; its keys stay
+    encrypted in the data folder), tools.json (outside agents), mcp.json, hooks.json, permissions.json, voice.json,
+    browser.json          a section of Settings each, with every option it has (sections.py)
+    <name>.schema.json    what each option of <name>.json means, the values it takes and its default
+    settings.json         the agent's settings that have no place in the window: limits, model profiles ...
+    app-config.json       the window's own lists: the projects in the sidebar
     launch.json           Start models: program files, ways to start, own engines, model folders, settings, the
                           last starts
     models.json           every program Start models runs (Basalt, Ollama, LM Studio, llama.cpp, own engines): the
                           models each one has, its active model, each model's last context; a model is added by hand
     engines.json          the engines Start models knows by their program's file (Basalt, KoboldCpp, llama-server):
                           their start command, model files, port and options; another one is added by hand here
-    voice.json            the voice
-    cloud.json            cloud helpers (/cloud); their keys stay encrypted in the data folder, never here
     trusted_folders.json  folders whose own .maxedcode/settings.json may run commands
     texts.csv             every text of the interface: its key, then one column per language
 
@@ -39,7 +38,7 @@ def folder():
 
 
 DIR = folder()
-SERVER = DIR / "config.json"
+SERVER = DIR / "connection.json"
 SETTINGS = DIR / "settings.json"
 MCP = DIR / "mcp.json"
 PERMISSIONS = DIR / "permissions.json"
@@ -63,7 +62,8 @@ def old_places(program=PROGRAM, folder=None, old=None):
     folder earlier versions kept the settings in."""
     folder = Path(folder or DIR)
     old = Path(old or os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode")
-    return [(Path(program) / "config.json", folder / "config.json"), (old / "settings.json", folder / "settings.json"),
+    return [(folder / "config.json", folder / "connection.json"),
+            (Path(program) / "config.json", folder / "connection.json"), (old / "settings.json", folder / "settings.json"),
             (old / "mcp.json", folder / "mcp.json"), (old / "permissions.json", folder / "permissions.json"),
             (old / "app-config.json", folder / "app-config.json"), (old / "launch.json", folder / "launch.json"),
             (old / "voice" / "settings.json", folder / "voice.json"), (old / "cloud_config.json", folder / "cloud.json"),
@@ -72,7 +72,10 @@ def old_places(program=PROGRAM, folder=None, old=None):
 
 def copy_old():
     """At a start: settings kept where earlier versions kept them are copied into configs/ when it has none yet (a
-    first start after an update the installer did not make). Copied, never moved: the installer moves them."""
+    first start after an update the installer did not make). Copied, never moved: the installer moves them. Only until
+    configs/ has its sections (sections.py): later a deleted file means its defaults, not the old settings again."""
+    if (DIR / "general.json").exists():
+        return []
     return move_old(copy=True)
 
 
@@ -85,7 +88,7 @@ def move_old(program=PROGRAM, folder=None, copy=True, old=None):
             continue
         with suppress(OSError):
             now.parent.mkdir(parents=True, exist_ok=True)
-            if copy:
+            if copy and before.parent != now.parent:         # config.json, the name before connection.json, is renamed
                 shutil.copy2(before, now)
             else:
                 shutil.move(str(before), str(now))

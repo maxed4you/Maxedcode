@@ -97,7 +97,7 @@ def command_text(name, args=""):
     return (c[0], render(c[1], args, c[2])) if c else (None, None)
 
 def settings_agents():
-    """External agents from settings.json ("agents": {name: {"command": ..., "args": [...], "cwd": ..., "description": ...}}):
+    """External agents from tools.json ("agents": {name: {"command": ..., "args": [...], "cwd": ..., "description": ...}}):
     programs like the Claude Code CLI that agent_chat talks to. A bare string value is the command."""
     out = {}
     for name, cfg in (SETTINGS.get("agents") or {}).items():

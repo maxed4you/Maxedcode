@@ -1,4 +1,5 @@
 """Settings: settings.json (user → project → CLI → managed), then environment, then defaults.
+The user's layer is configs/: settings.json and a file for each section of the window's Settings (sections.py).
 
 Memory is no longer glued into the system prompt: it goes as a separate message after system
 (memory.message), otherwise the Strata prefix cache is reset on every change of a memory file.
@@ -12,11 +13,11 @@ import sys
 import time
 import urllib.parse
 
-from . import configs, efforts, servers, trust
+from . import configs, efforts, sections, servers, trust
 from .shelltool import POSIX
 
 APP_DIR = Path(__file__).resolve().parent.parent
-configs.copy_old()                      # settings of an earlier version, where it kept them, come into configs/
+sections.prepare()                      # configs/ as this version keeps it; settings of an earlier one come along
 CFG = {}
 with suppress(Exception):
     CFG = json.loads(configs.SERVER.read_text(encoding="utf-8-sig"))
@@ -53,7 +54,7 @@ def cli_settings(flags_only=False):
 USER_SETTINGS = configs.SETTINGS
 
 # precedence: managed > CLI > project > user
-SETTINGS = {**load_json(USER_SETTINGS),
+SETTINGS = {**load_json(USER_SETTINGS), **sections.agent_settings(),      # the user's: settings.json and the sections' files
             **trust.settings(load_json(Path.cwd() / ".maxedcode" / "settings.json"), Path.cwd()),   # harmless keys only, until trusted
             **cli_settings(),
             **load_json(os.environ.get("MAXEDCODE_MANAGED_SETTINGS") or Path("C:/ProgramData/maxedcode/settings.json"))}
@@ -64,7 +65,7 @@ _FLAGS = cli_settings(flags_only=True)
 
 
 def _get(env, key, default):
-    """--flag > env > settings.json > config.json > default (an AGENT_BASE_URL left in the environment silently
+    """--flag > env > settings.json > connection.json > default (an AGENT_BASE_URL left in the environment silently
     beat --base-url)"""
     return _FLAGS.get(key) or os.environ.get(env) or SETTINGS.get(key) or CFG.get(key) or default
 
@@ -81,19 +82,17 @@ BASE_URL = re.sub(r"/chat/completions/?$", "", BASE_URL.rstrip("/"), flags=re.I)
 API_KEY = _get("AGENT_API_KEY", "api_key", "local")
 MODEL = _get("AGENT_MODEL", "model", "local")
 # Which server this is (servers.LABELS): decides the cache fields of a request and how the window is read.
-# Set by the installer / first start ("server" in config.json); empty = found out at the first request.
+# Set by the installer / first start ("server" in connection.json); empty = found out at the first request.
 SERVER_KIND = str(_get("AGENT_SERVER", "server", "")).strip().lower()
 HOME = Path(_get("AGENT_HOME", "home", str(Path.home() / ".maxedcode")))
 SESS, MCP_FILE, HIST_FILE = HOME / "sessions", configs.MCP, HOME / "input_history.jsonl"
-STATE_FILE, PERMS_FILE = HOME / "state.json", configs.PERMISSIONS
+PERMS_FILE = configs.PERMISSIONS
 MEM_DIR = HOME / "memory"
-# Runtime sampling override set by the CLI (/sampling, /temp, /topk). Restored from state.json, so it
+# Runtime sampling override set by the CLI (/sampling, /temp, /topk). Restored from answers.json, so it
 # survives restarts, and it wins over model_settings and env.
 RUNTIME = {}
-with suppress(Exception):
-    for k, v in (load_json(STATE_FILE).get("sampling") or {}).items():
-        if k in ("temperature", "top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty"):
-            RUNTIME[k] = v
+SAMPLING_KEYS = ("temperature", "top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty")
+RUNTIME.update({k: v for k, v in sections.get("answers").items() if k in SAMPLING_KEYS and v is not None})
 # Tool context limits and optional tools. AGENT_DEFER_TOOLS=0 disables
 # deferred loading of MCP schemas; AGENT_FINISH_TOOL=0 removes the explicit end-of-turn tool.
 MCP_DEFER = max(0, int(os.environ.get("MCP_DEFER", "12")))
@@ -153,7 +152,7 @@ def cost_text(cost, model=None):
     return f"~${max(0.0, float(cost or 0)):.4f}" + (" virtual" if virtual else "")
 
 
-# web_search (tools/web.py): the engine asked first, settings.json "web_search" (the window: Settings -> General).
+# web_search (tools/web.py): the engine asked first, general.json "web_search" (the window: Settings -> General).
 # "auto" is the usual chain on its own; any other engine that finds nothing is followed by that chain.
 WEB_SEARCH_ENGINES = ("auto", "yahoo", "bing", "duckduckgo", "google", "brave", "yandex", "mojeek", "wikipedia")
 # Protected paths: denied for read and for write even without a rule (permissions.py).
@@ -371,8 +370,9 @@ def wire_effort(effort):
     A level the model lacks becomes the closest one it has ("medium" on Qwen4 is "high"); a model that only
     switches thinking on or off gets no level when it is on ("default")."""
     if str(effort or "").lower() == "ultra":
-        deep = [x for x in server_efforts() if x in ("high", "xhigh", "max", "on")] if _ANNOUNCED else []
-        e = deep[-1] if deep else ""
+        levels = server_efforts()
+        deep = [x for x in levels if x in ("high", "xhigh", "max", "on")] if _ANNOUNCED else []
+        e = deep[-1] if deep else "none" if levels == ["off"] else ""
     else:
         e = _level(effort)
     return "default" if e == "on" else e
@@ -409,6 +409,8 @@ def detect_server_efforts(props=None):
     global SERVER_EFFORTS, _EFFORTS_FOR, _ANNOUNCED
     _EFFORTS_FOR = (BASE_URL, MODEL)
     found = servers.advertised_efforts(BASE_URL, API_KEY, None if MODEL == "local" else MODEL, SERVER_KIND, props)
+    if (not found or "none" in found) and _thinking_off():
+        found = ["none"]                    # reasoning is switched off for this model: no other level is offered or sent
     _ANNOUNCED = bool(found)
     if not found:
         SERVER_EFFORTS = list(FALLBACK_EFFORTS)
@@ -418,6 +420,15 @@ def detect_server_efforts(props=None):
         levels.append("ultra")
     SERVER_EFFORTS = [x for x in _EFFORT_RANK if x in levels] + [x for x in levels if x not in _EFFORT_RANK]
     return SERVER_EFFORTS
+
+
+def _thinking_off():
+    """The Reasoning switch of Start models ("think": false of the model in configs/models.json)."""
+    with suppress(Exception):
+        if re.search(r'"think"\s*:\s*false', configs.MODELS.read_text(encoding="utf-8-sig")):
+            from . import launch            # only then: it is slow to load for every start
+            return launch.thinking_off(BASE_URL, MODEL, SERVER_KIND)
+    return False
 
 
 def server_efforts():
@@ -588,7 +599,7 @@ CHOSEN = ""     # the configured model while the one loaded on the server is use
 
 
 def _want():
-    """The model the user chose (--model, env, settings.json, config.json), or None: the server's own."""
+    """The model the user chose (--model, env, settings.json, connection.json), or None: the server's own."""
     return (CHOSEN or MODEL) if MODEL_SET else None
 
 
@@ -701,7 +712,7 @@ CODE_MODE = str(_get("AGENT_CODE_MODE", "code_mode", "0")).lower() in ("1", "tru
 # (`python -m maxedcode.chrome on` or the window's Settings), so the catalog only changes when they do.
 BROWSER_TOOL = str(_get("AGENT_BROWSER", "browser_tool", "0")).lower() in ("1", "true", "yes", "on")
 # The user's own desktop (tools/computer.py, Windows): off until the user turns it on (the window's Settings -> Voice
-# or "computer_tool": true in settings.json), for the same reason.
+# or "computer_tool": true in voice.json), for the same reason.
 COMPUTER_TOOL = os.name == "nt" and str(_get("AGENT_COMPUTER", "computer_tool", "0")).lower() in ("1", "true", "yes", "on")
 COMPACT_MAX_CHARS = 20_000                              # max history characters the summarizer sees
 # Summarizer reserve, taken from opencode compaction.ts: while the transcript fits inside

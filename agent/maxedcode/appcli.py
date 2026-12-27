@@ -3,7 +3,7 @@
     python -m maxedcode.appcli get [cwd]          JSON: rules, MCP servers, hooks, memory, skills, commands, agents, tools
     python -m maxedcode.appcli set [cwd] < JSON    one action, then the fresh page data
 
-/permissions /allow /deny -> permissions.json; /mcp add|remove -> mcp.json; /hooks -> settings.json (shown only);
+/permissions /allow /deny -> permissions.json; /mcp add|remove -> mcp.json; /hooks -> hooks.json (shown only);
 /memory -> the files every session loads (+ a project note); /skill /commands /agents -> their folders (shown);
 /tools -> the catalog in the prompt prefix (shown). Run in a fresh process, like appsettings: config is read at import.
 """
@@ -13,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, hooks, memory, permissions, skills
+from . import config, hooks, memory, permissions, sections, skills
 from .config import MCP_FILE, PERMS_FILE
 
 KINDS = ("allow", "deny", "ask")
@@ -71,10 +71,10 @@ def tool_list():
 
 def get(cwd=None):
     cwd = str(cwd or Path.home())
-    user = _read(config.USER_SETTINGS)
+    tools = sections.get("tools")
     return {
         # answer limits of external agents, as agent_chat reads them (null = the default)
-        "agent_timeout": user.get("agent_chat_timeout"), "agent_out": user.get("agent_chat_out"),
+        "agent_timeout": tools["agent_chat_timeout"], "agent_out": tools["agent_chat_out"],
         "rules": rules(),
         "mcp": mcp_servers(),
         "hooks": hook_list(),
@@ -84,11 +84,11 @@ def get(cwd=None):
                      for n, (fm, _body, f) in sorted(skills.commands().items())],
         "agents": ([{"name": a["name"], "description": a.get("description") or "", "path": str(a.get("path") or "")}
                     for a in skills.agents().values()]
-                   # external agents (settings.json "agents"): programs like the Claude Code CLI
+                   # external agents (tools.json "agents"): programs like the Claude Code CLI
                    + [{"name": x["name"], "description": x["description"], "path": "", "command": x["command"]}
                       for x in skills.settings_agents().values()]),
         "tools": tool_list(),
-        "files": {"rules": str(PERMS_FILE), "mcp": str(MCP_FILE), "settings": str(config.USER_SETTINGS)},
+        "files": {"rules": str(PERMS_FILE), "mcp": str(MCP_FILE), "hooks": str(sections.path("hooks")), "tools": str(sections.path("tools"))},
         "cwd": cwd,
     }
 
@@ -107,7 +107,7 @@ def apply(action, cwd=None):
         if kind == "rule-remove":
             values = [x for x in values if x != rule]
         data[k] = values
-        _write(PERMS_FILE, {x: data.get(x) or [] for x in KINDS})
+        _write(PERMS_FILE, {**data, **{x: data.get(x) or [] for x in KINDS}})
     elif kind in ("mcp-add", "mcp-remove"):
         data = _read(MCP_FILE, edit=True)
         servers = data.get("mcpServers") or {}
@@ -147,11 +147,9 @@ def apply(action, cwd=None):
                 cause = first_cause(e)
                 raise ValueError(f"MCP {name}: {cause}"[:300] + f" (details: {log})") from None
     elif kind in ("agent-add", "agent-remove"):
-        # an external agent in the user's settings.json: the page writes the same key the CLI's agent_chat reads
+        # an external agent in tools.json: the page writes the same key the CLI's agent_chat reads
         import shlex
-        path = config.USER_SETTINGS
-        data = _read(path, edit=True)
-        agents = data.get("agents") or {}
+        agents = _read(sections.path("tools"), edit=True).get("agents") or {}
         name = str(action.get("name") or "").strip()
         if kind == "agent-add":
             command = str(action.get("command") or "").strip()
@@ -163,17 +161,15 @@ def apply(action, cwd=None):
         else:
             agents.pop(name, None)
             agents.pop(str(action.get("name") or "").strip(), None)
-        data["agents"] = agents
-        _write(path, data)
+        sections.write("tools", {"agents": agents})
     elif kind == "agent-limits":
-        # answer limits for external agents (settings.json): an empty value = back to the default
-        path = config.USER_SETTINGS
-        data = _read(path, edit=True)
+        # answer limits for external agents (tools.json): an empty value = back to the default
+        limits = {}
         bounds = {"agent_chat_timeout": ("timeout", 10, 3600), "agent_chat_out": ("out", 500, 200000)}
         for key, (field, lo, hi) in bounds.items():
             v = action.get(field)
             if v is None or str(v).strip() in ("", "null"):
-                data.pop(key, None)
+                limits[key] = None
                 continue
             try:
                 n = int(str(v).strip())
@@ -181,8 +177,8 @@ def apply(action, cwd=None):
                 raise ValueError(f"{key}: a whole number from {lo} to {hi}")
             if not lo <= n <= hi:
                 raise ValueError(f"{key}: from {lo} to {hi}")
-            data[key] = n
-        _write(path, data)
+            limits[key] = n
+        sections.write("tools", limits)
     elif kind == "note":
         text = str(action.get("text") or "").strip()
         if not text:

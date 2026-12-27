@@ -1,4 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { AgentSettings } from '../../agent-settings/agent-settings';
 import { contextLabel } from '../../agent-settings/model-names';
 import { sizeText } from '../../chat/message/size-text';
 import { Dialogs } from '../../desktop/dialogs';
@@ -26,6 +27,7 @@ const USUAL_CONTEXTS = [16384, 32768, 65536];
 })
 export class ModelList {
   private readonly launcher = inject(Launcher);
+  private readonly agentSettings = inject(AgentSettings);
   private readonly language = inject(Language);
   private readonly dialogs = inject(Dialogs);
 
@@ -61,6 +63,14 @@ export class ModelList {
   protected setMtp(on: boolean): void {
     const model = this.chosen().model;
     if (model) void this.launcher.change({ do: 'mtp', kind: this.server().kind, model: model.id, on });
+  }
+
+  /** Reasoning on or off for the chosen model (models.json "think"); the effort levels to offer follow it. */
+  protected async setThinking(on: boolean): Promise<void> {
+    const model = this.chosen().model;
+    if (!model) return;
+    await this.launcher.change({ do: 'think', kind: this.server().kind, model: model.id, on });
+    await this.agentSettings.loadEfforts();
   }
 
   protected pickContext(ctx: number): void {

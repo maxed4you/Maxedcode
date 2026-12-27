@@ -10,7 +10,11 @@
   preview, a real terminal, a browser, the chat's changes with notes for the agent), the voice buttons.
 - Every interface text is in one file, `agent/maxedcode/texts.csv` (key, English, Russian): a language is a column, and a
   changed text shows without a restart. The interface is English until you pick another language.
-- The window's own settings are kept in `~/.maxedcode/app-config.json`, a file you can also edit by hand.
+- configs/: each section of Settings has its own file with every option in it, the ones never changed too
+  (general.json, chat.json, connection.json - config.json before -, answers.json, cloud.json, tools.json, mcp.json,
+  hooks.json, permissions.json, voice.json, browser.json). Every JSON there has a schema next to it
+  (general.schema.json ...) with each option's meaning, allowed values and default: editors show it as hints. Your
+  settings move there by themselves; the files carry a version for later updates.
 - Web search: back to "Auto, then Yahoo, then Bing" when an engine does not answer, and a choice of the engine in
   Settings → General (Auto, Yahoo, Bing, DuckDuckGo, Google, Brave, Yandex, Mojeek, Wikipedia).
 - Voice: a "Voice" switch in Settings → General; when its models are missing, an "Install voice models" button with the
@@ -34,6 +38,8 @@
   start"): the first start brings one into Ollama by hard links to the same files (no copy of a 100 GB model; only
   on another disk does Ollama copy it, when there is room), with its vision projector, then loads it. A model Ollama
   already has (by link or by a copy of the same files) is not offered twice.
+- Start models: a Reasoning switch for each model that can answer without thinking (kept in configs/models.json). Off,
+  the model answers at once and the effort picker offers only "off"; on, it thinks as deep as the effort level says.
 - Tooltips of models show their name, never the path of their files.
 - The app says when no model is running: a message sent while the model server on this computer is off stays in
   the input, and a dialog offers what the terminal offers - start the same model again (with its context), run

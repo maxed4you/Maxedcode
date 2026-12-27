@@ -29,6 +29,18 @@ describe('ModelList', () => {
     expect(fixture.nativeElement.querySelector('.mtp')).toBeNull();
   });
 
+  it('a model that can answer without thinking shows a Reasoning switch, kept in models.json', async () => {
+    expect(fixture.nativeElement.querySelector('.think')).toBeNull();
+    const model = { id: 'qwen4', name: 'Qwen4', reasoning: true, think: true };
+    fixture.componentRef.setInput('chosen', { way: 'builtin', wayObject: { id: 'builtin', type: 'builtin', source: 'builtin' }, model, ctx: 32768, opts: {} });
+    await fixture.whenStable();
+    (fixture.nativeElement.querySelector('.think mx-toggle-switch button, .think mx-toggle-switch input') as HTMLElement).click();
+    await fixture.whenStable();
+    const server = TestBed.inject(ServerApi) as unknown as FakeServerApi;
+    expect(server.posted.at(-1)).toEqual({ path: '/api/launch', body: { do: 'think', kind: 'ollama', model: 'qwen4', on: false } });
+    expect(server.got).toContain('/api/efforts');
+  });
+
   it('a model with an MTP head shows its switch and file, and the switch is kept in models.json', async () => {
     const mtp = 'C:\\models\\mtp-Qwen3.8-Flash-Next-Q8_0.gguf';
     const model = { id: 'C:\\models\\Qwen3.8-UD-Q4_K_XL-00001-of-00004.gguf', name: 'Qwen3.8', import: true, mtp, use_mtp: true };

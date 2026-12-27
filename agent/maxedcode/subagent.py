@@ -779,9 +779,9 @@ EXTERNAL_CHAT_OUT = 8000      # what comes back from an external agent at most
 
 
 def _ext_limits():
-    """(timeout s, output chars) for an external agent: settings.json "agent_chat_timeout" /
+    """(timeout s, output chars) for an external agent: tools.json "agent_chat_timeout" /
     "agent_chat_out" win over the AGENT_CHAT_TIMEOUT env and the defaults. Read per call, so a
-    restart after editing settings.json applies the new numbers."""
+    restart after editing tools.json applies the new numbers."""
     s = config.SETTINGS or {}
 
     def pick(key, default, lo, hi):
@@ -796,7 +796,7 @@ def _ext_limits():
 
 
 def _run_external_agent(ext, text):
-    """Run an external agent program (settings.json "agents": e.g. the Claude Code CLI) on one message.
+    """Run an external agent program (tools.json "agents": e.g. the Claude Code CLI) on one message.
     The command is the user's own setting; the message goes through {message} or as the last argument.
     Runs with no window and a hard timeout: a hung program must not hold the turn."""
     import subprocess
@@ -823,7 +823,7 @@ async def agent_chat(agent, message, parent_sid=None):
     """Send a message to a named agent and get its reply. Two kinds of agent:
 
     - a definition in .maxedcode/agents/<name>.md: it runs here, read-only, on the configured model;
-    - an external program from settings.json "agents" (e.g. the Claude Code CLI): its command runs
+    - an external program from tools.json "agents" (e.g. the Claude Code CLI): its command runs
       on the message; the conversation so far is handed to it as context, since it is called fresh.
 
     Each agent keeps its own conversation per caller: a later agent_chat to the same agent sees the
@@ -851,7 +851,7 @@ async def agent_chat(agent, message, parent_sid=None):
         known = ", ".join(sorted(list(skills.agents()) + list(skills.settings_agents()))) \
             or "none defined yet (.maxedcode/agents/<name>.md, or settings.json \"agents\")"
         return (f"Error: no agent named {agent!r}. Defined agents: {known}. "
-                'An external program (e.g. the Claude Code CLI) is added in settings.json under "agents": '
+                'An external program (e.g. the Claude Code CLI) is added in configs/tools.json under "agents": '
                 '{"claude": {"command": "claude", "args": ["-p", "{message}"]}}')
     key = (str(parent_sid or ""), str(agent).lower())
     hist = AGENT_CHATS.setdefault(key, [])

@@ -95,14 +95,14 @@
   align-self: flex-start;
 }
 
-// the MTP head of the chosen model: a switch with what it loads
-.mtp {
+// a switch of the chosen model (reasoning, its MTP head) with what it does
+.switch {
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 13px;
 
-  .mtp-text {
+  .switch-text {
     display: flex;
     flex-direction: column;
     gap: 2px;

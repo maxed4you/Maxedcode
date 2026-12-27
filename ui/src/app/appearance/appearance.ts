@@ -11,7 +11,7 @@ const DARK_SYSTEM = '(prefers-color-scheme: dark)';
 
 /**
  * How the window looks: the theme (dark, light or the system's) and the chat's font size, both settings of
- * app-config.json. They are put on the page itself (data-theme, --chat-size, lang) and the desktop window
+ * general.json. They are put on the page itself (data-theme, --chat-size, lang) and the desktop window
  * matches its title bar.
  */
 @Service()
