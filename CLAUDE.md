@@ -91,8 +91,11 @@ window starts its server as `--app --port N` with the output in a file: it gets 
 not a second window. `desktop\app` stays until that window is closed (`window.remove_old_window`), `install.app_links`
 turns its shortcuts and taskbar pin to the new window, `main.js` copies its Local Storage once and `WindowSettings`
 moves the settings in it into app-config.json. A window that dies at once (a missing library) → the
-browser (`window.runs`). Smart App Control on (`electron.blocked`): it blocks Electron, signed on the PC or not, so nothing
-is downloaded and the page opens in an `--app` window of Edge (`window.edge_window`).
+browser (`window.runs`). **Smart App Control** runs an unsigned file only when
+Microsoft knows it: the official electron.exe of 44.13.3 starts, 45.8.2 was refused, so it is never signed or changed, and a
+new version is first tried on a PC with it on. Refused or not downloaded: `desktop/webview2` (`window.webview2_window`:
+Windows PowerShell compiles maxedcode.cs in memory, WebView2 draws; its `Bridge` script gives the page the same
+`window.maxedcodeDesktop` as preload.js: change both together), then an `--app` window of Edge (`window.edge_window`).
 
 **App window:** one program for Windows, macOS and Linux on x64 and ARM64 — `python local_agent.py --app`
 (`webapp/window.py`). Three parts:

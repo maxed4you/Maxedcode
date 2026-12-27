@@ -69,14 +69,34 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual(calls, [("window", 3077), ("server", 3077), ("edge", self.URL), ("quit", True)])
         self.assertNotIn("edge", [c[0] for c in self.launch("browser", edge=True)])       # the browser was asked for
 
-    def test_smart_app_control_downloads_nothing(self):
-        said = []
-        with patch.object(electron, "blocked", lambda: True), \
-                patch.object(electron, "fetch", side_effect=AssertionError("a download")), \
-                patch.object(window, "download", side_effect=AssertionError("a download")):
-            self.assertIsNone(electron.install(APP_DIR, said.append))
-            self.assertFalse(window.start_window(3077))
-        self.assertIn("Edge", said[0])
+    def test_without_electron_the_webview2_window_on_windows_only(self):
+        for system, expected in (("nt", ("webview2", 3077)), ("posix", False)):
+            with patch.object(window, "electron_window", lambda port: False), \
+                    patch.object(window, "app_dir", lambda: APP_DIR), \
+                    patch.object(window, "os", type("os", (), {"name": system})), \
+                    patch.object(window, "webview2_window", lambda folder, port: (folder.name, port)):
+                self.assertEqual(window.start_window(3077), expected)
+
+    @unittest.skipUnless(os.name == "nt", "WebView2 is Windows only")
+    def test_the_webview2_window_compiles_and_a_failure_is_told(self):
+        script = APP_DIR.parent / "webview2" / "maxedcode.ps1"
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", str(script), "-Check"],
+                           capture_output=True, text=True, errors="replace", timeout=120)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "compiled"), r.stderr)
+        with tempfile.TemporaryDirectory() as d, patch.object(window, "APP_HOME", Path(d) / "home"), \
+                patch.object(electron, "processor", lambda: "x64"):
+            self.assertFalse(window.webview2_window(Path(d), 3099))                  # no script: Edge
+            (Path(d) / "maxedcode.ps1").write_text("exit 1", encoding="ascii")
+            self.assertFalse(window.webview2_window(Path(d), 3099))
+
+    def test_both_windows_give_the_page_the_same(self):
+        import re
+        names = r"^  (?:  )?(\w+): "
+        preload = (APP_DIR / "preload.js").read_text(encoding="utf-8")
+        bridge = (APP_DIR.parent / "webview2" / "maxedcode.cs").read_text(encoding="utf-8-sig")
+        bridge = bridge[bridge.index("window.maxedcodeDesktop = "):bridge.index('})()";')]
+        self.assertEqual(sorted(re.findall(names, preload[preload.index("exposeInMainWorld"):], re.M)),
+                         sorted(re.findall(names, bridge, re.M)))
 
     def test_asked_for_the_browser(self):
         self.assertEqual(self.launch("browser")[0], ("server", 3077))
@@ -98,12 +118,11 @@ class StartWindowTests(unittest.TestCase):
                 patch.object(window.electron, "needs_no_sandbox", lambda path: no_sandbox), \
                 patch.object(window.subprocess, "Popen", lambda command, **kw: started.append((command, kw))), \
                 patch.object(window, "runs", lambda process: True), \
-                patch.object(window.electron, "blocked", lambda: False), \
                 patch.object(window.electron, "find", lambda folder: None), \
                 patch.object(window.electron, "clean_up", lambda path: None), \
                 patch.object(window, "download", lambda folder: program), \
                 patch.object(window, "say", lambda text: None):
-            result = window.start_window(3091)
+            result = window.electron_window(3091)
         return result, started
 
     def test_the_command_names_the_app_port_python_and_agent(self):
@@ -174,7 +193,7 @@ class ElectronDownloadTests(unittest.TestCase):
             z.writestr("resources/default_app.asar", b"app")
         self.archive = buffer.getvalue()
         self.messages = []
-        self.patches = [patch.object(electron, "CACHE", self.cache), patch.object(electron, "blocked", lambda: False),
+        self.patches = [patch.object(electron, "CACHE", self.cache),
                         patch.object(electron.sys, "platform", "linux"),
                         patch.object(electron, "processor", lambda: "arm64")]
         for p in self.patches:

@@ -8,6 +8,11 @@ the one desktop/electron/package.json names.
 
 A developer who ran `npm install` in desktop/electron gets that copy instead (node_modules/electron).
 
+Windows' Smart App Control runs an unsigned program only when Microsoft already knows that very file. The official
+electron.exe of 44.13.3 and of older versions is known, the one of 45.8.2 was refused (2026-12-27). So the file is used
+as it comes (renamed, never signed or changed), and a new version goes into package.json only after it has started on
+a PC with Smart App Control on. Where Windows still refuses it: desktop/webview2 (window.webview2_window).
+
 Standard library only: setup uses this before maxedcode's own packages are installed.
 """
 import hashlib
@@ -37,7 +42,7 @@ WINDOWS_MACHINES = {0xAA64: "arm64", 0x8664: "x64"}      # IMAGE_FILE_MACHINE_* 
 
 
 def version(app_dir):
-    """The Electron version desktop/electron/package.json asks for, e.g. "45.8.2"; "" when it cannot be read."""
+    """The Electron version desktop/electron/package.json asks for, e.g. "44.13.3"; "" when it cannot be read."""
     try:
         package = json.loads((Path(app_dir) / "package.json").read_text(encoding="utf-8"))
         return str(package["devDependencies"]["electron"]).lstrip("^~=v ")
@@ -123,9 +128,6 @@ def install(app_dir, say=print, progress=None, seconds=None):
     -> the program, or None when it could not be had (no internet, an unsupported system ...): said why.
     progress(done, total) follows the download in bytes. seconds: give up after that long; what has arrived stays, and
     the next call goes on from there."""
-    if blocked():
-        say("Smart App Control is on: the app window is a window of Microsoft Edge")
-        return None
     found = find(app_dir)
     if found:
         return found
@@ -301,20 +303,6 @@ def unpack(archive, target):
             mode = (member.external_attr >> 16) & 0o777
             if mode and not member.is_dir():
                 os.chmod(path, mode)
-
-
-def blocked():
-    """True when Windows' Smart App Control is on. It lets no program run that has no paid signature and is not known to
-    Microsoft: neither Electron's own electron.exe nor one signed on this PC starts (tried with 45.8.2, 2026-12-27).
-    Nothing is downloaded then; the page gets a window of Edge (window.edge_window)."""
-    if sys.platform != "win32":
-        return False
-    import winreg
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\CI\Policy") as key:
-            return winreg.QueryValueEx(key, "VerifiedAndReputablePolicyState")[0] == 1      # 2: it only watches
-    except OSError:
-        return False
 
 
 def in_use(program):

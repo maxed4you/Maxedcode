@@ -311,7 +311,7 @@ export class Composer {
    * A file dropped anywhere is attached; a folder becomes its path in the message (dropped on the sidebar it opens
    * as a project). Only the app window knows the paths: in a browser tab a folder cannot be dropped.
    */
-  protected onDrop(event: DragEvent): void {
+  protected async onDrop(event: DragEvent): Promise<void> {
     this.dropping.set(false);
     if (event.defaultPrevented || !carriesFiles(event)) return; // a sidebar row took it (a chat moved)
     event.preventDefault();
@@ -325,11 +325,12 @@ export class Composer {
     }
     const files = Array.from(transfer.files);
     const folders = Array.from(transfer.items ?? []).map(isFolder);
-    const paths = this.desktop.pathsOfFiles(files);
+    const onSidebar = inSidebar(event); // read now: after the wait the event is over
+    const paths = await this.desktop.pathsOfFiles(files);
     const toUpload: File[] = [];
     files.forEach((file, n) => {
       const path = paths[n];
-      if (folders[n] && path && inSidebar(event)) this.chatSessions.startIn(path);
+      if (folders[n] && path && onSidebar) this.chatSessions.startIn(path);
       else if (folders[n] && path) this.insertAtCursor(mention(path));
       else if (folders[n]) this.toasts.show(this.language.text('dropFolderApp'));
       else toUpload.push(file);

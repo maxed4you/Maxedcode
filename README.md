@@ -121,8 +121,9 @@ No sudo is needed. `MAXEDCODE_YES=1` installs with the defaults, `MAXEDCODE_ARGS
 installer options.
 
 > **About Windows warnings.** maxedcode has no paid code-signing certificate. The PowerShell and npm installs don't
-> trigger SmartScreen. The app window is Electron (about 110 MB, downloaded once from its official releases). When
-> Smart App Control is on, Windows does not let it run: maxedcode then opens in a window of Microsoft Edge instead. Only the `Maxedcode_setup.exe` from the zip may show
+> trigger SmartScreen. The app window is Electron (about 110 MB, downloaded once from its official releases). It also
+> runs with Smart App Control on; if Windows refuses it on your PC, maxedcode uses its WebView2 window, which looks and
+> works the same. Only the `Maxedcode_setup.exe` from the zip may show
 > "Windows protected your PC": click **More info → Run anyway**. If Smart App Control blocks it, use the PowerShell or
 > npm install instead.
 

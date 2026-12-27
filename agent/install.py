@@ -869,8 +869,11 @@ def copy_files(dest):
     shutil.copytree(HERE / "maxedcode", pkg, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     if (SRC_DESKTOP / "electron").is_dir():          # the app window (see app_window)
         # desktop\app, the window of 1.4 and older, stays: it may be the one updating now (window.remove_old_window)
-        shutil.copytree(SRC_DESKTOP, dest / "desktop", dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
+        try:
+            shutil.copytree(SRC_DESKTOP, dest / "desktop", dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
+        except shutil.Error as e:     # an open window holds desktop\webview2\lib\*.dll; everything else is copied
+            log(f"window files in use: {e.args[0]}")
     say("program files copied", "ok")
 
 
@@ -936,9 +939,6 @@ def app_window(dest, shortcuts, download=True):
     if program is None:
         if shortcuts and WINDOWS:
             app_links(dest, new=True)
-        if electron.blocked():
-            say("maxedcode app window ready (a window of Microsoft Edge: Smart App Control is on)", "ok")
-            return
         say("the app window is not downloaded yet: it is, at the first start of maxedcode app (the CLI works without "
             "it)", "warn")
         return

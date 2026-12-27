@@ -1,11 +1,11 @@
 import { Service } from '@angular/core';
 import { BrowserTabState } from './interfaces/browser-tab-state';
 
-/** What desktop/electron/preload.js gives the page as window.maxedcodeDesktop. */
+/** What desktop/electron/preload.js, or desktop/webview2 (Smart App Control), gives the page as window.maxedcodeDesktop. */
 interface DesktopBridge {
   pickFolder(start: string, title: string): Promise<string | null>;
   pickFiles(start: string): Promise<string[]>;
-  pathsOfFiles(files: File[]): string[];
+  pathsOfFiles(files: File[]): string[] | Promise<string[]>;
   notify(title: string, text: string): void;
   setTheme(preference: string, isDark: boolean): void;
   browserTab(message: object): void;
@@ -39,7 +39,7 @@ export class Desktop {
   }
 
   /** The real paths of dropped files, in the same order; [] in a browser tab (it only knows their names). */
-  pathsOfFiles(files: FileList | File[]): string[] {
+  async pathsOfFiles(files: FileList | File[]): Promise<string[]> {
     return this.bridge ? this.bridge.pathsOfFiles(Array.from(files)) : [];
   }
 

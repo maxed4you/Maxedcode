@@ -8,8 +8,8 @@
 - Updating from 1.4 and older keeps your projects, their names, language, theme and other window settings (on macOS the
   list of projects starts empty; the chats stay), and turns the "maxedcode app" shortcuts and the taskbar pin to the new
   window.
-- With Windows' Smart App Control on, which lets neither Electron nor the old window run, the app is a window of
-  Microsoft Edge.
+- The app window runs with Windows' Smart App Control on. If Windows refuses Electron on a PC, or it cannot be
+  downloaded, the app uses a WebView2 window with the same look and abilities.
 - The default temperature is 1 for every model (it was 0.6, and 0.3 for DeepSeek). A temperature you set yourself stays.
 - App window: the page is rebuilt in Angular, part by part, with the same look and behaviour: chats, answers and their
   steps, the input (commands, files, queue, mode and effort), every settings section, the right panel (files, file

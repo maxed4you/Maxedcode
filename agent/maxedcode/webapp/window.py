@@ -8,7 +8,8 @@ When no window can be had, the page opens in the default web browser instead:
 * `--browser` or MAXEDCODE_APP_BROWSER=1 asks for that;
 * Linux without a display (an SSH session) has nowhere to show a window;
 * Electron could not be downloaded (no internet on the first start) or Windows does not let it run (Smart App Control).
-On Windows that is a window of Microsoft Edge without tabs and address bar (edge_window), which looks like the app.
+On Windows desktop/webview2 (webview2_window) comes first: the same page and abilities, drawn by WebView2 from
+Windows PowerShell, all signed by Microsoft. Else a window of Microsoft Edge without tabs and address bar (edge_window), which looks like the app.
 Then the server is started here (`--app --serve`, output in ~/.maxedcode-app/server-<port>.log) and told that its
 page is a browser tab: nobody reports a tab's closing, so the server exits once no page has asked anything for a
 while. `--no-window` only prints the page address (tests, a remote browser).
@@ -100,13 +101,19 @@ def app_dir():
 # ---------- the window ----------
 
 def start_window(port):
+    """The app's window: Electron, on Windows else WebView2. -> False when neither can be had here."""
+    if electron_window(port):
+        return True
+    folder = app_dir()
+    return os.name == "nt" and folder is not None and webview2_window(folder.parent / "webview2", port)
+
+
+def electron_window(port):
     """Starts the Electron window (Electron is downloaded the first time). -> False when there is no window to be
     had here; the reason has been said."""
     folder = app_dir()
     if folder is None:
         say("desktop/electron is missing from this copy of maxedcode")
-        return False
-    if electron.blocked():
         return False
     program = electron.find(folder) or download(folder)
     if program is None:
@@ -126,6 +133,34 @@ def start_window(port):
         say(f"the window did not start: {e}")
         return False
     return runs(process)
+
+
+def webview2_window(folder, port, seconds=30):
+    """The window for where Electron cannot be had: Smart App Control refuses it, no internet (desktop/webview2). -> True when it is open, or was and came to the front."""
+    script = folder / "maxedcode.ps1"
+    if not script.is_file() or electron.processor() != "x64":       # its WebView2Loader.dll is x64 only
+        return False
+    shown = APP_HOME / f"window-{port}.hwnd"                         # the window writes it as soon as it exists
+    APP_HOME.mkdir(parents=True, exist_ok=True)
+    before = shown.stat().st_mtime_ns if shown.exists() else 0
+    command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", str(script),
+               "-Port", str(port), "-Python", sys.executable, "-Agent", str(AGENT), "-Data", str(APP_HOME)]
+    try:
+        with open(APP_HOME / "window.log", "ab") as log:
+            process = subprocess.Popen(command, cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                       close_fds=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    except OSError as e:
+        say(f"the window did not start: {e}")
+        return False
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if process.poll() is not None:
+            return process.returncode == 0
+        if shown.exists() and shown.stat().st_mtime_ns != before:
+            return True
+        time.sleep(0.1)
+    process.kill()
+    return False
 
 
 def edge_window(url):
