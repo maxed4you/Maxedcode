@@ -17,6 +17,7 @@ import { NewItem } from '../interfaces/new-item';
 import { PathInfo } from '../interfaces/path-info';
 import { Panel } from '../panel';
 import { parentFolder, samePath } from '../path-parts';
+import { Modals } from '../../shared/modal/modals';
 
 /**
  * One file explorer of the panel: the folder it shows, its history, the filter, the row chosen, the folders opened
@@ -27,6 +28,7 @@ import { parentFolder, samePath } from '../path-parts';
 export class ExplorerState {
   private readonly server = inject(ServerApi);
   private readonly language = inject(Language);
+  private readonly modals = inject(Modals);
   private readonly toasts = inject(Toasts);
   private readonly menus = inject(Menus);
   private readonly panel = inject(Panel);
@@ -200,9 +202,9 @@ export class ExplorerState {
     if (name.trim() && name.trim() !== item.name) await this.act({ do: 'rename', path: item.path, name: name.trim() });
   }
 
-  remove(item: FileItem): void {
-    if (!confirm(this.language.text('fsDeleteAsk') + '\n' + item.path)) return;
-    void this.act({ do: 'delete', path: item.path });
+  async remove(item: FileItem): Promise<void> {
+    const ok = await this.modals.confirm(this.language.text('fsDeleteAsk') + '\n' + item.path, { ok: this.language.text('modal.delete'), danger: true });
+    if (ok) await this.act({ do: 'delete', path: item.path });
   }
 
   /** The keys of a chosen row: F2 renames, Delete deletes, Enter opens. */
@@ -210,7 +212,7 @@ export class ExplorerState {
     const item = this.selected();
     if (!item) return;
     if (event.key === 'F2') this.renaming.set(item.path);
-    else if (event.key === 'Delete') this.remove(item);
+    else if (event.key === 'Delete') void this.remove(item);
     else if (event.key === 'Enter') this.choose(item);
     else return;
     event.preventDefault();

@@ -344,6 +344,15 @@ home in `.dev/`) are in `ui/README.md`.
 - Folders by domain (chat/, sidebar/, panel/, settings/, launch/, voice/ ...), never by type. One component per folder.
   A file with a class exports only that class: exported interfaces go to the domain's `interfaces/`, exported constants
   to `constants/`, exported functions to files of their own (no utils.ts).
+- Questions go through `Modals` (`shared/modal`: `confirm`, `prompt`, `choose`, drawn by `ModalHost`), never the
+  browser's `confirm()` / `prompt()` or an Electron message box; the window's close question is asked by the page
+  (`ask-close` / `page-heard` / `page-answer` in main.js and preload.js, the system box only when the page does not
+  answer). Every `title` is shown by `TooltipHost` (`shared/tooltip`): it moves to `data-tip`, an icon-only element
+  keeps it as its aria-label.
+- `ModelServerState` (`agent-settings`) asks `/api/model-state` every 5 s (only a server on this PC: `launch.is_down`,
+  0.5 s) and reloads the settings when it changes; a message sent while it is off stays in the input and
+  `/api/model-down` (`launch.down_answer`, shared with the TUI's `server_down` through `launch.restart_offer`) gives
+  the choices: start it again, Start models, Connection, the configs folder.
 - Markup only in `.html` templates (no HTML or SVG built as text, no innerHTML), styles only in `.scss` files next to
   the component. Shared looks are mixins in `ui/src/styles` (`@use 'controls'`: buttons, fields, tags, path rows;
   `'motion'`, `'menu'`, `'settings'` ...); the global `styles.scss` holds only the theme's colours, resets and the helpers

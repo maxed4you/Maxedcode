@@ -1,11 +1,14 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { AgentSettings } from './agent-settings/agent-settings';
+import { ModelServerState } from './agent-settings/model-server-state';
 import { Appearance } from './appearance/appearance';
 import { ChatSessions } from './chat/session/chat-sessions';
 import { OpenChats } from './chat/session/open-chats';
 import { SidePopup } from './chat/side-questions/side-popup/side-popup';
 import { ChatView } from './chat/view/chat-view/chat-view';
 import { Chats } from './chats/chats';
+import { Desktop } from './desktop/desktop';
+import { Language } from './language/language';
 import { LanguagePipe } from './language/language-pipe';
 import { Launcher } from './launch/launcher';
 import { Layout } from './layout/layout';
@@ -13,6 +16,9 @@ import { Projects } from './projects/projects';
 import { ServerStatus } from './server/server-status';
 import { LightboxHost } from './shared/lightbox/lightbox-host/lightbox-host';
 import { MenuHost } from './shared/menu/menu-host/menu-host';
+import { ModalHost } from './shared/modal/modal-host/modal-host';
+import { Modals } from './shared/modal/modals';
+import { TooltipHost } from './shared/tooltip/tooltip-host/tooltip-host';
 import { ToastHost } from './shared/toast/toast-host/toast-host';
 import { SettingsDialog } from './settings/settings-dialog/settings-dialog';
 import { SetupDialog } from './setup/setup-dialog/setup-dialog';
@@ -25,7 +31,21 @@ import { SidePanel } from './panel/side-panel/side-panel';
 /** The window: the sidebar with projects and chats, the chat in the middle, the panel on the right. */
 @Component({
   selector: 'mx-root',
-  imports: [ChatView, LanguagePipe, LightboxHost, MenuHost, SettingsDialog, SetupDialog, SidePanel, SidePopup, Sidebar, ToastHost, UpdateVeil],
+  imports: [
+    ChatView,
+    LanguagePipe,
+    LightboxHost,
+    MenuHost,
+    ModalHost,
+    SettingsDialog,
+    SetupDialog,
+    SidePanel,
+    SidePopup,
+    Sidebar,
+    ToastHost,
+    TooltipHost,
+    UpdateVeil,
+  ],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(document:keydown)': 'shortcut($event)' },
@@ -38,6 +58,10 @@ export class App implements OnInit {
   private readonly agentSettings = inject(AgentSettings);
   private readonly updates = inject(Updates);
   private readonly launcher = inject(Launcher);
+  private readonly modelServerState = inject(ModelServerState);
+  private readonly desktop = inject(Desktop);
+  private readonly language = inject(Language);
+  private readonly modals = inject(Modals);
   private readonly panel = inject(Panel);
   protected readonly status = inject(ServerStatus);
   protected readonly appearance = inject(Appearance);
@@ -56,6 +80,23 @@ export class App implements OnInit {
       .catch(() => undefined);
     this.updates.start();
     this.status.start();
+    this.modelServerState.watch();
+    this.desktop.onCloseAsked((running) => this.askToClose(running));
+  }
+
+  /** The window closes while turns run: stop them, let them finish in the background, or stay open. */
+  private askToClose(running: number): Promise<string> {
+    const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
+    return this.modals.choose(
+      t('window.stillWorking', { n: running }),
+      t('window.stillWorkingDetail'),
+      [
+        { id: 'stop', label: t('window.stopAndClose'), primary: true, danger: true },
+        { id: 'background', label: t('window.letItFinish') },
+        { id: 'cancel', label: t('window.cancel') },
+      ],
+      'cancel',
+    );
   }
 
   /**
@@ -71,7 +112,7 @@ export class App implements OnInit {
     if (event.altKey && key === 'KeyN') this.chatSessions.startNew();
     else if (event.altKey && key === 'KeyK') this.layout.searchChats('');
     else if (event.altKey && key === 'KeyB') this.layout.setRail(!this.layout.rail());
-    else if (event.altKey && key === 'KeyG') this.chatSessions.askNewName(session);
+    else if (event.altKey && key === 'KeyG') void this.chatSessions.askNewName(session);
     else if (event.shiftKey && key === 'KeyB') this.layout.togglePanel();
     else if (event.altKey && key === 'KeyP') this.panel.openFiles();
     else if (event.altKey && key === 'KeyT') this.panel.openBrowser();

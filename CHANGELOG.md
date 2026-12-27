@@ -18,6 +18,14 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- The app says when no model is running: a message sent while the model server on this computer is off stays in
+  the input, and a dialog offers what the terminal offers - start the same model again (with its context), run
+  another model here (Start models), use another server (Connection), open the settings folder. The window also
+  looks every 5 seconds whether that server answers, so "connected" goes off when it is stopped and on when it runs
+  again (a cloud is not asked that often).
+- The app's own dialogs and tooltips: every question (delete a chat, rename it, remove a key or an engine, put files
+  back, close while the agent works) is a dialog of the window instead of the browser's or the system's box, and
+  every tooltip is drawn by the window. A server that cannot start is said on the window's start screen.
 - Settings live in one folder: `configs\` next to `program\` holds every setting you can change, and nothing
   else: config.json (the model server), settings.json, mcp.json, permissions.json, app-config.json, launch.json,
   voice.json, cloud.json, trusted_folders.json and texts.csv (every text of the interface; a new language is one more

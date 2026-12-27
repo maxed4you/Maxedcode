@@ -1,0 +1,3 @@
+@if (tip(); as tip) {
+  <div class="tip" role="tooltip" [class.above]="tip.above" [style.left.px]="tip.x" [style.top.px]="tip.y">{{ tip.text }}</div>
+}

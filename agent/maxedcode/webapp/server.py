@@ -791,6 +791,15 @@ def settings(body=None):
     return module("maxedcode.appsettings", "set" if body is not None else "get", body=body)
 
 
+def model_state():
+    """The agent's model server as the settings name it now, and whether it takes a connection: only one on this PC
+    is asked (0.5 s at most, launch.is_down), a cloud's or another PC's is never called every few seconds."""
+    from .. import launch, servers
+    base, kind = launch.current_server()
+    local = launch.is_local(base) and not servers.offline()
+    return {"base": base, "kind": kind, "local": local, "up": (not servers.port_down(base)) if local else None}
+
+
 def cli(cwd, body=None):
     """Settings -> Tools, MCP, Hooks, Permissions, Memory (maxedcode.appcli), for the chat's folder: project rules, memory and skills are per folder."""
     where = folder(cwd)
@@ -1246,6 +1255,10 @@ class Handler(BaseHTTPRequestHandler):
             if query.get("find"):            # "Find programs": the disks are looked through (up to 30 s)
                 return self.send(200, {**module("maxedcode.launch", "find", timeout=90), "job": launch_job()})
             return self.send(200, {**module("maxedcode.launch", "get", timeout=90), "job": launch_job()})
+        if url.path == "/api/model-state":   # every 5 s: does the agent's model server on this PC take a connection
+            return self.send(200, model_state())
+        if url.path == "/api/model-down":    # before a message is sent: off here? then what starts it again
+            return self.send(200, module("maxedcode.launch", "down", timeout=90))
         if url.path == "/api/cli":
             return self.send(200, cli(query.get("cwd")))
         if url.path == "/api/browser":

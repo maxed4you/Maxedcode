@@ -976,3 +976,19 @@ mcp.signOut,Sign out,Выйти
 mcp.signedInTag,signed in,вход выполнен
 mcp.signedIn,maxedcode: signed in. You can close this tab.,maxedcode: вход выполнен. Эту вкладку можно закрыть.
 mcp.signInFailed,maxedcode: the sign-in did not finish. Try again from maxedcode.,maxedcode: вход не завершён. Попробуйте ещё раз из maxedcode.
+modal.ok,OK,ОК
+modal.delete,Delete,Удалить
+forkFilesYes,Put the files back too,Вернуть и файлы
+forkFilesNo,Only the chat,Только чат
+modelDown.title,{label} is not running,{label} не запущен
+modelDown.theServer,The model server,Сервер модели
+modelDown.text,"The agent sends its requests to {base}, where nothing answers now. Start a model and the agent uses it. Your message stays in the input.","Агент отправляет запросы на {base}, но там сейчас никто не отвечает. Запустите модель, и агент будет работать с ней. Ваше сообщение осталось в поле ввода."
+modelDown.settings,Settings: {file},Настройки: {file}
+modelDown.again,Start {label} again: {what},Запустить {label} снова: {what}
+modelDown.context,context {ctx},контекст {ctx}
+modelDown.program,Start {label} here (choose the model and the context),Запустить {label} здесь (выбрать модель и контекст)
+modelDown.local,Run another model on this computer,Запустить другую модель на этом компьютере
+modelDown.server,Use another model server,Подключиться к другому серверу модели
+modelDown.folder,Open the settings folder (configs),Открыть папку настроек (configs)
+modelDown.notNow,Not now,Не сейчас
+modelDown.starting,Starting {label}… Your message waits in the input: press Enter once the model is ready.,"Запускаю {label}… Сообщение ждёт в поле ввода: нажмите Enter, когда модель будет готова."

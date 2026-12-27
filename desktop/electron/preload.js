@@ -29,4 +29,15 @@ contextBridge.exposeInMainWorld('maxedcodeDesktop', {
   /** Browser tabs of the right panel (see browser-tabs.js). */
   browserTab: message => ipcRenderer.send('browser-tab', message),
   onBrowserTabState: callback => ipcRenderer.on('browser-tab-state', (event, state) => callback(state)),
+
+  /** The window asks before it closes while a turn runs: the page's own dialog answers stop | background | cancel. */
+  onCloseAsked: answer => ipcRenderer.on('ask-close', async (event, question) => {
+    ipcRenderer.send('page-heard', question.id)
+    let choice = 'cancel'
+    try {
+      choice = String(await answer(Number(question.running) || 0))
+    } finally {
+      ipcRenderer.send('page-answer', question.id, choice)
+    }
+  }),
 })

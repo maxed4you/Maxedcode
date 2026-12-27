@@ -73,6 +73,8 @@ let pageUrl = null              // the page address with its access token, once 
 let pageOrigin = null
 let closeConfirmed = false      // the user agreed to close (or nothing was running)
 let stopTurnsOnClose = false    // "stop it and close" was chosen
+const pageQuestions = new Map() // questions the page answers with its own dialog: id -> { heard, answer }
+let questionCount = 0
 const notifications = new Set() // kept until closed, or a click on one would be lost
 
 // ---------- start ----------
@@ -135,9 +137,9 @@ async function openWindow() {
   try {
     pageUrl = await server.ensureServer({ port: options.port, python: options.python, agent: options.agent, home: HOME })
   } catch (error) {
-    dialog.showErrorBox('maxedcode', error.textKey ? text(error.textKey, error.values) : error.message)
-    closeConfirmed = true
-    mainWindow.close()
+    // said in the window itself, where the page would be: no system message box
+    const reason = error.textKey ? text(error.textKey, error.values) : error.message
+    mainWindow.loadURL(startScreen(reason + '\n\n' + text('window.openAgain')))
     return
   }
   pageOrigin = new URL(pageUrl).origin
@@ -168,11 +170,7 @@ function watchWindow(window) {
   })
   page.on('did-fail-load', (event, code, description, url, isMainFrame) => {
     if (isMainFrame && code !== -3 && pageUrl && url.startsWith(pageOrigin)) {
-      dialog.showMessageBox(window, {
-        type: 'error',
-        message: text('window.noAnswer', { reason: description }),
-        detail: text('window.openAgain'),
-      })
+      page.loadURL(startScreen(text('window.noAnswer', { reason: description }) + '\n\n' + text('window.openAgain')))
     }
   })
   page.on('before-input-event', (event, input) => {
@@ -226,6 +224,32 @@ ipcMain.on('browser-tab', (event, message) => {
   if (fromOwnPage(event)) browserTabs.handle(message)
 })
 
+// the page heard a question (askPage) and shows its dialog; later its answer
+ipcMain.on('page-heard', (event, id) => {
+  if (fromOwnPage(event)) pageQuestions.get(id)?.heard()
+})
+ipcMain.on('page-answer', (event, id, answer) => {
+  if (!fromOwnPage(event)) return
+  pageQuestions.get(id)?.answer(answer)
+  pageQuestions.delete(id)
+})
+
+/**
+ * A question the page asks with its own dialog (shared/modal in the Angular page) -> its answer, or null when the
+ * page does not take it within `wait` ms (it is not loaded, or broken): then the caller asks the system way.
+ */
+function askPage(channel, message, wait = 3000) {
+  return new Promise(resolve => {
+    const id = ++questionCount
+    const timer = setTimeout(() => {
+      pageQuestions.delete(id)
+      resolve(null)
+    }, wait)
+    pageQuestions.set(id, { heard: () => clearTimeout(timer), answer: resolve })
+    sendToPage(channel, { id, ...message })
+  })
+}
+
 // ---------- closing ----------
 
 async function onCloseRequested(event) {
@@ -237,9 +261,11 @@ async function onCloseRequested(event) {
   // A turn still running: closing the window used to leave the agent working unseen. Ask what to do.
   const running = await server.runningTurns(pageUrl)
   if (running > 0) {
-    const answer = await dialog.showMessageBox(mainWindow, closeQuestion(running))
-    if (answer.response === 2) return                 // Cancel: the window stays open
-    stopTurnsOnClose = answer.response === 0
+    // the page's own dialog; the system's only when the page cannot answer
+    let answer = await askPage('ask-close', { running })
+    if (!answer) answer = ['stop', 'background', 'cancel'][(await dialog.showMessageBox(mainWindow, closeQuestion(running))).response]
+    if (answer !== 'stop' && answer !== 'background') return     // Cancel: the window stays open
+    stopTurnsOnClose = answer === 'stop'
   }
   closeConfirmed = true
   mainWindow.close()
@@ -282,7 +308,7 @@ function startScreen(message) {
   const escaped = message.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
   const page = '<!DOCTYPE html><meta charset="utf-8"><title>maxedcode</title>' +
     '<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0a0a0a;' +
-    'color:#a0a0a0;font:15px system-ui,-apple-system,Segoe UI,sans-serif">' + escaped + '</body>'
+    'color:#a0a0a0;font:15px system-ui,-apple-system,Segoe UI,sans-serif;white-space:pre-line;text-align:center;padding:0 40px">' + escaped + '</body>'
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(page)
 }
 

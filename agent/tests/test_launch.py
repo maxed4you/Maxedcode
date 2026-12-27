@@ -511,3 +511,41 @@ class Start(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServerDown(unittest.TestCase):
+    """The model server in the settings is off here: the terminal and the window offer the same ways to start it."""
+
+    def test_the_server_in_use_is_read_fresh_from_the_settings(self):
+        from maxedcode import configs
+        with tempfile.TemporaryDirectory() as d, patch.object(configs, "SETTINGS", Path(d, "settings.json")), \
+                patch.object(configs, "SERVER", Path(d, "config.json")), patch.dict(os.environ, {"AGENT_BASE_URL": "", "AGENT_SERVER": ""}):
+            Path(d, "config.json").write_text('{"base_url": "http://127.0.0.1:8080/v1", "server": "basalt"}', encoding="utf-8")
+            self.assertEqual(launch.current_server(), ("http://127.0.0.1:8080/v1", "basalt"))
+            Path(d, "settings.json").write_text('{"base_url": "http://127.0.0.1:11434/v1", "server": "Ollama"}', encoding="utf-8")
+            self.assertEqual(launch.current_server(), ("http://127.0.0.1:11434/v1", "ollama"))     # settings.json wins
+
+    def test_off_here_the_window_gets_the_same_start_again(self):
+        basalt = {"kind": "auto:basalt", "label": "Basalt", "base": "http://127.0.0.1:8080/v1", "installed": True,
+                  "running": False, "ways": [{"id": "builtin"}], "models": []}
+        catalog = {"servers": [basalt], "recent": [{"kind": "auto:basalt", "label": "Basalt", "way": "builtin",
+                                                    "model": "C:\\models\\Mistral-5-Nano.basalt", "name": "", "ctx": 262144}]}
+        with patch.object(launch, "current_server", lambda: ("http://127.0.0.1:8080/v1", "koboldcpp")), \
+                patch.object(launch, "is_down", lambda base: True), patch.object(launch, "load_state", lambda: {"searched": True}), \
+                patch.object(launch, "catalog", lambda: catalog):
+            d = launch.down_answer()
+        self.assertEqual((d["down"], d["label"], d["program"]), (True, "Basalt", {"kind": "auto:basalt", "label": "Basalt"}))
+        self.assertEqual((d["again"]["what"], d["again"]["ctx"], d["again"]["way"]), ("Mistral-5-Nano", 262144, "builtin"))
+        with patch.object(launch, "current_server", lambda: ("http://127.0.0.1:8080/v1", "")), patch.object(launch, "is_down", lambda base: False):
+            self.assertEqual(launch.down_answer(), {"down": False, "base": "http://127.0.0.1:8080/v1"})
+
+    def test_only_a_server_on_this_computer_is_asked(self):
+        from maxedcode.webapp import server
+        asked = []
+        with patch.object(launch, "current_server", lambda: ("https://api.openai.com/v1", "openai")), \
+                patch.object(servers, "port_down", lambda base: asked.append(base) or True):
+            self.assertEqual(server.model_state(), {"base": "https://api.openai.com/v1", "kind": "openai", "local": False, "up": None})
+        with patch.object(launch, "current_server", lambda: ("http://127.0.0.1:8080/v1", "basalt")), \
+                patch.object(servers, "offline", lambda: False), patch.object(servers, "port_down", lambda base: asked.append(base) or True):
+            self.assertEqual(server.model_state()["up"], False)
+        self.assertEqual(asked, ["http://127.0.0.1:8080/v1"])

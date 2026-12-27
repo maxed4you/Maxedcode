@@ -1,5 +1,6 @@
 import { Component, ElementRef, afterRenderEffect, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { AgentSettings } from '../../../agent-settings/agent-settings';
+import { ModelServerState } from '../../../agent-settings/model-server-state';
 import { shortModelName } from '../../../agent-settings/model-names';
 import { Desktop } from '../../../desktop/desktop';
 import { Dialogs } from '../../../desktop/dialogs';
@@ -24,12 +25,14 @@ import { mention } from '../../message/mention';
 import { fileName, joinMessage } from '../../message/message-format';
 import { QuoteCard } from '../../message/quote-card/quote-card';
 import { ChatSessions } from '../../session/chat-sessions';
+import { ChatSession } from '../../session/chat-session';
 import { ChatMode } from '../../session/interfaces/chat-mode';
 import { OpenChats } from '../../session/open-chats';
 import { Seats } from '../../session/seats';
 import { Turns } from '../../session/turns';
 import { SideQuestions } from '../../side-questions/side-questions';
 import { Drafts } from '../drafts';
+import { Draft } from '../interfaces/draft';
 import { fitEffort } from '../fit-effort';
 import { Upload } from '../interfaces/upload';
 import { ModelMenu } from '../model-menu/model-menu';
@@ -85,6 +88,7 @@ export class Composer {
   private readonly chatSessions = inject(ChatSessions);
   private readonly seats = inject(Seats);
   private readonly agentSettings = inject(AgentSettings);
+  private readonly modelServerState = inject(ModelServerState);
   private readonly projects = inject(Projects);
   private readonly menus = inject(Menus);
   private readonly lightbox = inject(Lightbox);
@@ -202,7 +206,18 @@ export class Composer {
     }
     if (this.commands.handle(session, text)) return;
     if (session.running()) this.turns.deliver(session, { text });
-    else this.turns.run(session, text);
+    else void this.runWhenTheModelAnswers(session, text, draft);
+  }
+
+  /** A turn starts only when the model server answers: off here, the message goes back into the input and the
+   * person is asked what to start (ModelServerState), as in the terminal. */
+  private async runWhenTheModelAnswers(session: ChatSession, text: string, draft: Draft): Promise<void> {
+    if (await this.modelServerState.ready()) {
+      this.turns.run(session, text);
+      return;
+    }
+    this.drafts.change(session, draft);
+    this.layout.focusInput();
   }
 
   /** As in the terminal: Esc first takes back the unread messages, then twice in a row stops the turn. */

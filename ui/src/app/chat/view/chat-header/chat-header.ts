@@ -121,7 +121,7 @@ export class ChatHeader {
   }
 
   private rename(): void {
-    this.chatSessions.askNewName(this.session());
+    void this.chatSessions.askNewName(this.session());
   }
 
   private exportChat(): void {

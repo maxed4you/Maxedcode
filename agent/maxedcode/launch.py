@@ -1533,12 +1533,88 @@ def stop(kind, say=None, base=None):
     return {"ok": bool(ok), "text": "stopped" if ok else "it still answers"}
 
 
+# ---------- the model server in the settings is not running (the terminal and the window say so alike) ----------
+
+def is_local(url):
+    """The address is on this computer (a model server started here can answer there)."""
+    return servers.host_of(url) in ("127.0.0.1", "localhost", "::1")
+
+
+def is_down(base):
+    """The model server at base is on this computer and takes no connection at all (0.5 s to tell, port_down).
+    Never in offline mode: tests and --print there ask no server."""
+    return not servers.offline() and is_local(base) and servers.port_down(base)
+
+
+def current_server():
+    """The model server the agent uses now, read fresh (a window's server runs for days while its settings change):
+    AGENT_BASE_URL, configs/settings.json, configs/config.json, as config.py orders them. -> (base_url, kind)"""
+    from . import configs
+
+    def read(file):
+        with suppress(Exception):
+            return json.loads(file.read_text(encoding="utf-8-sig")) or {}
+        return {}
+    user, cfg = read(configs.SETTINGS), read(configs.SERVER)
+    base = os.environ.get("AGENT_BASE_URL") or user.get("base_url") or cfg.get("base_url") or ""
+    kind = os.environ.get("AGENT_SERVER") or user.get("server") or cfg.get("server") or ""
+    return str(base), str(kind).strip().lower()
+
+
+def server_program(programs, base, kind):
+    """The program of the model server in the settings, among catalog()'s: the one of that kind (Basalt is
+    "auto:basalt" there), else one that is here and serves at that address; None when no program here starts it.
+    The kind comes first: llama.cpp and Basalt both serve at 127.0.0.1:8080 by default."""
+    def same(a, b):
+        return str(a or "").rstrip("/").replace("localhost", "127.0.0.1") == str(b or "").rstrip("/").replace("localhost", "127.0.0.1")
+    return next((x for x in programs if kind and (x["kind"] == kind or x["kind"].endswith(":" + kind))), None) or \
+        next((x for x in programs if (x["installed"] or x["ways"]) and same(x.get("base"), base)), None)
+
+
+def restart_offer(base, kind):
+    """What can start the model server in the settings again: its program here and its last start (launch.json).
+    The label names the program that serves the address: a guessed kind (Basalt answers KoboldCpp's requests too)
+    would name another one. -> {"label", "base", "program": catalog entry or None, "again": a recent start or None}"""
+    if not load_state().get("searched"):          # once: the programs and models on the disks
+        find_programs()
+    cat = catalog()
+    x = server_program(cat["servers"], base, kind)
+    again = next((r for r in cat.get("recent") or [] if x and r.get("kind") == x["kind"]), None)
+    return {"label": (x and x["label"]) or servers.LABELS.get(kind) or "", "base": base, "program": x, "again": again}
+
+
+def down_answer():
+    """For the window (launch.py down): whether the agent's model server is off here, and what starts it again."""
+    from . import configs
+    base, kind = current_server()
+    if not is_down(base):
+        return {"down": False, "base": base}
+    offer = restart_offer(base, kind)
+    x, again = offer["program"], offer["again"]
+    return {"down": True, "label": offer["label"], "base": base, "settings": str(configs.SERVER), "configs": str(configs.DIR),
+            "program": x and (x["installed"] or bool(x["ways"])) and {"kind": x["kind"], "label": x["label"]} or None,
+            "again": again and {**{k: again.get(k) for k in ("kind", "label", "way", "model", "name", "ctx")},
+                                "what": short_model(again.get("model") or again.get("name") or again.get("label"))}}
+
+
+def short_model(model):
+    """A model as people name it: "C:\\models\\Mistral-5-Nano.basalt" -> "Mistral-5-Nano"; a name stays as it is."""
+    text = str(model or "")
+    if "/" in text.replace("\\", "/") and Path(text).suffix:
+        return Path(text).stem
+    return text
+
+
 def main(argv):
     command = argv[1] if len(argv) > 1 else "get"
     body = {}
     if command in ("start", "stop", "set"):
         with suppress(ValueError):
             body = json.loads(sys.stdin.read() or "{}")
+
+    if command == "down":
+        print(json.dumps(down_answer(), ensure_ascii=False))
+        return 0
 
     def say(text, pct=None):
         print(json.dumps({"text": text, **({"pct": pct} if pct is not None else {})}, ensure_ascii=False), flush=True)

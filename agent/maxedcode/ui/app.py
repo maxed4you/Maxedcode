@@ -26,6 +26,7 @@ from textual.widgets import Button, Collapsible, Input, OptionList, Static, Text
 from textual.widgets.option_list import Option
 from .. import hooks, memory, permissions, skills, subagent, state, cloud
 from .. import batch, compact, config, configs, ultra
+from ..launch import is_down as launch_is_down, is_local, server_program  # noqa: F401 (tests patch them here)
 from .. import instruction_state
 from .. import llmretry
 from ..config import LOOP_RETRY_THINK, CACHE_DEBUG, PROMISE_CHECK, TOOL_CHOICE_NONE,API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, COMPACT_KEEP, COMPACT_KEEP_TOKENS, COMPACT_MAX_CHARS, CTX_SIZE_RE, CTX_SRC, CTX_WINDOW, ENV_BLOCK, FINISH_TOOL_ENABLED, HIST_FILE, RUNTIME, HOME, MCP_FILE, MIN_THINK, PERMS_FILE, SESS, SETTINGS, SYSTEM, ANSWER_ROOM, THINK_BUDGET, THINK_CAP, answer_room, cost_text, effort_body, summary_effort, edit_format_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, LENGTH_CONTINUES, length_continue, top_k_for, min_p_for, usage_cost
@@ -208,16 +209,6 @@ def split_row(left, right, below=None):
     return grid
 
 
-def server_program(programs, base, kind):
-    """The program of the model server in the settings, among launch.catalog()'s: the one of that kind (Basalt is
-    "auto:basalt" there), else one that is here and serves at that address; None when no program here starts it.
-    The kind comes first: llama.cpp and Basalt both serve at 127.0.0.1:8080 by default."""
-    def same(a, b):
-        return str(a or "").rstrip("/").replace("localhost", "127.0.0.1") == str(b or "").rstrip("/").replace("localhost", "127.0.0.1")
-    return next((x for x in programs if kind and (x["kind"] == kind or x["kind"].endswith(":" + kind))), None) or \
-        next((x for x in programs if (x["installed"] or x["ways"]) and same(x.get("base"), base)), None)
-
-
 def ktok(n):
     """9700 → "9.7k", 32768 → "33k": short form for the status line."""
     n = int(n or 0)
@@ -229,17 +220,9 @@ def context_k(n):
     return f"{n // 1024}K" if n < 1048576 else f"{n // 1048576}M"
 
 
-def is_local(url):
-    """The address is on this computer (a model server started here can answer there)."""
-    from .. import servers
-    return servers.host_of(url) in ("127.0.0.1", "localhost", "::1")
-
-
 def local_server_down():
-    """The model server in the settings is on this computer and does not take a connection at all (0.5 s to
-    tell, servers.port_down). Never in offline mode: tests and --print there ask no server."""
-    from .. import servers
-    return not servers.offline() and is_local(config.BASE_URL) and servers.port_down(config.BASE_URL)
+    """The model server in the settings is on this computer and does not take a connection (launch.is_down)."""
+    return launch_is_down(config.BASE_URL)
 
 
 def sampling_text(model):
@@ -2969,24 +2952,20 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         """The model server in the settings does not answer (at start, or when a message is sent): say so plainly,
         where the settings are, and offer what helps - start it again here, another model or server, the file.
         sending: a message waits in the input; it is sent with Enter once a model answers."""
-        from .. import launch, plat, servers
+        from .. import launch, plat
         settings_file = configs.SERVER
-        if not launch.load_state().get("searched"):        # once: the programs and models on the disks
+        if not launch.load_state().get("searched"):        # restart_offer looks on the disks once
             await self.note("looking for model servers and models on this computer…", "grey50")
-            await asyncio.to_thread(launch.find_programs)
-        cat = await asyncio.to_thread(launch.catalog)
-        x = server_program(cat["servers"], config.BASE_URL, config.SERVER_KIND)
-        # named by the program here that serves the address: a guessed kind (Basalt answers KoboldCpp's requests too,
-        # and was taken for it while it loaded) would name another one
-        label = (x and x["label"]) or servers.LABELS.get(config.SERVER_KIND) or "The model server"
+        offer = await asyncio.to_thread(launch.restart_offer, config.BASE_URL, config.SERVER_KIND)
+        x, again = offer["program"], offer["again"]
+        label = offer["label"] or "The model server"
         await self.note(f"{label} at {config.BASE_URL} is not running, so the agent has no model."
                         + (" Your message stays in the input." if sending else "")
                         + f"\nSettings: {settings_file} (server, model, context) · /server or maxed configure changes them",
                         "yellow")
-        again = next((r for r in cat.get("recent") or [] if x and r.get("kind") == x["kind"]), None)
         options = {}
         if again:
-            what = again.get("model") or again.get("name") or again["label"]
+            what = launch.short_model(again.get("model") or again.get("name") or again["label"])
             options["again"] = f"Start {again['label']} again: {what}" + \
                 (f" · context {context_k(again['ctx'])}" if again.get("ctx") else "")
         elif x and (x["installed"] or x["ways"]):

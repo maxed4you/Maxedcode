@@ -123,7 +123,7 @@ export class Commands {
       return true;
     }
     if (name === 'save') {
-      this.chatSessions.askNewName(session, args);
+      void this.chatSessions.askNewName(session, args);
       return true;
     }
     if (name === 'copy') {
