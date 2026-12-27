@@ -6,7 +6,12 @@ folder, configs/, next to program/ in an installation (next to agent/ in a git c
     mcp.json              MCP servers
     permissions.json      allow / deny / ask rules
     app-config.json       the window's own choices
-    launch.json           Start models: programs, ways to start, model folders, the last starts
+    launch.json           Start models: program files, ways to start, own engines, model folders, settings, the
+                          last starts
+    models.json           every program Start models runs (Basalt, Ollama, LM Studio, llama.cpp, own engines): the
+                          models each one has, its active model, each model's last context; a model is added by hand
+    engines.json          the engines Start models knows by their program's file (Basalt, KoboldCpp, llama-server):
+                          their start command, model files, port and options; another one is added by hand here
     voice.json            the voice
     cloud.json            cloud helpers (/cloud); their keys stay encrypted in the data folder, never here
     trusted_folders.json  folders whose own .maxedcode/settings.json may run commands
@@ -40,6 +45,8 @@ MCP = DIR / "mcp.json"
 PERMISSIONS = DIR / "permissions.json"
 WINDOW = DIR / "app-config.json"
 LAUNCH = DIR / "launch.json"
+ENGINES = DIR / "engines.json"
+MODELS = DIR / "models.json"
 VOICE = DIR / "voice.json"
 CLOUD = DIR / "cloud.json"
 TRUSTED = DIR / "trusted_folders.json"

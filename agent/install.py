@@ -1096,8 +1096,10 @@ Start it with one of the two files in this folder:
 
 configs\\ holds every setting, and nothing else - change them by hand, in the app, or ask the agent to:
   config.json (the model server), settings.json (the agent), mcp.json (MCP servers), permissions.json,
-  app-config.json (the window), launch.json (Start models), voice.json, cloud.json, trusted_folders.json,
-  texts.csv (every text of the interface: a new language is one more column).
+  app-config.json (the window), models.json (every program - Basalt, Ollama, LM Studio, llama.cpp, your
+  engines - its models and its active one; add a model by hand), engines.json (the engines and how each one
+  starts; add one by hand), launch.json (Start models: program files, model folders, ways to start), voice.json,
+  cloud.json, trusted_folders.json, texts.csv (every text of the interface: a new language is one more column).
 Everything else is in program\\ - there is nothing to open there.
 Your chats and memory are in {home}. Settings and chats are kept when you install again or update.
 
@@ -1316,7 +1318,7 @@ POSIX_README = """maxedcode
 =========
 
 configs/ holds every setting, and nothing else (config.json, settings.json, mcp.json, permissions.json,
-app-config.json, launch.json, voice.json, cloud.json, trusted_folders.json, texts.csv) - change them by hand,
+app-config.json, models.json, engines.json, launch.json, voice.json, cloud.json, trusted_folders.json, texts.csv) - change them by hand,
 in the app, or ask the agent to. Everything else is in program/ - there is nothing to open there. Your chats
 and memory are in {home}. Settings and chats are kept when you install again or update.
 

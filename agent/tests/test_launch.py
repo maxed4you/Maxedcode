@@ -16,6 +16,7 @@ from maxedcode import launch, servers  # noqa: E402
 # config may be imported already with another home (several suites in one process): never the real one
 launch.home = lambda: Path(_HOME.name)
 launch.state_file = lambda: Path(_HOME.name) / "launch.json"      # configs/launch.json of this suite alone
+launch.models_file = lambda: Path(_HOME.name) / "models.json"
 
 
 def gguf(path, ctx, arch="llama", extra_array=True):
@@ -611,3 +612,51 @@ class OllamaImport(unittest.TestCase):
             name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None)
         self.assertEqual(err, "")
         self.assertEqual(ran[-1].strip(), f"FROM {self.first}")
+
+
+class ModelsFile(unittest.TestCase):
+    """configs/models.json: every program, the models it runs, its active one; a model written by hand shows."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        for name, value in (("state_file", lambda: Path(self.tmp.name) / "launch.json"),
+                            ("models_file", lambda: Path(self.tmp.name) / "models.json")):
+            p = patch.object(launch, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def read(self):
+        import json
+        return json.loads((Path(self.tmp.name) / "models.json").read_text(encoding="utf-8"))
+
+    def test_the_active_model_and_contexts_live_there_not_in_launch_json(self):
+        import json
+        launch.remember("auto:basalt", model="C:/m/Mistral.basalt", ctx=262144, way="builtin")
+        self.assertEqual(self.read()["auto:basalt"]["active"], "C:/m/Mistral.basalt")
+        self.assertEqual(self.read()["auto:basalt"]["models"][0]["ctx"], 262144)
+        state = json.loads((Path(self.tmp.name) / "launch.json").read_text(encoding="utf-8"))
+        self.assertNotIn("model", state)
+        self.assertNotIn("ctx", state)
+        self.assertEqual(launch.load_state()["model"], {"auto:basalt": "C:/m/Mistral.basalt"})
+
+    def test_an_active_model_changed_by_hand_is_the_one_used(self):
+        import json
+        launch.remember("ollama", model="qwen4:35b-a3b")
+        data = self.read()
+        data["ollama"]["active"] = "qwen4:35b-a3b-q4"
+        (Path(self.tmp.name) / "models.json").write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(launch.load_state()["model"]["ollama"], "qwen4:35b-a3b-q4")
+
+    def test_a_look_writes_what_was_found_and_keeps_what_was_written_by_hand(self):
+        import json
+        (Path(self.tmp.name) / "models.json").write_text(json.dumps({"ollama": {"label": "Ollama", "active": "", "models": [
+            {"id": "my-model:latest", "name": "my model", "max_ctx": 131072},
+            {"id": "gone:latest", "name": "gone", "found": True}]}}), encoding="utf-8")
+        found = [{"id": "qwen4:35b-a3b", "name": "qwen4:35b-a3b", "size": 52_200_000_000, "max_ctx": 1048576}]
+        own = launch.own_models("ollama", found, launch.read_models())
+        self.assertEqual([(m["id"], m["own"], m["max_ctx"]) for m in own], [("my-model:latest", True, 131072)])
+        launch.write_models_list([{"kind": "ollama", "label": "Ollama", "models": found + own}])
+        rows = self.read()["ollama"]["models"]
+        self.assertEqual([(m["id"], m.get("found", False)) for m in rows], [("qwen4:35b-a3b", True), ("my-model:latest", False)])
+        self.assertEqual(rows[0]["size_gb"], 52.2)

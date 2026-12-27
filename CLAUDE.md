@@ -46,7 +46,12 @@ Installation (default `%LOCALAPPDATA%\Programs\maxedcode`): the root contains on
 `maxed app`, `maxed configure`, `maxed shortcuts`) and `configs\`.
 **configs\** (`maxedcode/configs.py`) holds every setting a person may change — by hand, in the window, or by asking
 the agent (its `<env>` names the folder) — and nothing else: `config.json` (the model server), `settings.json` (the
-agent), `mcp.json`, `permissions.json`, `app-config.json` (the window), `launch.json` (Start models), `voice.json`,
+agent), `mcp.json`, `permissions.json`, `app-config.json` (the window), `models.json` (every program of Start models:
+its models, its `active` one, each model's last `ctx`; `"found": true` rows are rewritten at every look
+(launch.write_models_list), a row without it was written by hand and is listed too, launch.own_models; load_state /
+save_state read and write the active models and contexts there, not in launch.json), `engines.json` (the engine
+recipes as data: engines.recipes() over DEFAULT_RECIPES, a missing built-in one written in, ENV_HELPERS for what is
+code), `launch.json` (Start models), `voice.json`,
 `cloud.json` (no keys: those stay encrypted in the data folder), `trusted_folders.json`, `texts.csv` (every interface
 text; an update merges this version's texts in and keeps the person's own changes and languages: `texts.merge`). It is
 next to `program\` (next to `agent\` in a git copy, git-ignored; `AGENT_HOME\configs` when AGENT_HOME is set: tests;

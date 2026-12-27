@@ -167,20 +167,115 @@ LISTS = ("ways", "gguf_dirs", "lms_models", "engines", "engines_hidden", "model_
 
 
 def load_state():
-    """launch.json; a field of the wrong type (a hand edit, a cut write) is dropped, not a crash of every start."""
+    """launch.json, with each program's active model and each model's last context from models.json (where a person
+    reads and changes them). A field of the wrong type (a hand edit, a cut write) is dropped, not a crash."""
+    data = {}
     with suppress(Exception):
         data = json.loads(state_file().read_text(encoding="utf-8-sig"))
-        if isinstance(data, dict):
-            for key in MAPS + LISTS + ("ours",):
-                want = list if key in LISTS else dict
-                if key in data and not isinstance(data[key], want):
-                    data.pop(key)
-            return data
-    return {}
+    if not isinstance(data, dict):
+        data = {}
+    for key in MAPS + LISTS + ("ours",):
+        want = list if key in LISTS else dict
+        if key in data and not isinstance(data[key], want):
+            data.pop(key)
+    mine = read_models()
+    if mine:
+        data["model"] = {**(data.get("model") or {}), **{k: v["active"] for k, v in mine.items() if v.get("active")}}
+        data["ctx"] = {**(data.get("ctx") or {}), **{f"{k}|{m['id']}": int(m["ctx"]) for k, v in mine.items()
+                                                       for m in v.get("models") or []
+                                                       if isinstance(m, dict) and m.get("id") and isinstance(m.get("ctx"), int)}}
+    return data
 
 
 def save_state(data):
-    path = state_file()
+    """launch.json; the active models and the contexts go to models.json (store_choices)."""
+    data = dict(data)
+    actives, ctxs = data.pop("model", None) or {}, data.pop("ctx", None) or {}
+    write_json(state_file(), data)
+    store_choices(actives, ctxs)
+
+
+# ---------- configs/models.json: every program, the models it runs, its active one ----------
+# {"auto:basalt": {"label": "Basalt", "active": "<a model id>", "models": [{"id", "name", "max_ctx", "size_gb", "ctx",
+# "found"}]}, "ollama": {...}, "lmstudio": {...}, "llamacpp": {...}, "eng:<id>": {...}}. "found": true = found on the
+# disks or in the program (written again at every look); a model without it was written by hand: it stays and shows
+# in Start models. "active": the model the program starts with; "ctx": the last context of a model.
+
+def models_file():
+    from . import configs
+    return configs.MODELS
+
+
+def read_models():
+    with suppress(Exception):
+        data = json.loads(models_file().read_text(encoding="utf-8-sig"))
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if isinstance(v, dict)}
+    return {}
+
+
+def store_choices(actives, ctxs):
+    """Each program's active model and each model's last context into models.json."""
+    mine = read_models()
+    before = json.dumps(mine, sort_keys=True)
+    for kind, model in actives.items():
+        mine.setdefault(kind, {"label": servers.LABELS.get(kind) or kind, "models": []})["active"] = model or ""
+    for key, ctx in ctxs.items():
+        kind, _, model = str(key).partition("|")
+        rows = mine.setdefault(kind, {"label": servers.LABELS.get(kind) or kind, "models": []}).setdefault("models", [])
+        row = next((m for m in rows if isinstance(m, dict) and m.get("id") == model), None)
+        if row is None:
+            row = {"id": model, "name": short_model(model), "found": True}
+            rows.append(row)
+        with suppress(TypeError, ValueError):
+            row["ctx"] = int(ctx)
+    if json.dumps(mine, sort_keys=True) != before:
+        write_json(models_file(), mine)
+
+
+def own_models(kind, have, mine):
+    """The models written into models.json by hand for a program (no "found"), as Start models lists them."""
+    ids = {m["id"] for m in have}
+    out = []
+    for m in (mine.get(kind) or {}).get("models") or []:
+        if isinstance(m, dict) and m.get("id") and not m.get("found") and str(m["id"]) not in ids:
+            model_id = str(m["id"])
+            out.append({"id": model_id, "name": str(m.get("name") or short_model(model_id)), "size": None,
+                        "max_ctx": m.get("max_ctx") or model_ctx(model_id), "own": True})
+    return out
+
+
+def write_models_list(entries, st=None):
+    """models.json after a look at the programs: each one's label, the models found ("found": true), the ones written
+    by hand kept, its active model and each model's last context (from launch.json the first time: earlier versions
+    kept them there). Written only when something changed."""
+    st = st or {}
+    old = read_models()
+    new = {k: v for k, v in old.items()}
+    for e in entries:
+        kind = e["kind"]
+        before = old.get(kind) or {}
+        prev = {m.get("id"): m for m in before.get("models") or [] if isinstance(m, dict)}
+        rows = []
+        for m in e.get("models") or []:
+            if m.get("own"):
+                continue
+            row = {"id": m["id"], "name": m.get("name") or m["id"], "found": True}
+            last = (prev.get(m["id"]) or {}).get("ctx") or (st.get("ctx") or {}).get(f"{kind}|{m['id']}")
+            for key, value in (("max_ctx", m.get("max_ctx")), ("size_gb", m.get("size") and round(m["size"] / 1e9, 1)),
+                               ("import", m.get("import")), ("ctx", last)):
+                if value:
+                    row[key] = value
+            rows.append(row)
+        found = {r["id"] for r in rows}
+        rows += [m for m in before.get("models") or [] if isinstance(m, dict) and not m.get("found") and m.get("id") not in found]
+        active = before.get("active") or (st.get("model") or {}).get(kind) or ""
+        new[kind] = {"label": e.get("label") or kind, "active": active, "models": rows}
+    if json.dumps(new, sort_keys=True) != json.dumps(old, sort_keys=True):
+        write_json(models_file(), new)
+
+
+def write_json(path, data):
     # a temporary file of its own per writer: the window, a start job and the CLI write at the same moment, and
     # one shared launch.tmp was rewritten under another's replace (a write lost, or a cut file)
     tmp = path.with_name(f"{path.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
@@ -396,7 +491,7 @@ def set_path(kind, path):
 def find_programs(seconds=30, roots=None):
     """Looks for the model programs on this PC's disks (the program folders, the home folder, then each drive
     a few levels deep) for at most `seconds`: -> ({kind: path} of the ones found where the usual places did not
-    have them, [files of engines.AUTO: Basalt, KoboldCpp]), kept in launch.json with the folders that hold model
+    have them, [files of engines.auto_recipes(): Basalt, KoboldCpp]), kept in launch.json with the folders that hold model
     files. The engines show up in the launcher by themselves, the models under every engine that reads them."""
     end = time.monotonic() + seconds
     given, roots = roots, []
@@ -411,7 +506,7 @@ def find_programs(seconds=30, roots=None):
     else:
         roots += [(Path.home(), 5), (Path("/opt"), 4), (Path("/usr/local"), 3), (Path("/Applications"), 4)]
     found, own, dirs, seen = {}, {}, {}, set()
-    exts = tuple({x for r in engines.RECIPES.values() for x in r["exts"]})
+    exts = tuple({x for r in engines.recipes().values() for x in r["exts"]})
 
     def walk(root, depth):
         # breadth first: the shallow folders (where programs usually are) before the deep ones
@@ -440,7 +535,7 @@ def find_programs(seconds=30, roots=None):
                                 dirs[str(folder)] = True
                         elif name.endswith((EXE,) if EXE else (".py", "koboldcpp", "basalt")) or not EXE and "koboldcpp" in name:
                             recipe = engines.recipe_of(name)
-                            if recipe in engines.AUTO and len(own.setdefault(recipe, [])) < 12:
+                            if recipe in engines.auto_recipes() and len(own.setdefault(recipe, [])) < 12:
                                 own[recipe].append(entry.path)
     # every root at once: the disks are read in parallel (one slow drive no longer holds the others)
     with cf.ThreadPoolExecutor(len(roots) or 1) as pool:
@@ -1477,6 +1572,7 @@ def catalog():
     """Every program this window can start: installed or not, running or not, its ways, models and settings."""
     st = load_state()
     found = {x["kind"]: x for x in servers.installed()}
+    by_hand = read_models()
     with cf.ThreadPoolExecutor(8) as pool:
         running = pool.submit(status)
         lists = {k: pool.submit(_safe, MODELS[k]) for k in KINDS}
@@ -1486,6 +1582,7 @@ def catalog():
         for kind in KINDS:
             info = running.get(kind)
             models = lists[kind].result() or []
+            models += own_models(kind, models, by_hand)
             cli = clis[kind].result()
             loaded = {}
             if info:
@@ -1515,6 +1612,11 @@ def catalog():
             result.append(entry)
         entries = [pool.submit(_safe, lambda e=e: engines.entry(e, st, running)) for e in engines.every(st)]
         mine_now = [x.result() for x in entries if x.result()]
+        for e in mine_now:                  # an engine's models written into models.json by hand
+            for m in own_models(e["kind"], e.get("models") or [], by_hand):
+                m["ctxs"] = ctx_options(m.get("max_ctx"), (st.get("ctx") or {}).get(f"{e['kind']}|{m['id']}"))
+                m["pick_ctx"] = default_ctx(e["kind"], m, st)
+                e.setdefault("models", []).append(m)
         result += mine_now
         # any other server: the user's own ways; what runs on the other usual ports
         taken = {str(e["base"]).rstrip("/") for e in mine_now if e["running"]}
@@ -1533,6 +1635,7 @@ def catalog():
         if e["running"]:
             e["by_app"] = bool(o and (e["kind"] == o.get("kind") or str(e.get("base")).rstrip("/") == str(o["base"]).rstrip("/")))
     names = {e["kind"]: e["label"] for e in result}
+    write_models_list([e for e in result if e["kind"] != OTHER], st)
     return {"servers": result, "last": st.get("kind") or "", "searched": bool(st.get("searched")),
             "recent": [{**r, "label": names[r["kind"]]} for r in st.get("recent") or []
                        if isinstance(r, dict) and names.get(r.get("kind")) and (not r.get("model") or Path(r["model"]).exists()

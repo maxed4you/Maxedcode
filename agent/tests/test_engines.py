@@ -293,3 +293,39 @@ class Real(Case):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecipesFile(unittest.TestCase):
+    """configs/engines.json: the engines known by their program's file, as data a person may change or add to."""
+
+    def setUp(self):
+        import tempfile
+        from maxedcode import configs
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.file = Path(self.tmp.name) / "engines.json"
+        p = patch.object(configs, "ENGINES", self.file)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_written_with_the_built_in_ones_then_read_as_changed(self):
+        import json
+        self.assertEqual(engines.recipe_of("C:/x/basalt.exe"), "basalt")
+        data = json.loads(self.file.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(data), ["basalt", "koboldcpp", "llama-server"])
+        data["basalt"]["command"] = '"{exe}" serve "{model}" --port {port} --max-context {ctx} --kv int8'
+        data["mine"] = {"label": "My engine", "file": r"my-engine(\.exe)?$", "exts": [".gguf"], "port": 9000,
+                        "command": '"{exe}" --model "{model}" --port {port}', "auto": True}
+        data["broken"] = {"label": "Broken", "file": "(", "command": "x"}
+        self.file.write_text(json.dumps(data), encoding="utf-8")
+        self.assertIn("--kv int8", engines.recipes()["basalt"]["command"])
+        self.assertIs(engines.recipes()["basalt"]["env"], engines.ENV_HELPERS["cuda13"])   # the code it needs stays
+        self.assertEqual(engines.recipe_of("D:/tools/my-engine.exe"), "mine")
+        self.assertIn("mine", engines.auto_recipes())
+        self.assertNotIn("broken", engines.recipes())                                     # a bad pattern: left out
+
+    def test_a_built_in_engine_the_file_lacks_is_added_to_it(self):
+        import json
+        self.file.write_text(json.dumps({"basalt": engines.DEFAULT_RECIPES["basalt"]}), encoding="utf-8")
+        engines.recipes()
+        self.assertEqual(sorted(json.loads(self.file.read_text(encoding="utf-8"))), ["basalt", "koboldcpp", "llama-server"])

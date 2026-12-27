@@ -165,7 +165,9 @@ configs\            every setting, and nothing else
 ```
 
 `configs\` holds every setting you can change: `config.json` (the model server), `settings.json` (the agent),
-`mcp.json` (MCP servers), `permissions.json`, `app-config.json` (the window), `launch.json` (Start models),
+`mcp.json` (MCP servers), `permissions.json`, `app-config.json` (the window), `models.json` (every program - Basalt,
+Ollama, LM Studio, llama.cpp, your engines - with its models and its active one; add a model by hand),
+`engines.json` (the engines and how each one starts; add one by hand), `launch.json` (Start models),
 `voice.json`, `cloud.json`, `trusted_folders.json` and `texts.csv` (every text of the interface: add a column for a
 new language). Edit them by hand, in the app (Settings shows a change at once), or ask the agent to. Your chats and
 memory live in `%USERPROFILE%\.maxedcode`. Updating or reinstalling keeps both; an update keeps your own changes to

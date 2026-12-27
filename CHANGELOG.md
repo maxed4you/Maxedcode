@@ -18,6 +18,11 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- configs/models.json lists every program of Start models (Basalt, Ollama, LM Studio, llama.cpp, your own engines),
+  the models each one has and its active one, with each model's last context: rewritten at every look, a model added
+  there by hand is kept and shown, an active model changed there is the one used. configs/engines.json holds the
+  engines known by their program's file (Basalt, KoboldCpp, llama-server): their start command, model files, port
+  and options, to change or add to by hand.
 - Start models -> Ollama lists the GGUF models of your model folders that Ollama does not have yet ("imports at the
   start"): the first start brings one into Ollama by hard links to the same files (no copy of a 100 GB model; only
   on another disk does Ollama copy it, when there is room), with its vision projector, then loads it. A model Ollama
