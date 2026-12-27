@@ -18,6 +18,9 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- Voice: the words appear while you speak. A phrase being said is recognized so far every half second, in the
+  background, with the same recognizer: dictated words grow in the input, in a talk they show over the input
+  ("Hearing …") and next to the mark. The final recognition at the phrase's end is as quick as before.
 - Voice: a setting for how it listens (Settings → Voice → Listening): without stopping until the voice is turned off
   (the default: in a talk it no longer fell asleep while its button still showed the talk on), or waiting for its name
   after a pause. A microphone with the system's noise suppression, which gives exact silence between phrases, is no

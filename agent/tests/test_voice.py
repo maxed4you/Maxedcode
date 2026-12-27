@@ -953,7 +953,7 @@ class Mark(unittest.TestCase):
         self.mod, o = orb, orb.Orb.__new__(orb.Orb)
         o.s = types.SimpleNamespace(cfg=dict(voice.DEFAULTS))
         o.talk = types.SimpleNamespace(approval=None, heard="", answer="", names=lambda: "джарвис,jarvis", mic=types.SimpleNamespace(error=""),
-                                       owner=None, stranger_at=0.0, speaking=False, brain=types.SimpleNamespace(busy=False))
+                                       owner=None, stranger_at=0.0, hearing="", speaking=False, brain=types.SimpleNamespace(busy=False))
         o.t, o.open, o.drag, o.seen, o.until, o.changed, o.busy_at = texts.group("orb", "ru"), False, None, ("", ""), 0.0, 100.0, 100.0
         self.orb = o
 
@@ -1159,6 +1159,108 @@ class QuietMicrophone(unittest.TestCase):
         m.sound_at -= 30
         m._take(np.zeros((320, 1), np.float32), 320, None, None)
         self.assertIn("silence", m.error)
+
+
+class WordsSoFar(Conversation):
+    """The words of a phrase while it is said go to the window and the mark: in a dictation, or when it listens;
+    not while it speaks (the microphone may hear its own voice); the phrase's end clears them."""
+
+    def heard(self):
+        return [d for kind, d in self.events if kind == "hearing"]
+
+    def test_asleep_nothing_is_shown(self):
+        self.talk.on_words("открой")
+        self.assertEqual(self.heard(), [])
+
+    def test_listening_they_are_shown_and_the_end_clears_them(self):
+        self.talk.called()
+        self.talk.on_words("открой")
+        self.talk.on_words("открой файл")
+        self.assertEqual(self.heard(), [{"text": "открой", "dictation": False}, {"text": "открой файл", "dictation": False}])
+        self.talk.on_text("открой файл readme")
+        self.assertEqual(self.heard()[-1], {"text": "", "dictation": False})
+        self.assertEqual(self.talk.hearing, "")
+
+    def test_not_while_it_speaks_unless_it_dictates(self):
+        self.talk.called()
+        self.speaker.active = True
+        self.talk.on_words("эхо")
+        self.assertEqual(self.heard(), [])
+        self.talk.dictating = time.monotonic() + 60
+        self.talk.on_words("пишу")
+        self.assertEqual(self.heard(), [{"text": "пишу", "dictation": True}])
+
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("numpy"), "numpy is not installed")
+class EarLooks(unittest.TestCase):
+    """engine.Ear recognizes a phrase so far while it is said, in a thread of its own; the final recognition does
+    not wait for it, and words of a phrase that is over are never given out."""
+
+    def ear(self):
+        import numpy as np
+        ear = engine.Ear.__new__(engine.Ear)
+        ear.np, ear.lang, ear.took = np, "ru", 0.0
+        ear.rest, ear.kept, ear.count, ear.talking = np.zeros(0, np.float32), [], 0, False
+        ear.phrase, ear.began, ear.next_look, ear.looking, ear.seen = 0, 0, 0, False, None
+        ear.lock = threading.Lock()
+
+        class Stream:
+            def __init__(self):
+                self.result = types.SimpleNamespace(text="")
+
+            def accept_waveform(self, rate, samples):
+                self.result.text = f"{len(samples) // 320} blocks"
+
+            def set_option(self, *a):
+                pass
+        ear.asr = types.SimpleNamespace(create_stream=Stream, decode_stream=lambda s: None)
+        self.speech, self.segments = False, []
+        test = self
+
+        class Vad:
+            front = property(lambda v: test.segments[0])
+
+            def accept_waveform(self, x):
+                pass
+
+            def is_speech_detected(self):
+                return test.speech
+
+            def empty(self):
+                return not test.segments
+
+            def pop(self):
+                test.segments.pop(0)
+
+            def reset(self):
+                pass
+        ear.vad = Vad()
+        return ear, np
+
+    def feed(self, ear, np, n):
+        out = []
+        for _ in range(n):
+            out += ear.feed(np.full(320, 0.01, np.float32))
+            for _ in range(50):                  # a look's thread finishes in its own time
+                if not ear.looking:
+                    break
+                time.sleep(0.002)
+        return out
+
+    def test_words_come_while_it_is_said_then_the_phrase(self):
+        ear, np = self.ear()
+        self.speech = True
+        events = self.feed(ear, np, 80)
+        kinds = [e[0] for e in events]
+        self.assertEqual(kinds[0], "start")
+        looks = [e[1] for e in events if e[0] == "words"]
+        self.assertGreaterEqual(len(looks), 2)                      # every half second of speech
+        self.assertNotEqual(looks[0], looks[-1])                    # growing
+        self.speech = False
+        self.segments.append(types.SimpleNamespace(start=0, samples=np.zeros(16000, np.float32)))
+        events = self.feed(ear, np, 2)
+        self.assertEqual([e[0] for e in events], ["text"])          # the phrase, no late words of it after
+        self.assertEqual([e for e in self.feed(ear, np, 30) if e[0] == "words"], [])
 
 
 if __name__ == "__main__":

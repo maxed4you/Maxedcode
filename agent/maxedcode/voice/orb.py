@@ -209,6 +209,8 @@ class Orb:
             return "\n".join(x for x in (self.t.get(lesson["why"], ""), self.t["read"].format(n=lesson["n"] + 1, of=lesson["of"]), lesson["line"]) if x)
         if t.stranger_at and now - t.stranger_at < 3 and state not in ("think", "speak"):
             return self.t["stranger"]
+        if t.hearing and state in ("listen", "dictate"):            # the words of the phrase being said, so far
+            return "… " + t.hearing[-300:]
         if (t.heard, t.answer) != self.seen:
             self.seen, self.until = (t.heard, t.answer), now + 12
         if state in ("think", "speak"):

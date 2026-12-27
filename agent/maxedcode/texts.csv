@@ -969,3 +969,4 @@ voiceCli.other,"unlike the line before, once more","не похоже на пр�
 voiceCli.learned,Your voice is learned: only you are answered now. To answer everybody: maxed voice forget,Голос выучен: теперь отвечаю только тебе. Отвечать всем: maxed voice forget
 voiceCli.forgot,The voice is forgotten: everybody is answered.,Голос забыт: отвечаю всем.
 voiceCli.unlearned,The voice was not learned: nothing was heard.,Голос не выучен: я ничего не услышал.
+voice.hearing,Hearing,Слышу

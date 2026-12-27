@@ -1,0 +1,28 @@
+@use 'motion';
+
+@include motion.fade-in;
+
+.hearing {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 16px 0;
+  font-size: 13px;
+  color: var(--muted);
+  animation: fade-in 0.12s ease-out;
+}
+
+.label {
+  flex: none;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;          // the newest words stay in sight
+  text-align: left;
+}

@@ -88,6 +88,7 @@ class Talk:
         self.lock = threading.RLock()
         self.awake_until = 0.0
         self.engaged = False                     # called since it last went to sleep: with "listen": "always" it stays
+        self.hearing = ""                        # the words of the phrase being said, so far (engine.Ear's look)
         self.said, self.deadline = "", None       # words waiting for the pause to end
         self.approval = None                      # {"id", "text"}
         self.dictating = 0.0                      # until when words go into an input field instead
@@ -494,7 +495,18 @@ class Talk:
         return False
 
     # ── listening ──
+    def on_words(self, words):
+        """What is said so far: to the window and the mark as it comes, while it dictates or listens. Not while it
+        speaks itself: the microphone may hear its own voice then."""
+        if self.learning or self.muted or not (self.dictating or self.awake) or self.speaking and not self.dictating:
+            return
+        self.hearing = words
+        self.emit("hearing", text=words, dictation=bool(self.dictating))
+
     def on_text(self, text, seconds=0.0, samples=None):
+        if self.hearing:                         # the phrase is over: what follows says what it was
+            self.hearing = ""
+            self.emit("hearing", text="", dictation=bool(self.dictating))
         if self.learning:
             if samples is not None:
                 self.line.append((time.monotonic(), samples))
@@ -558,6 +570,8 @@ class Talk:
                     break
                 if ev[0] == "text":
                     self.on_text(*ev[1:])
+                elif ev[0] == "words":
+                    self.on_words(ev[1])
         elif self.muted and self.ear.talking:    # cut off in the middle of a phrase: its end never comes
             self.ear.reset()
         now = time.monotonic()
