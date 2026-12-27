@@ -21,6 +21,22 @@ describe('WindowSettings', () => {
     expect(settings.get('lang', 'en')).toBe('en');
   });
 
+  it('takes over once what the older window kept in its storage; the file wins', async () => {
+    localStorage.clear();
+    localStorage.setItem('mx.theme', '"dark"');
+    localStorage.setItem('mx.folders', '["C:/work"]');
+    localStorage.setItem('mx.mode', '"auto"'); // from before the four modes: it meant something else
+    await settings.load();
+    expect(settings.get('theme', '')).toBe('light');
+    expect(settings.get('folders', [])).toEqual(['C:/work']);
+    expect(settings.get('mode', 'plan')).toBe('plan');
+    expect(server.posted).toEqual([{ path: '/api/app-config', body: { key: 'folders', value: ['C:/work'] } }]);
+    localStorage.setItem('mx.lang', '"ru"');
+    await settings.load();
+    expect(settings.get('lang', 'en')).toBe('en');
+    localStorage.clear();
+  });
+
   it('saves one setting at a time; null removes it', async () => {
     await settings.set('lang', 'ru');
     expect(settings.get('lang', 'en')).toBe('ru');

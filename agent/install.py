@@ -839,14 +839,15 @@ def choose_dir():
 def window_page():
     """The window's page (ui/ of the repository, Angular), built into maxedcode/webapp/ui. A release and the npm
     package bring it built; from a git working copy it is built here when Node.js is on this computer."""
-    if (HERE / "maxedcode" / "webapp" / "ui" / "index.html").exists():
+    built, source, npm = HERE / "maxedcode" / "webapp" / "ui" / "index.html", HERE.parent / "ui", shutil.which("npm")
+    if built.exists() and not any(f.stat().st_mtime > built.stat().st_mtime for f in (source / "src").rglob("*")):
         return
-    source, npm = HERE.parent / "ui", shutil.which("npm")
     if not (source / "package.json").exists() or not npm:
         say("the window's page is not built: install Node.js, then run npm ci and npm run build in the ui folder", "warn")
         return
     say("building the window's page (ui, a minute or two) ...")
-    if run_logged([npm, "ci"], cwd=source) or run_logged([npm, "run", "build"], cwd=source):
+    if (not (source / "node_modules" / "@angular" / "build").is_dir() and run_logged([npm, "ci"], cwd=source)) or \
+            run_logged([npm, "run", "build"], cwd=source):
         say("the window's page did not build (see above): run npm ci and npm run build in the ui folder", "warn")
     else:
         say("the window's page is built", "ok")
@@ -867,13 +868,60 @@ def copy_files(dest):
         shutil.rmtree(pkg, ignore_errors=True)   # no stale modules from an older version
     shutil.copytree(HERE / "maxedcode", pkg, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     if (SRC_DESKTOP / "electron").is_dir():          # the app window (see app_window)
-        shutil.rmtree(dest / "desktop" / "app", ignore_errors=True)    # the window of older versions (C#, WebView2)
+        # desktop\app, the window of 1.4 and older, stays: it may be the one updating now (window.remove_old_window)
         shutil.copytree(SRC_DESKTOP, dest / "desktop", dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
     say("program files copied", "ok")
 
 
-def app_window(dest, shortcuts):
+# The "maxedcode app" links of 1.4 and older start desktop\app\maxedcode.exe (or maxedcode.ps1), which is gone now:
+# on the desktop, in Start and pinned to the taskbar they are turned to the new window. Only links that exist: one the
+# user deleted does not come back. With MX_NEW also makes the two of setup, when Electron is not here to do it.
+APP_LINKS = r"""
+$sh = New-Object -COM WScript.Shell
+function Set-App($path) {
+    $l = $sh.CreateShortcut($path)
+    $l.TargetPath = $env:MX_PY; $l.Arguments = '"' + $env:MX_AGENT + '" --app'; $l.WindowStyle = 1
+    $l.WorkingDirectory = Split-Path $env:MX_AGENT; $l.IconLocation = $env:MX_ICON + ',0'
+    $l.Description = 'maxedcode in its own window'; $l.Save()
+}
+foreach ($d in $env:MX_LINKS -split '\|') {
+    if ($env:MX_NEW) { Set-App (Join-Path $d 'maxedcode app.lnk') }
+    Get-ChildItem -LiteralPath $d -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object {
+        $l = $sh.CreateShortcut($_.FullName)
+        if (($l.TargetPath + ' ' + $l.Arguments).IndexOf($env:MX_OLD, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            Set-App $_.FullName; Write-Output $_.FullName }
+    }
+}
+exit 0
+"""
+
+
+def link_folders():
+    """The desktop, the Start menu and the taskbar's pins of this user."""
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+                        "'Desktop','Programs' | ForEach-Object { [Environment]::GetFolderPath($_) }"], capture_output=True)
+    pins = Path(os.environ.get("APPDATA") or Path.home()) / "Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar"
+    return [x for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()], str(pins)
+
+
+def app_links(dest, new=False, folders=None):
+    """Runs APP_LINKS -> True when it worked."""
+    if folders is None:
+        places, pins = link_folders()
+        folders = places if new else [*places, pins]
+    env = {**os.environ, "MX_PY": windowless_python(), "MX_AGENT": str(dest / "local_agent.py"),
+           "MX_ICON": str(dest / "desktop" / "maxedcode.ico"), "MX_OLD": str(dest / "desktop" / "app") + "\\",
+           "MX_LINKS": "|".join(folders), "MX_NEW": "1" if new else ""}
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", APP_LINKS], env=env, capture_output=True, text=True,
+                       errors="replace")
+    if r.returncode or r.stderr.strip():
+        say(f"app shortcuts: {(r.stderr or r.stdout).strip()[:300]}", "warn")
+        return False
+    return True
+
+
+def app_window(dest, shortcuts, download=True):
     """The app window (desktop/electron) for this computer: Electron is downloaded once, into a folder every
     install shares (maxedcode/webapp/electron.py), so an update downloads it only when its version changes.
     Windows: the "maxedcode app" shortcuts on the desktop and in Start, when asked. Linux / macOS: their app menu
@@ -882,10 +930,14 @@ def app_window(dest, shortcuts):
     if not (app_dir / "main.js").exists():
         return
     from maxedcode.webapp import electron
-    program = electron.install(app_dir, say)
+    program = electron.install(app_dir, say) if download else electron.find(app_dir)
+    if WINDOWS and not is_checkout(dest):
+        app_links(dest)
     if program is None:
-        say("the app window is not ready: maxed app tries again, or opens in your web browser (the CLI works "
-            "without it)", "warn")
+        if shortcuts and WINDOWS:
+            app_links(dest, new=True)
+        say("the app window is not downloaded yet: it is, at the first start of maxedcode app (the CLI works without "
+            "it)", "warn")
         return
     if not (shortcuts and WINDOWS):
         say("maxedcode app window ready", "ok")
@@ -2072,7 +2124,10 @@ def main():
         sys.exit(run_uninstall())
     if ARGS.prepare:
         ready = deps_ok() or install_deps()
-        app_window(HERE, False)          # a new Electron version is downloaded now, not when the window opens
+        # a new Electron version is downloaded now, not when the window opens. In time: update.stage() waits 15
+        # minutes for all of this, and on a slow line the rest comes later, from where it stopped
+        from maxedcode.webapp import electron
+        electron.install(SRC_DESKTOP / "electron", say, seconds=600)
         sys.exit(0 if ready else 1)
     if ARGS.update:
         sys.exit(run_update())
@@ -2177,7 +2232,7 @@ def run_update():
         say("the update finished but Python packages are missing: maxedcode will not start until they are "
             "installed - connect to the internet and run install.py --configure again", "err")
     write_launchers(dest)
-    app_window(dest, False)
+    app_window(dest, False, download=False)      # the window that waits gives up after 30 s (1.4) or 90 s
     if stale:
         add_to_path(dest, stale)
     say("maxedcode is updated; the server, chats and settings are as they were", "ok")

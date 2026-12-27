@@ -14,9 +14,12 @@ while. `--no-window` only prints the page address (tests, a remote browser).
 """
 import os
 import re
+import shutil
 import socket
+import stat
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -66,6 +69,25 @@ def choose(argv, env=None):
     return "window" if has_display(env) else "browser"
 
 
+def old_window_asks(argv, stdout=1):
+    """The window of 1.4 and older (desktop\\app\\maxedcode.exe) starts its server as `--app --port N`, without
+    --serve, with the output in a file it reads the address from. While an update installs under it, that window is
+    still open: it gets its server, not a second window. `maxed app` in a console or by a shortcut is no such call."""
+    if os.name != "nt" or "--port" not in argv or {"--browser", "--no-window"} & set(argv):
+        return False
+    try:
+        return stat.S_ISREG(os.fstat(stdout).st_mode)
+    except OSError:
+        return False
+
+
+def remove_old_window():
+    """desktop\\app of an install: the window of 1.4 and older. The update left it, since that window was open."""
+    old = AGENT_DIR / "desktop" / "app"
+    if old.is_dir() and not electron.in_use(old / "maxedcode.exe"):
+        shutil.rmtree(old, ignore_errors=True)
+
+
 def app_dir():
     """desktop/electron: inside the program folder of an install, next to the agent folder in the repository."""
     for desktop in (AGENT_DIR / "desktop", AGENT_DIR.parent / "desktop"):
@@ -83,9 +105,10 @@ def start_window(port):
     if folder is None:
         say("desktop/electron is missing from this copy of maxedcode")
         return False
-    program = electron.install(folder, say)
+    program = electron.find(folder) or download(folder)
     if program is None:
         return False
+    electron.clean_up(program)
     command = [str(program), str(folder), f"--port={port}", f"--python={sys.executable}", f"--agent={AGENT}"]
     if electron.needs_no_sandbox(program):
         command.append("--no-sandbox")
@@ -94,12 +117,64 @@ def start_window(port):
         with open(APP_HOME / "window.log", "ab") as log:
             log.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} {command}\n".encode("utf-8", "replace"))
             log.flush()
-            subprocess.Popen(command, cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                             close_fds=True, **detached())
+            process = subprocess.Popen(command, cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                       close_fds=True, **detached())
     except OSError as e:
         say(f"the window did not start: {e}")
         return False
-    return True
+    return runs(process)
+
+
+def runs(process, seconds=2):
+    """False when the window ends at once with an error: a system library is missing (Linux), or Windows' Smart App
+    Control blocked a part of it. 0 is fine: the window was open already and came to the front."""
+    try:
+        code = process.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        return True
+    if code:
+        say(f"the window did not start (exit code {code}, see {APP_HOME / 'window.log'})")
+    return code == 0
+
+
+def download(folder):
+    """Electron, when setup or an update could not get it. Started by a shortcut there is no console to say so in:
+    a small window shows how far it is."""
+    if sys.stdout is not None and sys.stdout.isatty():
+        return electron.install(folder, say)
+    try:
+        import tkinter as tk
+        from tkinter import ttk
+        root = tk.Tk()
+    except Exception:                 # no Tk in this Python, no display
+        return electron.install(folder, say)
+    root.title("maxedcode")
+    root.resizable(False, False)
+    label = ttk.Label(root, text="Downloading the app window (only once) ...")
+    label.pack(padx=24, pady=(20, 8))
+    bar = ttk.Progressbar(root, length=340, maximum=100)
+    bar.pack(padx=24, pady=(0, 22))
+    root.protocol("WM_DELETE_WINDOW", lambda: None)       # closing it would only hide that the download goes on
+    state = {"done": 0, "total": 0}
+    result = []
+
+    def work():
+        result.append(electron.install(folder, say, lambda done, total: state.update(done=done, total=total)))
+
+    def show():
+        if not worker.is_alive():
+            root.destroy()
+            return
+        if state["total"]:
+            bar["value"] = 100 * state["done"] / state["total"]
+            label["text"] = f"Downloading the app window (only once): {state['done'] >> 20} of {state['total'] >> 20} MB"
+        root.after(150, show)
+    worker = threading.Thread(target=work, daemon=True)
+    worker.start()
+    show()
+    root.mainloop()
+    worker.join()
+    return result[0] if result else None
 
 
 def detached():
@@ -198,6 +273,7 @@ def quit_server(url, browser=False):
 def launch(argv):
     """`--app`: the window, else the page in the browser. -> exit code."""
     port = port_of(argv)
+    remove_old_window()
     how = choose(argv)
     if how == "window" and start_window(port):
         return 0

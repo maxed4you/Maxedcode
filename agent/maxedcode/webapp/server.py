@@ -1715,8 +1715,9 @@ def quit_when_idle(httpd):
 def main(argv):
     if "--serve" not in argv:
         # `maxed app`: the window, which starts this server with --serve (webapp/window.py)
-        from .window import launch
-        sys.exit(launch(argv))
+        from . import window
+        if not window.old_window_asks(argv):
+            sys.exit(window.launch(argv))
     port = 3077
     if "--port" in argv:
         port = int(argv[argv.index("--port") + 1])

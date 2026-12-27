@@ -85,6 +85,14 @@ sips + iconutil when present). The app = `local_agent.py --app`: the same Electr
 window"), else the browser. `--update` rewrites `program/bin/maxed` and keeps the venv, the link and the menu entries /
 .app (they only call `program/bin/maxed`). No `.lnk`, registry PATH, `.bat`, `move_legacy`/`rehost` there.
 
+**Update from 1.4 and older** (the C# / WebView2 or pywebview window): `--prepare` downloads Electron (10 minutes at most,
+a cut download goes on later from its `.part`), `--update` never does (the waiting window gives up after 30 s). The old
+window starts its server as `--app --port N` with the output in a file: it gets the server (`window.old_window_asks`),
+not a second window. `desktop\app` stays until that window is closed (`window.remove_old_window`), `install.app_links`
+turns its shortcuts and taskbar pin to the new window, `main.js` copies its Local Storage once and `WindowSettings`
+moves the settings in it into app-config.json. A window that dies at once (a missing library, Smart App Control) → the
+browser (`window.runs`).
+
 **App window:** one program for Windows, macOS and Linux on x64 and ARM64 — `python local_agent.py --app`
 (`webapp/window.py`). Three parts:
 * `desktop/electron/` — the Electron shell (plain JavaScript, no build): `main.js` (the window, its menu, title bar
@@ -326,7 +334,7 @@ home in `.dev/`) are in `ui/README.md`.
   `.muted`, `.small`, `.grow` — a global class reaches into every component.
 - Every text goes through the `language` pipe (`{{ 'key' | language }}`) or `Language.text('key')`; the texts are the
   rows of `agent/maxedcode/texts.csv` (key, en, ru; `.mac` / `.linux` variants), read live by the server. No sentence of
-  any language lives in a `.ts` or `.html` file. The interface is English until the user picks another language.
+  any language lives in a `.ts` or `.html` file. Until the user picks one, the interface is in the computer's language when texts.csv has it, else English.
 - A promise nobody waits for is written `void this.load();` (`@typescript-eslint/no-floating-promises` in `ng lint`).
 - Every component has a test; helpers (pure functions) have tests of their own. `ng lint` passes with no errors.
 

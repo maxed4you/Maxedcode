@@ -114,7 +114,8 @@ class StrataDefaultTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.legacy = Path(self.tmp.name) / "legacy"
         for p in (patch.object(install, "LEGACY_DIR", self.legacy), patch.object(install, "rehost"),
-                  patch.object(install, "app_window"), patch.object(install, "browsers_using", return_value=False)):
+                  patch.object(install, "app_window"), patch.object(install, "browsers_using", return_value=False),
+                  patch.object(install, "window_page")):      # npm builds nothing under a test
             p.start()
             self.addCleanup(p.stop)
         self.addCleanup(self.tmp.cleanup)
@@ -282,6 +283,33 @@ class UninstallTests(unittest.TestCase):
             self.assertEqual(install.run_uninstall(), 1)
         files.assert_not_called()
         self.assertTrue(self.root.exists())
+
+    @WINDOWS_ONLY
+    def test_links_of_the_old_window_start_the_new_one(self):
+        links = self.root.parent / "links"
+        links.mkdir()
+        program = self.root / "program"
+        old = program / "desktop" / "app"
+
+        def powershell(script):
+            r = subprocess.run(["powershell", "-NoProfile", "-Command", "$s=New-Object -COM WScript.Shell;" + script],
+                               capture_output=True, text=True, env={**os.environ, "MX_D": str(links), "MX_O": str(old)})
+            self.assertEqual(r.stderr.strip(), "")
+            return r.stdout.splitlines()
+        powershell("$a=@(@('exe',($env:MX_O+'\\maxedcode.exe'),''),"
+                   "@('ps1','C:\\Windows\\System32\\conhost.exe',('-File \"'+$env:MX_O+'\\maxedcode.ps1\"')),"
+                   "@('other','C:\\Windows\\notepad.exe','x'));"
+                   "foreach($x in $a){$l=$s.CreateShortcut($env:MX_D+'\\'+$x[0]+'.lnk');$l.TargetPath=$x[1];"
+                   "$l.Arguments=$x[2];$l.Save()}")
+        self.assertTrue(install.app_links(program, folders=[str(links), str(links / "missing")]))
+        got = powershell("foreach($n in 'exe','ps1','other'){$l=$s.CreateShortcut($env:MX_D+'\\'+$n+'.lnk');"
+                         "Write-Output ($l.TargetPath+'|'+$l.Arguments)}")
+        new = f'{install.windowless_python()}|"{program / "local_agent.py"}" --app'.lower()
+        self.assertEqual([x.lower() for x in got[:2]], [new, new])
+        self.assertTrue(got[2].lower().endswith("notepad.exe|x"))
+        self.assertEqual(len(list(links.iterdir())), 3)           # a link the user deleted does not come back
+        self.assertTrue(install.app_links(program, new=True, folders=[str(links)]))
+        self.assertTrue((links / "maxedcode app.lnk").exists())
 
     @WINDOWS_ONLY
     def test_app_shortcut_goes_too(self):
@@ -588,7 +616,9 @@ class PosixInstallTests(unittest.TestCase):
         self.assertEqual(self.uninstall(), 0)
         self.assertFalse(self.root.exists())
         self.assertFalse((self.home / ".local" / "bin" / "maxed").exists())
-        self.assertEqual(list((self.home / ".local" / "share" / "applications").iterdir()), [])
+        # mimeinfo.cache: a desktop's own update-desktop-database writes it
+        self.assertEqual([p.name for p in (self.home / ".local" / "share" / "applications").iterdir()
+                          if p.name != "mimeinfo.cache"], [])
         self.assertFalse((self.home / ".local" / "share" / "icons" / "hicolor" / "256x256" / "apps" /
                           "maxedcode.png").exists())
         self.assertTrue((self.home / ".maxedcode" / "settings.json").exists())

@@ -18,14 +18,21 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+import urllib.error
 import urllib.request
 import zipfile
+from contextlib import suppress
 from pathlib import Path
 
 CACHE = Path.home() / ".maxedcode" / "electron"
 RELEASE_URL = "https://github.com/electron/electron/releases/download/v{version}/{name}"
 SYSTEMS = {"win32": "win32", "darwin": "darwin", "linux": "linux"}
 PROCESSORS = {"amd64": "x64", "x86_64": "x64", "x64": "x64", "arm64": "arm64", "aarch64": "arm64"}
+TRIES = 4                     # a broken connection goes on from where it stopped, this many times
+LOCK_STALE = 15               # seconds without a sign of life: the download that held the lock is dead
+KEEP_DAYS = 14                # another version not started for that long is removed (~350 MB each)
 WINDOWS_MACHINES = {0xAA64: "arm64", 0x8664: "x64"}      # IMAGE_FILE_MACHINE_* of the computer itself
 
 
@@ -107,9 +114,15 @@ def find(app_dir):
     return program if program.is_file() else None
 
 
-def install(app_dir, say=print):
+class OutOfTime(Exception):
+    """install() has used up its seconds: what has arrived stays for the next call."""
+
+
+def install(app_dir, say=print, progress=None, seconds=None):
     """Downloads and unpacks the Electron build for this computer (when it is not here yet).
-    -> the program, or None when it could not be had (no internet, an unsupported system ...): said why."""
+    -> the program, or None when it could not be had (no internet, an unsupported system ...): said why.
+    progress(done, total) follows the download in bytes. seconds: give up after that long; what has arrived stays, and
+    the next call goes on from there."""
     found = find(app_dir)
     if found:
         return found
@@ -117,45 +130,139 @@ def install(app_dir, say=print):
     if not (wanted and system() and processor()):
         say(f"no Electron build for this computer ({sys.platform}, {platform.machine()}): the app opens in the web browser")
         return None
+    deadline = time.monotonic() + seconds if seconds else None
+    lock = CACHE / "download.lock"
+    try:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        while not take_lock(lock):               # setup, an update or a second click downloads it already
+            if deadline and time.monotonic() > deadline:
+                raise OutOfTime("another download is still running")
+            time.sleep(0.5)
+    except (OSError, OutOfTime) as e:
+        say(f"the app window could not be downloaded: {e}")
+        return None
+    ended = threading.Event()
+
+    def alive():                              # also while the build is checked, unpacked and signed
+        while not ended.wait(3):
+            with suppress(OSError):
+                os.utime(lock)
+    threading.Thread(target=alive, daemon=True).start()
+    try:
+        return find(app_dir) or fetch(wanted, say, progress, deadline)
+    except Exception as e:                    # anything at all: the browser is used instead of the window
+        say(f"the app window could not be downloaded: {e}")
+        return None
+    finally:
+        ended.set()
+        with suppress(OSError):
+            lock.unlink()
+
+
+def take_lock(lock):
+    """One download at a time: two of them would write into the same file. -> True when it is ours."""
+    with suppress(OSError):
+        if time.time() - lock.stat().st_mtime > LOCK_STALE:
+            lock.unlink()
+    try:
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+        return True
+    except (FileExistsError, PermissionError):    # PermissionError: Windows is still deleting the last one
+        return False
+
+
+def fetch(wanted, say, progress, deadline):
+    """Downloads, checks and unpacks one version -> its program. Raises when that fails."""
     name = f"electron-v{wanted}-{system()}-{processor()}.zip"
     target = cache_folder(wanted)
     say(f"downloading the app window (Electron {wanted} for {system()} {processor()}, about 110 MB) ...")
-    CACHE.mkdir(parents=True, exist_ok=True)
+    sums = download_text(RELEASE_URL.format(version=wanted, name="SHASUMS256.txt"))
+    expected = expected_sha256(sums, name)
+    if not expected:
+        raise ValueError(f"{name} is not in the release's SHASUMS256.txt")
+    archive = CACHE / (name + ".part")
+
+    def follow(done, total):
+        if progress:
+            progress(done, total)
+        if deadline and time.monotonic() > deadline:
+            raise OutOfTime("it takes too long now; it goes on from here the next time")
+    download_file(RELEASE_URL.format(version=wanted, name=name), archive, follow)
+    if sha256_of(archive) != expected:
+        archive.unlink()
+        raise ValueError(f"{name}: the download is damaged (its SHA-256 does not match)")
     work = Path(tempfile.mkdtemp(prefix="download-", dir=CACHE))
     try:
-        sums = download_text(RELEASE_URL.format(version=wanted, name="SHASUMS256.txt"))
-        expected = expected_sha256(sums, name)
-        if not expected:
-            raise ValueError(f"{name} is not in the release's SHASUMS256.txt")
-        archive = work / name
-        download_file(RELEASE_URL.format(version=wanted, name=name), archive)
-        if sha256_of(archive) != expected:
-            raise ValueError(f"{name}: the download is damaged (its SHA-256 does not match)")
         unpacked = work / "unpacked"
         unpack(archive, unpacked)
         if sys.platform == "win32":
             (unpacked / "electron.exe").rename(unpacked / "maxedcode.exe")
             sign_on_this_pc(unpacked / "maxedcode.exe", say)
         shutil.rmtree(target, ignore_errors=True)        # what an interrupted earlier try left
-        unpacked.rename(target)
-    except Exception as e:                    # anything at all: the browser is used instead of the window
-        say(f"the app window could not be downloaded: {e}")
-        return None
+        move(unpacked, target)
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    remove_other_versions(target)
+    archive.unlink()
     say("app window downloaded")
     return target / program_name()
 
 
+def move(source, target):
+    """A rename; an antivirus that is still reading the new files refuses it for a moment."""
+    for attempt in range(20):
+        try:
+            source.rename(target)
+            return
+        except PermissionError:
+            if attempt == 19:
+                raise
+            time.sleep(0.5)
+
+
 def download_text(url):
-    with urllib.request.urlopen(request(url), timeout=60) as response:
-        return response.read().decode("utf-8", "replace")
+    for attempt in range(TRIES):
+        try:
+            with urllib.request.urlopen(request(url), timeout=30) as response:
+                return response.read().decode("utf-8", "replace")
+        except OSError:
+            if attempt == TRIES - 1:
+                raise
+            time.sleep(1 + attempt)
 
 
-def download_file(url, target):
-    with urllib.request.urlopen(request(url), timeout=60) as response, open(target, "wb") as out:
-        shutil.copyfileobj(response, out, 1024 * 1024)
+def download_file(url, target, follow=lambda done, total: None):
+    """The file at url into target. A connection that breaks is taken up where it stopped, also by a later start."""
+    failures = 0
+    while True:
+        done = target.stat().st_size if target.exists() else 0
+        asked = request(url)
+        if done:
+            asked.add_header("Range", f"bytes={done}-")
+        try:
+            with urllib.request.urlopen(asked, timeout=30) as response:
+                if done and response.status != 206:       # a server or proxy without ranges: from the start
+                    done = 0
+                total = done + int(response.headers.get("Content-Length") or 0)
+                with open(target, "ab" if done else "wb") as out:
+                    while block := response.read(256 * 1024):
+                        out.write(block)
+                        done += len(block)
+                        failures = 0
+                        follow(done, total)
+            if done >= total:
+                return
+            raise ConnectionError("the connection was cut")
+        except urllib.error.HTTPError as e:
+            e.close()
+            if e.code == 416:                             # nothing after what is here: complete (its sum is checked)
+                return
+            error = e
+        except OSError as e:
+            error = e
+        failures += 1
+        if failures >= TRIES:
+            raise error
+        time.sleep(failures)
 
 
 def request(url):
@@ -223,11 +330,31 @@ def sign_on_this_pc(program, say=print):
         say(f"the app window is not signed ({result.stderr.strip()[:200]}): Smart App Control, when on, may block it")
 
 
-def remove_other_versions(keep):
-    """Older Electron versions of this computer are no longer needed (one still in use stays until next time)."""
-    for folder in CACHE.iterdir():
-        if folder.is_dir() and folder != keep and not folder.name.startswith("download-"):
-            shutil.rmtree(folder, ignore_errors=True)
+def in_use(program):
+    """True when that program runs (Windows and Linux refuse to open it for writing then)."""
+    try:
+        with open(program, "r+b"):
+            return False
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
+def clean_up(program):
+    """At the window's start: notes that this version is used, and removes versions nobody has started for
+    KEEP_DAYS. Not right after a download: the window of the older version may be the one that downloads."""
+    keep = next((x for x in Path(program).parents if x.parent == CACHE), None)
+    if keep is None:                          # a developer's own copy
+        return
+    with suppress(OSError):
+        os.utime(keep)
+        for folder in CACHE.iterdir():
+            old = time.time() - folder.stat().st_mtime > KEEP_DAYS * 86400
+            if folder != keep and old and folder.is_dir() and not in_use(folder / program_name()):
+                shutil.rmtree(folder, ignore_errors=True)
+            elif old and folder.name.endswith(".part"):
+                folder.unlink()
 
 
 def needs_no_sandbox(program):

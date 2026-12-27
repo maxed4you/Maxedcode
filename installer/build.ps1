@@ -12,7 +12,9 @@ if (-not (Test-Path (Join-Path $src "install.py"))) { Write-Warning "No agent fi
 # the window's page is built from ui\ (Angular) into agent\maxedcode\webapp\ui; it needs Node.js here, not on the
 # computers maxedcode is installed on
 $page = Join-Path $src "maxedcode\webapp\ui\index.html"
-if (-not (Test-Path $page)) {
+$newer = (Test-Path $page) -and (Get-ChildItem (Join-Path $root "ui\src") -Recurse -File |
+    Where-Object { $_.LastWriteTime -gt (Get-Item $page).LastWriteTime } | Select-Object -First 1)
+if ($newer -or -not (Test-Path $page)) {
     if (-not (Get-Command npm -ErrorAction SilentlyContinue)) { Write-Warning "The window's page is not built and npm is not here: install Node.js, then run npm ci and npm run build in ui"; exit 1 }
     Push-Location (Join-Path $root "ui")
     npm ci; if ($LASTEXITCODE) { Pop-Location; Write-Warning "npm ci failed in ui"; exit 1 }

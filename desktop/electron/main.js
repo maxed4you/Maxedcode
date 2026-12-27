@@ -250,7 +250,7 @@ function closeQuestion(running) {
 
 /** A text of maxedcode/texts.csv in the page's language (the one it last told the server, else English). */
 function text(key, values) {
-  const lang = pageLanguage() || 'en'
+  const lang = pageLanguage() || app.getLocale().slice(0, 2)      // a language without texts: English
   const system = { win32: 'win', darwin: 'mac' }[process.platform] || 'linux'
   let csv = ''
   try {
@@ -408,12 +408,19 @@ function saveWindowBounds() {
  */
 function copyOldWindowStorage() {
   const target = path.join(app.getPath('userData'), 'Local Storage')
-  const source = path.join(HOME, 'webview2', 'EBWebView', 'Default', 'Local Storage')
-  if (fs.existsSync(target) || !fs.existsSync(source)) return
+  const source = [
+    path.join(HOME, 'webview2', 'EBWebView', 'Default', 'Local Storage'),     // Windows
+    path.join(HOME, 'webview', 'Local Storage'),                              // Linux: pywebview with Qt
+  ].find(folder => fs.existsSync(folder))
+  if (fs.existsSync(target) || !source) return
+  const part = target + '.part'
   try {
-    fs.cpSync(source, target, { recursive: true })
+    // LOCK is held by an old window that is still open, and means nothing in a copy
+    fs.rmSync(part, { recursive: true, force: true })
+    fs.cpSync(source, part, { recursive: true, filter: file => path.basename(file) !== 'LOCK' })
+    fs.renameSync(part, target)
   } catch (error) {
-    // nothing lost: the page starts with an empty list of folders
+    // the page starts with an empty list of folders; the chats themselves are the server's
   }
 }
 

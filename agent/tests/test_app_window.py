@@ -8,11 +8,13 @@ import io
 import json
 import os
 import sys
+import subprocess
 import tempfile
 import threading
+import time
 import unittest
 import zipfile
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
@@ -80,6 +82,10 @@ class StartWindowTests(unittest.TestCase):
                 patch.object(window.electron, "install", lambda folder, say: program), \
                 patch.object(window.electron, "needs_no_sandbox", lambda path: no_sandbox), \
                 patch.object(window.subprocess, "Popen", lambda command, **kw: started.append((command, kw))), \
+                patch.object(window, "runs", lambda process: True), \
+                patch.object(window.electron, "find", lambda folder: None), \
+                patch.object(window.electron, "clean_up", lambda path: None), \
+                patch.object(window, "download", lambda folder: program), \
                 patch.object(window, "say", lambda text: None):
             result = window.start_window(3091)
         return result, started
@@ -164,23 +170,27 @@ class ElectronDownloadTests(unittest.TestCase):
         self.dir.cleanup()
 
     def install(self, sums):
-        def download_file(url, target):
+        def download_file(url, target, follow):
             Path(target).write_bytes(self.archive)
         with patch.object(electron, "download_text", lambda url: sums), \
                 patch.object(electron, "download_file", download_file):
             return electron.install(self.app, self.messages.append)
 
-    def test_a_good_download_is_unpacked_and_older_versions_go(self):
-        old = self.cache / "1.0.0-linux-arm64"
-        old.mkdir(parents=True)
+    def test_a_good_download_is_unpacked_and_old_versions_go_at_the_start(self):
+        old, recent = self.cache / "1.0.0-linux-arm64", self.cache / "2.0.0-linux-arm64"
+        for folder in (old, recent):
+            folder.mkdir(parents=True)
+        month_ago = time.time() - 30 * 86400
+        os.utime(old, (month_ago, month_ago))
         digest = hashlib.sha256(self.archive).hexdigest()
         program = self.install(f"{digest} *electron-v9.9.9-linux-arm64.zip\n")
         self.assertEqual(program, self.cache / "9.9.9-linux-arm64" / "electron")
         self.assertEqual(program.read_bytes(), b"program")
         if os.name != "nt":
             self.assertTrue(os.access(program, os.X_OK))
-        self.assertFalse(old.exists())
-        self.assertEqual(sorted(p.name for p in self.cache.iterdir()), ["9.9.9-linux-arm64"])
+        self.assertTrue(old.exists())               # its window may be the one that downloads this update
+        electron.clean_up(program)
+        self.assertEqual(sorted(p.name for p in self.cache.iterdir()), ["2.0.0-linux-arm64", "9.9.9-linux-arm64"])
         self.assertEqual(electron.find(self.app), program)            # the next start downloads nothing
 
     def test_a_damaged_download_leaves_nothing(self):
@@ -197,6 +207,133 @@ class ElectronDownloadTests(unittest.TestCase):
         dist.mkdir(parents=True)
         (dist / "electron").write_bytes(b"dev")
         self.assertEqual(electron.find(self.app), dist / "electron")
+
+
+class SlowLineTests(unittest.TestCase):
+    """download_file(): a connection that breaks goes on from where it stopped."""
+    DATA = bytes(range(256)) * 4096                      # 1 MB
+    RANGES = True
+
+    def setUp(self):
+        test = self
+        self.asked = []
+
+        class Cuts(BaseHTTPRequestHandler):
+            def do_GET(self):
+                start = int((self.headers.get("Range") or "bytes=0-")[6:-1]) if test.RANGES else 0
+                test.asked.append(start)
+                if start >= len(test.DATA):
+                    self.send_response(416)
+                    self.end_headers()
+                    return
+                self.send_response(206 if start else 200)
+                self.send_header("Content-Length", str(len(test.DATA) - start))
+                self.end_headers()
+                piece = 400_000 if len(test.asked) < 3 else len(test.DATA)
+                self.wfile.write(test.DATA[start:start + piece])         # then the connection is closed
+
+            def log_message(self, *args):
+                pass
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Cuts)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}/x.zip"
+        self.dir = tempfile.TemporaryDirectory()
+        self.file = Path(self.dir.name) / "x.zip.part"
+        sleep = patch.object(electron.time, "sleep", lambda seconds: None)
+        sleep.start()
+        self.addCleanup(sleep.stop)
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+        self.dir.cleanup()
+
+    def test_goes_on_after_a_cut(self):
+        seen = []
+        electron.download_file(self.url, self.file, lambda done, total: seen.append((done, total)))
+        self.assertEqual(self.file.read_bytes(), self.DATA)
+        self.assertGreater(self.asked[1], 0)
+        self.assertEqual(seen[-1], (len(self.DATA), len(self.DATA)))
+        electron.download_file(self.url, self.file)             # complete already: nothing after it, no error
+        self.assertEqual(self.file.read_bytes(), self.DATA)
+
+    def test_a_proxy_without_ranges_starts_over(self):
+        self.RANGES = False
+        electron.download_file(self.url, self.file)
+        self.assertEqual(self.file.read_bytes(), self.DATA)
+
+    def test_out_of_time_keeps_what_has_arrived(self):
+        def stop(done, total):
+            raise electron.OutOfTime("later")
+        with self.assertRaises(electron.OutOfTime):
+            electron.download_file(self.url, self.file, stop)
+        self.assertGreater(self.file.stat().st_size, 0)
+
+    def test_one_download_at_a_time_and_a_dead_one_does_not_block(self):
+        lock = Path(self.dir.name) / "download.lock"
+        self.assertTrue(electron.take_lock(lock))
+        self.assertFalse(electron.take_lock(lock))
+        long_ago = time.time() - 2 * electron.LOCK_STALE
+        os.utime(lock, (long_ago, long_ago))
+        self.assertTrue(electron.take_lock(lock))
+
+
+class WindowProcessTests(unittest.TestCase):
+    def run_code(self, code, seconds=20):
+        process = subprocess.Popen([sys.executable, "-c", code])
+        try:
+            with patch.object(window, "say", lambda text: None):
+                return window.runs(process, seconds)
+        finally:
+            process.kill()
+            process.wait()
+
+    def test_a_window_that_dies_at_once_is_no_window(self):
+        self.assertFalse(self.run_code("raise SystemExit(127)"))         # a missing library, a blocked file
+        self.assertTrue(self.run_code("pass"))                           # it was open: that one came to the front
+        self.assertTrue(self.run_code("import time; time.sleep(60)", 0.5))
+
+    @unittest.skipUnless(os.name == "nt", "a running program is locked on Windows")
+    def test_a_running_program_is_in_use(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as d:
+            program = Path(d) / "ping.exe"
+            shutil.copy(Path(os.environ["SystemRoot"]) / "System32" / "PING.EXE", program)
+            self.assertFalse(electron.in_use(program))
+            process = subprocess.Popen([str(program), "-n", "30", "127.0.0.1"], stdout=subprocess.DEVNULL)
+            try:
+                self.assertTrue(electron.in_use(program))
+            finally:
+                process.kill()
+                process.wait()
+
+
+class OldWindowTests(unittest.TestCase):
+    """The C# window of 1.4 is still open when the update to this one installs under it."""
+
+    @unittest.skipUnless(os.name == "nt", "that window was Windows only")
+    def test_it_gets_its_server_and_a_console_the_new_window(self):
+        with tempfile.TemporaryFile() as log:
+            self.assertTrue(window.old_window_asks(["x", "--app", "--port", "3077"], log.fileno()))
+            self.assertFalse(window.old_window_asks(["x", "--app"], log.fileno()))
+            self.assertFalse(window.old_window_asks(["x", "--app", "--port", "1", "--no-window"], log.fileno()))
+        read, write = os.pipe()
+        try:
+            self.assertFalse(window.old_window_asks(["x", "--app", "--port", "3077"], write))
+        finally:
+            os.close(read)
+            os.close(write)
+
+    def test_its_files_go_once_it_is_closed(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(window, "AGENT_DIR", Path(d)):
+            old = Path(d) / "desktop" / "app"
+            old.mkdir(parents=True)
+            (old / "maxedcode.exe").write_bytes(b"x")
+            with patch.object(electron, "in_use", lambda program: True):
+                window.remove_old_window()
+            self.assertTrue(old.exists())
+            window.remove_old_window()
+            self.assertFalse(old.exists())
 
 
 class SandboxTests(unittest.TestCase):

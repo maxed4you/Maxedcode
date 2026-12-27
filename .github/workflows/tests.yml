@@ -120,6 +120,20 @@ jobs:
           if [ -z "$url" ]; then cat "$HOME"/.maxedcode-app/server-*.log* || true; exit 1; fi
           curl -fsS -c "$RUNNER_TEMP/jar" -b "$RUNNER_TEMP/jar" -L "$url" | grep -q "<title>maxedcode"
           curl -fsS -b "$RUNNER_TEMP/jar" "${url%%\?*}api/ping" | grep -q running
+          # the window itself: Electron is downloaded by setup, starts, and its page runs (only a running page tells the
+          # server its language, curl above does not)
+          test ! -e "$HOME/.maxedcode-app/lang.txt"
+          if [ "$RUNNER_OS" = "macOS" ]; then "$dir/program/bin/maxed" app
+          else
+            Xvfb :99 -screen 0 1280x800x24 &
+            sleep 2
+            DISPLAY=:99 "$dir/program/bin/maxed" app
+          fi
+          for i in $(seq 60); do [ -e "$HOME/.maxedcode-app/lang.txt" ] && break; sleep 1; done
+          cat "$HOME/.maxedcode-app/window.log"
+          test -e "$HOME/.maxedcode-app/lang.txt"
+          pgrep -f "$HOME/.maxedcode/electron/" >/dev/null       # the window, not the browser instead of it
+          pkill -f "$HOME/.maxedcode/electron/" || true
           "$dir/program/bin/maxed" uninstall --yes
           test ! -e "$dir"
           test ! -e "$HOME/.local/bin/maxed"

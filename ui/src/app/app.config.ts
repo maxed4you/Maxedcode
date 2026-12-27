@@ -10,7 +10,9 @@ async function loadSettingsAndTexts(): Promise<void> {
   const language = inject(Language);
   inject(Appearance); // made now: from here on it keeps the theme and the font size on the page
   await settings.load();
-  await language.use(settings.get('lang', DEFAULT_LANGUAGE));
+  // until one is picked: the computer's language when there are texts in it, else English
+  await language.use(settings.get('lang', navigator.language.slice(0, 2).toLowerCase()));
+  if (!language.choices().some((choice) => choice.code === language.code())) await language.use(DEFAULT_LANGUAGE);
   language.tellServer();
 }
 
