@@ -3,6 +3,7 @@
 @if (!session.isEmpty()) {
   <mx-chat-log [session]="session" [view]="view()" />
 }
+<mx-quote-button />
 <div class="dock" [class.home]="session.isEmpty()">
   @if (session.isEmpty()) {
     <mx-start-screen />

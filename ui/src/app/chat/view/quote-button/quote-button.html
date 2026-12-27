@@ -1,0 +1,13 @@
+@if (selected(); as at) {
+  <button
+    type="button"
+    class="quote-btn"
+    [style.top.px]="at.top"
+    [style.left.px]="at.left"
+    (mousedown)="$event.preventDefault()"
+    (click)="quote()"
+  >
+    <mx-icon name="quoteMark" size="s14" />
+    <span>{{ 'quote' | language }}</span>
+  </button>
+}
