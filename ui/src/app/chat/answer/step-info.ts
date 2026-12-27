@@ -16,7 +16,7 @@ export function parseArgs(args: unknown): ToolArgs {
 const TOOL_ICONS: Record<string, string> = {
   grep: 'search', glob: 'search', read_file: 'file', edit_file: 'pencil', patch: 'pencil', apply_diff: 'pencil',
   write_file: 'pencil', powershell: 'terminal', bash: 'terminal', py_run: 'terminal', code_mode: 'terminal',
-  web_search: 'globe', fetch_url: 'globe', browser: 'globe', computer: 'monitor', todo_write: 'list', subagent: 'branch',
+  web_search: 'globe', fetch_url: 'globe', browser: 'globe', computer: 'monitor', todo_write: 'list', subagent: 'branch', agent_chat: 'chat',
   remember: 'brain', skill: 'brain', ask_user: 'list', py_source: 'file', tool_search: 'search', bg_output: 'terminal',
   bg_kill: 'terminal', cloud_code: 'globe', exit_plan_mode: 'list', finish: 'check',
 };

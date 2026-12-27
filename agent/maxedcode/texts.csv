@@ -912,3 +912,4 @@ opt.off_2,off,выключены
 opt.on_2,on,включены
 opt.version,Version,Версия
 opt.basalt_cache_formats,"Which ones work depends on the model: if Basalt refuses, go back to ""as usual""","Какие форматы можно, зависит от модели: если Basalt откажется, верните «как обычно»"
+tool.agent_chat,Asked an agent,Вопрос агенту

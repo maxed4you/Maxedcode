@@ -20,7 +20,7 @@ from pathlib import Path
 from . import config
 from .state import EFFORTS
 
-USER_SETTINGS = Path.home() / ".maxedcode" / "settings.json"     # where config.SETTINGS reads the user layer
+USER_SETTINGS = config.USER_SETTINGS     # where config.SETTINGS reads the user layer
 CONFIG_FILE = config.APP_DIR / "config.json"
 MEMORY_FILE = config.MEM_DIR / "MEMORY.md"                      # memory.index_files(): global, every session
 MEMORY_CHARS = 20_000

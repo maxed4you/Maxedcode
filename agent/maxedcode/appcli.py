@@ -65,7 +65,7 @@ def tool_list():
 
 def get(cwd=None):
     cwd = str(cwd or Path.home())
-    user = _read(config.HOME / "settings.json")
+    user = _read(config.USER_SETTINGS)
     return {
         # answer limits of external agents, as agent_chat reads them (null = the default)
         "agent_timeout": user.get("agent_chat_timeout"), "agent_out": user.get("agent_chat_out"),
@@ -82,7 +82,7 @@ def get(cwd=None):
                    + [{"name": x["name"], "description": x["description"], "path": "", "command": x["command"]}
                       for x in skills.settings_agents().values()]),
         "tools": tool_list(),
-        "files": {"rules": str(PERMS_FILE), "mcp": str(MCP_FILE), "settings": str(config.HOME / "settings.json")},
+        "files": {"rules": str(PERMS_FILE), "mcp": str(MCP_FILE), "settings": str(config.USER_SETTINGS)},
         "cwd": cwd,
     }
 
@@ -125,7 +125,7 @@ def apply(action, cwd=None):
     elif kind in ("agent-add", "agent-remove"):
         # an external agent in the user's settings.json: the page writes the same key the CLI's agent_chat reads
         import shlex
-        path = config.HOME / "settings.json"
+        path = config.USER_SETTINGS
         data = _read(path, edit=True)
         agents = data.get("agents") or {}
         name = str(action.get("name") or "").strip()
@@ -143,7 +143,7 @@ def apply(action, cwd=None):
         _write(path, data)
     elif kind == "agent-limits":
         # answer limits for external agents (settings.json): an empty value = back to the default
-        path = config.HOME / "settings.json"
+        path = config.USER_SETTINGS
         data = _read(path, edit=True)
         bounds = {"agent_chat_timeout": ("timeout", 10, 3600), "agent_chat_out": ("out", 500, 200000)}
         for key, (field, lo, hi) in bounds.items():

@@ -47,8 +47,12 @@ def cli_settings(flags_only=False):
             out.update(load_json(a[i + 1]))
     return out
 
+# The user's settings file: in the folder AGENT_HOME names (tests, a copy with data of its own), else ~/.maxedcode,
+# the same place update.py and the voice read. A "home" key inside it cannot move the file itself.
+USER_SETTINGS = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode") / "settings.json"
+
 # precedence: managed > CLI > project > user
-SETTINGS = {**load_json(Path.home() / ".maxedcode" / "settings.json"),
+SETTINGS = {**load_json(USER_SETTINGS),
             **trust.settings(load_json(Path.cwd() / ".maxedcode" / "settings.json"), Path.cwd()),   # harmless keys only, until trusted
             **cli_settings(),
             **load_json(os.environ.get("MAXEDCODE_MANAGED_SETTINGS") or Path("C:/ProgramData/maxedcode/settings.json"))}
