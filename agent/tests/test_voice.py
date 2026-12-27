@@ -150,6 +150,34 @@ class EveryLanguage(unittest.TestCase):
             self.assertIn("ja", p["yes"])
 
 
+class Models(unittest.TestCase):
+    """The recognizer and the voice that speaks come from the settings, so another model can take their place; by
+    default the recognizer is the spoken language's and the voice is Supertonic 3."""
+
+    def test_by_default_the_language_picks_the_recognizer(self):
+        self.assertEqual(install.recognizer({"recognizer": ""}, "ru"), "giga")
+        self.assertEqual(install.recognizer({"recognizer": ""}, "en"), "parakeet")
+        self.assertEqual(install.speech({}), "supertonic3")
+
+    def test_a_picked_recognizer_wins_and_is_downloaded(self):
+        self.assertEqual(install.recognizer({"recognizer": "qwen"}, "ru"), "qwen")
+        with patch.object(voice, "settings", lambda: {**voice.DEFAULTS, "recognizer": "qwen", "language": "ru"}):
+            self.assertEqual([name for name, *_ in install.files()], ["vad", "tts", "qwen"])
+
+    def test_an_unknown_model_is_refused(self):
+        with self.assertRaises(ValueError):
+            voice.clean({"recognizer": "whisper"})
+        with self.assertRaises(ValueError):
+            voice.clean({"speech": "piper"})
+        self.assertEqual(voice.clean({"recognizer": "", "speech": "supertonic3"}), {"recognizer": "", "speech": "supertonic3"})
+
+    def test_the_window_gets_the_catalog(self):
+        catalog = install.catalog()
+        self.assertEqual({m["id"] for m in catalog["recognizers"]}, set(install.ASR))
+        self.assertEqual([m["id"] for m in catalog["speech"]], ["supertonic3"])
+        self.assertTrue(all(isinstance(m["mb"], int) and "ready" in m for m in catalog["recognizers"] + catalog["speech"]))
+
+
 class Speech(unittest.TestCase):
     def test_markdown_is_not_read_out(self):
         md = ("## Готово\n\n**Файл** `config.json` лежит в `C:\\Users\\me\\proj\\config.json`.\n\n```py\nprint(1)\n```\n"

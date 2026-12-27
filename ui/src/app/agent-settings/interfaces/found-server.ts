@@ -14,4 +14,7 @@ export interface FoundServer {
   ctx?: number;
   /** Where the program is installed (a server installed here that does not run). */
   path?: string;
+  /** The command that starts it, when maxedcode can (the first start's "Start"), and how to start it by hand. */
+  start?: string[] | null;
+  how?: string;
 }

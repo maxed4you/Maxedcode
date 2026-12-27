@@ -1,3 +1,5 @@
+import { VoiceModel } from './voice-model';
+
 /** What GET /api/voice answers (agent/maxedcode/voice): its state, its settings, what it downloads or learns. */
 export interface VoiceInfo {
   /** Its packages and models are there. */
@@ -24,4 +26,8 @@ export interface VoiceInfo {
   lesson?: { n: number; of: number; line: string; why?: string } | null;
   /** A sentence to listen to the voice with. */
   sample?: string;
+  /** The models it can use: recognizers and voices that speak. */
+  models?: { recognizers: VoiceModel[]; speech: VoiceModel[] };
+  /** The recognizer the spoken language uses when none is picked. */
+  language_recognizer?: string;
 }

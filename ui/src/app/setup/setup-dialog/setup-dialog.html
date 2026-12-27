@@ -1,0 +1,70 @@
+@if (open()) {
+  <div class="modal" (mousedown)="$event.target === $event.currentTarget && open.set(false)">
+    <div class="setup-card" role="dialog" aria-modal="true">
+      <button type="button" class="close" [attr.aria-label]="'lbClose' | language" (click)="open.set(false)"><mx-icon name="x" /></button>
+      <h2>{{ 'setupTitle' | language }}</h2>
+      <p class="intro">{{ 'setupIntro' | language }}</p>
+      @if (recent().length) {
+        <div class="group">{{ 'setupRecent' | language }}</div>
+        <div class="list">
+          @for (recent of recent(); track recent.base_url; let first = $first) {
+            <div class="server">
+              <div class="info">
+                <div class="top">
+                  <span class="m">{{ recent.label || recent.base_url }}</span>
+                  <span class="s">{{ recent.base_url }}@if (recent.model) { · {{ recent.model }}}</span>
+                </div>
+              </div>
+              <button type="button" class="btn small" [class.outline]="!!main() || !first || recent.cloud" (click)="useRecent(recent)">
+                {{ 'setupUse' | language }}
+              </button>
+            </div>
+          }
+        </div>
+        <div class="group">{{ 'setupFound' | language }}</div>
+      }
+      <div class="list">
+        @for (found of servers.found() ?? []; track found.base + found.label) {
+          <div class="server">
+            <div class="info">
+              <div class="top">
+                <span class="m">{{ name(found) }}</span>
+                <span class="s">{{ about(found) }}</span>
+              </div>
+              @if (found.path) {
+                <div class="path" [title]="found.path">{{ 'setupFrom' | language }}: {{ found.path }}</div>
+              }
+            </div>
+            <div class="acts">
+              @if (!found.running && found.start?.length) {
+                <button type="button" class="btn small link" [title]="'setupStartHint' | language" [disabled]="!!starting()" (click)="start(found)">
+                  {{ (starting() === found.kind ? 'setupStarting' : 'setupStart') | language }}
+                </button>
+              }
+              <button
+                type="button"
+                class="btn small"
+                [class.outline]="found !== main()"
+                [title]="found.running ? '' : ('setupUseHint' | language)"
+                [disabled]="!!starting()"
+                (click)="use(found)"
+              >
+                {{ 'setupUse' | language }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+      <div class="muted small">
+        {{ servers.found() === null ? ('setupScan' | language) : note() || (servers.found()!.length ? '' : ('setupNone' | language)) }}
+      </div>
+      <div class="add">
+        <input class="field" spellcheck="false" [placeholder]="'setupUrl' | language" [formField]="typedForm.address" (keydown.enter)="useTyped()" />
+        <button type="button" class="btn small outline" (click)="useTyped()">{{ 'setupUse' | language }}</button>
+      </div>
+      <div class="foot">
+        <button type="button" class="btn small link" (click)="servers.scan()">{{ 'setupAgain' | language }}</button>
+      </div>
+    </div>
+  </div>
+}

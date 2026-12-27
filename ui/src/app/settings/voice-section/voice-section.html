@@ -6,6 +6,14 @@
   <mx-setting-row [label]="'voice.lang' | language" [sub]="('voice.langSub' | language) + (info.chosen === 'zh' ? '. ' + ('voice.zhVoice' | language) : '')">
     <mx-pick-button [options]="languageOptions()" [value]="value('language')" (valueChange)="setLanguage($event)" />
   </mx-setting-row>
+  @if (info.models) {
+    <mx-setting-row [label]="'voice.recognizer' | language" [sub]="'voice.recognizerSub' | language">
+      <mx-pick-button [options]="recognizerOptions()" [value]="value('recognizer')" (valueChange)="setModel('recognizer', $event)" />
+    </mx-setting-row>
+    <mx-setting-row [label]="'voice.speech' | language" [sub]="'voice.speechSub' | language">
+      <mx-pick-button [options]="speechOptions()" [value]="value('speech')" (valueChange)="setModel('speech', $event)" />
+    </mx-setting-row>
+  }
   @if (!info.ready) {
     @if (info.running) {
       <p class="muted">{{ 'voice.langNeed' | language }}</p>

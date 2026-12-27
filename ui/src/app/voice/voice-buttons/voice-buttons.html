@@ -1,15 +1,17 @@
-<button
-  type="button"
-  class="round-btn"
-  [class.on]="voice.dictating()"
-  [class.v-dictate]="voice.dictating()"
-  [class.muted]="muted()"
-  [title]="micKey() | language"
-  [attr.aria-label]="micKey() | language"
-  (click)="voice.dictate()"
->
-  <mx-icon [name]="muted() ? 'micOff' : 'mic'" />
-</button>
-<button type="button" [class]="'round-btn ' + talkClass()" [title]="'voiceTalk' | language" [attr.aria-label]="'voiceTalk' | language" (click)="voice.talk()">
-  <mx-icon name="wave" />
-</button>
+@if (voice.enabled()) {
+  <button
+    type="button"
+    class="round-btn"
+    [class.on]="voice.dictating()"
+    [class.v-dictate]="voice.dictating()"
+    [class.muted]="muted()"
+    [title]="micKey() | language"
+    [attr.aria-label]="micKey() | language"
+    (click)="voice.dictate()"
+  >
+    <mx-icon [name]="muted() ? 'micOff' : 'mic'" />
+  </button>
+  <button type="button" [class]="'round-btn ' + talkClass()" [title]="'voiceTalk' | language" [attr.aria-label]="'voiceTalk' | language" (click)="voice.talk()">
+    <mx-icon name="wave" />
+  </button>
+}

@@ -16,7 +16,8 @@ from . import LIB, MODELS
 
 PACKAGES = ("sherpa-onnx==2.0.4", "sounddevice==0.5.6", "pywebrtc-audio==0.2.0", "numpy>=1.26")
 BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
-# recognizers: name -> (folder, bytes, sha256); languages.py says which language uses which
+# Recognizers (speech to text): name -> (folder, bytes, sha256). languages.py says which one a language uses; the
+# setting "recognizer" picks another one. The names are what the window shows them as (RECOGNIZER_NAMES).
 ASR = {
     "giga": ("sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28", 166999918,        # GigaAM v4 (MIT)
              "e4221f872c942dd8b552df3c855eb7a7a01ab11893a0aceae7578bef2b5b2b23"),
@@ -27,11 +28,16 @@ ASR = {
     "qwen": ("sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25", 878702423,                           # Qwen3-ASR (Apache-2.0)
              "393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96"),
 }
-TTS = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11"                      # Supertonic 3 (weights: OpenRAIL-M)
-COMMON = (
-    ("vad", "asr-models/silero_vad.onnx", 643854, "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"),
-    ("tts", f"tts-models/{TTS}.tar.bz2", 128774318, "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427"),
-)
+RECOGNIZER_NAMES = {"giga": "GigaAM v4", "parakeet": "Parakeet v3", "sense": "SenseVoice", "qwen": "Qwen3-ASR"}
+
+# Voices that speak (text to speech): name -> (folder, bytes, sha256, shown as). The setting "speech" picks one;
+# a new one needs its loader in engine.py too (SPEAKERS there).
+SPEECH = {
+    "supertonic3": ("sherpa-onnx-supertonic-3-tts-int8-2026-05-11", 128774318,            # Supertonic 3 (weights: OpenRAIL-M)
+                    "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427", "Supertonic 3"),
+}
+DEFAULT_SPEECH = "supertonic3"
+VAD = ("vad", "asr-models/silero_vad.onnx", 643854, "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6")
 
 # whose voice it is (owner.py): fetched when the user has it learn their voice. 3D-Speaker CAM++ (Apache-2.0); the
 # folder's name is misspelt there
@@ -39,13 +45,39 @@ SPEAKER = ("speaker", "speaker-recongition-models/3dspeaker_speech_campplus_sv_z
            "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b")
 
 
+def recognizer(cfg, lang):
+    """The recognizer used: the one the settings pick, else the one of the spoken language."""
+    from .languages import LANGS
+    return cfg.get("recognizer") if cfg.get("recognizer") in ASR else LANGS[lang][1]
+
+
+def speech(cfg):
+    """The voice that speaks: the one the settings pick, else the first one."""
+    return cfg.get("speech") if cfg.get("speech") in SPEECH else DEFAULT_SPEECH
+
+
+def speech_file(name):
+    """The download of a voice that speaks. The first one keeps its first name ("tts"): its download stays ready."""
+    folder, size, sha, _ = SPEECH[name]
+    return ("tts" if name == DEFAULT_SPEECH else name, f"tts-models/{folder}.tar.bz2", size, sha)
+
+
 def files(lang=None):
     """[(name, address, bytes, sha256)] the voice needs for a language (None: the one in the settings)."""
     from . import settings
-    from .languages import LANGS, chosen
-    kind = LANGS[lang or chosen(settings())][1]
+    from .languages import chosen
+    cfg = settings()
+    kind = recognizer(cfg, lang or chosen(cfg))
     folder, size, sha = ASR[kind]
-    return (*COMMON, (kind, f"asr-models/{folder}.tar.bz2", size, sha))
+    return (VAD, speech_file(speech(cfg)), (kind, f"asr-models/{folder}.tar.bz2", size, sha))
+
+
+def catalog():
+    """The models the window offers: each recognizer and voice, its size in MB and whether it is downloaded."""
+    return {"recognizers": [{"id": k, "name": RECOGNIZER_NAMES.get(k, k), "mb": round(v[1] / 1e6), "ready": model_ready(k)}
+                            for k, v in ASR.items()],
+            "speech": [{"id": k, "name": v[3], "mb": round(v[1] / 1e6), "ready": model_ready(speech_file(k)[0])}
+                       for k, v in SPEECH.items()]}
 
 
 def packages_ready():

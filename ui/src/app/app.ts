@@ -7,6 +7,7 @@ import { SidePopup } from './chat/side-questions/side-popup/side-popup';
 import { ChatView } from './chat/view/chat-view/chat-view';
 import { Chats } from './chats/chats';
 import { LanguagePipe } from './language/language-pipe';
+import { Launcher } from './launch/launcher';
 import { Layout } from './layout/layout';
 import { Projects } from './projects/projects';
 import { ServerStatus } from './server/server-status';
@@ -14,6 +15,7 @@ import { LightboxHost } from './shared/lightbox/lightbox-host/lightbox-host';
 import { MenuHost } from './shared/menu/menu-host/menu-host';
 import { ToastHost } from './shared/toast/toast-host/toast-host';
 import { SettingsDialog } from './settings/settings-dialog/settings-dialog';
+import { SetupDialog } from './setup/setup-dialog/setup-dialog';
 import { Sidebar } from './sidebar/sidebar/sidebar';
 import { UpdateVeil } from './update/update-veil/update-veil';
 import { Updates } from './update/updates';
@@ -21,7 +23,7 @@ import { Updates } from './update/updates';
 /** The window: the sidebar with projects and chats, the chat in the middle, the panel on the right. */
 @Component({
   selector: 'mx-root',
-  imports: [ChatView, LanguagePipe, LightboxHost, MenuHost, SettingsDialog, SidePopup, Sidebar, ToastHost, UpdateVeil],
+  imports: [ChatView, LanguagePipe, LightboxHost, MenuHost, SettingsDialog, SetupDialog, SidePopup, Sidebar, ToastHost, UpdateVeil],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: { '(document:keydown)': 'shortcut($event)' },
@@ -33,13 +35,21 @@ export class App implements OnInit {
   private readonly openChats = inject(OpenChats);
   private readonly agentSettings = inject(AgentSettings);
   private readonly updates = inject(Updates);
+  private readonly launcher = inject(Launcher);
   protected readonly status = inject(ServerStatus);
   protected readonly appearance = inject(Appearance);
   protected readonly layout = inject(Layout);
 
   ngOnInit(): void {
     this.loadProjectsAndChats();
-    this.agentSettings.load().catch(() => undefined);
+    this.agentSettings
+      .load()
+      .then(() => {
+        // the agent's server does not answer: once a look whether another one runs here (the launcher follows it)
+        const settings = this.agentSettings.answer();
+        if (settings && !settings.server.online && !settings.setup_needed) this.launcher.load();
+      })
+      .catch(() => undefined);
     this.updates.start();
     this.status.start();
   }

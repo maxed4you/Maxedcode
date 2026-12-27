@@ -1,4 +1,4 @@
-import { Service, inject, signal } from '@angular/core';
+import { Service, computed, inject, signal } from '@angular/core';
 import { ChatSession } from '../chat/session/chat-session';
 import { Drafts } from '../chat/composer/drafts';
 import { AnswerState } from '../chat/answer/answer-state';
@@ -43,6 +43,12 @@ export class Voice {
   /** The voice loads (~4 s): a click meanwhile takes it back. */
   readonly starting = signal(false);
 
+  /** The voice is on (Settings -> General): its buttons show by the input. Not set: on when its models are there. */
+  readonly enabled = computed(() => this.settings.get<boolean>('voice', this.info()?.ready ?? false));
+  /** Its packages and models download now; how far, 0 to 100. */
+  readonly installing = computed(() => !!this.info()?.job?.busy);
+  readonly installed = computed(() => Math.round((this.info()?.job?.part ?? 0) * 100));
+
   private eventsFrom = -1;
   private following = false;
   /** The chat whose turn is read aloud now. */
@@ -71,6 +77,24 @@ export class Voice {
     const info = await this.server.get<VoiceInfo>('/api/voice').catch(() => null);
     this.info.set(info);
     return info;
+  }
+
+  setEnabled(on: boolean): void {
+    this.settings.set('voice', on);
+  }
+
+  /** Downloads the voice's packages and models (~650 MB, once); followed until done. */
+  async install(): Promise<void> {
+    const info = await this.post<VoiceInfo>({ do: 'install' }).catch(() => null);
+    if (info) this.info.set(info);
+    this.followInstall();
+  }
+
+  private followInstall(): void {
+    setTimeout(async () => {
+      const info = await this.load();
+      if (info?.job?.busy) this.followInstall();
+    }, 700);
   }
 
   post<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T> {

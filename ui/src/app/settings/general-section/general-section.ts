@@ -11,6 +11,7 @@ import { PickButton } from '../../shared/pick-button/pick-button';
 import { Toasts } from '../../shared/toast/toasts';
 import { ToggleSwitch } from '../../shared/toggle-switch/toggle-switch';
 import { Updates } from '../../update/updates';
+import { Voice } from '../../voice/voice';
 import { WindowSettings } from '../../window-settings/window-settings';
 import { SectionHead } from '../section-head/section-head';
 import { SettingRow } from '../setting-row/setting-row';
@@ -34,6 +35,7 @@ export class GeneralSection {
   protected readonly appearance = inject(Appearance);
   protected readonly language = inject(Language);
   protected readonly updates = inject(Updates);
+  protected readonly voice = inject(Voice);
   private readonly settings = inject(WindowSettings);
   private readonly agentSettings = inject(AgentSettings);
   private readonly dialogs = inject(Dialogs);

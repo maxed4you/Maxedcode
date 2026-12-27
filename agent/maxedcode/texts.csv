@@ -913,3 +913,14 @@ opt.on_2,on,включены
 opt.version,Version,Версия
 opt.basalt_cache_formats,"Which ones work depends on the model: if Basalt refuses, go back to ""as usual""","Какие форматы можно, зависит от модели: если Basalt откажется, верните «как обычно»"
 tool.agent_chat,Asked an agent,Вопрос агенту
+voiceEnable,Voice,Голос
+voiceEnableSub,Talk to the agent and dictate: two buttons by the input,Говорить с агентом и диктовать: две кнопки у поля ввода
+voiceInstall,Install voice models,Установить голосовые модели
+voiceNotInstalled,"The voice models are not installed: one download, about {mb} MB","Голосовые модели не установлены: одна загрузка, около {mb} МБ"
+voiceInstalling,Installing the voice models,Устанавливаю голосовые модели
+voice.recognizer,Speech recognition,Распознавание речи
+voice.recognizerSub,The model that hears you. Auto: the one that suits the spoken language,"Модель, которая слышит вас. Авто: та, что подходит языку разговора"
+voice.speech,Voice model,Модель голоса
+voice.speechSub,The model the agent speaks with; others can be added later,"Модель, которой агент говорит; позже можно добавить другие"
+voice.byLanguage,Auto: {x},Авто: {x}
+voice.downloaded,downloaded,скачана

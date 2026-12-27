@@ -96,6 +96,14 @@ export class VoiceSection implements OnInit, OnDestroy {
     ...Array.from({ length: 10 }, (_, n) => ({ value: String(n), label: this.t('voice.voiceN') + ' ' + (n + 1) })),
     { value: '-1', label: this.t('voice.voiceWin') },
   ]);
+  /** Auto (the spoken language's recognizer, named), then every recognizer with its size. */
+  protected readonly recognizerOptions = computed<PickOption[]>(() => {
+    const info = this.info();
+    const models = info?.models?.recognizers ?? [];
+    const byLanguage = models.find((m) => m.id === info?.language_recognizer)?.name ?? '';
+    return [{ value: '', label: this.t('voice.byLanguage').replace('{x}', byLanguage) }, ...models.map((m) => this.modelOption(m))];
+  });
+  protected readonly speechOptions = computed<PickOption[]>(() => (this.info()?.models?.speech ?? []).map((m) => this.modelOption(m)));
   protected readonly speeds = SPEEDS.map(([value, label]) => ({ value: String(value), label }));
   protected readonly modes = computed(() => this.options([['auto', 'voice.modeAuto'], ['manual', 'voice.modeManual'], ['plan', 'voice.modePlan']]));
   protected readonly barges = computed(() => this.options([['any', 'voice.bargeAny'], ['word', 'voice.bargeWord'], ['off', 'voice.bargeOff']]));
@@ -141,10 +149,14 @@ export class VoiceSection implements OnInit, OnDestroy {
     this.refresh();
   }
 
-  protected async install(): Promise<void> {
-    const info = await this.voice.post<Record<string, unknown>>({ do: 'install' });
-    this.info.set(info as never);
-    this.timer = setTimeout(() => this.refresh(), LOOK_AGAIN);
+  /** Another model: what it needs to download shows at once. */
+  protected async setModel(key: 'recognizer' | 'speech', id: string): Promise<void> {
+    await this.set({ [key]: id });
+    this.refresh();
+  }
+
+  protected install(): void {
+    this.voice.install();
   }
 
   protected async switchService(on: boolean): Promise<void> {
@@ -219,6 +231,10 @@ export class VoiceSection implements OnInit, OnDestroy {
     if (job.error) this.toasts.show(job.error === 'busy' ? this.t('voice.busy') : job.error, 5000);
     else this.toasts.show(this.t(info?.learned ? 'voice.learned' : 'voice.notLearned'), 4000);
     this.refresh();
+  }
+
+  private modelOption(model: { id: string; name: string; mb: number; ready: boolean }): PickOption {
+    return { value: model.id, label: `${model.name} · ${model.mb} ${this.t('voice.mb')}` + (model.ready ? ' · ' + this.t('voice.downloaded') : '') };
   }
 
   private options(pairs: [string, string][]): PickOption[] {

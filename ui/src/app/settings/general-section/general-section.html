@@ -17,6 +17,20 @@
 <mx-setting-row [label]="'language' | language">
   <mx-pick-button [options]="languageOptions()" [value]="language.code()" (valueChange)="language.choose($event)" />
 </mx-setting-row>
+<mx-setting-row [label]="'voiceEnable' | language" [sub]="'voiceEnableSub' | language">
+  <mx-toggle-switch [checked]="voice.enabled()" (checkedChange)="voice.setEnabled($event)" />
+</mx-setting-row>
+@if (voice.enabled() && voice.info() && !voice.info()!.ready) {
+  <div class="voice-install">
+    @if (voice.installing()) {
+      <span class="muted">{{ 'voiceInstalling' | language }} {{ voice.installed() }}%</span>
+      <div class="bar"><i [style.width.%]="voice.installed()"></i></div>
+    } @else {
+      <span class="muted">{{ 'voiceNotInstalled' | language: { mb: voice.info()!.need_mb ?? '?' } }}</span>
+      <button type="button" class="btn small" (click)="voice.install()">{{ 'voiceInstall' | language }}</button>
+    }
+  </div>
+}
 <mx-setting-row [label]="'theme' | language" [wide]="true">
   <div class="themes">
     @for (one of themes; track one.theme) {

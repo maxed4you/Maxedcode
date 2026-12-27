@@ -14,7 +14,7 @@ import wave
 from contextlib import suppress
 
 from . import LIB, MODELS
-from .install import ASR, TTS
+from .install import ASR, SPEECH, recognizer, speech
 from .languages import LANGS, UNSPOKEN, chosen, of_text, pack
 
 RATE = 16000
@@ -51,7 +51,7 @@ class Ear:
         self.hear(self.np.zeros(RATE, dtype=self.np.float32))       # the first run is slower: not on the user's time
 
     def _recognizer(self, so, cfg):
-        kind = LANGS[self.lang][1]
+        kind = recognizer(cfg, self.lang)
         d, make = MODELS / ASR[kind][0], so.OfflineRecognizer
         args = {"tokens": str(d / "tokens.txt"), "num_threads": cfg["threads"]}
         if kind == "sense":
@@ -120,7 +120,7 @@ class Ear:
 class Supertonic:
     def __init__(self, cfg):
         self.np, self.so = libs()
-        d = MODELS / TTS
+        d = MODELS / SPEECH[speech(cfg)][0]
         c = self.so.OfflineTtsConfig()
         c.model.num_threads = cfg["threads"]
         s = c.model.supertonic

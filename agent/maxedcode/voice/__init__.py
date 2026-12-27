@@ -39,6 +39,8 @@ DEFAULTS = {
     "word": "",                          # what it wakes up to, several separated by commas; "" = Jarvis, as each language writes it
     "wake": True,                        # listen for the word all the time (off: only the hotkey and the buttons)
     "owner": False,                      # answer only the voice it has learned (owner.py); off: everybody
+    "recognizer": "",                    # the speech recognizer (install.ASR); "" = the one of the spoken language
+    "speech": "supertonic3",             # the voice that speaks (install.SPEECH)
     "voice": 0,                          # 0-9: the Supertonic voices; -1: the voice built into Windows
     "speed": 1.05,
     "volume": 1.0,
@@ -105,6 +107,11 @@ def clean(changes):
                 from .languages import LANGS
                 if v not in LANGS:
                     raise ValueError(f"language must be one of: {', '.join(LANGS)}")
+            if k in ("recognizer", "speech") and v:
+                from .install import ASR, SPEECH
+                known = ASR if k == "recognizer" else SPEECH
+                if v not in known:
+                    raise ValueError(f"{k} must be one of: {', '.join(known)}")
         out[k] = v
     return out
 
