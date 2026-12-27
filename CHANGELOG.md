@@ -18,6 +18,12 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- Terminal (`maxed`): when the model server in the settings is not running, it says so at once, with where the
+  settings file is, and offers to start it again (the last start: program, model, context), another model on this
+  computer (`/local`), another server (`/server`) or to open the settings file. A message sent meanwhile stays in the
+  input instead of waiting through every retry.
+- Voice: installs on every system, Windows on ARM too. WebRTC's echo canceller is installed only where a ready-made
+  build of it exists, else the voice's own canceller does its work; a needed package without a build is named.
 - SECURITY.md says it plainly: maxedcode is provided as is, without warranty or liability; problems are fixed when
   it is needed and possible.
 - Settings files: every part of maxedcode reads and writes the same user settings file (an outside agent added in the

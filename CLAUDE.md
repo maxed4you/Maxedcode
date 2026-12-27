@@ -50,7 +50,10 @@ junction to the new one there; the browser bridge is re-registered (`rehost`, on
 (`agent\`) the launchers are not touched. App window language → `~\.maxedcode-app\lang.txt` (`/api/lang`) → `chrome/host.py`
 (`ready`/`lang`) → the extension panel takes `_locales/<lang>` instead of the browser language.
 With the local server off, `servers.describe` answers in 0.5 s (`port_down`): on Windows a closed port only refuses after ~2 s,
-and at startup there were 7 such requests (maxed hung for 14 s).
+and at startup there were 7 such requests (maxed hung for 14 s). When the local server in the settings does not answer
+and no other one runs to follow, the TUI says so at start (`AgentApp.server_down`: the settings file, then a choice:
+start it again from launch.json's recent starts, /local, /server, open config.json); a message sent while it is off
+(`local_server_down`) stays in the input and gets the same choice.
 ```
 python local_agent.py --print "prompt" [--json]   # headless, no UI, everything auto-approved
 python run_all_tests.py                    # regression tests (see CONTRIBUTING.md)
@@ -256,7 +259,8 @@ agent/
    │                     Settings → Voice, or `maxed voice install`. The models come from catalogs in install.py and can be
    │                     replaced: recognizers ASR (GigaAM v4 / Parakeet v3 / SenseVoice / Qwen3-ASR; setting `recognizer`, "" =
    │                     the spoken language's, languages.py) and voices that speak SPEECH (Supertonic 3; setting `speech`);
-   │                     Silero VAD always. 320 MB to 1 GB. text.py — every decision about a phrase
+   │                     Silero VAD always. 320 MB to 1 GB. Only ready-made builds are installed (install.PACKAGES); WebRTC's
+   │                     echo canceller is OPTIONAL (no build for Windows on ARM): without it echo.py's canceller does its work. text.py — every decision about a phrase
    │                     (pure, tested; the words stop / yes / no and the ready phrases of 32 languages: phrases.json); talk.py — the conversation; engine.py/audio.py/echo.py — sound; brain.py — Local (its own
    │                     headless turns, project ~/.maxedcode/projects/Jarvis, one process started ahead: MAXEDCODE_STANDBY) or
    │                     Remote (the attached window / terminal runs the turn; web.py + ui/src/app/voice, tui.py). A yes to an

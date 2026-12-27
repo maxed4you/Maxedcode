@@ -217,8 +217,10 @@ class Mic:
         self.stream, self.last, self.error = None, 0.0, ""
         self.sound_at = 0.0                          # when it last gave anything but digital silence
         self.level = 0.0
-        from pywebrtc_audio import AudioProcessor
-        self.clean = AudioProcessor(sample_rate=RATE, echo_cancellation=True)
+        self.clean = None
+        with suppress(ImportError):          # no build of it for this computer (install.OPTIONAL): echo.py does it
+            from pywebrtc_audio import AudioProcessor
+            self.clean = AudioProcessor(sample_rate=RATE, echo_cancellation=True)
         self.clear = Canceller(self.np)
 
     def open(self):
@@ -253,9 +255,10 @@ class Mic:
                     self.stream is None and time.monotonic() - self.last > 5:
                 self._again()
             return None
-        x = self.clean.process(near, far)
+        clear = self.clear.process(near, far)
+        x = self.clean.process(near, far) if self.clean else clear
         self.level = max(float(self.np.sqrt((x * x).mean())), self.level * 0.85)
-        return x, self.clear.process(near, far)
+        return x, clear
 
     def _again(self):
         """Unplugged, or the default changed: PortAudio only sees new devices after a restart, which also ends the

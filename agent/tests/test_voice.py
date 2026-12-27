@@ -150,6 +150,60 @@ class EveryLanguage(unittest.TestCase):
             self.assertIn("ja", p["yes"])
 
 
+class Packages(unittest.TestCase):
+    """Only ready-made builds are installed. WebRTC's echo canceller is optional: Windows on ARM has no build of it,
+    and the voice installed with an error there (2026-12-27); a needed package without a build is named plainly."""
+
+    def setUp(self):
+        self.lib = Path(tempfile.mkdtemp()) / "lib"
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.lib.parent, True))
+        patcher = patch.object(install, "LIB", self.lib)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def run_install(self, fails=()):
+        asked = []
+
+        def pip(target, packages, *more):
+            asked.append(packages)
+            target.mkdir(parents=True, exist_ok=True)
+            return "nope" if any(p in fails for p in packages) else ""
+        with patch.object(install, "pip_install", pip):
+            install.install_packages(lambda what, part: None)
+        return asked
+
+    def test_without_the_optional_one_the_voice_is_still_ready(self):
+        asked = self.run_install(fails=install.OPTIONAL)
+        self.assertEqual(asked, [install.PACKAGES, *[(o,) for o in install.OPTIONAL]])
+        self.assertTrue(install.packages_ready())
+        self.assertEqual((self.lib / ".ready").read_text(encoding="utf-8").splitlines(), list(install.PACKAGES))
+
+    def test_with_it_too(self):
+        self.run_install()
+        self.assertTrue(install.packages_ready())
+        self.assertIn(install.OPTIONAL[0], (self.lib / ".ready").read_text(encoding="utf-8"))
+
+    def test_a_needed_one_that_fails_stops_and_leaves_nothing(self):
+        with self.assertRaises(RuntimeError):
+            self.run_install(fails=install.PACKAGES[:1])
+        self.assertFalse(self.lib.exists())
+        self.assertFalse(install.packages_ready())
+
+    def test_an_install_of_the_old_list_stays_ready(self):
+        self.lib.mkdir(parents=True)
+        (self.lib / ".ready").write_text("\n".join([*install.PACKAGES[:2], "pywebrtc-audio==0.2.0", install.PACKAGES[2]]),
+                                         encoding="utf-8")
+        self.assertTrue(install.packages_ready())
+
+    def test_a_missing_build_is_named(self):
+        uv = ("Because pywebrtc-audio==0.2.0 has no usable wheels and you require pywebrtc-audio==0.2.0, we can "
+              "conclude that your requirements are unsatisfiable.")
+        pip = "ERROR: No matching distribution found for sherpa-onnx==2.0.4"
+        self.assertIn("pywebrtc-audio has no ready-made build for", install.install_error(uv))
+        self.assertIn("sherpa-onnx has no ready-made build for", install.install_error(pip))
+        self.assertIn("no internet", install.install_error("Connection reset by peer"))
+
+
 class Models(unittest.TestCase):
     """The recognizer and the voice that speaks come from the settings, so another model can take their place; by
     default the recognizer is the spoken language's and the voice is Supertonic 3."""

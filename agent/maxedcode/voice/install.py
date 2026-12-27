@@ -5,6 +5,8 @@ Packages go into a folder of their own (~/.maxedcode/voice/lib): the user's Pyth
 that refuses pip works too, and `remove` leaves nothing behind. Every model is checked by its SHA-256.
 """
 import hashlib
+import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -14,7 +16,11 @@ from contextlib import suppress
 
 from . import LIB, MODELS
 
-PACKAGES = ("sherpa-onnx==2.0.4", "sounddevice==0.5.6", "pywebrtc-audio==0.2.0", "numpy>=1.26")
+# What the voice needs: recognition and speech, the sound devices, and numpy.
+PACKAGES = ("sherpa-onnx==2.0.4", "sounddevice==0.5.6", "numpy>=1.26")
+# What it does better with, where a build for this computer exists: WebRTC's echo canceller has none for Windows on
+# ARM (and building it would need a compiler). Without it the voice's own canceller (echo.py) does its work.
+OPTIONAL = ("pywebrtc-audio==0.2.0",)
 BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 # Recognizers (speech to text): name -> (folder, bytes, sha256). languages.py says which one a language uses; the
 # setting "recognizer" picks another one. The names are what the window shows them as (RECOGNIZER_NAMES).
@@ -81,7 +87,10 @@ def catalog():
 
 
 def packages_ready():
-    return (LIB / ".ready").is_file() and (LIB / ".ready").read_text(encoding="utf-8") == "\n".join(PACKAGES)
+    """The needed packages are installed, these versions (an optional one may be missing: it has no build here)."""
+    with suppress(OSError):
+        return set(PACKAGES) <= set((LIB / ".ready").read_text(encoding="utf-8").splitlines())
+    return False
 
 
 def model_ready(name):
@@ -99,13 +108,30 @@ def need():
 
 
 def install_packages(say):
+    """The packages into a folder of their own (LIB), only ready-made builds: the needed ones, then the optional
+    ones that have a build for this computer. A needed one without a build says which one and for what."""
     if packages_ready():
         return
     say("packages", 0)
     fresh = LIB.with_name(LIB.name + ".new")
     shutil.rmtree(fresh, ignore_errors=True)
     fresh.mkdir(parents=True)
-    wanted = ["install", "--only-binary", ":all:", "--target", str(fresh), *PACKAGES]
+    error = pip_install(fresh, PACKAGES)
+    if error:
+        shutil.rmtree(fresh, ignore_errors=True)
+        raise RuntimeError(install_error(error))
+    have = list(PACKAGES)
+    for extra in OPTIONAL:
+        if not pip_install(fresh, (extra,), "--no-deps"):      # its numpy is there already
+            have.append(extra)
+    shutil.rmtree(LIB, ignore_errors=True)
+    fresh.rename(LIB)
+    (LIB / ".ready").write_text("\n".join(have), encoding="utf-8")
+
+
+def pip_install(target, packages, *more):
+    """pip (then uv, when pip cannot) installs ready-made builds of packages into target. -> "" or what went wrong."""
+    wanted = ["install", "--only-binary", ":all:", "--target", str(target), *more, *packages]
     tries = [[sys.executable, "-m", "pip", *wanted, "--no-input", "--disable-pip-version-check"]]
     uv = shutil.which("uv")
     if uv:
@@ -115,14 +141,20 @@ def install_packages(say):
         r = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if r.returncode == 0:
-            break
-        error = (r.stderr or r.stdout).decode("utf-8", "replace").strip()[-600:]
-    else:
-        shutil.rmtree(fresh, ignore_errors=True)
-        raise RuntimeError("the voice packages were not installed: " + error)
-    shutil.rmtree(LIB, ignore_errors=True)
-    fresh.rename(LIB)
-    (LIB / ".ready").write_text("\n".join(PACKAGES), encoding="utf-8")
+            return ""
+        error = (r.stderr or r.stdout).decode("utf-8", "replace").strip()
+    return error or "the installer gave no reason"
+
+
+def install_error(output):
+    """What a failed install means, said plainly: a package without a build for this computer, or the rest."""
+    found = re.search(r"([A-Za-z0-9_.-]+)==[\w.]+ has no usable wheels|No matching distribution found for ([A-Za-z0-9_.-]+)",
+                      output)
+    if found:
+        name = found.group(1) or found.group(2)
+        here = f"{platform.system()} {platform.machine()}, Python {platform.python_version()}"
+        return f"the voice cannot be installed on this computer yet: {name} has no ready-made build for {here}"
+    return "the voice packages were not installed (no internet? a proxy?): " + output[-600:]
 
 
 def fetch(url, path, size, sha, tell):
