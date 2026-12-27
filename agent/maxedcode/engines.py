@@ -248,7 +248,7 @@ def models(e, st=None, limit=200):
                     if size < MIN_MODEL and not shard:
                         continue
                     out.append({"id": str(p), "name": p.name if p.is_dir() else re.sub(r"-\d{5}-of-\d{5}$", "", p.stem),
-                                "size": size, "max_ctx": launch.gguf_ctx(p) if low.endswith(".gguf") else None,
+                                "size": size, "max_ctx": launch.model_ctx(p),
                                 "path": str(p.parent), "where": launch.gguf_source(p)})
             if len(out) >= limit:
                 return out

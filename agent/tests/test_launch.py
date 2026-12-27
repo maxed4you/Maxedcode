@@ -35,6 +35,10 @@ class Contexts(unittest.TestCase):
         self.assertEqual(launch.ctx_options(None, 98304), [16384, 32768, 65536, 98304, 131072, 262144])
         self.assertEqual(launch.ctx_options(8192), [16384])          # never below what the agent needs
 
+    def test_a_model_of_a_million_is_offered_all_of_it_an_unknown_one_up_to_256k(self):
+        self.assertEqual(launch.ctx_options(1048576)[-3:], [262144, 524288, 1048576])
+        self.assertEqual(launch.ctx_options(None)[-1], 262144)
+
     def test_the_last_context_used_with_a_model_wins(self):
         st = {"ctx": {"lmstudio|m": 65536}}
         self.assertEqual(launch.default_ctx("lmstudio", {"id": "m", "max_ctx": 131072}, st), 65536)
@@ -90,6 +94,32 @@ class Gguf(unittest.TestCase):
             self.assertEqual([(p.name, size) for p, size in found], [("q-00001-of-00002.gguf", 70_001_000)])
 
 
+def basalt(path, meta):
+    """A Basalt model file: "BASALTMF", version 2, its parts' table from byte 64 (name, offset, size), the parts."""
+    import json
+    body = json.dumps(meta).encode()
+    parts = [(b"tokenizer/vocab.json", b"{}"), (b"meta", body)]
+    table, data, offset = b"", b"", 64 + 128 * len(parts)
+    for name, content in parts:
+        table += name.ljust(64, b"\0") + struct.pack("<QQ", offset + len(data), len(content)) + bytes(48)
+        data += content
+    Path(path).write_bytes(b"BASALTMF" + struct.pack("<IIQ", 2, len(parts), 0).ljust(56, b"\0") + table + data)
+
+
+class BasaltFiles(unittest.TestCase):
+    def test_the_context_comes_from_its_meta_part(self):
+        with tempfile.TemporaryDirectory() as d:
+            basalt(Path(d, "m.basalt"), {"format": "basalt", "gguf_kv": {"general.name": "M", "mistral5.context_length": 1048576}})
+            self.assertEqual(launch.model_ctx(Path(d, "m.basalt")), 1048576)
+            basalt(Path(d, "none.basalt"), {"format": "basalt", "gguf_kv": {}})
+            self.assertIsNone(launch.model_ctx(Path(d, "none.basalt")))
+            Path(d, "bad.basalt").write_bytes(b"nope")
+            self.assertIsNone(launch.model_ctx(Path(d, "bad.basalt")))
+            gguf(Path(d, "m.gguf"), 131072)
+            self.assertEqual(launch.model_ctx(Path(d, "m.gguf")), 131072)
+            self.assertIsNone(launch.model_ctx(Path(d, "m.safetensors")))
+
+
 class OllamaOff(unittest.TestCase):
     """Ollama is off: its models come from its manifests; since Ollama 0.13 in manifests-v2 (manifests stays empty),
     and OLLAMA_MODELS may put them anywhere (C:\LocalModels\ollama\models here)."""
@@ -109,6 +139,18 @@ class OllamaOff(unittest.TestCase):
             with patch.object(launch, "ollama_dir", lambda: Path(d)), patch.object(servers, "port_down", lambda base: True):
                 models = launch.ollama_models()
         self.assertEqual([(m["id"], m["size"]) for m in models], [("qwen4:35b-a3b", 52_000_000_000), ("someone/tiny:latest", None)])
+
+    def test_the_context_comes_from_the_model_layer_file(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            tag = Path(d, "manifests-v2", "ollama.com", "library", "qwen4")
+            tag.mkdir(parents=True)
+            (tag / "35b").write_text(json.dumps({"layers": [
+                {"mediaType": "application/vnd.ollama.image.model", "digest": "sha256:abc", "size": 9}]}), encoding="utf-8")
+            Path(d, "blobs").mkdir()
+            gguf(Path(d, "blobs", "sha256-abc"), 1048576, "qwen4")
+            with patch.object(launch, "ollama_dir", lambda: Path(d)), patch.object(servers, "port_down", lambda base: True):
+                self.assertEqual(launch.ollama_models()[0]["max_ctx"], 1048576)
 
 
 class Port(unittest.TestCase):

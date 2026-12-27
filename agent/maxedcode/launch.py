@@ -54,7 +54,8 @@ ABOUT = {"lmstudio": "an app with a model catalog: the easiest start",
          "ollama": "a small background service: `ollama pull <model>`",
          "llamacpp": "llama-server and a .gguf file",
          OTHER: "KoboldCpp, vLLM, Jan, text-generation-webui or any server with an OpenAI-compatible API"}
-CTX_STEPS = (16384, 32768, 65536, 131072, 262144)
+CTX_STEPS = (16384, 32768, 65536, 131072, 262144, 524288, 1048576)
+UNKNOWN_MAX = 262144                     # the most offered for a model whose own limit is not known
 DEFAULT_CTX = 32768
 WAIT = {"lmstudio": 900, "ollama": 600, "llamacpp": 600, OTHER: 900}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -469,7 +470,7 @@ def tail(path, lines=6):
 
 def ctx_options(max_ctx=None, *extra):
     """The context sizes offered: the usual steps up to what the model can take, plus its own and the last one."""
-    out = {c for c in CTX_STEPS if not max_ctx or c <= max_ctx}
+    out = {c for c in CTX_STEPS if c <= (max_ctx or UNKNOWN_MAX)}
     out |= {int(x) for x in (max_ctx, *extra) if x}
     return sorted(c for c in out if c >= servers.MIN_WINDOW) or [servers.MIN_WINDOW]
 
@@ -942,7 +943,7 @@ def ollama_models():
                 full = f"{name}:{tag.name}" if ns == "library" else f"{ns}/{name}:{tag.name}"
                 if full not in seen:
                     seen.add(full)
-                    models.append({"id": full, "name": full, "size": ollama_size(tag), "max_ctx": None})
+                    models.append({"id": full, "name": full, "size": ollama_size(tag), "max_ctx": ollama_ctx(tag)})
     return models
 
 
@@ -952,6 +953,15 @@ def ollama_size(manifest):
         layers = json.loads(manifest.read_text(encoding="utf-8")).get("layers") or []
         size = sum(int(x.get("size") or 0) for x in layers if str(x.get("mediaType", "")).endswith(".model"))
         return size or None
+    return None
+
+
+def ollama_ctx(manifest):
+    """The training context of a downloaded model: the header of its model layer, a GGUF file in blobs/."""
+    with suppress(OSError, ValueError, TypeError, AttributeError):
+        for layer in json.loads(manifest.read_text(encoding="utf-8")).get("layers") or []:
+            if str(layer.get("mediaType", "")).endswith(".model"):
+                return gguf_ctx(ollama_dir() / "blobs" / str(layer.get("digest", "")).replace(":", "-"))
     return None
 
 
@@ -1112,6 +1122,35 @@ def gguf_files(limit=200, roots=None):
             if len(found) >= limit:
                 break
     return found
+
+
+def model_ctx(path):
+    """The context a model file was trained for (a GGUF or a Basalt file), or None."""
+    low = str(path).lower()
+    if low.endswith(".gguf"):
+        return gguf_ctx(path)
+    if low.endswith(".basalt"):
+        return basalt_ctx(path)
+    return None
+
+
+def basalt_ctx(path):
+    """The training context of a Basalt model file (<arch>.context_length in its "meta" part), or None.
+    The file starts with "BASALTMF", the format version and the number of parts; from byte 64 a table of 128 bytes
+    per part: its name (64 bytes), offset and size. "meta" is JSON with the GGUF keys of the model."""
+    with suppress(Exception), open(path, "rb") as f:
+        magic, _version, count = struct.unpack("<8sII", f.read(16))
+        if magic != b"BASALTMF":
+            return None
+        f.seek(64)
+        for _ in range(min(count, 64)):
+            part = f.read(128)
+            if part[:64].split(b"\0")[0] == b"meta":
+                offset, size = struct.unpack("<QQ", part[64:80])
+                f.seek(offset)
+                found = re.search(rb'"[\w.]*\.context_length"\s*:\s*(\d+)', f.read(min(size, 1 << 20)))
+                return int(found.group(1)) if found else None
+    return None
 
 
 def gguf_ctx(path):

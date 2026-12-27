@@ -18,6 +18,10 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- Start models: a model is offered every context it was trained for, up to 1M. The context of Basalt model files
+  (`.basalt`, from their "meta" part) and of Ollama's models while Ollama is off (the model layer's GGUF header) is
+  read now; before, they were offered the usual steps, which stopped at 256K. A model whose limit is unknown still
+  gets up to 256K.
 - Windows: "maxedcode app" no longer disappears from the Start menu. Electron wrote a shortcut of its own,
   "Electron", whenever it showed a notification; it opened an empty Electron and hid maxedcode's entry. The window
   now removes it, and its notifications keep one fixed id instead of a new registry entry each time.
