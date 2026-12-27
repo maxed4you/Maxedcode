@@ -1,3 +1,4 @@
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +8,7 @@ from maxedcode import memory
 from maxedcode.util import attach_late, normalize_tool_output, tool_content
 from maxedcode.tools import fs
 from maxedcode.tools.fs import tool_glob, tool_read, tool_write, tool_grep
+from maxedcode.tools import web
 from maxedcode.tools.web import _clean
 
 
@@ -134,6 +136,40 @@ class CompactToolOutputTests(unittest.TestCase):
         self.assertTrue(text.startswith("T\nPrices\na | 1 |"), text[:80])
         self.assertNotIn("menu", text)
         self.assertNotIn("foot", text)
+
+
+class WebSearchTests(unittest.TestCase):
+    """web_search asks DuckDuckGo, and only DuckDuckGo; what it says back always tells the model what to do next."""
+
+    def search(self, answer):
+        asked = []
+
+        class FakeDDGS:
+            def text(self, query, **options):
+                asked.append(options.get("backend"))
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+        with patch.object(web, "DDGS", FakeDDGS):
+            return asyncio.run(web.search("electron windows arm64")), asked
+
+    def test_duckduckgo_and_nothing_else(self):
+        text, asked = self.search([{"title": "Electron", "href": "https://www.electronjs.org/", "body": "Build apps"},
+                                   {"title": "redirect", "href": "/go/v1/abc", "body": "a link with no address"}])
+        self.assertEqual(asked, ["duckduckgo"])
+        self.assertIn("https://www.electronjs.org/", text)
+        self.assertNotIn("/go/v1/", text)                     # a result without a real address is no use
+
+    def test_no_results_or_a_bot_check_says_what_to_do(self):
+        for answer in ([], RuntimeError("No results found.")):
+            text, asked = self.search(answer)
+            self.assertEqual(asked, ["duckduckgo"])           # never another engine behind DuckDuckGo's back
+            self.assertIn("Nothing found", text)
+            self.assertIn("fetch_url", text)
+
+    def test_an_error_is_one_clear_line(self):
+        text, _ = self.search(TimeoutError("timed out"))
+        self.assertTrue(text.startswith("Error: web search failed (TimeoutError: timed out)"))
 
 
 if __name__ == "__main__":

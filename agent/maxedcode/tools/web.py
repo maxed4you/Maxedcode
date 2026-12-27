@@ -28,7 +28,7 @@ from ..shelltool import POSIX
 from ..util import clip, save_full
 
 OPEN = {}          # url -> response, so an outside cancel can close it
-SEARCH_BACKENDS = ("auto", "yahoo", "bing")
+SEARCH_ENGINE = "duckduckgo"     # web_search asks DuckDuckGo only, never another engine behind its back
 FETCH_MAX_BYTES = 10_000_000   # a page body at most; an endless or huge response no longer fills memory
 TEXT_TYPES = ("json", "xml", "html", "javascript", "ecmascript", "yaml", "toml", "csv", "markdown", "x-sh",
               "x-python", "x-www-form-urlencoded")
@@ -149,26 +149,20 @@ async def search(query):
     if DDGS is None:
         return ("Error: web search is unavailable - the ddgs library is not installed in this Python. "
                 "Fix: pip install ddgs (or run install.py again), then restart the program.")
-    # The search engine sometimes answers with an error/rate limit: other engines, then a clear error
-    # instead of a traceback — otherwise a weak model gives up searching and goes looking on the disk.
-    # "auto" often answers "No results found" for a query another engine answers at once (measured:
-    # 2 of 5 queries; yahoo answered all 5), so the retry goes to other engines, not the same one.
-    err = None
-    for backend in SEARCH_BACKENDS:
-        try:
-            res = await asyncio.to_thread(lambda: DDGS().text(query, max_results=6, backend=backend))
-            if res:
-                break
-        except Exception as e:
-            err = e
-        res = None
-    if res is None and err is None:
-        res = []                 # every engine answered, none found anything
-    if res is None:
-        return (f"Error: web search failed ({type(err).__name__}: {str(err)[:200]}). Retry once with other words, "
-                "or fetch_url a known site directly (e.g. https://huggingface.co/api/models?search=NAME for AI models).")
-    return clip("\n\n".join((f"{x['title']}\n{x['href']}\n{x['body']}" for x in res))) or \
-        f"Nothing found for: {query}. Try 2-4 different words (English names), or fetch_url the official site."
+    # A clear answer instead of a traceback: otherwise a weak model gives up searching and goes looking on the
+    # disk. DuckDuckGo says "no results" both when nothing matches and when it asks a network that searched a lot
+    # for a bot check, so the answer covers both and points to fetch_url, not to endless retries.
+    try:
+        results = await asyncio.to_thread(lambda: DDGS().text(query, max_results=6, backend=SEARCH_ENGINE))
+    except Exception as e:
+        if "no results" not in str(e).lower():
+            return (f"Error: web search failed ({type(e).__name__}: {str(e)[:200]}). Retry once with other words, "
+                    "or fetch_url a known site directly (e.g. https://huggingface.co/api/models?search=NAME for AI models).")
+        results = []
+    found = [x for x in results if str(x.get("href", "")).startswith(("http://", "https://"))]
+    return clip("\n\n".join(f"{x['title']}\n{x['href']}\n{x['body']}" for x in found)) or \
+        (f"Nothing found for: {query} (DuckDuckGo found nothing, or it is asking this network for a bot check). "
+         "Try 2-4 different words once (English names); if that finds nothing too, fetch_url the official site.")
 
 
 def _not_text(headers):
