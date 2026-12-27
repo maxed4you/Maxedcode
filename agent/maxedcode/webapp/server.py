@@ -699,6 +699,15 @@ def fork(sid, cwd, turns, files=False):
     return {"id": new, "restored": restored}
 
 
+def last_error(stderr, code):
+    """What went wrong, from a module's error output: its last error line, not a warning a library printed after it
+    (such a warning's source line, "  warnings.warn(", was shown as the error)."""
+    lines = [x.strip() for x in stderr.splitlines() if x.strip()]
+    lines = [x for x in lines if not x.startswith("warnings.warn(") and "Warning:" not in x] or lines
+    errors = [x for x in lines if re.match(r"^[\w.]+(Error|Exception|Group)\b", x)]
+    return (errors or lines or [f"exit {code}"])[-1]
+
+
 def module(name, *args, body=None, cwd=None, timeout=60):
     """A maxedcode page module in a fresh process (its config is read when it is imported): its last JSON line."""
     try:
@@ -710,7 +719,7 @@ def module(name, *args, body=None, cwd=None, timeout=60):
     line = (r.stdout.strip().splitlines() or [""])[-1]
     if line.startswith("{"):
         return json.loads(line)
-    return {"error": (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1]}
+    return {"error": last_error(r.stderr, r.returncode)}
 
 
 # Settings -> Start models: one start or stop of a model server at a time (maxedcode.launch), owned by this server like
@@ -785,7 +794,9 @@ def settings(body=None):
 def cli(cwd, body=None):
     """Settings -> Tools, MCP, Hooks, Permissions, Memory (maxedcode.appcli), for the chat's folder: project rules, memory and skills are per folder."""
     where = folder(cwd)
-    return module("maxedcode.appcli", "set" if body is not None else "get", where, body=body, cwd=where)
+    # an MCP sign-in waits for the person in the browser (mcp_auth.WAIT, 5 min): 60 s cut it short
+    wait = 360 if isinstance(body, dict) and body.get("do") == "mcp-login" else 60
+    return module("maxedcode.appcli", "set" if body is not None else "get", where, body=body, cwd=where, timeout=wait)
 
 
 # The Explorer-style "Select Folder" dialog (IFileOpenDialog with FOS_PICKFOLDERS: address bar, search, Quick

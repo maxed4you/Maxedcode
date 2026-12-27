@@ -14,6 +14,8 @@ import { SettingsItem } from '../settings-item/settings-item';
   selector: 'mx-mcp-section',
   styleUrl: './mcp-section.scss',
   templateUrl: './mcp-section.html',
+  // back from the browser after a sign-in (here or in the terminal): the list shows it at once
+  host: { '(window:focus)': 'reload()' },
 })
 export class McpSection {
   protected readonly folderCli = inject(FolderCli);
@@ -42,7 +44,12 @@ export class McpSection {
       await this.folderCli.act({ do: 'mcp-login', name });
     } finally {
       this.signingIn.set('');
+      await this.reload(); // signed in or not, the list as the files say now
     }
+  }
+
+  protected reload(): Promise<void> {
+    return this.folderCli.reload().catch(() => undefined);
   }
 
   protected signOut(name: string): void {

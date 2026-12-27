@@ -142,7 +142,10 @@ def apply(action, cwd=None):
             try:
                 asyncio.run(mcp_auth.login(name, server))
             except Exception as e:
-                raise ValueError(f"MCP {name}: {type(e).__name__}: {e}"[:300]) from None
+                from .tools.mcp import first_cause
+                log = mcp_auth.log_failure(name, e)
+                cause = first_cause(e)
+                raise ValueError(f"MCP {name}: {cause}"[:300] + f" (details: {log})") from None
     elif kind in ("agent-add", "agent-remove"):
         # an external agent in the user's settings.json: the page writes the same key the CLI's agent_chat reads
         import shlex

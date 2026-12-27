@@ -60,6 +60,34 @@ class Tokens(unittest.TestCase):
             asyncio.run(auth.context.redirect_handler("https://auth.example/authorize"))
 
 
+@unittest.skipUnless(HAS_MCP, "the mcp package is not installed")
+class Scopes(unittest.TestCase):
+    def pick(self, entry, offered, every):
+        from types import SimpleNamespace
+        auth = mcp_auth.provider("x", {"url": "https://mcp.example/mcp", **entry}, interactive=False)
+        auth.context.oauth_metadata = SimpleNamespace(scopes_supported=every)
+        return asyncio.run(auth._select_scopes_callback(offered))
+
+    def test_every_scope_of_the_sign_in_service_is_never_asked_for(self):
+        every = ["org:read", "org:admin", "project:write", "offline_access"]
+        self.assertEqual(self.pick({"auth": "oauth"}, every, every), ["offline_access"])
+
+    def test_what_the_server_asks_for_or_the_entry_names_is(self):
+        every = ["org:read", "org:admin", "offline_access"]
+        self.assertEqual(self.pick({"auth": "oauth"}, ["org:read"], every), ["org:read"])
+        self.assertEqual(self.pick({"auth": {"type": "oauth", "scopes": ["mine"]}}, every, every), ["mine"])
+
+
+class Errors(unittest.TestCase):
+    def test_the_error_line_wins_over_a_warning_printed_after_it(self):
+        from maxedcode.webapp.server import last_error
+        stderr = ("Traceback (most recent call last):\n  File x\nValueError: MCP sentry: access_denied\n"
+                  "C:/py/anyio/streams/memory.py:207: ResourceWarning: Unclosed <MemoryObjectSendStream>\n"
+                  "  warnings.warn(\n")
+        self.assertEqual(last_error(stderr, 1), "ValueError: MCP sentry: access_denied")
+        self.assertEqual(last_error("", 3), "exit 3")
+
+
 class BackFromTheBrowser(unittest.TestCase):
     def test_the_code_is_taken_and_the_tab_is_told(self):
         callback = mcp_auth._Callback()

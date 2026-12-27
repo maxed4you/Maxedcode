@@ -62,6 +62,19 @@ def signed_in(name):
     return bool(_load(name).get("tokens"))
 
 
+def log_failure(name, error):
+    """The whole story of a sign-in that did not work, for the person or the agent to read. -> the log file."""
+    import time
+    import traceback
+    file = HOME / f"mcp-{re.sub(r'[^\w.-]', '_', name)}.log"
+    with suppress(OSError):
+        HOME.mkdir(parents=True, exist_ok=True)
+        with open(file, "a", encoding="utf-8") as f:
+            f.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} sign-in failed\n")
+            f.write("".join(traceback.format_exception(error)))
+    return file
+
+
 def forget(name):
     with suppress(OSError):
         _file(name).unlink()
@@ -169,7 +182,22 @@ def provider(name, c, interactive, say=None):
         if not got.get("code"):
             raise RuntimeError(f"MCP {name}: the sign-in did not finish ({got.get('error') or 'no answer in time'})")
         return AuthorizationCodeResult(code=got["code"], state=got.get("state") or None, iss=got.get("iss") or None)
-    return OAuthClientProvider(c["url"], meta, _storage(name), redirect_handler=open_page, callback_handler=wait_code)
+    holder = {}
+
+    async def pick_scopes(offered):
+        # The entry's own scopes; else what the server offers, unless that is every scope its sign-in service knows
+        # (the MCP package's deprecated fallback when a server names none: Sentry, Grafana) - a sign-in service may
+        # refuse that, so then none are asked for and it gives its defaults (offline_access stays: refresh tokens)
+        if wanted:
+            return wanted
+        meta = holder["auth"].context.oauth_metadata
+        every = {str(s) for s in (meta.scopes_supported or [])} - {"offline_access"} if meta else set()
+        if every and every <= set(offered):
+            return [s for s in offered if s == "offline_access"]
+        return offered
+    holder["auth"] = OAuthClientProvider(c["url"], meta, _storage(name), redirect_handler=open_page,
+                                         callback_handler=wait_code, select_scopes=pick_scopes)
+    return holder["auth"]
 
 
 async def login(name, c, say=None):

@@ -27,6 +27,10 @@
   were.
 - MCP servers that sign in with OAuth (`"auth": "oauth"`): sign in once in the browser (Settings -> MCP servers ->
   Sign in, or `/mcp login <name>`); the tokens are kept encrypted and refresh by themselves.
+  A server that names no scopes (Sentry, Grafana) is not asked for every scope its sign-in service knows (the MCP
+  package's old fallback, which such a service may refuse); a failed sign-in shows its reason and writes the details
+  to `~/.maxedcode/mcp-<name>.log`; the sign-in may take 5 minutes; the list shows "signed in" as soon as it is, and
+  again when you come back to the window from the browser.
 - Start models: a model is offered every context it was trained for, up to 1M. The context of Basalt model files
   (`.basalt`, from their "meta" part) and of Ollama's models while Ollama is off (the model layer's GGUF header) is
   read now; before, they were offered the usual steps, which stopped at 256K. A model whose limit is unknown still

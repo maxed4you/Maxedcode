@@ -45,5 +45,13 @@ describe('McpSection', () => {
     (fixture.nativeElement.querySelector('mx-settings-item .btn') as HTMLButtonElement).click();
     await fixture.whenStable();
     expect(server.posted.at(-1)?.body).toEqual({ cwd: 'C:/work', do: 'mcp-login', name: 'sentry' });
+    expect(server.got.filter((path) => path.startsWith('/api/cli')).length).toBe(2); // read again after it
+  });
+
+  it('reads the list again when the window comes back to the front (a sign-in done in the browser)', async () => {
+    const server = TestBed.inject(ServerApi) as unknown as FakeServerApi;
+    window.dispatchEvent(new Event('focus'));
+    await fixture.whenStable();
+    expect(server.got.filter((path) => path.startsWith('/api/cli')).length).toBe(2);
   });
 });
