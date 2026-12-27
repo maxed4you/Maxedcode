@@ -4,7 +4,7 @@
     python -m maxedcode.appsettings set < changes  -> the same, after writing (changes: a JSON object; null clears)
 
 Only what a user should touch: the server address, the model (empty = auto, as in the CLI: the server's only
-model), the temperature, the default effort and the shared memory. Each lives where the CLI keeps it, so a
+model), the temperature, the default effort, the shared memory and the web search engine. Each lives where the CLI keeps it, so a
 change shows up in both: the server and model in config.json (or settings.json when pinned there), temperature
 and effort (plus top_p, top_k, min_p) in state.json (what /sampling and /effort write), the memory in the global MEMORY.md that every CLI
 and window session loads. Tuned values stay out on purpose: per-model profiles in model_settings, the context
@@ -75,6 +75,13 @@ def _bool(value):
     raise ValueError("true or false")
 
 
+def _search_engine(value):
+    engine = str(value).strip().lower()
+    if engine not in config.WEB_SEARCH_ENGINES:
+        raise ValueError("one of " + ", ".join(config.WEB_SEARCH_ENGINES))
+    return engine
+
+
 def _memory(value):
     text = str(value).replace("\r\n", "\n")
     if len(text) > MEMORY_CHARS:
@@ -97,6 +104,7 @@ FIELDS = {
     "computer_tool": ("user", _bool),     # tools/computer.py: windows, buttons, keyboard of this PC (default off)
     "auto_update": ("user", _bool),       # maxedcode/update.py reads it from settings.json (off: false)
     "short_paths": ("user", _bool),       # CLI: a dropped file is a short 📎 chip in the input (/paths; off: false)
+    "web_search": ("user", _search_engine),   # tools/web.py: the search engine asked first (unset: auto)
 }
 
 
@@ -181,6 +189,7 @@ def get():
         "auto_update": user.get("auto_update"),
         "computer_tool": user.get("computer_tool"),
         "short_paths": user.get("short_paths"),
+        "web_search": user.get("web_search"),
     }
     models = server_models()
     detected = config.resolve_server()          # what a run does: the window and, unset, the only model
@@ -193,6 +202,7 @@ def get():
         "min_p": config.min_p_for(detected["model"]),
         "effort": config.norm_effort(state.get("effort") or "medium"),
         "memory": "",
+        "web_search": user.get("web_search") or "auto",
     }
     from . import servers
     key = user.get("api_key", cfg.get("api_key")) or ""
@@ -208,7 +218,8 @@ def get():
     server["recent"] = [{**x, "label": servers.LABELS.get(x["server"], "") or x["server"],
                          "cloud": bool(servers.cloud_kind(x["base_url"]))}
                         for x in recent_servers() if not _same(x["base_url"], values["base_url"])][:RECENT - 1]
-    return {"values": values, "effective": effective, "server": server, "files": files, "setup_needed": setup}
+    return {"values": values, "effective": effective, "server": server, "files": files, "setup_needed": setup,
+            "search_engines": list(config.WEB_SEARCH_ENGINES)}
 
 
 def apply(changes):

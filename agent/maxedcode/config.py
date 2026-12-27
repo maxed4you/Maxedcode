@@ -146,6 +146,11 @@ def cost_text(cost, model=None):
     """Display estimated cost and mark the synthetic rate used for local/unknown models."""
     _, _, _, virtual = model_price(model or MODEL)
     return f"~${max(0.0, float(cost or 0)):.4f}" + (" virtual" if virtual else "")
+
+
+# web_search (tools/web.py): the engine asked first, settings.json "web_search" (the window: Settings -> General).
+# "auto" is the usual chain on its own; any other engine that finds nothing is followed by that chain.
+WEB_SEARCH_ENGINES = ("auto", "yahoo", "bing", "duckduckgo", "google", "brave", "yandex", "mojeek", "wikipedia")
 # Protected paths: denied for read and for write even without a rule (permissions.py).
 # AppData\Local\Programs is open: it holds installed programs (their configs and scripts), not browser profiles and tokens.
 PROTECTED = [str(x) for x in (SETTINGS.get("protected_paths") or [])] or [r"\.env(?:\.|$)", r"\.ssh", r"(?<![A-Z0-9_])AppData(?![\\/]+Local[\\/]+(?:Temp|Programs)(?![\w.-]))"]

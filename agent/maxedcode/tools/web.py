@@ -23,12 +23,15 @@ try:
 except ImportError:
     DDGS = None
 
-from ..config import FETCH_MAX_CHARS, FETCH_TIMEOUT, NO_FETCH_TIMEOUT
+from ..config import FETCH_MAX_CHARS, FETCH_TIMEOUT, NO_FETCH_TIMEOUT, SETTINGS, WEB_SEARCH_ENGINES
 from ..shelltool import POSIX
 from ..util import clip, save_full
 
 OPEN = {}          # url -> response, so an outside cancel can close it
-SEARCH_ENGINE = "duckduckgo"     # web_search asks DuckDuckGo only, never another engine behind its back
+# The usual chain of search engines, asked in turn until one finds something. "auto" is ddgs's own mix (Wikipedia
+# and Grokipedia first, then the other engines in random order); it often finds nothing for a query another engine
+# answers at once (measured: 2 of 5 queries; Yahoo answered all 5), so Yahoo and then Bing follow it.
+USUAL_ENGINES = ("auto", "yahoo", "bing")
 FETCH_MAX_BYTES = 10_000_000   # a page body at most; an endless or huge response no longer fills memory
 TEXT_TYPES = ("json", "xml", "html", "javascript", "ecmascript", "yaml", "toml", "csv", "markdown", "x-sh",
               "x-python", "x-www-form-urlencoded")
@@ -145,24 +148,38 @@ def _hf_model(repo, get):
     return "\n".join(out)
 
 
+def engines_in_order(picked=None):
+    """The engine picked in the settings first (unset or unknown: auto), then the usual chain without it."""
+    picked = picked if picked in WEB_SEARCH_ENGINES else "auto"
+    return [picked] + [engine for engine in USUAL_ENGINES if engine != picked]
+
+
+def with_address(results):
+    """Results that link somewhere: an engine sometimes gives a relative redirect ("/go/v1/...") that opens nothing."""
+    return [x for x in results or [] if str(x.get("href", "")).startswith(("http://", "https://"))]
+
+
 async def search(query):
     if DDGS is None:
         return ("Error: web search is unavailable - the ddgs library is not installed in this Python. "
                 "Fix: pip install ddgs (or run install.py again), then restart the program.")
-    # A clear answer instead of a traceback: otherwise a weak model gives up searching and goes looking on the
-    # disk. DuckDuckGo says "no results" both when nothing matches and when it asks a network that searched a lot
-    # for a bot check, so the answer covers both and points to fetch_url, not to endless retries.
-    try:
-        results = await asyncio.to_thread(lambda: DDGS().text(query, max_results=6, backend=SEARCH_ENGINE))
-    except Exception as e:
-        if "no results" not in str(e).lower():
-            return (f"Error: web search failed ({type(e).__name__}: {str(e)[:200]}). Retry once with other words, "
-                    "or fetch_url a known site directly (e.g. https://huggingface.co/api/models?search=NAME for AI models).")
-        results = []
-    found = [x for x in results if str(x.get("href", "")).startswith(("http://", "https://"))]
-    return clip("\n\n".join(f"{x['title']}\n{x['href']}\n{x['body']}" for x in found)) or \
-        (f"Nothing found for: {query} (DuckDuckGo found nothing, or it is asking this network for a bot check). "
-         "Try 2-4 different words once (English names); if that finds nothing too, fetch_url the official site.")
+    # An engine that refuses (a rate limit, a bot check) or finds nothing is followed by the next one, so a search
+    # gets an answer whenever any engine answers; at the end a clear line instead of a traceback, otherwise a weak
+    # model gives up searching and goes looking on the disk.
+    last_error = None
+    for engine in engines_in_order(SETTINGS.get("web_search")):
+        try:
+            found = with_address(await asyncio.to_thread(DDGS().text, query, max_results=6, backend=engine))
+        except Exception as e:                 # ddgs says "No results found." with an exception too
+            last_error = e
+            continue
+        if found:
+            return clip("\n\n".join(f"{x['title']}\n{x['href']}\n{x['body']}" for x in found))
+    if last_error is not None and "no results" not in str(last_error).lower():
+        return (f"Error: web search failed ({type(last_error).__name__}: {str(last_error)[:200]}). Retry once with "
+                "other words, or fetch_url a known site directly (e.g. https://huggingface.co/api/models?search=NAME "
+                "for AI models).")
+    return f"Nothing found for: {query}. Try 2-4 different words (English names), or fetch_url the official site."
 
 
 def _not_text(headers):

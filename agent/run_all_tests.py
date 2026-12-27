@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent
 SUITES = [
     ("Tool-call, API-history, and long-paste regression tests", "test_cli_hardening.py"),
     ("Tool output normalization and bounded previews", "test_tool_output_normalization.py"),
+    ("Web search: the picked engine, then auto, Yahoo, Bing; results, errors, the setting", "test_web_search.py"),
     ("Compact tool catalog and stable inner signatures", "test_tool_catalog.py"),
     ("Schema-guided tool-input repair", "test_tool_input_repair.py"),
     ("Restricted Code Mode interpreter", "test_code_mode.py"),

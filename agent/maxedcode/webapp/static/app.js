@@ -258,6 +258,12 @@
     newTerm: ['Новый терминал', 'New terminal'], newTermSub: ['Запуск команд в рабочей области сеанса', "Run commands in the session's workspace"],
     binary: ['Двоичный файл', 'Binary file'], cut: ['… файл обрезан', '… the file is cut'],
     permission: ['Разрешение', 'Permission'], permissionSub: ['Режим по умолчанию для новых сеансов', 'The default mode for new sessions'],
+    webSearch: ['Поиск в интернете', 'Web search'],
+    webSearchSub: ['Какой поисковик спрашивать первым. Если он не ответил или ничего не нашёл, поиск идёт дальше: Авто, Yahoo, Bing.', 'Which engine is asked first. If it does not answer or finds nothing, the search goes on: Auto, Yahoo, Bing.'],
+    searchEngine_auto: ['Авто (любой поисковик, затем Yahoo и Bing)', 'Auto (any engine, then Yahoo and Bing)'],
+    searchEngine_yahoo: ['Yahoo', 'Yahoo'], searchEngine_bing: ['Bing', 'Bing'], searchEngine_duckduckgo: ['DuckDuckGo', 'DuckDuckGo'],
+    searchEngine_google: ['Google', 'Google'], searchEngine_brave: ['Brave', 'Brave'], searchEngine_yandex: ['Яндекс', 'Yandex'],
+    searchEngine_mojeek: ['Mojeek', 'Mojeek'], searchEngine_wikipedia: ['Википедия', 'Wikipedia'],
     language: ['Язык', 'Language'], theme: ['Внешний вид', 'Appearance'], light: ['Светлая', 'Light'], dark: ['Тёмная', 'Dark'], system: ['Система', 'System'],
     fontSize: ['Размер шрифта', 'Font size'], fontSizeSub: ['Влияет только на содержание разговора', 'Affects the conversation only'], px: ['пикселей', 'pixels'],
     details: ['Детали работы', 'Work details'], detailsSub: ['Насколько подробно показывать работу', 'How much of the work to show'],
@@ -3942,6 +3948,14 @@
     shared.appendChild(button(t('openFolder'), function () { api('/api/open', { path: state.workspace, app: 'explorer' }) }))
     tab.appendChild(row(t('sharedFolder'), t('sharedFolderSub'), shared, true))
     tab.appendChild(row(t('permission'), t('permissionSub'), pick([['manual', 'Manual'], ['accept-edits', 'Accept edits'], ['auto', 'Auto'], ['plan', 'Plan']], pref('mode', 'plan'), function (v) { setPref('mode', v) })))
+    // web_search: the engine asked first (settings.json "web_search"); Auto is the usual chain on its own
+    var engines = (state.settings && state.settings.search_engines) || []
+    if (engines.length) {
+      var engine = (state.settings.values && state.settings.values.web_search) || 'auto'
+      tab.appendChild(row(t('webSearch'), t('webSearchSub'), pick(engines.map(function (e) { return [e, t('searchEngine_' + e)] }), engine, function (v) {
+        api('/api/settings', { web_search: v === 'auto' ? null : v }).then(function (d) { if (d && !d.error) gotSettings(d) })
+      })))
+    }
     tab.appendChild(row(t('language'), '', pick([['ru', 'Русский'], ['en', 'English']], lang, function (v) {
       lang = v; setPref('lang', v); shareLang(); applyLook(); renderGeneral(); renderChat(); renderModelTabs(); renderCli(); renderCloud(); renderBrowser(); renderSide(); renderSeats(); renderStatus()
       if (window.mx.renderVoice) window.mx.renderVoice()
