@@ -22,6 +22,7 @@ SUITES = [
     ("Tool-call, API-history, and long-paste regression tests", "test_cli_hardening.py"),
     ("Tool output normalization and bounded previews", "test_tool_output_normalization.py"),
     ("Web search: the picked engine, then auto, Yahoo, Bing; results, errors, the setting", "test_web_search.py"),
+    ("Interface texts (texts.csv, both readers agree) and the window's settings file", "test_texts.py"),
     ("Compact tool catalog and stable inner signatures", "test_tool_catalog.py"),
     ("Schema-guided tool-input repair", "test_tool_input_repair.py"),
     ("Restricted Code Mode interpreter", "test_code_mode.py"),

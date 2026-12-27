@@ -1,0 +1,795 @@
+key,en,ru
+languageName,English,Русский
+cloudTab,Cloud,Облако
+secChat,Chat,Чат
+secModels,Models,Модели
+secTools,Tools,Инструменты
+secMcp,MCP,MCP
+secHooks,Hooks,Хуки
+secPerms,Permissions,Разрешения
+secMemory,Memory,Память
+modelsIntro,Where the agent's model runs and how it answers: the same as /local and /server in the terminal.,"Где работает модель агента и как она отвечает. То же, что /local и /server в терминале."
+localServer,Local server,Локальный сервер
+online,answering,отвечает
+memoryIntro,The shared memory is seen by every terminal and window session; memory files belong to the chat folder.,Общая память видна каждой сессии терминала и окна; файлы памяти — у папки чата.
+toolsIntro,"Skills, custom commands, subagents and built-in tools: the same files as the CLI.","Навыки, свои команды, подагенты и встроенные инструменты — те же файлы, что у CLI."
+rule_allow,Allowed without asking,Разрешено без вопроса
+rule_deny,Denied,Запрещено
+rule_ask,Ask first,Спрашивать
+cloudDefaultTag,default,по умолчанию
+keyOk,key saved,ключ сохранён
+cloudModelLbl,Model,Модель
+addProvider,Add a provider key,Добавить ключ провайдера
+cloudProvider,Provider,Провайдер
+cloudKeyLbl,API key,API-ключ
+cloudCustom,Custom OpenAI-compatible endpoint,Свой OpenAI-совместимый адрес
+cloudBaseUrl,Base URL (custom provider only),Base URL (для своего провайдера)
+cloudBasePh,https://example.com/v1,https://example.com/v1
+topPSub,0-1; the share of likely words the model picks from (/sampling top_p),"0–1; доля вероятных слов, из которых выбирает модель (/sampling top_p)"
+topKSub,How many top words to pick from; 0 = no limit (/sampling topk),Из скольких лучших слов выбирать; 0 — без ограничения (/sampling topk)
+minPSub,0-1; cuts unlikely words (/sampling min_p),0–1; отсекает маловероятные слова (/sampling min_p)
+cmdUndo,Undo the file changes of the last turn,Откатить изменения файлов последнего хода
+cmdRedo,Put back what /undo reverted,"Вернуть то, что откатил /undo"
+cmdCompact,Compress the history into a summary,Сжать историю в сводку
+cmdContext,What fills the context,Что занимает контекст
+cmdCache,Prefix cache of the last request,Кэш префикса последнего запроса
+cmdRun,Leave Plan and do what was planned,Выйти из Plan и сделать запланированное
+cmdInit,Write CLAUDE.md for the project,Написать CLAUDE.md для проекта
+cmdHelp,All commands,Все команды
+forkFiles,"Put the files back to this point too? The file changes of this chat's later turns are undone (as /rewind in the terminal).
+OK = restore the files, Cancel = only fork the chat.","Вернуть и файлы к этому месту? Изменения файлов из следующих ходов этого чата будут отменены (как /rewind в терминале).
+ОК — вернуть файлы, Отмена — только ответвить чат."
+forkRestored,Files restored,Файлов возвращено
+noteSaved,Note saved,Заметка сохранена
+cmdNotNeeded,"Not needed in the window: the input grows by itself, the window closes as usual","В окне не нужно: поле ввода растягивается само, окно закрывается как обычно"
+helpHead,Commands,Команды
+helpMore,"Your commands and skills are in the ""/"" menu. Settings: Ctrl+,","Ваши команды и навыки — в меню «/». Настройки: Ctrl+,"
+helpModel,Settings → Models,Настройки → Модели
+helpServer,Settings → Models → Find servers,Настройки → Модели → Найти серверы
+helpCloud,Settings → Cloud,Настройки → Облако
+helpEffort,the slider next to the input,ползунок у поля ввода
+helpSampling,Settings → Models → Answers,Настройки → Модели → Ответы
+helpMemory,Settings → Memory,Настройки → Память
+helpPerms,Settings → Permissions,Настройки → Разрешения
+helpMcp,Settings → MCP,Настройки → MCP
+helpSkill,"the ""/"" menu and Settings → Tools",меню «/» и Настройки → Инструменты
+helpHistory,"the chat list on the left, search","список чатов слева, поиск"
+helpRewind,"""Fork from here"" on a reply (files restored too, if you want)",«Ответвить отсюда» у ответа (по желанию — и с возвратом файлов)
+helpCopy,"the copy button on a reply, chat menu → export","кнопка копирования у ответа, меню чата → экспорт"
+cancel,Cancel,Отмена
+showAll,Show all,Показать всё
+showLess,Show less,Свернуть
+cloudIntro,"Cloud models write code from a description: project code, paths and history never leave this PC, and you approve every request (can be turned off below). The same keys as /cloud in the terminal. The agent picks the model for each task.","Облачные модели пишут код по описанию — код проекта, пути и история никуда не уходят, каждый запрос вы подтверждаете (можно отключить ниже). Те же ключи, что /cloud в терминале. Модель для задачи выбирает агент."
+cloudAccounts,Keys (★ = default),Ключи (★ — по умолчанию)
+cloudNoKey,no key,нет ключа
+cloudMakeDefault,Make default,По умолчанию
+cloudTest,Test,Проверить
+cloudRefresh,Refresh the list,Обновить список
+cloudRemoveAsk,Remove the key,Удалить ключ
+cloudAuto,provider: from the key,провайдер: по ключу
+cloudKeyPh,Paste an API key,Вставьте API-ключ
+cloudModelPh,model (optional),модель (необязательно)
+cloudKeySafe,The key is encrypted by Windows (DPAPI) and never shown again. Several keys of one provider are spares: a rate-limited request moves to the next one.,Ключ шифруется Windows (DPAPI) и не показывается снова. Несколько ключей одного провайдера — запасные: при лимите запрос уходит на следующий.
+cloudOptions,Options,Параметры
+cloudSub,Subagents,Подагенты
+cloudSubSub,Subagents may ask the cloud too,Подагенты тоже могут просить облако
+cloudAutoSend,Send without asking,Отправлять без подтверждения
+cloudAutoSendSub,"Tasks go to the cloud right away, with no card in the chat or dialog in the terminal (/cloud autosend). The guard against paths, keys and project code stays on.","Задача уходит в облако сразу, без карточки в чате и окна в терминале (/cloud autosend). Защита от путей, ключей и кода проекта остаётся."
+cloudTokens,Max output tokens,Длина ответа
+cloudTokensSub,256-65536; thinking models spend part on reasoning,256–65536; думающие модели тратят часть на размышление
+cloudNotes,What each model is good for,На что годится каждая модель
+cloudNotesSub,The agent fills empty notes after a web search and picks models by them. You can edit them.,Агент сам заполняет пустые заметки после поиска в интернете и по ним выбирает модель. Можно поправить.
+cloudNotePh,empty: the agent looks it up,пусто — агент поищет сам
+setupTitle,Where does the model run?,Где работает модель?
+setupIntro,No model server is chosen yet. This is what runs or is installed on this PC; change it later in Settings → Connection.,Сервер ещё не выбран. Вот что нашлось на этом компьютере; сменить потом: Настройки → Подключение.
+setupScan,Looking for servers…,Ищу серверы…
+setupNone,"No model server found on this PC. Install LM Studio, Ollama or llama.cpp, or enter an address.","На этом компьютере серверов не нашлось. Установите LM Studio, Ollama или llama.cpp, либо введите адрес."
+setupUse,Use,Выбрать
+setupStart,Start,Запустить
+setupStarting,Starting…,Запускаю…
+setupRunning,running,запущен
+setupInstalled,"installed, not running","установлен, не запущен"
+setupModels,models,моделей
+setupAgain,Look again,Искать снова
+setupUrl,Another address (IP or URL),Другой адрес (IP или URL)
+setupFind,Find servers,Найти серверы
+setupNoStart,Did not answer. Start it yourself: ,Не ответил. Запустите его вручную: 
+setupRuns,starts with,запуск
+setupFrom,program,программа
+setupStartHint,Start it now (the server opens its own window),Запустить сейчас (у сервера откроется своё окно)
+setupUseHint,Only keep the address; start the server later,"Только запомнить адрес, сервер можно запустить позже"
+setupRecent,Recent,Недавние
+setupFound,On this PC,На этом компьютере
+recentServers,Recent servers,Недавние серверы
+recentSub,The last ones used; a cloud API needs its key again,"Последние, с которыми работали; ключ облака нужно ввести снова"
+recentUse,Switch back,Вернуть
+updVersion,Version,Версия
+updCheck,Check now,Проверить сейчас
+updChecking,Checking…,Проверяю…
+updForce,Force update,Обновить принудительно
+updForceTip,"Download the latest version again and install it now, even when it is already installed. Chats and settings stay.","Скачать последнюю версию заново и поставить её сейчас, даже если она уже стоит. Чаты и настройки остаются."
+updInstall,Install ,Установить 
+updInstallTip,Install it now: the window comes back by itself in a few seconds,Поставить сейчас: окно само откроется снова через несколько секунд
+updGetting,Downloading…,Скачиваю…
+updInstalling,Installing the update,Устанавливаю обновление
+updDontClose,Keep the window open: it comes back by itself in a few seconds.,Не закрывайте окно: оно само откроется снова через несколько секунд.
+updBusy,"The agent is working: wait for the turn to end or stop it, then update.","Сейчас агент работает: дождитесь конца хода или остановите его, потом обновите."
+updOthers,Other maxedcode windows or terminals are open. Close them and press again; otherwise it installs at the next start.,Открыты ещё окна или терминалы maxedcode. Закройте их и нажмите снова; иначе обновление поставится при следующем запуске.
+updSlow,The server takes too long. Close the window and open maxedcode again.,Сервер долго не отвечает. Закройте окно и откройте maxedcode снова.
+updNewer,Available: ,Доступна 
+updUpToDate,up to date,последняя
+updReady,"downloaded, installs at the next start","скачана, установится при следующем запуске"
+updReadyOff,downloaded; automatic updates are off: it installs with maxed --update or once they are on,скачана; автообновление выключено — поставится по maxed --update или когда включите его
+updNoInstall,this copy is not an install (git): not updated,"эта копия не установка (git), не обновляется"
+updAuto,Update automatically,Обновлять автоматически
+updAutoSub,"At every start looks for a new version on npm, downloads it in the background and installs it at the next start. The server, chats and settings stay.","При каждом запуске смотрит новую версию в npm, скачивает её в фоне и ставит при следующем запуске. Сервер, чаты и настройки остаются."
+updatedTo,maxedcode was updated to ,maxedcode обновлён до 
+updDownloaded, is downloaded: it installs when you open maxedcode again," скачана: установится, когда откроете maxedcode снова"
+newChat,New session,Новая сессия
+newChatKey,New session (Ctrl + Alt + N),Новая сессия (Ctrl + Alt + N)
+workspaces,Projects,Проекты
+defaultWs,Shared folder,Общая папка
+addFolder,Add a project,Добавить проект
+sharedFolder,Folder of chats without a project,Папка чатов без проекта
+faster,Faster,Быстрее
+smarter,Smarter,Умнее
+effortInfo,"How much the model thinks before it answers. Off and Low: quick answers; High: thinks longer; Ultra: a plan first, then each part on its own, a review and fixes (for big tasks). Set per chat.","Сколько модель думает перед ответом. Выкл и Низкое — быстрые ответы; Высокое — дольше думает; Ultra — сначала план, потом каждая часть отдельно, проверка и исправления (для больших задач). Своё на каждый чат."
+sharedFolderSub,"Each chat without a project gets its own folder here, made only when the agent needs to save something. A project is any folder of yours: ""+"" by the project list on the left, or the picker above the input.","Каждый чат без проекта получает здесь свою папку — она появляется, только когда агенту нужно что-то сохранить. Проект — любая ваша папка: «+» у списка проектов слева или выбор над полем ввода."
+change,Change,Изменить
+openFolder,Open in File Explorer,Открыть в Проводнике
+chatWorksIn,This chat works in,Чат работает в папке
+chooseFolder,Choose another folder…,Выбрать другую папку…
+search,Search sessions,Поиск сеансов
+sort,Sort,Сортировка
+sortRecent,By activity,По активности
+sortName,By name,По имени
+toggleSide,Collapse the sidebar,Свернуть боковую панель
+togglePanel,Right sidebar (Ctrl + Shift + B),Правая боковая панель (Ctrl + Shift + B)
+settings,Settings,Настройки
+general,General,Общие
+viewChat,Chat,Чат
+viewTrace,Trajectory,Траектория
+explorer,File Explorer,Проводник файлов
+openIn,Open in,Открыть в
+moreActions,More actions,Другие действия
+apps.explorer,File Explorer (default),Проводник файлов (по умолчанию)
+apps.vscode,VS Code,VS Code
+apps.cursor,Cursor,Cursor
+apps.sublime,Sublime Text,Sublime Text
+apps.github,GitHub Desktop,GitHub Desktop
+apps.gitbash,Git Bash,Git Bash
+apps.terminal,Windows Terminal,Терминал Windows
+rename,Rename,Переименовать
+exportChat,Export to Markdown,Экспорт в Markdown
+deleteChat,Delete,Удалить
+deleteAsk,Delete this chat? Its maxedcode session goes too.,Удалить этот чат? Сессия maxedcode тоже удалится.
+deleteRunAsk,The agent is still working in this chat. Stop it and delete the chat?,Агент ещё работает в этом чате. Остановить его и удалить чат?
+hideFolder,Remove from the list,Убрать из списка
+moveSameProject,A chat moves only within its own project,Чат переносится только внутри своего проекта
+noProject,Chats without a project,Чаты без проекта
+chatOwnFolder,Chat's folder,Папка чата
+newGroup,New folder,Новая папка
+newGroupIn,New folder for chats,Новая папка для чатов
+renameProject,Rename,Переименовать
+groupDelete,Delete the folder (chats stay),Удалить папку (чаты останутся)
+moveTo,Move to folder,Переместить в папку
+noGroup,No folder,Без папки
+newProject,New project,Новый проект
+newProjectSub,An empty folder in .maxedcode\projects,Пустая папка в .maxedcode\projects
+openProject,Open a folder…,Открыть папку…
+openProjectSub,An existing folder on the disk,Существующая папка на диске
+projectName,Project name,Название проекта
+folderActions,Actions,Действия
+resetName,Use the folder's name,Вернуть имя папки
+placeholderNew,"Describe what you want to build: /commands, @files or sessions.","Опишите, что вы хотите построить: /команды, @файлы или сеансы."
+placeholder,"Send a message or start a task, /commands, @files or sessions","Отправьте сообщение или запустите задачу, /команды, @файлы или сеансы"
+attach,"Add files, images","Добавить файлы, картинки"
+attachFile,Files…,Файлы…
+attachFolder,Workspace folder…,Рабочая папка…
+attachImage,Images…,Картинки…
+attachMention,Mention a file,Упомянуть файл
+attachCommand,Command,Команда
+dropHere,Drop to add to the message,"Отпустите, чтобы добавить к сообщению"
+attList,Attachments,Вложения
+attRemove,Remove,Убрать
+attUploading,uploading…,загружается…
+attFailed,did not upload,не загрузился
+attFix,"Not uploaded: click the attachment to try again, or remove it","Не загрузилось: нажмите на вложение, чтобы повторить, или уберите его"
+attWait,Sending as soon as the files are uploaded,"Отправлю, как только файлы загрузятся"
+lbZoom,"Zoom (+ and −, 0 to fit)","Масштаб (+ и −, 0 — по окну)"
+lbFolder,Show in folder,Показать в папке
+lbPrev,Previous (←),Предыдущая (←)
+lbNext,Next (→),Следующая (→)
+lbClose,Close (Esc),Закрыть (Esc)
+modeSeat,Mode: what the agent does by itself and what it asks about,"Режим: что агент делает сам, а о чём спрашивает"
+model,Model,Модель
+effort,Effort,Усилие
+planSub,"Reads and searches only, changes nothing","Только читает и ищет, ничего не меняет"
+autoSub,Runs tools without asking,Выполняет инструменты без вопросов
+manualSub,Asks before file edits and commands,Спрашивает перед правками файлов и командами
+editsSub,"Edits files on its own, asks before commands","Правит файлы сам, перед командами спрашивает"
+apHead,Allow?,Разрешить?
+apYes,Yes,Да
+apNo,No,Нет
+apAlways,"Yes, always (this exact call)","Да, всегда (ровно это)"
+apAllowed,Allowed,Разрешено
+apDenied,Denied,Отклонено
+apAlwaysDone,Always allowed,Разрешено навсегда
+apWaiting,Waiting for your answer,Ждёт вашего ответа
+apEdit,Change a file,Изменить файл
+apCommand,Run a command,Выполнить команду
+apPython,Run Python,Запустить Python
+apMcp,Call an MCP tool,Вызвать MCP-инструмент
+apTool,Call the tool,Вызвать инструмент
+apBrowser,Work in your browser,Поработать в твоём браузере
+apCloud,Send this text to a cloud model (nothing else leaves this PC),Отправить облачной модели этот текст (больше ничего не уходит)
+apCloudAlways,"Yes, stop asking","Да, больше не спрашивать"
+apCloudAlwaysDone,Sent; no more asking (Settings -> Cloud),Отправлено; дальше без подтверждения (Настройки → Облако)
+openFile,Open the file,Открыть файл
+filesN,file(s),файл(ов)
+sendNotes,Send the comments,Отправить замечания
+notesIntro,"Comments on the changes, please fix:",Замечания к изменениям — исправь:
+noChanges,No files changed in this chat,В этом чате файлы не менялись
+addNote,Comment on this line,Замечание к строке
+notePlaceholder,What's wrong? Ctrl+Enter to add,Что не так? Ctrl+Enter — добавить
+notifyDone,Done,Готово
+working,Working,Работает
+doneIn,Done in ,Завершено за 
+done,Done,Завершено
+stopped,Stopped,Остановлено
+sec,s,с
+stepWord,step,шаг
+min,min,мин
+hourShort,h,ч
+dayShort,d,д
+justNow,now,сейчас
+reasoning,Reasoning,Размышления
+fsUp,Up one level,На уровень выше
+fsFilter,Filter by name,Фильтр по имени
+fsNewFile,New file,Новый файл
+fsNewFolder,New folder,Новая папка
+fsHidden,Hidden files,Скрытые файлы
+fsNoMatch,Nothing matches,Ничего не найдено
+fsEmpty,The folder is empty,Папка пуста
+fsItems,items,элементов
+fsOpenHere,Open the folder here,Открыть папку здесь
+fsPreview,Preview,Просмотр
+fsOpenWith,Open with Windows,Открыть в Windows
+fsReveal,Show in Explorer,Показать в Проводнике
+fsMention,Mention in the message,Упомянуть в сообщении
+fsDelete,Delete to the Recycle Bin,Удалить в корзину
+fsDeleteAsk,Move to the Recycle Bin?,Переместить в корзину?
+dropFolderApp,A dropped folder's path is known only in the app window,Путь папки при перетаскивании виден только в окне приложения
+opFailed,It did not work,Не получилось
+copyAnyPath,Copy the path,Копировать путь
+helperSteps,Its work,Ход работы
+openInPanel,Open in the side panel,Открыть в боковой панели
+subagentWord,Subagent,Подагент
+task,Task,Задача
+thinking,Thinking,Думает
+clickToExpand,Click to expand,"Нажмите, чтобы развернуть"
+args,Arguments,Аргументы
+result,Result,Результат
+copy,Copy,Копировать
+copied,Copied,Скопировано
+fork,Fork from here,Ответвить отсюда
+usage,Usage,Использование
+tok,tok,ток
+tokPerSec,tok/s,ток/с
+genSpeed,Generation,Генерация
+readSpeed,Prompt reading,Чтение промпта
+ctxUsed,context,контекст
+ctxFree,Free,Свободно
+turns,Turns,Ходов
+steps,steps,шагов
+cacheHit,Cache hit,Попадание в кэш
+failed,The turn failed,Ход завершился с ошибкой
+btw,Side question (not saved),Побочный вопрос (не сохраняется)
+btwNeedsChat,/btw needs a started chat.,/btw работает в начатом чате.
+btwUsage,Usage: /btw question — a quick side question with the chat context.,Использование: /btw вопрос — короткий побочный вопрос с контекстом чата.
+btwLost,The turn ended before the side question was answered.,Ход закончился — ответ на побочный вопрос не пришёл.
+btwClose,Esc or Enter — close,Esc или Enter — закрыть
+busy,A turn is running: wait or stop it.,Идёт ход: дождитесь конца или остановите.
+queued,Queued,В очереди
+cmdBtw,Side question with the chat context (not added to history),Побочный вопрос с контекстом чата (не попадает в историю)
+cmdPlan,Plan mode: read and plan only,Режим Plan: только читать и планировать
+cmdAuto,Auto mode: do the work,Режим Auto: делать
+cmdManual,Manual mode: ask before actions,Режим Manual: спрашивать перед действиями
+cmdExport,Download this chat as Markdown,Скачать этот чат в Markdown
+cmdNew,New session,Новая сессия
+commands,Commands,Команды
+filesHead,Files and folders,Файлы и папки
+sessionsHead,Sessions,Сессии
+start,Start,Старт
+files,Files,Файлы
+terminal,Terminal,Терминал
+wsFiles,Workspace files,Файлы рабочей области
+wsFilesSub,Browse the files of this session's workspace,Просмотр файлов в рабочей области этого сеанса
+voiceTab,Voice,Голос
+voiceSide,Said while it works,Разговор во время работы
+voiceTalk,Talk to the agent,Говорить с агентом
+voiceDictate,Dictate into the input,Диктовать в поле ввода
+voiceMute,Microphone off,Выключить микрофон
+voiceUnmute,Microphone on,Включить микрофон
+browser,Browser,Браузер
+browserSub,Browse web pages,Просмотр веб-страниц
+bAddress,Enter an HTTP(S) address,Введите адрес HTTP(S)
+bBack,Back,Назад
+bForward,Forward,Вперёд
+bReload,Reload,Перезагрузить
+bGo,Go,Перейти
+bExternal,Open in system browser,Открыть в системном браузере
+bSandboxOff,Disable sandbox restrictions,Отключить ограничения песочницы
+bSandboxOn,Restore sandbox restrictions,Восстановить ограничения песочницы
+bSandboxWarn,"Sandbox restrictions are disabled; the page can navigate the app, download files and open dialogs.","Ограничения песочницы отключены: страница может уводить окно, скачивать файлы и открывать диалоги."
+bStart,Enter an HTTP(S) address to start browsing,"Введите адрес HTTP(S), чтобы начать просмотр"
+bLoadFail,The page did not open,Страница не открылась
+termExit,"process exited, code","процесс завершён, код"
+termGone,the terminal is closed,терминал закрыт
+termFail,The terminal did not start,Терминал не запустился
+bLoading,Opening…,Открытие…
+bPrevious,Previously opened,Ранее открыто
+bRestore,Restore page,Восстановить страницу
+bErrEmpty,Enter an address.,Введите адрес.
+bErrInvalid,That address is invalid or too long.,Этот адрес недействителен или слишком длинный.
+bErrProtocol,Only HTTP and HTTPS addresses are supported; open local files from Files.,Поддерживаются только адреса HTTP и HTTPS; локальные файлы открывайте через «Файлы».
+bErrCredentials,Addresses cannot contain a username or password.,Адрес не может содержать имя пользователя или пароль.
+bErrSelf,The embedded browser cannot open the maxedcode window itself.,Встроенный браузер не открывает само окно maxedcode.
+newTerm,New terminal,Новый терминал
+newTermSub,Run commands in the session's workspace,Запуск команд в рабочей области сеанса
+binary,Binary file,Двоичный файл
+cut,… the file is cut,… файл обрезан
+permission,Permission,Разрешение
+permissionSub,The default mode for new sessions,Режим по умолчанию для новых сеансов
+webSearch,Web search,Поиск в интернете
+webSearchSub,"Which engine is asked first. If it does not answer or finds nothing, the search goes on: Auto, Yahoo, Bing.","Какой поисковик спрашивать первым. Если он не ответил или ничего не нашёл, поиск идёт дальше: Авто, Yahoo, Bing."
+searchEngine_auto,"Auto (any engine, then Yahoo and Bing)","Авто (любой поисковик, затем Yahoo и Bing)"
+searchEngine_yahoo,Yahoo,Yahoo
+searchEngine_bing,Bing,Bing
+searchEngine_duckduckgo,DuckDuckGo,DuckDuckGo
+searchEngine_google,Google,Google
+searchEngine_brave,Brave,Brave
+searchEngine_yandex,Yandex,Яндекс
+searchEngine_mojeek,Mojeek,Mojeek
+searchEngine_wikipedia,Wikipedia,Википедия
+language,Language,Язык
+theme,Appearance,Внешний вид
+light,Light,Светлая
+dark,Dark,Тёмная
+system,System,Система
+fontSize,Font size,Размер шрифта
+fontSizeSub,Affects the conversation only,Влияет только на содержание разговора
+px,pixels,пикселей
+details,Work details,Детали работы
+detailsSub,How much of the work to show,Насколько подробно показывать работу
+detailsFull,Detailed,Подробный
+detailsTerse,Brief,Краткий
+fold,When to collapse the work details,Когда сворачивать детали работы
+foldSub,When the work details collapse by themselves,Когда автоматически сворачивать сведения о работе
+foldDone,When done,По завершении
+foldNever,Never,Никогда
+replies,Replies after collapsing,Ответы после сворачивания
+repliesSub,Which assistant replies stay visible when the work details are collapsed,"Какие ответы помощника остаются видимыми, когда сведения о работе свёрнуты"
+repliesAll,All replies,Все ответы
+repliesFinal,Only the final one,Только итоговый
+busySend,Sending while busy,Отправка во время работы
+busySendSub,What Enter does while the agent works,"Что делает Enter, пока агент работает"
+busySteer,Into the running work,Сразу в работу
+busyQueue,"Queue, after the answer","В очередь, после ответа"
+busyInterrupt,Stop and send,Остановить и отправить
+steerWait,Read after the current step,Прочитает после текущего шага
+steerRead,The agent has already read this message,Агент уже прочитал это сообщение
+steerFail,Not sent,Не отправлено
+takeBack,Take back,Вернуть
+stopTurn,Stop,Остановить
+sendMsg,Send,Отправить
+traceToggle,Show the trajectory,Показать траекторию
+traceToggleSub,"A tab with every step of a turn: reasoning, calls, results","Вкладка со всеми шагами хода: размышления, вызовы, результаты"
+shortcuts,Keyboard shortcuts,Сочетания клавиш
+shortcutsSub,"Ctrl+Alt+N new session · Ctrl+Alt+K search chats · Ctrl+Alt+G rename · Ctrl+Shift+A archive · Ctrl+Alt+B left sidebar · Ctrl+Shift+B right panel · Ctrl+Alt+P files · Ctrl+` terminal · Ctrl+Alt+T browser · Ctrl+Alt+, or Ctrl+/ settings · Ctrl+= / Ctrl+- font · Esc Esc stop","Ctrl+Alt+N — новая сессия · Ctrl+Alt+K — поиск чатов · Ctrl+Alt+G — переименовать · Ctrl+Shift+A — в архив · Ctrl+Alt+B — левая панель · Ctrl+Shift+B — правая панель · Ctrl+Alt+P — файлы · Ctrl+` — терминал · Ctrl+Alt+T — браузер · Ctrl+Alt+, или Ctrl+/ — настройки · Ctrl+= / Ctrl+- — шрифт · Esc Esc — остановить"
+mxTitle,maxedcode settings,Настройки maxedcode
+brHead,Browser,Браузер
+brIntro,"The agent can work in your own Chrome or Edge, where you are already signed in. A separate helper does the browser task in its own context and only the result comes back to the chat, so the chat cache stays intact.","Агент может работать в твоём Chrome или Edge, там, где ты уже вошёл на сайты. Задачу в браузере делает отдельный помощник в своём контексте, в чат приходит только итог, поэтому кэш чата не сбрасывается."
+brToggle,The agent may use my browser,Агент пользуется моим браузером
+brToggleSub,Manual and Accept edits ask before each task. The terminal picks it up after a maxedcode restart.,В Manual и Accept edits перед каждой задачей спросит. В терминале включится после перезапуска maxedcode.
+brConnected,Connected,Подключено
+brWaiting,The extension is not connected yet,Расширение ещё не подключено
+brGuide,Open the step-by-step guide,Открыть пошаговый гайд
+brGuideSub,"with screenshots, in your browser","со скриншотами, в браузере"
+brStep1,"In the browser, paste",В браузере вставь в адресную строку
+brStep1b,into the address bar and press Enter (or menu ⋮ → Extensions → Manage Extensions). Not F12: it is the Extensions page.,и нажми Enter (или меню ⋮ → Расширения → Управление расширениями). Не F12: это страница «Расширения».
+brStep2,"Turn on the ""Developer mode"" switch at the top right.",Справа вверху включи переключатель «Режим разработчика».
+brStep3,"Easiest: click ""Show the folder"" and drag the extension folder onto the Extensions page (Developer mode on).",Проще всего: нажми «Показать папку» и перетащи папку extension мышью на страницу «Расширения» (режим разработчика включён).
+brReveal,Show the folder,Показать папку
+brStep3b,"Or ""Load unpacked"": paste the path into the ""Folder:"" box at the bottom of the folder window and click ""Select Folder"". Pasting into the address bar at the top needs Enter first, until the list shows manifest.json; otherwise the previous folder is chosen (""Manifest file is missing or unreadable""):","Или «Загрузить распакованное»: вставь путь в поле «Папка» внизу окна выбора папки и нажми «Выбор папки». Если вставляешь в адресную строку вверху, сначала нажми Enter и дождись, пока в списке появится manifest.json, иначе выберется прежняя папка (ошибка «Файл манифеста отсутствует»):"
+brStep4,The maxedcode card appears and the browser connects by itself. Check:,"Появится карточка maxedcode, браузер подключится сам. Проверить:"
+brCheck,Check,Проверить
+brCopy,Copy path,Копировать путь
+mxIntro,"Shared with the terminal: the same files the CLI uses. The window applies changes from the next turn, a running terminal after a restart. An empty field means the default (shown in grey).","Общие с терминалом: те же файлы, что у CLI. Окно берёт изменения со следующего хода, запущенный терминал — после перезапуска. Пустое поле — как по умолчанию (показано серым)."
+server,Model and server,Модель и сервер
+answers,Answers,Ответы
+memoryGroup,Memory (shared by the CLI and the window),Память (общая для CLI и окна)
+base_url,Server URL,Адрес сервера
+base_urlSub,"Any form: 192.168.0.10, 192.168.0.10:1234, http://host:8080/v1 - the port and /v1 are found","В любом виде: 192.168.0.10, 192.168.0.10:1234, http://host:8080/v1 — порт и /v1 найдутся сами"
+provider,Where the model runs,Где работает модель
+providerSub,Your own server (this PC or the network) or a cloud API,Свой сервер (этот ПК или сеть) или облачный API
+provOwn,Own server,Свой сервер
+apiKey,API key,API-ключ
+apiKeySub,For a cloud or a server with a key; kept in the program's config.json,Для облака или сервера с ключом; хранится в config.json программы
+noSampling,"This model picks its words itself and refuses requests with temperature, top_p, top_k and min_p: they are not sent to it.","Эта модель сама решает, как выбирать слова, и отказывается от запросов с temperature, top_p, top_k и min_p: они ей не отправляются."
+keyNew,this provider's key (or already added in Cloud),ключ этого провайдера (или уже добавлен в «Облако»)
+modelPick,- pick a model -,— выберите модель —
+modelAfter,The provider sends its list after Save,Список придёт от провайдера после «Сохранить»
+cloudNoAnswer,The provider sent no model list: check the key and the network.,Провайдер не прислал список моделей: проверьте ключ и сеть.
+keySaved,saved,сохранён
+keyNone,none - a local server needs none,нет — локальному серверу не нужен
+modelSub,Auto: the model the server serves (as in the terminal),"Авто — модель, которую отдаёт сервер (как в терминале)"
+modelCloud,Pick a model: a cloud API does not choose one for you,Выберите модель: облачный API сам её не выбирает
+ctx,Context,Контекст
+ctxSub,Read from the server,Берётся с сервера сам
+temperature,Temperature,Температура
+temperatureSub,0–2; empty = as tuned for the model,0–2; пусто — как настроено для модели
+effortDefault,Default effort,Effort по умолчанию
+effortSub,For new chats and the CLI (/effort); per chat: next to the input,Для новых чатов и CLI (/effort); в чате — у поля ввода
+memory,About you and how to answer,О тебе и как отвечать
+memorySub,"Every session sees it, in the terminal and in the window. E.g. ""I am not a programmer: explain in plain words.""","Видит каждая сессия, в терминале и в окне. Например: «Я не программист — объясняй простыми словами»."
+auto,auto,авто
+offline,the server does not answer,сервер не отвечает
+tokens,tokens,токенов
+byDefault,default,по умолчанию
+save,Save,Сохранить
+saving,Saving…,Сохраняю…
+saved,Saved,Сохранено
+loading,Loading…,Загрузка…
+filesLbl,Files,Файлы
+codeWord,Code,Код
+toBottom,To the end,К концу
+escAgain,Press Esc again to stop,"Нажмите Esc ещё раз, чтобы остановить"
+connLost,"No connection to the maxedcode server. If the window was restarted, open it again.",Нет связи с сервером maxedcode. Если окно перезапускали — откройте его заново.
+linesWord,lines,строк
+moreLines,more lines,строк ещё
+changes,Changes,Изменения
+changedFiles,Changed files,Изменённые файлы
+notice_cut,The reply hit the length limit; the agent continues it,Ответ упёрся в лимит длины — агент продолжает его
+notice_empty,The model returned an empty reply; asking again,Модель вернула пустой ответ — спрашиваю ещё раз
+notice_loop,The agent repeated itself; the repeats were removed from the context,Агент повторялся — повторы убраны из контекста
+trustHead,This project has its own maxedcode settings; they were not used,"У проекта свои настройки maxedcode, они не применены"
+trustWhy,They can run programs on this PC or send your API key to another address. Turn them on only if you trust the project.,"Они могут запускать программы на этом ПК или отправить ваш ключ API на другой адрес. Включайте, только если доверяете проекту."
+trustYes,Trust this project,Доверять проекту
+trustDone,Trusted: the settings apply from your next message,Проект доверенный: настройки сработают со следующего сообщения
+trustShow,Show the settings,Посмотреть настройки
+trustFail,Could not save this,Не получилось сохранить
+trustSkills,commands in its skills,команды в навыках проекта
+quote,Ask,Спросить
+selText,Selected text,Выделенный текст
+editQueued,Click to edit,"Нажмите, чтобы изменить"
+archive,Archive,В архив
+unarchive,Restore from the archive,Вернуть из архива
+archived,Archived,В архиве
+showArchived,Show the archive,Показывать архив
+inText,In chat text,В тексте чатов
+copyPath,Copy the folder path,Копировать путь папки
+notFound,Not found,Не найдено
+source,Source,Исходник
+rendered,Preview,Просмотр
+traceSearch,Search the trajectory,Поиск по траектории
+collapseAll,Collapse all,Свернуть всё
+expandAll,Expand all,Развернуть всё
+turnWord,Turn,Ход
+found,found,найдено
+modelTime,model reply,ответ модели
+cliTab,CLI commands,Команды CLI
+cliIntro,"The same as the terminal's slash commands, on the same files: a change here is a change in the CLI too. The window applies it from the next turn. /new, /btw, /plan, /auto, /effort, /model, history, copy and export are buttons in the window already.","То же, что slash-команды терминала, на тех же файлах: поменяли здесь — поменялось и в CLI. Окно берёт изменения со следующего хода. /new, /btw, /plan, /auto, /effort, /model, история, копирование и экспорт — уже кнопки в окне."
+cliFolder,"The chat's folder (project rules, memory, skills)","Папка чата (правила проекта, память, навыки)"
+rulesHead,"Permissions: /permissions, /allow, /deny","Разрешения — /permissions, /allow, /deny"
+rulesSub,"How often the agent asks is the mode under the input: Manual and Accept edits ask right in the chat, Plan changes nothing. In Auto there is no one to ask: a command with an ask rule, an MCP tool without an allow rule and a dangerous command (deleting outside the project, formatting a disk…) do not run. allow: no question in any mode; deny: never.","Как часто спрашивать, задаёт режим под полем ввода: Manual и Accept edits спрашивают прямо в чате, Plan ничего не меняет. В Auto спросить некого: команда с правилом ask, инструмент MCP без правила allow и опасная команда (удаление вне проекта, форматирование диска…) не выполнятся. allow — без вопроса в любом режиме, deny — запрещено всегда."
+rulePh,"e.g. powershell(git *), py_run or mcp__server__tool","например powershell(git *), py_run или mcp__сервер__инструмент"
+fromSettings,from settings.json: edit it there,из settings.json — меняется там
+add,Add,Добавить
+remove,Remove,Убрать
+none,None,Нет
+mcpHead,MCP servers: /mcp,MCP-серверы — /mcp
+mcpSub,External tools. A server changes the tool list: the first turn after it re-reads the whole prompt.,Внешние инструменты. Сервер меняет список инструментов: первый ход после этого перечитает промт целиком.
+mcpName,name,имя
+mcpCmd,a command with arguments or an https:// address,команда с аргументами или https://адрес
+memHead,Memory: /memory,Память — /memory
+memSub,The files every session in this folder gets at the start. Click to open.,"Файлы, которые каждая сессия в этой папке получает в начале. Нажмите, чтобы открыть."
+notePh,A note for this project (every session in this folder sees it),Заметка для этого проекта (её увидит каждая сессия в этой папке)
+saveNote,Save the note,Сохранить заметку
+skillsHead,Skills: /skill,Навыки — /skill
+skillsSub,In the chat: /name or /skill name: the agent gets the skill text.,В чате: /имя или /skill имя — агент получит текст навыка.
+commandsHead,Custom commands: /commands,Свои команды — /commands
+commandsSub,.md files in .maxedcode/commands (the project's or ~/.maxedcode). In the chat: /name arguments.,Файлы .md в .maxedcode/commands (проекта или ~/.maxedcode). В чате: /имя аргументы.
+agentsHead,Agents: /agents,Агенты — /agents
+agentsSub,"Definitions in .maxedcode/agents: the subagent tool picks them, and the agent can converse with them through agent_chat.",Описания в .maxedcode/agents: их выбирает инструмент subagent; переписываться с ними агент может через agent_chat.
+extAgentsSub,External agents: programs the agent talks to through agent_chat (e.g. Claude Code: the claude command). Kept in settings.json; the terminal shows them in /agents.,"Внешние агенты — программы, с которыми агент общается через agent_chat (например, Claude Code: команда claude). Хранятся в settings.json; в терминале видны в /agents."
+extAgentName,name,имя
+extAgentCmd,"a command with arguments, e.g. claude -p {message}","команда с аргументами, например claude -p {message}"
+presetsHead,Ready-made — one click adds the agent:,Готовые — один клик добавит агента:
+agentLimits,"External agent answer limits (empty = default: 300 s, 8000 chars):","Лимиты ответа внешнего агента (пусто = по умолчанию: 300 сек, 8000 символов):"
+agentTimeoutPh,"time, seconds 10–3600","время, сек 10–3600"
+agentOutPh,"answer, chars 500–200000","ответ, символов 500–200000"
+hooksHead,Hooks: /hooks,Хуки — /hooks
+hooksSub,Commands from settings.json run on agent events (view only).,"Команды из settings.json, которые запускаются на события агента (только просмотр)."
+toolsHead,Tools: /tools,Инструменты — /tools
+toolsSub,What the agent can call (part of the prompt prefix).,Что агент умеет вызывать (входит в начало промта).
+cmdSkill,Skill,Навык
+cmdCustom,Custom command,Своя команда
+wrapLines,Wrap lines,Перенос строк
+toTerminal,To the terminal,В терминал
+calloutNOTE,Note,Заметка
+calloutTIP,Tip,Совет
+calloutIMPORTANT,Important,Важно
+calloutWARNING,Warning,Внимание
+calloutCAUTION,Caution,Осторожно
+askHead,The agent asks: pick an answer,Агент спрашивает — выберите ответ
+askPicked,Picked,Выбрано
+askOwn,or write your own answer below,или напишите свой ответ ниже
+nrMcp,"The window cannot ask before an MCP tool runs. Allow it, then ask again.",Окно не может спросить разрешения на инструмент MCP. Разрешите его — и повторите запрос.
+nrAllow,Allow this tool,Разрешить этот инструмент
+nrAllowed,Rule added: ask again,Правило добавлено — повторите запрос
+nrAsk,"A rule says to ask before this (ask), and the window cannot ask. Remove the rule if it is not needed.","Для этого правило велит спрашивать (ask), а окно спросить не может. Уберите правило, если оно не нужно."
+nrRules,Open the rules,Открыть правила
+nrDanger,A dangerous command was not run. Check it and run it yourself if you are sure.,"Опасная команда не выполнена. Проверьте её и выполните сами, если уверены."
+nrTerminal,Open in the terminal,Открыть в терминале
+runHead,Start models,Запуск моделей
+runWindow,Start models,Запуск моделей
+runIntro,"Optional: start your models the way you always do, and the agent connects to what runs. Here it is one click: a program, a model (or your script), Start.","Необязательно: запускайте модели как привыкли — агент сам подключится к тому, что работает. Здесь можно запустить в один клик: программа, модель (или ваш скрипт) — «Запустить»."
+runRunning,Running,Работает
+runOff,Not running,Не запущен
+runNotInstalled,Not installed,Не установлен
+runStart,Start,Запустить
+runRestart,Restart with this model,Перезапустить с этой моделью
+runStop,Stop,Остановить
+runStopping,Stopping…,Останавливаю…
+runCancel,Cancel,Отменить
+runActive,Running,Запущено
+runUseIt,Use it,Работать с ним
+runModel,Model,Модель
+runCtx,Context,Контекст
+runCtxSub,"How much text the model holds at once. More: longer without compaction, but more graphics memory. 32K-64K is comfortable.","Сколько текста модель помнит за раз. Больше — дольше без сжатия, но нужно больше видеопамяти. Удобно 32K–64K."
+runSetUp,set up for,настроена на
+runNoLoaded,no model loaded,модель не загружена
+runLoading,Starting,Запускаю
+runNoModels,No models yet,Моделей пока нет
+runLoaded,loaded,загружена
+runVision,reads pictures,видит картинки
+runUpTo,up to,до
+runScript,Own start script,Свой скрипт запуска
+runScriptSub,"If the server starts from your own .bat/.sh (with your own flags), pick it: it opens in its own window. None: the usual start with the model and context above.","Если сервер запускается вашим .bat/.sh (со своими флагами), выберите его — он откроется в своём окне. «Нет» — обычный запуск с моделью и контекстом выше."
+runScriptNone,None: the usual start,Нет — обычный запуск
+runPickFile,Pick a file…,Выбрать файл…
+runDownload,Download,Скачать
+runRecheck,Check again,Проверить снова
+runNotInstalledSub,"Install it, then Check again.","Установите программу, затем нажмите «Проверить снова»."
+runNoCli,Its start command is not found,Не найдена команда запуска
+runOllamaPull,"Download a model in a terminal, for example:","Скачайте модель в терминале, например:"
+runDone,Ready,Готово
+runFailed,Did not start,Не запустилось
+runStopped,Server stopped,Сервер остановлен
+runScan,Looking for servers and models…,Ищу серверы и модели…
+runCurrent,the agent uses it,сейчас у агента
+runMenuHead,Local model,Локальная модель
+runMenuSettings,Models and servers…,Модели и серверы…
+runSecs,s,с
+cmdLocal,Run a model on this computer,Запустить модель на этом компьютере
+cmdSettings,All settings,Все настройки
+connHead,Connection,Подключение
+connSub,"The server the agent talks to: this computer, another one on the network, or a cloud API with a key.","Адрес сервера, который использует агент: этот компьютер, другой компьютер в сети или облачный API по ключу."
+connTab,Connection,Подключение
+addrFrom,The model comes from,Модель берётся с
+startedHere,started on the Start models tab,запущен во вкладке «Запуск моделей»
+runNotSaved,"The server runs, but the agent did not switch to it: pick it on the Connection tab","Сервер запущен, но агент не переключился на него: выберите его во вкладке «Подключение»"
+ggufDir,Models folder…,Папка с моделями…
+notRunning,"installed, not running","установлен, не запущен"
+notRunningSub,Start it as usual (or on the Start models tab): the agent connects by itself,Запустите его как обычно (или во вкладке «Запуск моделей») — агент подключится сам
+findPrograms,Find programs,Найти программы
+findBusy,Looking…,Ищу на дисках…
+findSub,"Look for llama-server, Ollama, LM Studio, Basalt, KoboldCpp and folders with models on this computer's disks (a few seconds)","Поискать на дисках этого компьютера llama-server, Ollama, LM Studio, Basalt, KoboldCpp и папки с моделями (несколько секунд)"
+engAddShort,Engine,Движок
+engAdd,Add an engine,Добавить движок
+engEdit,Edit the engine,Настроить движок
+engAddSub,"Pick a program, its start script or shortcut, or just its folder. The models, the port and the address are found by themselves.","Выберите программу, её .bat, .cmd или ярлык, либо просто папку. Модели, порт и адрес найдутся сами."
+engPathPh,...or paste a path,…или вставьте путь
+engNext,Next,Дальше
+engLooking,Looking…,Смотрю…
+engPickDir,Pick a folder…,Выбрать папку…
+engChoose,This folder has several. Which one to start?,В этой папке есть несколько вариантов. Какой запускать?
+engKnown,Recognised: {x}. Models it can run: {n}. Ready to save.,Узнал: {x}. Подходящих моделей: {n}. Можно сразу сохранить.
+engGuessed,The command is made from the program's own help (--help). Check it and save.,Команда составлена по справке программы (--help). Проверьте её и сохраните.
+engScript,"It runs as it is, in a window of its own. The address is found when the server answers.","Запустится как есть, в своём окне. Адрес найдётся сам, когда сервер ответит."
+engCmdSub,"{model}, {ctx} and {port} are filled in at the start: the chosen model, the context and a free port.","{model}, {ctx} и {port} подставляются при запуске: выбранная модель, контекст и свободный порт."
+engCmdPlain,"To choose the model here, put {model} into the command, and {ctx} and {port}.","Чтобы выбирать модель здесь, поставьте в команду {model}, а также {ctx} и {port}."
+engDirs,More model folders,Ещё папки с моделями
+engDirsSub,Separated by semicolons. Folders next to the program and the ones found on the disks count anyway.,Через точку с запятой. Папки рядом с программой и найденные на дисках учитываются и так.
+engExts,Model files,Файлы моделей
+engBasePh,found by itself,найдётся сам
+engBaseSub,"Needed only when it is not found by itself, e.g. 127.0.0.1:5001","Нужен, только если адрес не находится сам, например 127.0.0.1:5001"
+engRunning,"Running now, started by hand",Сейчас запущено вручную
+engRemember,Remember this start,Запомнить запуск
+engRememberSub,"Reads how this server was started, to start it the same way from here","Приложение посмотрит, чем и как запущен этот сервер, и сможет запускать его так же"
+engRecent,Recent,Недавние
+engRecentSub,Start again with the same settings,Запустить снова с теми же настройками
+engConfig,Config,Конфиг
+engRemove,Remove from the list,Убрать из списка
+engRemoveAsk,Remove {x} from the list? The program and the models stay on the disk.,Убрать {x} из списка? Сама программа и модели останутся на диске.
+findFound,Found,Найдено
+findNone,No new programs found,Новых программ не найдено
+runNoProgram,"{x} runs, but its program is not found on this PC (started from a folder of its own). To start it from here, point to its file or add your own way to start it.","{x} работает, но сама программа не найдена на этом ПК (запущена из своей папки). Чтобы запускать её отсюда, укажите её файл или добавьте свой способ запуска."
+whereIs,Where is it…,"Указать, где она…"
+whereWrong,This is not this program's file,Это не файл этой программы
+byApp,from here,из приложения
+byHand,started by hand,запущен вручную
+byAppSub,Started from here: a new start from here closes it first,Запущен отсюда: новый запуск отсюда сначала закроет его
+byHandSub,Not started from here: a start from here never closes it or unloads your models,Запущен не из приложения: запуск отсюда его не закроет и не выгрузит ваши модели
+byHandBlocked,Your own start runs: this app does not close it,Работает ваш запуск — приложение его не закрывает
+willClose,"Closes {x}, started from here",Закроет {x} — запущен отсюда
+lanFind,Search the network,Искать в сети
+lanBusy,Searching…,Ищу в сети…
+lanSub,Model servers on the other computers of your network (5-15 s),Серверы моделей на других компьютерах вашей сети (5–15 с)
+lanNone,No other server on the network,В сети других серверов не найдено
+ownServer,Own server,Свой сервер
+followed,{old} does not answer and {new} runs: the agent switched to {new},"{old} не отвечает, а {new} запущен — агент переключился на {new}"
+nowHead,The agent works with,Агент сейчас работает с
+nowOff,does not answer,не отвечает
+nowChange,Change connection,Сменить подключение
+connIntro,"Where the agent sends its requests: a server on this computer, another computer on the network, or a cloud API.","Куда агент отправляет запросы: сервер на этом компьютере, другой компьютер в сети или облачный API."
+foundHead,On this computer,На этом компьютере
+foundSub,Model servers on this computer. Press Connect: nothing else is needed.,Серверы моделей на этом компьютере. Нажмите «Подключить» — больше ничего не нужно.
+foundScan,Looking for servers…,Ищу серверы…
+foundAgain,Search again,Искать снова
+foundNone,Nothing runs now: start a model as usual and the agent connects by itself.,"Сейчас ничего не запущено — запустите модель как обычно, агент подключится сам."
+connect,Connect,Подключить
+connected,Connected,Подключено
+startIt,Start…,Запустить…
+addrHead,Address,Адрес
+addrSub,"This one is in use. Another computer or an own server: type an IP or an address in any form (192.168.0.10, 192.168.0.10:1234, http://host/v1); the port and /v1 are found.","Сейчас используется этот. Другой компьютер или свой сервер — впишите IP или адрес в любом виде (192.168.0.10, 192.168.0.10:1234, http://host/v1), порт и /v1 подберутся сами."
+addrPh,e.g. 192.168.0.10,например 192.168.0.10
+addrFill,Put into the Address field,Подставить в поле «Адрес»
+addrCopy,To address,В адрес
+addrTrying,Checking the address…,Проверяю адрес…
+addrFail,Could not reach the app,Не удалось связаться с приложением
+addrDown,The agent cannot reach its server now. Type another address or pick a server found above.,Агент сейчас не достучался до своего сервера. Впишите другой адрес или выберите найденный сервер выше.
+cloudHead,Cloud model,Облачная модель
+cloudHeadSub,"OpenAI, Claude, Gemini, OpenRouter and others: the provider's key is needed.","OpenAI, Claude, Gemini, OpenRouter и другие — нужен ключ провайдера."
+pickFind,Search…,Поиск…
+answersIntro,How the model answers. An empty field keeps this model's default.,Как модель отвечает. Пустое поле — значение по умолчанию для этой модели.
+runHow,How to start,Как запускать
+otherKind,Other,Другое
+about_lmstudio,An app with a model catalog: the easiest start,Программа с каталогом моделей — самый простой старт
+about_ollama,A small background service: models come with ollama pull,Маленькая фоновая служба: модели качаются командой ollama pull
+about_llamacpp,llama-server and a .gguf file,llama-server и файл .gguf
+about_other,"KoboldCpp, vLLM, Jan, text-generation-webui or any server with an OpenAI-compatible API","KoboldCpp, vLLM, Jan, text-generation-webui или любой сервер с OpenAI-совместимым API"
+wayBuiltin,Builtin start,Встроенный запуск
+wayBuiltinSub,Pick a model and a context here,Выбрать модель и контекст здесь
+wayFound,found,найден
+wayOwn,yours,ваш
+wayAdd,Own way to start,Свой способ запуска
+wayAddShort,Somewhere else? Own way to start,Он стоит не там? Свой способ запуска
+wayNew,Own way to start,Свой способ запуска
+wayEdit,Edit the way to start,Изменить способ запуска
+wayNewSub,"Your .bat / .sh / .ps1 or a command line, with your own flags and model. It opens in its own window; maxedcode waits for the server and connects.","Ваш .bat / .sh / .ps1 или строка команды — со своими флагами и моделью. Он откроется в своём окне, maxedcode дождётся сервера и подключится."
+wayOtherSub,"Any server with an OpenAI-compatible API: KoboldCpp, vLLM, Jan, text-generation-webui… Say how you start it and its address.","Любой сервер с OpenAI-совместимым API: KoboldCpp, vLLM, Jan, text-generation-webui… Укажите, как вы его запускаете, и его адрес."
+wayOtherNone,Add how you start your server: from then on it is one button.,"Добавьте, как вы запускаете свой сервер — дальше это одна кнопка."
+wayCmd,Command or file,Команда или файл
+wayCmdPh,e.g. D:\AI\start.bat or koboldcpp.exe --config my.kcpps,например D:\AI\start.bat или koboldcpp.exe --config my.kcpps
+wayNameLbl,Name,Название
+wayName,"e.g. ""My 64K start""",например «Мой запуск 64K»
+wayBase,Server address,Адрес сервера
+wayBaseSub,Empty: this program's usual address.,Пусто — обычный адрес этой программы.
+wayBaseOther,"Where the server answers, e.g. 127.0.0.1:5001 (KoboldCpp), :8000 (vLLM), :1337 (Jan).","Где сервер отвечает, например 127.0.0.1:5001 (KoboldCpp), :8000 (vLLM), :1337 (Jan)."
+wayNone,Pick a way to start,Выберите способ запуска
+runMore,More settings:,Дополнительно:
+runChanged,changed,изменено
+runReset,Back to the defaults,Сбросить к обычным
+runHowScript,Your script,Ваш скрипт
+runHowModel,Model and context,Модель и контекст
+runScriptHint,"The script picks the model, the context and the flags. It opens in its own window; maxedcode waits for the server and connects.","Скрипт сам выбирает модель, контекст и флаги. Он откроется в своём окне, maxedcode дождётся сервера и сам подключится."
+runScriptsNone,No own scripts yet,Своих скриптов пока нет
+runAddScript,Add an own file…,Добавить свой файл…
+runYours,your start,ваш запуск
+runBig,A big model: the first start can take a few minutes.,Большая модель: первый запуск может занять несколько минут.
+voice.intro,Talk to the agent. Speech recognition and the voice run on this PC; no recording leaves it.,"Разговор с агентом голосом. Распознавание речи и голос работают на этом компьютере, запись никуда не отправляется."
+voice.install,Download and turn on,Скачать и включить
+voice.needs,One download,Нужно скачать один раз
+voice.mb,MB,МБ
+voice.service,Jarvis,Джарвис
+voice.serviceOn,Running: call it by name from any program,Работает: позови по имени из любой программы
+voice.serviceOff,Off,Выключен
+voice.auto,Start with the window,Включать вместе с окном
+voice.wake,Wake up to its name,Отзываться на имя
+voice.wakeSub,The microphone listens all the time. Off: only buttons and the hotkey,Микрофон слушает постоянно. Выключено: только по кнопке и клавишам
+voice.word,Name,Имя
+voice.wordSub,"Several, separated by commas",Несколько вариантов через запятую
+voice.owner,Answer only me,Слушать только меня
+voice.ownerSub,Off: it answers anybody,Выключено: отвечает любому
+voice.ownerNew,"Off: it answers anybody. To turn it on, read 4 lines aloud (a 28 MB model; no recording is kept)","Выключено: отвечает любому. Чтобы включить, прочитай вслух 4 фразы (модель 28 МБ, запись не хранится)"
+voice.ownerOn,"Other voices are ignored. A convenience, not a lock: a recording of your voice may pass","Другие голоса не слушает. Это удобство, а не защита: запись твоего голоса он может принять"
+voice.ownerLast,"Last phrase: likeness {a}, needed {b}","Последняя фраза: сходство {a}, нужно {b}"
+voice.again,Learn again,Выучить заново
+voice.forget,Forget the voice,Забыть голос
+voice.cancel,Cancel,Отмена
+voice.read,Read aloud,Прочитай вслух
+voice.ofN,{n} of {of},{n} из {of}
+voice.learned,Your voice is learned: only you are answered,Голос выучен: отвечаю только тебе
+voice.notLearned,The voice was not learned,Голос не выучен
+voice.whyshort,"Too short, once more","Слишком коротко, ещё раз"
+voice.whyother,"Unlike the line before, once more","Не похоже на прошлую фразу, ещё раз"
+voice.hotkey,Hotkey,Клавиши вызова
+voice.hotkeySub,Works in any program,Работают в любой программе
+voice.voice,Voice,Голос
+voice.voiceN,Voice,Голос
+voice.voiceWin,Windows voice,Голос Windows
+voice.sample,Listen,Послушать
+voice.speed,Speed,Скорость речи
+voice.speak,Answer aloud,Отвечать вслух
+voice.barge,Interrupting,Перебивать
+voice.bargeSub,What stops it while it speaks,Что останавливает его речь
+voice.bargeAny,Any speech,Любая речь
+voice.bargeWord,Only its name,Только имя
+voice.bargeOff,Nothing,Нельзя
+voice.side,Talk while it works,Говорить во время работы
+voice.progress,Say what it is doing,"Сообщать, чем занят"
+voice.progressSub,When it works silently for long,Когда долго работает молча
+voice.slotsWait,Looking how many requests the model takes at once…,"Смотрю, сколько запросов сразу принимает модель…"
+voice.slotsOff,The model does not answer now,Модель сейчас не отвечает
+voice.slotsHow,Requests at once,Запросов сразу
+voice.slotsHowSub,How many slots the model has. Auto: ask the server,Сколько слотов у модели. Авто: спросить у сервера
+voice.slotsAuto,Auto,Авто
+voice.slotsUnknown,"The server did not say how many requests it takes at once: one is assumed. If it takes more, set it below","Сервер не сообщил, сколько запросов принимает сразу: считаю, что один. Если больше, укажи ниже"
+voice.slotsOne,The model takes one request: while it works a ready phrase comes at once and the answer after the current step. For a real talk start it with 2 requests at once,"Модель принимает один запрос: пока она работает, сразу звучит готовая фраза, а ответ приходит после текущего шага. Для живого разговора запусти её на 2 запроса сразу"
+voice.slotsMany,"Requests at once: {n}, free now: {f}","Запросов сразу: {n}, свободно сейчас: {f}"
+voice.follow,Listen after an answer,Слушать после ответа
+voice.followSub,How long the name is not needed,Сколько можно продолжать без имени
+voice.sec,s,с
+voice.mode,Without asking,Что можно без спроса
+voice.modeSub,"When no window is connected. In a chat, the chat's own mode applies",Для разговора без окна. В чате действует режим чата
+voice.modeAuto,All but the irreversible,"Всё, кроме необратимого"
+voice.modeManual,Ask aloud,Спрашивать голосом
+voice.modePlan,Only look,Только смотреть
+voice.computer,Control of the computer,Управление компьютером
+voice.computerSub,"Open programs, press buttons, type, set the volume. From the next message on","Открывать программы, нажимать кнопки, печатать, менять громкость. Со следующего сообщения"
+voice.mic,Microphone,Микрофон
+voice.speaker,Speakers,Колонки
+voice.def,System default,Как в системе
+voice.orb,Mark on the screen,Значок на экране
+voice.orbSub,"Point at it: microphone, new conversation, close","Наведи на него мышь: микрофон, новый разговор, закрыть"
+voice.orbActive,Only during a talk,Только при разговоре
+voice.orbAlways,Always,Всегда
+voice.orbOff,Never,Не показывать
+voice.sounds,Sounds,Звуковые сигналы
+voice.connected,"Go ahead, I am listening","Говори, я слушаю"
+voice.starting,Starting the voice…,Включаю голос…
+voice.off,Voice is off,Голос выключен
+voice.offStays,Chat disconnected. Jarvis still answers to its name; to turn it off: Settings → Voice,Чат отключён. Джарвис ещё отзывается на имя; выключить совсем: Настройки → Голос
+voice.busy,Jarvis is busy with something else,Джарвис сейчас занят другим делом
+voice.failed,The voice did not start,Голос не включился
+voice.st.speaker,Voice model,Модель голоса
+voice.st.packages,Packages,Пакеты
+voice.st.vad,Speech detector,Детектор речи
+voice.st.tts,Voice,Голос
+voice.st.unpack,unpacking,распаковка
+voice.st.giga,Speech recognition,Распознавание речи
+voice.st.parakeet,Speech recognition,Распознавание речи
+voice.st.sense,Speech recognition,Распознавание речи
+voice.st.qwen,Speech recognition,Распознавание речи
+voice.lang,Spoken language,На каком языке говорим
+voice.langSub,"Recognition, the voice and the words stop, yes, no","Распознавание, голос и команды «стоп», «да», «нет»"
+voice.langAuto,Auto,Авто
+voice.langNeed,This language needs its own recognizer,Для этого языка нужно своё распознавание
+voice.zhVoice,Chinese needs a Windows voice: Settings → Time & language → Speech,Для китайского нужен голос Windows: Параметры → Время и язык → Речь
+window.starting,Starting maxedcode...,Запускаю maxedcode...
+window.portTaken,Port {port} is taken by another program. Start the app on another port: maxed app --port <number>,Порт {port} занят другой программой. Запустите приложение на другом порту: maxed app --port <номер>
+window.noAgent,local_agent.py was not found (looked for: {path}).,Не найден local_agent.py (искал: {path}).
+window.serverDidNotStart,"The maxedcode server did not start.
+
+{details}","Сервер maxedcode не запустился.
+
+{details}"
+window.noAnswer,The maxedcode server does not answer ({reason}).,Сервер maxedcode не отвечает ({reason}).
+window.openAgain,Close the window and open it again.,Закройте окно и откройте его снова.
+window.stopAndClose,Stop and close,Остановить и закрыть
+window.letItFinish,Let it finish in the background,Пусть доделает в фоне
+window.cancel,Cancel,Отмена
+window.stillWorking,maxedcode is still working (chats: {n}).,maxedcode ещё работает (чатов: {n}).
+window.stillWorkingDetail,"If it finishes in the background, open the window again to see the result.","Если оставить работу в фоне, откройте окно снова, чтобы увидеть результат."

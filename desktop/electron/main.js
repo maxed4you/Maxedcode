@@ -16,6 +16,7 @@ const os = require('os')
 const path = require('path')
 const server = require('./server')
 const browserTabs = require('./browser-tabs')
+const { textsFor } = require('./texts')
 
 const APP_ID = 'maxedcode.app'                                   // its own taskbar button and pin on Windows
 const HOME = path.join(os.homedir(), '.maxedcode-app')         // server logs, window size, the window's profile
@@ -121,12 +122,12 @@ async function openWindow() {
   watchWindow(mainWindow)
   browserTabs.attach(mainWindow, state => sendToPage('browser-tab-state', state))
   mainWindow.once('ready-to-show', () => mainWindow.show())
-  mainWindow.loadFile(path.join(__dirname, 'loading.html'))
+  mainWindow.loadURL(startScreen(text('window.starting')))
 
   try {
     pageUrl = await server.ensureServer({ port: options.port, python: options.python, agent: options.agent, home: HOME })
   } catch (error) {
-    dialog.showErrorBox('maxedcode', error.message)
+    dialog.showErrorBox('maxedcode', error.textKey ? text(error.textKey, error.values) : error.message)
     closeConfirmed = true
     mainWindow.close()
     return
@@ -161,8 +162,8 @@ function watchWindow(window) {
     if (isMainFrame && code !== -3 && pageUrl && url.startsWith(pageOrigin)) {
       dialog.showMessageBox(window, {
         type: 'error',
-        message: `The maxedcode server does not answer (${description}).`,
-        detail: 'Close the window and open it again.',
+        message: text('window.noAnswer', { reason: description }),
+        detail: text('window.openAgain'),
       })
     }
   })
@@ -237,24 +238,36 @@ async function onCloseRequested(event) {
 }
 
 function closeQuestion(running) {
-  if (pageLanguage() === 'ru') {
-    return {
-      type: 'question',
-      buttons: ['Остановить и закрыть', 'Пусть доделает в фоне', 'Отмена'],
-      defaultId: 0,
-      cancelId: 2,
-      message: `maxedcode ещё работает (чатов: ${running}).`,
-      detail: 'Если оставить работу в фоне, откройте окно снова, чтобы увидеть результат.',
-    }
-  }
   return {
     type: 'question',
-    buttons: ['Stop and close', 'Let it finish in the background', 'Cancel'],
+    buttons: [text('window.stopAndClose'), text('window.letItFinish'), text('window.cancel')],
     defaultId: 0,
     cancelId: 2,
-    message: `maxedcode is still working (${running} ${running === 1 ? 'chat' : 'chats'}).`,
-    detail: 'If it finishes in the background, open the window again to see the result.',
+    message: text('window.stillWorking', { n: running }),
+    detail: text('window.stillWorkingDetail'),
   }
+}
+
+/** A text of maxedcode/texts.csv in the page's language (the one it last told the server, else the system's). */
+function text(key, values) {
+  const lang = pageLanguage() || app.getLocale().slice(0, 2)
+  const system = { win32: 'win', darwin: 'mac' }[process.platform] || 'linux'
+  let csv = ''
+  try {
+    csv = fs.readFileSync(path.join(path.dirname(options.agent), 'maxedcode', 'texts.csv'), 'utf8')
+  } catch (error) {
+    // no texts file: the key itself is shown
+  }
+  return textsFor(csv, lang, system).get(key, values)
+}
+
+/** The screen shown while the server starts. */
+function startScreen(message) {
+  const escaped = message.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+  const page = '<!DOCTYPE html><meta charset="utf-8"><title>maxedcode</title>' +
+    '<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0a0a0a;' +
+    'color:#a0a0a0;font:15px system-ui,-apple-system,Segoe UI,sans-serif">' + escaped + '</body>'
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent(page)
 }
 
 /** The page's language as it last told the server (~/.maxedcode-app/lang.txt), else "". */

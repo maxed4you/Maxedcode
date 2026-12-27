@@ -16,6 +16,14 @@ const START_TIMEOUT_MS = 90 * 1000      // the first start after an update insta
 
 let startedServer = null                // the server process this window started, or null
 
+/** An error the window shows in the user's language: a key of maxedcode/texts.csv and its {values}. */
+function failure(key, values) {
+  const error = new Error(key)
+  error.textKey = key
+  error.values = values || {}
+  return error
+}
+
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
@@ -77,10 +85,10 @@ async function ensureServer({ port, python, agent, home }) {
     // a second window, or a server still finishing a turn after its window closed: reuse it
     const known = readText(urlFile).trim()
     if (known.includes(`127.0.0.1:${port}/`) && await tokenAccepted(known)) return known
-    throw new Error(`Port ${port} is taken by another program. Start the app on another port: maxed app --port <number>`)
+    throw failure('window.portTaken', { port })
   }
   if (!agent || !fs.existsSync(agent)) {
-    throw new Error(`local_agent.py was not found (looked for: ${agent || 'nothing given'}).`)
+    throw failure('window.noAgent', { path: agent || '-' })
   }
 
   fs.mkdirSync(home, { recursive: true })
@@ -119,7 +127,7 @@ async function ensureServer({ port, python, agent, home }) {
   }
   stopStartedServer()
   const errors = readText(errorFile).trim().slice(-1500)
-  throw new Error('The maxedcode server did not start.\n\n' + (errors || `See ${logFile}`))
+  throw failure('window.serverDidNotStart', { details: errors || logFile })
 }
 
 /** The /api/quit address of the server behind a page address. */

@@ -32,8 +32,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .. import plat, trust, util
+from .. import plat, texts, trust, util
 from ..voice import web as voice
+from . import app_config
 from .pty import Pty
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -1206,6 +1207,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {"error": str(error)})
         if url.path == "/api/settings":
             return self.send(200, settings())
+        if url.path == "/api/app-config":    # the window's own settings file (app_config.py)
+            return self.send(200, app_config.read())
+        if url.path == "/api/texts":         # the interface texts in one language (maxedcode/texts.csv)
+            lang = query.get("lang") or "en"
+            return self.send(200, {"lang": lang, "texts": texts.for_language(lang),
+                                   "languages": [{"code": x, "name": texts.text("languageName", x)} for x in texts.languages()]})
         if url.path == "/api/efforts":        # the effort slider's levels: built-ins + the server's own ones
             return self.send(200, {"efforts": effort_list()})
         if url.path == "/api/cloud":         # Settings -> Cloud: the same accounts and keys as /cloud in the CLI
@@ -1341,6 +1348,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"deleted": sid})
         if path == "/api/settings":
             return self.send(200, settings(data))
+        if path == "/api/app-config":        # {"key": "theme", "value": "dark"}; a null value removes the key
+            try:
+                app_config.save(data.get("key"), data.get("value"))
+            except (OSError, ValueError) as error:
+                return self.send(400, {"error": str(error)})
+            return self.send(200, {"ok": True})
         if path == "/api/cloud":            # {"do": add|remove|default|refresh|note|options|test, ...}; a key only on stdin
             return self.send(200, module("maxedcode.cloud", "set", body=data))
         if path == "/api/update":           # {"check": true}: look for a newer version now and download it
