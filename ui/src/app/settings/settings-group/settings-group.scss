@@ -20,6 +20,11 @@
   padding: 4px;
   display: flex;
   flex-direction: column;
+
+  // a group that is only a heading (its rows follow it)
+  &:empty {
+    display: none;
+  }
 }
 
 .tag.cmd {

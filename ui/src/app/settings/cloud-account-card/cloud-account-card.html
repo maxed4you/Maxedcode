@@ -1,0 +1,24 @@
+<div class="set-provider">
+  <div class="head">
+    <span class="name">{{ account().label }}</span>
+    @if (isDefault()) {
+      <span class="tag">{{ 'cloudDefaultTag' | language }}</span>
+    }
+    <span class="state-dot" [class.ok]="account().has_key" [class.err]="!account().has_key"></span>
+    <span class="sub">{{ (account().has_key ? 'keyOk' : 'cloudNoKey') | language }}</span>
+    <span class="acts">
+      @if (!isDefault()) {
+        <button type="button" class="btn small outline" (click)="cloud.act({ do: 'default', id: account().id })">{{ 'cloudMakeDefault' | language }}</button>
+      }
+      <button type="button" class="btn small outline" (click)="cloud.act({ do: 'test', id: account().id })">{{ 'cloudTest' | language }}</button>
+      <button type="button" class="btn small danger" (click)="remove()">{{ 'remove' | language }}</button>
+    </span>
+  </div>
+  <mx-setting-row [label]="'cloudModelLbl' | language" [sub]="account().base_url">
+    <mx-pick-button [options]="modelOptions()" [value]="account().model" (valueChange)="cloud.act({ do: 'model', id: account().id, model: $event })" />
+  </mx-setting-row>
+  <div class="foot">
+    <span class="sub">{{ account().models.length }} {{ 'setupModels' | language }}</span>
+    <button type="button" class="btn small link" (click)="cloud.act({ do: 'refresh', id: account().id })">{{ 'cloudRefresh' | language }}</button>
+  </div>
+</div>

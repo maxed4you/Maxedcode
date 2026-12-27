@@ -1,0 +1,54 @@
+@use 'controls';
+
+@include controls.buttons;
+
+.set-editor {
+  margin-top: 8px;
+  background: var(--panel);
+  border: 0.5px solid var(--hairline);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--strong);
+}
+
+.set-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  > span {
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .field {
+    width: 100%;
+  }
+
+  mx-pick-button {
+    align-self: flex-start;
+  }
+}
+
+.set-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

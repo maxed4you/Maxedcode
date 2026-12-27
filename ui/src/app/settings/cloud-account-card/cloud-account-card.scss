@@ -1,0 +1,58 @@
+@use 'controls';
+@use 'status';
+
+@include controls.buttons;
+
+.set-provider {
+  border: 0.5px solid var(--hairline);
+  border-radius: 20px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+
+.name {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--strong);
+}
+
+.acts {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.sub {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.state-dot {
+  @include status.state-dot;
+}
+
+.tag {
+  font-size: 11px;
+  line-height: 16px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 0.5px solid var(--hairline);
+  color: var(--muted);
+}

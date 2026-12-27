@@ -119,3 +119,33 @@
   gap: 6px;
   font-size: 12px;
 }
+
+/// The buttons of the settings and cards: `.btn` (the main action), `.btn.small`, `.btn.outline`, `.btn.danger`,
+/// `.btn.link` (a quiet text button). One include gives a component all of them.
+@mixin buttons {
+  .btn {
+    @include primary-button;
+
+    &.small {
+      @include small-button;
+    }
+
+    &.outline {
+      @include outline-button;
+    }
+
+    &.danger {
+      @include danger-button;
+    }
+
+    &.link {
+      background: transparent;
+      color: var(--muted);
+      padding: 0 6px;
+
+      &:hover {
+        color: var(--text);
+      }
+    }
+  }
+}
