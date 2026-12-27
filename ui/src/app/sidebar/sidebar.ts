@@ -1,5 +1,6 @@
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { ChatHit } from '../chats/interfaces/chat-hit';
+import { ChatSessions } from '../chat/session/chat-sessions';
 import { Chats } from '../chats/chats';
 import { Desktop } from '../desktop/desktop';
 import { Language } from '../language/language';
@@ -28,6 +29,7 @@ const SEARCH_DELAY = 250;
 })
 export class Sidebar {
   private readonly chats = inject(Chats);
+  private readonly chatSessions = inject(ChatSessions);
   private readonly projects = inject(Projects);
   private readonly settings = inject(WindowSettings);
   private readonly language = inject(Language);
@@ -47,7 +49,7 @@ export class Sidebar {
   protected readonly widest = 420;
 
   protected newChat(): void {
-    this.chats.show(null);
+    this.chatSessions.startNew();
   }
 
   /** Shows the search field (or hides it, when it is shown and has the focus). */
@@ -131,6 +133,6 @@ export class Sidebar {
       : (await this.server.post<{ path: string | null }>('/api/pick-folder', { start, title })).path;
     if (!picked) return;
     this.projects.setFolder(picked);
-    this.chats.show(null);
+    this.chatSessions.startNew();
   }
 }

@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { ChatSummary } from '../chats/interfaces/chat-summary';
+import { ChatSessions } from '../chat/session/chat-sessions';
 import { Chats } from '../chats/chats';
 import { timeAgo } from '../chats/time-ago';
 import { Language } from '../language/language';
@@ -20,6 +21,7 @@ import { Toasts } from '../shared/toast/toasts';
 })
 export class ChatRow {
   private readonly chats = inject(Chats);
+  private readonly chatSessions = inject(ChatSessions);
   private readonly language = inject(Language);
   private readonly toasts = inject(Toasts);
 
@@ -36,7 +38,7 @@ export class ChatRow {
   protected readonly age = computed(() => timeAgo(this.chat().ts, this.language));
 
   protected openChat(): void {
-    this.chats.show(this.chat().id);
+    this.chatSessions.open(this.chat());
   }
 
   protected startDrag(event: DragEvent): void {

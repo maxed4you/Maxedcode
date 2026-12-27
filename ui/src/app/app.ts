@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { Appearance } from './appearance/appearance';
+import { ChatSessions } from './chat/session/chat-sessions';
 import { Chats } from './chats/chats';
 import { LanguagePipe } from './language/language-pipe';
 import { Layout } from './layout/layout';
@@ -24,6 +25,7 @@ import { Sidebar } from './sidebar/sidebar';
 export class App implements OnInit {
   private readonly projects = inject(Projects);
   private readonly chats = inject(Chats);
+  private readonly chatSessions = inject(ChatSessions);
   protected readonly status = inject(ServerStatus);
   protected readonly appearance = inject(Appearance);
   protected readonly layout = inject(Layout);
@@ -36,5 +38,6 @@ export class App implements OnInit {
   private async loadProjectsAndChats(): Promise<void> {
     await this.projects.load();
     await this.chats.load();
+    this.chatSessions.reopenLast();
   }
 }

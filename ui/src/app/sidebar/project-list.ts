@@ -3,6 +3,7 @@ import { ChatHit } from '../chats/interfaces/chat-hit';
 import { ChatSummary } from '../chats/interfaces/chat-summary';
 import { Chats } from '../chats/chats';
 import { MarkedPartsPipe } from '../chats/marked-parts-pipe';
+import { ChatSessions } from '../chat/session/chat-sessions';
 import { Language } from '../language/language';
 import { LanguagePipe } from '../language/language-pipe';
 import { folderKey, sameFolder } from '../projects/paths';
@@ -45,6 +46,7 @@ interface ProjectView {
 })
 export class ProjectList {
   private readonly chats = inject(Chats);
+  private readonly chatSessions = inject(ChatSessions);
   private readonly projects = inject(Projects);
   private readonly language = inject(Language);
   private readonly menus = inject(Menus);
@@ -111,11 +113,11 @@ export class ProjectList {
 
   protected newChatIn(folder: string): void {
     this.projects.setFolder(folder);
-    this.chats.show(null);
+    this.chatSessions.startNew();
   }
 
   protected openChat(chat: ChatSummary): void {
-    this.chats.show(chat.id);
+    this.chatSessions.open(chat);
   }
 
   protected createProject(name: string): void {
