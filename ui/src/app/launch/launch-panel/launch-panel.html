@@ -1,0 +1,93 @@
+<div class="run-card">
+  @if (data(); as data) {
+    <div class="top">
+      <button type="button" class="btn small link" (click)="launcher.data.set(null); launcher.load()">{{ 'foundAgain' | language }}</button>
+      <button type="button" class="btn small link" [title]="'findSub' | language" [disabled]="launcher.finding()" (click)="launcher.findPrograms()">
+        {{ (launcher.finding() ? 'findBusy' : 'findPrograms') | language }}
+      </button>
+    </div>
+    @if (data.recent.length) {
+      <div class="recent">
+        <span class="label">{{ 'engRecent' | language }}</span>
+        @for (recent of data.recent; track $index) {
+          <button type="button" class="again" [title]="'engRecentSub' | language" [disabled]="launcher.busy()" (click)="startAgain(recent)">
+            <mx-icon name="play" size="s12" /><span>{{ recentLabel(recent) }}</span>
+          </button>
+        }
+      </div>
+    }
+    <div class="programs">
+      @for (program of programs(); track program.kind) {
+        <button type="button" [class.on]="program.kind === server()?.kind && !launcher.engineForm()" [title]="programTitle(program)" (click)="show(program)">
+          @if (program.kind !== 'other' || program.running) {
+            <span class="state-dot" [class.ok]="program.running" [class.off]="!program.running && program.installed" [class.none]="!program.running && !program.installed"></span>
+          }
+          <span>{{ programLabel(program) }}</span>
+        </button>
+      }
+      <button type="button" class="add-engine" [class.on]="launcher.engineForm()" [title]="'engAddSub' | language" (click)="launcher.engineForm.set({ step: 'pick' }); launcher.wayDraft.set(null)">
+        <mx-icon name="plus" size="s14" /><span>{{ 'engAddShort' | language }}</span>
+      </button>
+    </div>
+    <div class="body">
+      @if (launcher.engineForm()) {
+        <mx-engine-form />
+      } @else if (server(); as server) {
+        <mx-program-state [server]="server" />
+        @if (server.kind === 'other') {
+          @for (one of server.running_list ?? []; track one.base) {
+            <mx-running-row [running]="one" />
+          }
+        }
+        @if (!server.installed && !server.ways.length) {
+          <p class="about">
+            {{ server.running ? ('runNoProgram' | language).replace('{x}', server.label) : ('about_' + server.kind | language) }}
+          </p>
+          <div class="acts">
+            @if (!server.running) {
+              <button type="button" class="btn small" (click)="download()">{{ 'runDownload' | language }} {{ server.label }}</button>
+              <button type="button" class="btn small outline" (click)="launcher.load()">{{ 'runRecheck' | language }}</button>
+            }
+            <button type="button" class="btn small" [class.outline]="!server.running" (click)="whereIsIt()">{{ 'whereIs' | language }}</button>
+            <button type="button" class="btn small link" (click)="addWay()">{{ 'wayAddShort' | language }}</button>
+          </div>
+          @if (editingWay()) {
+            <mx-way-form [server]="server" />
+          }
+        } @else if (chosen(); as chosen) {
+          <mx-way-list [server]="server" [chosen]="chosen" />
+          @if (builtin()) {
+            <mx-model-list [server]="server" [chosen]="chosen" />
+            <mx-launch-options [server]="server" [chosen]="chosen" />
+          }
+          @if (!listed()) {
+            @if (editingWay()) {
+              <mx-way-form [server]="server" />
+            } @else {
+              <button type="button" class="btn small link add" (click)="addWay()">+ {{ 'wayAdd' | language }}</button>
+            }
+          }
+          <div class="foot">
+            <mx-launch-job />
+            @if (note()) {
+              <span class="note">{{ note() }}</span>
+            }
+            <button
+              type="button"
+              class="btn go"
+              [disabled]="!canStart()"
+              [title]="!chosen.wayObject ? ('wayNone' | language) : builtin() ? '' : ('runScriptHint' | language)"
+              (click)="start()"
+            >
+              {{ alreadyRunning() ? '✓ ' : '' }}{{ startKey() | language }}
+            </button>
+          </div>
+        }
+      } @else {
+        <div class="error-box">{{ data.error || ('setupNone' | language) }}</div>
+      }
+    </div>
+  } @else {
+    <div class="scanning"><span class="spin"></span><span class="muted">{{ 'runScan' | language }}</span></div>
+  }
+</div>

@@ -1,0 +1,82 @@
+@use 'controls';
+@use 'motion';
+@use 'status';
+
+@include controls.buttons;
+@include motion.spin;
+
+@keyframes bar-wait {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.run-job {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  @include controls.one-line;
+}
+
+.secs {
+  color: var(--faint);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.raw {
+  font: 11.5px/1.4 'Cascadia Mono', Consolas, monospace;
+  color: var(--muted);
+  @include controls.one-line;
+}
+
+.bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--raised);
+  overflow: hidden;
+
+  .fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s ease;
+  }
+
+  // no percent: a stripe goes back and forth
+  &.wait .fill {
+    width: 30%;
+    animation: bar-wait 1.2s ease-in-out infinite;
+  }
+}
+
+.spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+
+.state-dot {
+  @include status.state-dot;
+}

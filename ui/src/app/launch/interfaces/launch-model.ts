@@ -1,0 +1,19 @@
+/** A model a program can start, with what helps to choose. */
+export interface LaunchModel {
+  id: string;
+  name: string;
+  /** Where it is (a folder of models). */
+  where?: string;
+  size?: number;
+  params?: string;
+  quant?: string;
+  /** The most context it takes, and the context it is set up for. */
+  max_ctx?: number;
+  ctx?: number;
+  /** The contexts to offer, and the one picked first. */
+  ctxs?: number[];
+  pick_ctx?: number;
+  vision?: boolean;
+  /** Loaded in the program now. */
+  loaded?: boolean;
+}

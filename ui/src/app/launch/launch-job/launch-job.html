@@ -1,0 +1,24 @@
+@if (job(); as job) {
+  <div class="run-job">
+    <div class="head">
+      @if (running()) {
+        <span class="spin"></span>
+      } @else {
+        <span class="state-dot" [class.ok]="ok()" [class.err]="!ok()"></span>
+      }
+      <span class="text" [title]="what()">{{ what() }}</span>
+      <span class="secs">{{ job.secs }} {{ 'runSecs' | language }}</span>
+      @if (running()) {
+        <button type="button" class="btn small link" (click)="launcher.act({ do: 'cancel' })">{{ 'runCancel' | language }}</button>
+      }
+    </div>
+    @if (running()) {
+      @if (line()) {
+        <div class="raw" [title]="line()">{{ line() }}</div>
+      }
+      <div class="bar" [class.wait]="percent() === null">
+        <div class="fill" [style.width.%]="percent()"></div>
+      </div>
+    }
+  </div>
+}

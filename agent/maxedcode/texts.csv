@@ -870,3 +870,45 @@ mode.manual,Manual,Manual
 mode.accept-edits,Accept edits,Accept edits
 mode.auto,Auto,Auto
 mode.plan,Plan,Plan
+opt.as_usual,as usual,как обычно
+opt.gpu_offload,GPU offload,Видеокарта
+opt.auto,auto,авто
+opt.the_whole_model_on_the_gpu,the whole model on the GPU,вся модель на видеокарте
+opt.the_cpu_only,the CPU only,только процессор
+opt.how_much_of_the_model_goes,How much of the model goes to the graphics memory (--gpu).,Сколько модели держать в видеопамяти (--gpu).
+opt.requests_at_once,Requests at once,Запросов одновременно
+opt.1_for_the_agent,1: for the agent,1 — для агента
+opt.lm_studio_keeps_4_by_default,LM Studio keeps 4 by default: four times the cache memory.,LM Studio по умолчанию держит 4 — это вчетверо больше памяти под кэш.
+opt.on,on,вкл
+opt.off,off,выкл
+opt.faster_and_less_memory_on_a,Faster and less memory on a long context.,Быстрее и меньше памяти на длинном контексте.
+opt.conversation_memory,Conversation memory,Память разговора
+opt.f16_as_usual,f16: as usual,f16 — как обычно
+opt.q8_0_half_the_memory,q8_0: half the memory,q8_0 — вдвое меньше памяти
+opt.q4_0_a_quarter,q4_0: a quarter,q4_0 — вчетверо меньше
+opt.the_context_cache_format_needs_flash,The context cache format; needs flash attention.,Формат кэша контекста; нужен flash attention.
+opt.every_slot_takes_its_own_context,Every slot takes its own context cache.,Каждый слот берёт свой кэш контекста.
+opt.keep_the_model_loaded,Keep the model loaded,Держать модель в памяти
+opt.30_minutes,30 minutes,30 минут
+opt.2_hours,2 hours,2 часа
+opt.always,always,всегда
+opt.otherwise_ollama_unloads_it_after_5,Otherwise Ollama unloads it after 5 idle minutes and the cache is lost.,Иначе Ollama выгружает её через 5 минут простоя и кэш пропадает.
+opt.layers_on_the_gpu,Layers on the GPU,Слои на видеокарте
+opt.all,all,все
+opt.none_the_cpu,none: the CPU,ни одного — процессор
+opt.np_the_context_is_split_between,-np: the context is split between the slots.,-np: контекст делится между слотами.
+opt.pictures_mmproj,Pictures (mmproj),Картинки (mmproj)
+opt.when_an_mmproj_is_next_to,when an mmproj is next to it,если есть mmproj рядом
+opt.own_flags,Own flags,Свои флаги
+opt.added_to_the_start_command_as,Added to the start command as they are.,Добавляются к команде запуска как есть.
+opt.environment,Environment,Переменные окружения
+opt.name_value_space_separated,"NAME=value, space separated.",ИМЯ=значение через пробел.
+opt.cache_format,Cache format,Точность кэша
+opt.int8_half_the_memory,int8: half the memory,int8 — вдвое меньше памяти
+opt.q4_0_even_less,q4_0: even less,q4_0 — ещё меньше
+opt.fp16_more_exact,fp16: more exact,fp16 — точнее
+opt.pictures,Pictures,Картинки
+opt.off_2,off,выключены
+opt.on_2,on,включены
+opt.version,Version,Версия
+opt.basalt_cache_formats,"Which ones work depends on the model: if Basalt refuses, go back to ""as usual""","Какие форматы можно, зависит от модели: если Basalt откажется, верните «как обычно»"

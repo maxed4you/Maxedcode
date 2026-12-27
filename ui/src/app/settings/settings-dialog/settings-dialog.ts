@@ -7,12 +7,14 @@ import { OpenChats } from '../../chat/session/open-chats';
 import { FolderCli } from '../../cli/folder-cli';
 import { Projects } from '../../projects/projects';
 import { AnswersSection } from '../answers-section/answers-section';
+import { BrowserSection } from '../browser-section/browser-section';
 import { ChatSection } from '../chat-section/chat-section';
 import { CloudSection } from '../cloud-section/cloud-section';
 import { ConnectionSection } from '../connection-section/connection-section';
 import { SETTINGS_SECTIONS } from '../constants/settings-sections';
 import { GeneralSection } from '../general-section/general-section';
 import { HooksSection } from '../hooks-section/hooks-section';
+import { LaunchSection } from '../launch-section/launch-section';
 import { McpSection } from '../mcp-section/mcp-section';
 import { MemorySection } from '../memory-section/memory-section';
 import { PermsSection } from '../perms-section/perms-section';
@@ -23,6 +25,7 @@ import { ToolsSection } from '../tools-section/tools-section';
   selector: 'mx-settings-dialog',
   imports: [
     AnswersSection,
+    BrowserSection,
     ChatSection,
     CloudSection,
     ConnectionSection,
@@ -30,6 +33,7 @@ import { ToolsSection } from '../tools-section/tools-section';
     HooksSection,
     Icon,
     LanguagePipe,
+    LaunchSection,
     McpSection,
     MemorySection,
     PermsSection,

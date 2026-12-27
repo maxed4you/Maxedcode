@@ -62,53 +62,54 @@ DETACHED = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CRE
 
 
 def _o(key, label, choices, hint=None, default="", flag=None, env=None):
-    """One setting of a builtin start: label / hint / choice names are [ru, en] (the page picks one)."""
+    """One setting of a builtin start: label / hint / choice names are keys of texts.csv (a name that is no key,
+    such as a version's file, is shown as it is)."""
     return {"key": key, "label": label, "hint": hint, "choices": choices, "default": default, "flag": flag, "env": env}
 
 
-AS_IS = ["как обычно", "as usual"]
+AS_IS = "opt.as_usual"
 # The settings of each builtin start (Settings -> Models -> More settings): a choice "" keeps the program's own
 # default. "args" and "env" (free text) are added for every program but Ollama (env only: `ollama serve` has no
 # model flags).
 OPTIONS = {
     "lmstudio": [
-        _o("gpu", ["Видеокарта", "GPU offload"], [["", ["авто", "auto"]], ["max", ["вся модель на видеокарте", "the whole model on the GPU"]],
-                                                    ["off", ["только процессор", "the CPU only"]]],
-           ["Сколько модели держать в видеопамяти (--gpu).", "How much of the model goes to the graphics memory (--gpu)."], flag="--gpu"),
-        _o("parallel", ["Запросов одновременно", "Requests at once"], [["1", ["1 — для агента", "1: for the agent"]], ["2", ["2", "2"]], ["4", ["4", "4"]]],
-           ["LM Studio по умолчанию держит 4 — это вчетверо больше памяти под кэш.", "LM Studio keeps 4 by default: four times the cache memory."],
+        _o("gpu", "opt.gpu_offload", [["", "opt.auto"], ["max", "opt.the_whole_model_on_the_gpu"],
+                                                    ["off", "opt.the_cpu_only"]],
+           "opt.how_much_of_the_model_goes", flag="--gpu"),
+        _o("parallel", "opt.requests_at_once", [["1", "opt.1_for_the_agent"], ["2", "2"], ["4", "4"]],
+           "opt.lm_studio_keeps_4_by_default",
            default="1", flag="--parallel"),
     ],
     "ollama": [
-        _o("flash", ["Flash attention", "Flash attention"], [["", AS_IS], ["1", ["вкл", "on"]], ["0", ["выкл", "off"]]],
-           ["Быстрее и меньше памяти на длинном контексте.", "Faster and less memory on a long context."], env="OLLAMA_FLASH_ATTENTION"),
-        _o("kv", ["Память разговора", "Conversation memory"],
-           [["", ["f16 — как обычно", "f16: as usual"]], ["q8_0", ["q8_0 — вдвое меньше памяти", "q8_0: half the memory"]],
-            ["q4_0", ["q4_0 — вчетверо меньше", "q4_0: a quarter"]]],
-           ["Формат кэша контекста; нужен flash attention.", "The context cache format; needs flash attention."], env="OLLAMA_KV_CACHE_TYPE"),
-        _o("parallel", ["Запросов одновременно", "Requests at once"], [["1", ["1 — для агента", "1: for the agent"]], ["2", ["2", "2"]], ["4", ["4", "4"]]],
-           ["Каждый слот берёт свой кэш контекста.", "Every slot takes its own context cache."], default="1", env="OLLAMA_NUM_PARALLEL"),
-        _o("keep", ["Держать модель в памяти", "Keep the model loaded"],
-           [["30m", ["30 минут", "30 minutes"]], ["2h", ["2 часа", "2 hours"]], ["-1", ["всегда", "always"]]],
-           ["Иначе Ollama выгружает её через 5 минут простоя и кэш пропадает.", "Otherwise Ollama unloads it after 5 idle minutes and the cache is lost."],
+        _o("flash", "Flash attention", [["", AS_IS], ["1", "opt.on"], ["0", "opt.off"]],
+           "opt.faster_and_less_memory_on_a", env="OLLAMA_FLASH_ATTENTION"),
+        _o("kv", "opt.conversation_memory",
+           [["", "opt.f16_as_usual"], ["q8_0", "opt.q8_0_half_the_memory"],
+            ["q4_0", "opt.q4_0_a_quarter"]],
+           "opt.the_context_cache_format_needs_flash", env="OLLAMA_KV_CACHE_TYPE"),
+        _o("parallel", "opt.requests_at_once", [["1", "opt.1_for_the_agent"], ["2", "2"], ["4", "4"]],
+           "opt.every_slot_takes_its_own_context", default="1", env="OLLAMA_NUM_PARALLEL"),
+        _o("keep", "opt.keep_the_model_loaded",
+           [["30m", "opt.30_minutes"], ["2h", "opt.2_hours"], ["-1", "opt.always"]],
+           "opt.otherwise_ollama_unloads_it_after_5",
            default="30m", env="OLLAMA_KEEP_ALIVE"),
     ],
     "llamacpp": [
-        _o("ngl", ["Слои на видеокарте", "Layers on the GPU"], [["", ["авто", "auto"]], ["999", ["все", "all"]], ["0", ["ни одного — процессор", "none: the CPU"]]],
-           ["-ngl", "-ngl"], flag="-ngl"),
-        _o("fa", ["Flash attention", "Flash attention"], [["", ["авто", "auto"]], ["on", ["вкл", "on"]], ["off", ["выкл", "off"]]], ["-fa", "-fa"], flag="-fa"),
-        _o("kv", ["Память разговора", "Conversation memory"],
-           [["", ["f16 — как обычно", "f16: as usual"]], ["q8_0", ["q8_0 — вдвое меньше памяти", "q8_0: half the memory"]],
-            ["q4_0", ["q4_0 — вчетверо меньше", "q4_0: a quarter"]]], ["-ctk / -ctv", "-ctk / -ctv"]),
-        _o("parallel", ["Запросов одновременно", "Requests at once"], [["1", ["1 — для агента", "1: for the agent"]], ["2", ["2", "2"]], ["4", ["4", "4"]]],
-           ["-np: контекст делится между слотами.", "-np: the context is split between the slots."], default="1", flag="-np"),
-        _o("vision", ["Картинки (mmproj)", "Pictures (mmproj)"], [["", ["если есть mmproj рядом", "when an mmproj is next to it"]], ["off", ["выкл", "off"]]]),
+        _o("ngl", "opt.layers_on_the_gpu", [["", "opt.auto"], ["999", "opt.all"], ["0", "opt.none_the_cpu"]],
+           "-ngl", flag="-ngl"),
+        _o("fa", "Flash attention", [["", "opt.auto"], ["on", "opt.on"], ["off", "opt.off"]], "-fa", flag="-fa"),
+        _o("kv", "opt.conversation_memory",
+           [["", "opt.f16_as_usual"], ["q8_0", "opt.q8_0_half_the_memory"],
+            ["q4_0", "opt.q4_0_a_quarter"]], "-ctk / -ctv"),
+        _o("parallel", "opt.requests_at_once", [["1", "opt.1_for_the_agent"], ["2", "2"], ["4", "4"]],
+           "opt.np_the_context_is_split_between", default="1", flag="-np"),
+        _o("vision", "opt.pictures_mmproj", [["", "opt.when_an_mmproj_is_next_to"], ["off", "opt.off"]]),
     ],
 }
-TEXT_OPTS = {"args": {"key": "args", "type": "text", "label": ["Свои флаги", "Own flags"],
-                      "hint": ["Добавляются к команде запуска как есть.", "Added to the start command as they are."]},
-             "env": {"key": "env", "type": "text", "label": ["Переменные окружения", "Environment"],
-                     "hint": ["ИМЯ=значение через пробел.", "NAME=value, space separated."]}}
+TEXT_OPTS = {"args": {"key": "args", "type": "text", "label": "opt.own_flags",
+                      "hint": "opt.added_to_the_start_command_as"},
+             "env": {"key": "env", "type": "text", "label": "opt.environment",
+                     "hint": "opt.name_value_space_separated"}}
 
 
 def options(kind):

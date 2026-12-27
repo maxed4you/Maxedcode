@@ -31,7 +31,7 @@ from . import launch, servers
 EXE = ".exe" if os.name == "nt" else ""
 SCRIPTS = {".bat", ".cmd", ".ps1", ".lnk", ".pyw", ".vbs"} if os.name == "nt" else {".sh", ".command"}
 MIN_MODEL = 50_000_000          # smaller model files are vocabularies and test stubs
-AS_IS = ["как обычно", "as usual"]
+AS_IS = "opt.as_usual"
 
 
 def _basalt_env():
@@ -48,13 +48,12 @@ RECIPES = {
         "command": '"{exe}" serve "{model}" --host 127.0.0.1 --port {port} --max-context {ctx}', "env": _basalt_env,
         "configs": '"{exe}" serve --config "{config}"',
         "options": [
-            launch._o("kv", ["Точность кэша", "Cache format"],
-                      [["", AS_IS], ["int8", ["int8 — вдвое меньше памяти", "int8: half the memory"]],
-                       ["q4_0", ["q4_0 — ещё меньше", "q4_0: even less"]], ["fp16", ["fp16 — точнее", "fp16: more exact"]]],
-                      ["Какие форматы можно, зависит от модели: если Basalt откажется, верните «как обычно»",
-                       "Which ones work depends on the model: if Basalt refuses, go back to \"as usual\""], flag="--kv {}"),
-            launch._o("vision", ["Картинки", "Pictures"],
-                      [["", ["выключены", "off"]], ["dynamic", ["включены", "on"]]], flag="--vision {}")]},
+            launch._o("kv", "opt.cache_format",
+                      [["", AS_IS], ["int8", "opt.int8_half_the_memory"],
+                       ["q4_0", "opt.q4_0_even_less"], ["fp16", "opt.fp16_more_exact"]],
+                      "opt.basalt_cache_formats", flag="--kv {}"),
+            launch._o("vision", "opt.pictures",
+                      [["", "opt.off_2"], ["dynamic", "opt.on_2"]], flag="--vision {}")]},
     "koboldcpp": {
         "label": "KoboldCpp", "file": re.compile(r"koboldcpp[^/\\]*?(\.exe|\.py)?$", re.I), "exts": [".gguf"], "port": 5001,
         "command": '"{exe}" --model "{model}" --contextsize {ctx} --port {port} --skiplauncher', "options": []},
@@ -131,8 +130,8 @@ def options(e, st=None):
     files = exes(e, st)
     if len(files) > 1 and "{exe}" in e["command"]:
         names = [titled(e["name"], p) for p in files]
-        out.append(launch._o("exe", ["Версия", "Version"],
-                             [[p, [n if names.count(n) == 1 else f"{n} · {p}"] * 2] for p, n in zip(files, names)],
+        out.append(launch._o("exe", "opt.version",
+                             [[p, n if names.count(n) == 1 else f"{n} · {p}"] for p, n in zip(files, names)],
                              default=str(e.get("exe") or files[0])))
     out += (RECIPES.get(e.get("recipe")) or {}).get("options") or []
     return out + [launch.TEXT_OPTS["args"], launch.TEXT_OPTS["env"]]

@@ -1,0 +1,96 @@
+@use 'controls';
+
+// A list of choices drawn as rows with a round radio (the ways to start, the models): one is picked.
+
+/// The list.
+@mixin list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 288px;
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+
+/// One row: `.radio`, then `.info` with `.name` and `.sub`, then tags or buttons. `.on` is the one picked.
+@mixin row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  text-align: left;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &.on {
+    background: var(--raised);
+  }
+
+  .radio {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px var(--faint);
+  }
+
+  &.on .radio {
+    box-shadow: inset 0 0 0 5px var(--accent);
+  }
+
+  .info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .name {
+    color: var(--strong);
+    @include controls.one-line;
+  }
+
+  .sub {
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--muted);
+  }
+
+  .tag {
+    font-size: 11px;
+    line-height: 16px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 0.5px solid var(--hairline);
+    color: var(--muted);
+
+    &.ok {
+      color: var(--ok);
+      border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+    }
+  }
+}
+
+/// A small heading above a list ("How to start", "Model").
+@mixin label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+/// A quiet box that says the list is empty.
+@mixin none {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

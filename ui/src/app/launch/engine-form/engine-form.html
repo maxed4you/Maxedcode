@@ -1,0 +1,74 @@
+@if (state(); as state) {
+  <div class="engine-form">
+    <div class="head">
+      <div class="title">{{ (state.engine?.id ? 'engEdit' : 'engAdd') | language }}</div>
+      <span class="grow"></span>
+      <button type="button" class="icon-btn" [title]="'cancel' | language" (click)="close()"><mx-icon name="x" /></button>
+    </div>
+    @if (state.error) {
+      <div class="error-box">{{ state.error }}</div>
+    }
+    @if (state.step !== 'edit') {
+      <p class="hint">{{ (state.step === 'choose' ? 'engChoose' : 'engAddSub') | language }}</p>
+      @if (state.step === 'choose') {
+        <div class="list">
+          @for (choice of state.choices; track choice.path) {
+            <button type="button" class="choice" [title]="choice.path" (click)="launcher.inspect(choice.path)">
+              <span class="info"><span class="name">{{ choice.label }}</span><span class="sub">{{ choice.path }}</span></span>
+            </button>
+          }
+        </div>
+      }
+      <div class="pick-row">
+        <input class="field grow" spellcheck="false" [placeholder]="'engPathPh' | language" [formField]="fieldsForm.path" (keydown.enter)="next()" />
+        <button type="button" class="btn small" [disabled]="state.busy" (click)="next()">{{ (state.busy ? 'engLooking' : 'engNext') | language }}</button>
+      </div>
+      <div class="acts">
+        <button type="button" class="btn small outline" (click)="pickFile()">{{ 'runPickFile' | language }}</button>
+        <button type="button" class="btn small outline" (click)="pickFolder()">{{ 'engPickDir' | language }}</button>
+      </div>
+      @if (running().length && state.step === 'pick') {
+        <div class="label">{{ 'engRunning' | language }}</div>
+        @for (one of running(); track one.base) {
+          <mx-running-row [running]="one" />
+        }
+      }
+    } @else {
+      @if (hint()) {
+        <p class="hint">{{ hint() }}</p>
+      }
+      <div class="field-row">
+        <label>{{ 'wayNameLbl' | language }}</label>
+        <input class="field" spellcheck="false" [formField]="fieldsForm.name" />
+      </div>
+      <div class="field-row">
+        <label [title]="'engCmdSub' | language">{{ 'wayCmd' | language }}</label>
+        <input class="field mono" spellcheck="false" [formField]="fieldsForm.command" />
+      </div>
+      <p class="hint">{{ (templated() ? 'engCmdSub' : 'engCmdPlain') | language }}</p>
+      @if (templated()) {
+        <div class="field-row">
+          <label [title]="'engDirsSub' | language">{{ 'engDirs' | language }}</label>
+          <div class="pick-row">
+            <input class="field grow" spellcheck="false" [formField]="fieldsForm.dirs" />
+            <button type="button" class="btn small outline" (click)="addModelFolder()">{{ 'add' | language }}</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <label>{{ 'engExts' | language }}</label>
+          <input class="field" spellcheck="false" [formField]="fieldsForm.exts" />
+        </div>
+      }
+      @if (!fields().command.includes('{port}')) {
+        <div class="field-row">
+          <label [title]="'engBaseSub' | language">{{ 'wayBase' | language }}</label>
+          <input class="field" spellcheck="false" [placeholder]="'engBasePh' | language" [formField]="fieldsForm.base" />
+        </div>
+      }
+      <div class="acts">
+        <button type="button" class="btn small" (click)="save()">{{ 'save' | language }}</button>
+        <button type="button" class="btn small link" (click)="close()">{{ 'cancel' | language }}</button>
+      </div>
+    }
+  </div>
+}

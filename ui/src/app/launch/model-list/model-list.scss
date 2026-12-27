@@ -1,0 +1,92 @@
+@use 'choices';
+@use 'controls';
+
+@include controls.buttons;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  @include choices.label;
+}
+
+.list {
+  @include choices.list;
+}
+
+.choice {
+  @include choices.row;
+  cursor: pointer;
+}
+
+.none {
+  @include choices.none;
+}
+
+.small {
+  font-size: 12px;
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.path-val {
+  flex: 1;
+  min-width: 0;
+  font: 12px Consolas, monospace;
+  color: var(--strong);
+}
+
+// the context: a row of chips
+.ctx {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+
+  .label {
+    margin: 0;
+    cursor: help;
+  }
+}
+
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--panel);
+
+  button {
+    min-width: 52px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+
+    &:hover {
+      color: var(--text);
+    }
+
+    &.on {
+      background: var(--bg);
+      color: var(--strong);
+      box-shadow:
+        0 0 0 0.5px var(--hairline),
+        0 1px 3px rgba(0, 0, 0, 0.18);
+    }
+  }
+}
+
+.add {
+  align-self: flex-start;
+}

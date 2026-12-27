@@ -1,0 +1,34 @@
+<div class="way-form">
+  <div class="title">{{ (draft().id ? 'wayEdit' : 'wayNew') | language }}</div>
+  <div class="field-row">
+    <label>{{ 'wayCmd' | language }}</label>
+    <div class="pick-row">
+      <input
+        class="field grow"
+        spellcheck="false"
+        [placeholder]="'wayCmdPh' | language"
+        [title]="(server().kind === 'other' ? 'wayOtherSub' : 'wayNewSub') | language"
+        [formField]="draftForm.command"
+      />
+      <button type="button" class="btn small outline" (click)="pickFile()">{{ 'runPickFile' | language }}</button>
+    </div>
+  </div>
+  <div class="field-row">
+    <label>{{ 'wayNameLbl' | language }}</label>
+    <input class="field" spellcheck="false" [placeholder]="'wayName' | language" [formField]="draftForm.name" />
+  </div>
+  <div class="field-row">
+    <label>{{ 'wayBase' | language }}</label>
+    <input
+      class="field"
+      spellcheck="false"
+      [placeholder]="server().base ? server().base.replace('http://', '') : '127.0.0.1:5001'"
+      [title]="(server().kind === 'other' ? 'wayBaseOther' : 'wayBaseSub') | language"
+      [formField]="draftForm.base"
+    />
+  </div>
+  <div class="acts">
+    <button type="button" class="btn small" (click)="save()">{{ 'save' | language }}</button>
+    <button type="button" class="btn small link" (click)="cancel()">{{ 'cancel' | language }}</button>
+  </div>
+</div>

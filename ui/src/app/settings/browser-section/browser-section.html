@@ -1,0 +1,42 @@
+<mx-section-head [title]="'brHead' | language" [intro]="'brIntro' | language" />
+@if (state(); as state) {
+  @if (state.error) {
+    <div class="error-box">{{ state.error }}</div>
+  } @else {
+    <mx-setting-row [label]="'brToggle' | language" [sub]="'brToggleSub' | language">
+      <mx-toggle-switch [checked]="state.on" (checkedChange)="ask($event ? 'on' : 'off')" />
+    </mx-setting-row>
+    @if (state.on) {
+      @if (state.connected?.length) {
+        <div class="br-state ok">{{ 'brConnected' | language }}: {{ state.connected!.join(', ') }}</div>
+      } @else {
+        <div class="br-state">{{ 'brWaiting' | language }}</div>
+        <div class="pick-row">
+          <button type="button" class="btn small outline" (click)="tell('guide')">{{ 'brGuide' | language }}</button>
+          <span class="muted small">{{ 'brGuideSub' | language }}</span>
+        </div>
+        <ol class="steps">
+          <li>{{ 'brStep1' | language }} <code>chrome://extensions</code> {{ 'brStep1b' | language }}</li>
+          <li>{{ 'brStep2' | language }}</li>
+          <li>
+            {{ 'brStep3' | language }}
+            <button type="button" class="btn small outline" (click)="tell('reveal')">{{ 'brReveal' | language }}</button>
+            <div class="or">{{ 'brStep3b' | language }}</div>
+            <div class="pick-row">
+              <span class="path-val">{{ state.extension }}</span>
+              <button type="button" class="btn small outline" (click)="copyFolder(state.extension ?? '')">
+                {{ copied() ? '✓ ' : '' }}{{ 'brCopy' | language }}
+              </button>
+            </div>
+          </li>
+          <li>
+            {{ 'brStep4' | language }}
+            <button type="button" class="btn small outline" (click)="ask()">{{ 'brCheck' | language }}</button>
+          </li>
+        </ol>
+      }
+    }
+  }
+} @else {
+  <p class="muted">{{ 'loading' | language }}</p>
+}

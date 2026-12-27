@@ -1,0 +1,52 @@
+@use 'controls';
+
+@include controls.buttons;
+
+.way-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 0.5px solid var(--hairline);
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--strong);
+}
+
+.field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .field {
+    width: 100%;
+  }
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.acts {
+  display: flex;
+  gap: 8px;
+}

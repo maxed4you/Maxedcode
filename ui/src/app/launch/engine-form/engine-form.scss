@@ -1,0 +1,93 @@
+@use 'choices';
+@use 'controls';
+
+@include controls.buttons;
+
+.engine-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+}
+
+.title {
+  font-weight: 500;
+  color: var(--strong);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.icon-btn {
+  @include controls.icon-button;
+}
+
+.hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.list {
+  @include choices.list;
+}
+
+.choice {
+  @include choices.row;
+}
+
+.label {
+  @include choices.label;
+}
+
+.pick-row,
+.acts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .field {
+    width: 100%;
+  }
+
+  .pick-row .field {
+    flex: 1;
+    width: auto;
+  }
+}
+
+.mono {
+  font-family: 'Cascadia Mono', Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.error-box {
+  border: 1px solid var(--err);
+  color: var(--err);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+}

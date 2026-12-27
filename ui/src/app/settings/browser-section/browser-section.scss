@@ -1,0 +1,73 @@
+@use 'controls';
+
+@include controls.buttons;
+
+.br-state {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--raised);
+  font-size: 13px;
+
+  &.ok {
+    color: var(--ok);
+  }
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 6px 0;
+}
+
+.steps {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 20px;
+
+  code {
+    font-family: 'Cascadia Mono', Consolas, monospace;
+    color: var(--strong);
+  }
+
+  .btn {
+    margin-left: 6px;
+  }
+}
+
+.or {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.path-val {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.error-box {
+  border: 1px solid var(--err);
+  color: var(--err);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+}

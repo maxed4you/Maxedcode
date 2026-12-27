@@ -1,0 +1,40 @@
+@use 'choices';
+@use 'controls';
+
+@include controls.buttons;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  @include choices.label;
+}
+
+.list {
+  @include choices.list;
+}
+
+.choice {
+  @include choices.row;
+  cursor: pointer;
+
+  .icon-btn {
+    @include controls.icon-button(26px);
+    opacity: 0.6;
+  }
+
+  &:hover .icon-btn {
+    opacity: 1;
+  }
+}
+
+.none {
+  @include choices.none;
+}
+
+.add {
+  align-self: flex-start;
+}

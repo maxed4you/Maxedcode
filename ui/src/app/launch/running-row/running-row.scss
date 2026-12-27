@@ -1,0 +1,38 @@
+@use 'controls';
+@use 'status';
+
+@include controls.buttons;
+
+.found-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+
+  &:hover {
+    background: var(--hover);
+  }
+}
+
+.state-dot {
+  @include status.state-dot;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  color: var(--strong);
+}
+
+.sub {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  @include controls.one-line;
+}
