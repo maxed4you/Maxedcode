@@ -544,7 +544,7 @@ class SmallTests(unittest.TestCase):
         with patch.object(appmod, "is_local", lambda url: True), \
                 patch.object(servers, "offline", lambda: False), \
                 patch.object(config, "resolve_server", lambda: {"online": False}), \
-                patch.object(config, "BASE_URL", "http://127.0.0.1:8080/v1"), patch.object(config, "SERVER_KIND", "basalt"), \
+                patch.object(config, "BASE_URL", "http://127.0.0.1:8080/v1"), patch.object(config, "SERVER_KIND", "koboldcpp"), \
                 patch.object(launch, "follow_target", lambda base: None), \
                 patch.object(launch, "load_state", lambda: {"searched": True}), \
                 patch.object(launch, "catalog", lambda: catalog), patch.object(AgentApp, "local_start", start):

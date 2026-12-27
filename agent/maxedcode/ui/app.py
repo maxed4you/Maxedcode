@@ -2968,17 +2968,19 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         where the settings are, and offer what helps - start it again here, another model or server, the file.
         sending: a message waits in the input; it is sent with Enter once a model answers."""
         from .. import launch, plat, servers
-        label = servers.LABELS.get(config.SERVER_KIND) or "The model server"
         settings_file = config.APP_DIR / "config.json"
-        await self.note(f"{label} at {config.BASE_URL} is not running, so the agent has no model."
-                        + (" Your message stays in the input." if sending else "")
-                        + f"\nSettings: {settings_file} (server, model, context) · /server or maxed configure changes them",
-                        "yellow")
         if not launch.load_state().get("searched"):        # once: the programs and models on the disks
             await self.note("looking for model servers and models on this computer…", "grey50")
             await asyncio.to_thread(launch.find_programs)
         cat = await asyncio.to_thread(launch.catalog)
         x = server_program(cat["servers"], config.BASE_URL, config.SERVER_KIND)
+        # named by the program here that serves the address: a guessed kind (Basalt answers KoboldCpp's requests too,
+        # and was taken for it while it loaded) would name another one
+        label = (x and x["label"]) or servers.LABELS.get(config.SERVER_KIND) or "The model server"
+        await self.note(f"{label} at {config.BASE_URL} is not running, so the agent has no model."
+                        + (" Your message stays in the input." if sending else "")
+                        + f"\nSettings: {settings_file} (server, model, context) · /server or maxed configure changes them",
+                        "yellow")
         again = next((r for r in cat.get("recent") or [] if x and r.get("kind") == x["kind"]), None)
         options = {}
         if again:
