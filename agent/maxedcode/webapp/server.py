@@ -37,7 +37,10 @@ from ..voice import web as voice
 from . import app_config
 from .pty import Pty
 
-STATIC = Path(__file__).resolve().parent / "static"
+# The window's page: the Angular app (ui/ in the repository, built into webapp/ui by `npm run build`); the older
+# page in static/ while the Angular one is being finished
+UI = Path(__file__).resolve().parent / "ui"
+STATIC = UI if (UI / "index.html").is_file() else Path(__file__).resolve().parent / "static"
 AGENT_DIR = Path(__file__).resolve().parents[2]
 AGENT = AGENT_DIR / "local_agent.py"
 # a server started again in place (restart) keeps the token: the open window and its cookie stay valid
@@ -368,7 +371,7 @@ APP_PREFIXES = util.WINDOW_PREFIXES
 WORKSPACE_FILE = Path.home() / ".maxedcode-app" / "workspace.txt"
 # The window's language (its own localStorage holds it): the browser extension follows it (chrome/host.py)
 LANG_FILE = Path.home() / ".maxedcode-app" / "lang.txt"
-LANGS = ("ru", "en")
+LANGS = tuple(texts.languages())       # the languages of maxedcode/texts.csv
 SHARED_DEFAULT = util.HOME / "chats"
 # Where chats without a project used to share one folder: they move to their own folders (move_shared_chats).
 OLD_SHARED = Path.home() / "Documents" / "maxedcode"

@@ -63,3 +63,9 @@ CLAUDE.local.md
 docs/
 agent/settings.json
 desktop/README.md
+
+# The window page (Angular, ui/): its packages, its build cache, and its build (made by `npm run build` in ui/,
+# by CI for releases)
+ui/node_modules/
+ui/.angular/
+agent/maxedcode/webapp/ui/
