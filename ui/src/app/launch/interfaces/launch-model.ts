@@ -16,4 +16,6 @@ export interface LaunchModel {
   vision?: boolean;
   /** Loaded in the program now. */
   loaded?: boolean;
+  /** Ollama: a GGUF file of the model folders, imported into Ollama at its first start (no copy: hard links). */
+  import?: boolean;
 }

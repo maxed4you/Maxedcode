@@ -549,3 +549,65 @@ class ServerDown(unittest.TestCase):
                 patch.object(servers, "offline", lambda: False), patch.object(servers, "port_down", lambda base: asked.append(base) or True):
             self.assertEqual(server.model_state()["up"], False)
         self.assertEqual(asked, ["http://127.0.0.1:8080/v1"])
+
+
+class OllamaImport(unittest.TestCase):
+    """A GGUF model of the model folders shows in Ollama's list and goes into Ollama at its first start, by hard
+    links: a 100 GB model is never copied."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.models = self.root / "models" / "Qwen3.8-Flash-Next-125B-Q4_K_XL"
+        self.models.mkdir(parents=True)
+        for i in (1, 2):
+            (self.models / f"Qwen3.8-Flash-Next-UD-Q4_K_XL-0000{i}-of-00002.gguf").write_bytes(bytes([i]) * 1000)
+        (self.models / "mmproj-F16.gguf").write_bytes(b"p" * 100)
+        self.ollama = self.root / "ollama"
+        (self.ollama / "blobs").mkdir(parents=True)
+        self.first = self.models / "Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00002.gguf"
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_its_name_and_its_parts(self):
+        self.assertEqual(launch.ollama_name(self.first), "qwen3.8-flash-next-ud-q4_k_xl")
+        self.assertEqual([p.name[-20:] for p in launch.gguf_parts(self.first)], ["-00001-of-00002.gguf", "-00002-of-00002.gguf"])
+        self.assertEqual(launch.gguf_projector(self.first).name, "mmproj-F16.gguf")
+
+    def test_listed_until_ollama_has_it(self):
+        import shutil
+        blobs = self.ollama / "blobs"
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "BLOB_MIN", 500), \
+                patch.object(launch, "gguf_files", lambda: [(self.first, 2000)]):
+            offered = launch.ollama_importable([])
+            self.assertEqual([(m["name"], m["import"], m["vision"]) for m in offered], [("Qwen3.8-Flash-Next-UD-Q4_K_XL", True, True)])
+            self.assertEqual(launch.ollama_importable([{"id": "qwen3.8-flash-next-ud-q4_k_xl:latest"}]), [])   # its name
+            os.link(self.first, blobs / "sha256-a")                                 # its file is one of Ollama's blobs
+            self.assertEqual(launch.ollama_importable([]), [])
+            (blobs / "sha256-a").unlink()
+            for i, part in enumerate(launch.gguf_parts(self.first)):                 # a copy imported by hand
+                shutil.copy(part, blobs / f"sha256-{i}")
+            self.assertEqual(launch.ollama_importable([]), [])
+
+    def test_the_import_links_every_file_and_creates_the_model(self):
+        import hashlib
+        ran = []
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "ollama_cli", lambda: "ollama"), \
+                patch.object(launch, "run", lambda cmd, **kw: ran.append(cmd) or (0, "success")):
+            name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None)
+        self.assertEqual((name, err), ("qwen3.8-flash-next-ud-q4_k_xl", ""))
+        for f in [*launch.gguf_parts(self.first), self.models / "mmproj-F16.gguf"]:
+            blob = self.ollama / "blobs" / f"sha256-{hashlib.sha256(f.read_bytes()).hexdigest()}"
+            self.assertTrue(blob.exists())
+            self.assertTrue(os.path.samefile(blob, f))                         # a link, not a copy
+        self.assertEqual(ran[0][1:3], ["create", "qwen3.8-flash-next-ud-q4_k_xl"])
+        modelfile = Path(ran[0][-1]).read_text(encoding="utf-8").splitlines()
+        self.assertEqual(modelfile, [f"FROM {self.first}", f"FROM {self.models / 'mmproj-F16.gguf'}"])
+
+    def test_a_projector_ollama_refuses_leaves_the_model_without_it(self):
+        ran = []
+        answers = iter([(1, "unsupported projector"), (0, "success")])
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "ollama_cli", lambda: "ollama"), \
+                patch.object(launch, "run", lambda cmd, **kw: ran.append(Path(cmd[-1]).read_text(encoding="utf-8")) or next(answers)):
+            name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None)
+        self.assertEqual(err, "")
+        self.assertEqual(ran[-1].strip(), f"FROM {self.first}")

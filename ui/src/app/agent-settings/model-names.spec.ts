@@ -5,6 +5,7 @@ describe('shortModelName', () => {
     expect(shortModelName('C:\\models\\qwen\\Qwen3-8B-Q4_K_M.gguf')).toBe('Qwen3-8B-Q4_K_M');
     expect(shortModelName('unsloth/GLM-4.6-00001-of-00003')).toBe('GLM-4.6');
     expect(shortModelName('gpt-5')).toBe('gpt-5');
+    expect(shortModelName('C:\\LocalModels\\models\\Mistral-5-Nano-Preview-MXFP4.basalt')).toBe('Mistral-5-Nano-Preview-MXFP4');
   });
 });
 

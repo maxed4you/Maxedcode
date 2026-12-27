@@ -992,3 +992,5 @@ modelDown.server,Use another model server,Подключиться к друго
 modelDown.folder,Open the settings folder (configs),Открыть папку настроек (configs)
 modelDown.notNow,Not now,Не сейчас
 modelDown.starting,Starting {label}… Your message waits in the input: press Enter once the model is ready.,"Запускаю {label}… Сообщение ждёт в поле ввода: нажмите Enter, когда модель будет готова."
+runImport,imports at the start,импорт при запуске
+runImportHint,"A GGUF file of your model folders: the first start brings it into Ollama by links to the same files, with no copy (a few minutes to read it once).","GGUF-файл из ваших папок моделей: при первом запуске он попадёт в Ollama ссылками на те же файлы, без копии (один раз прочитать его — несколько минут)."

@@ -27,6 +27,7 @@ apart from maxedcode.servers (and appsettings / config when a start is saved).
 """
 import collections
 import concurrent.futures as cf
+import hashlib
 import json
 import os
 import re
@@ -908,6 +909,12 @@ def ollama_dir():
 
 
 def ollama_models():
+    """Ollama's models, then the GGUF models of the model folders it does not have yet (imported at their start)."""
+    have = ollama_own_models()
+    return have + ollama_importable(have)
+
+
+def ollama_own_models():
     base = servers.default_base("ollama")
     r = servers.root(base)
     models = []
@@ -964,6 +971,115 @@ def ollama_ctx(manifest):
             if str(layer.get("mediaType", "")).endswith(".model"):
                 return gguf_ctx(ollama_dir() / "blobs" / str(layer.get("digest", "")).replace(":", "-"))
     return None
+
+
+# ---------- a GGUF model of the model folders, into Ollama ----------
+
+def ollama_name(path):
+    """The name a GGUF file gets in Ollama: its file name without the part number and ".gguf", in Ollama's letters
+    ("Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf" -> "qwen3.8-flash-next-ud-q4_k_xl")."""
+    stem = SHARD.sub("", Path(path).name)
+    stem = stem[:-5] if stem.lower().endswith(".gguf") else stem
+    return re.sub(r"[^a-z0-9._-]+", "-", stem.lower()).strip("-.") or "model"
+
+
+def gguf_parts(path):
+    """Every file of a GGUF model in order: its parts when it is split, else the file itself."""
+    p = Path(path)
+    m = SHARD.search(p.name)
+    return sorted(p.parent.glob(p.name[:m.start()] + "-*-of-*.gguf")) if m else [p]
+
+
+def gguf_projector(path):
+    """The vision projector next to a GGUF model (mmproj*.gguf), or None."""
+    return next(iter(sorted(Path(path).parent.glob("mmproj*.gguf"))), None)
+
+
+BLOB_MIN = 100_000_000      # bytes: a smaller file of Ollama's (a template, a license, a split's header) proves nothing
+
+
+def ollama_importable(have):
+    """GGUF models in the model folders that Ollama does not have yet: shown in its list, imported at their first
+    start (ollama_import). One it has is left out: its first file is one of Ollama's blobs (a hard link, how the
+    import makes it), or every part has the size of one of Ollama's model blobs (a copy imported by hand)."""
+    names = {str(m["id"]).split(":")[0] for m in have}
+    files, sizes = set(), set()
+    with suppress(OSError):
+        for blob in (ollama_dir() / "blobs").iterdir():
+            st = blob.stat()
+            if st.st_size > BLOB_MIN:
+                files.add((st.st_dev, st.st_ino))
+                sizes.add(st.st_size)
+    out = []
+    for path, size in gguf_files():
+        with suppress(OSError):
+            st = path.stat()
+            big = [x.stat().st_size for x in gguf_parts(path) if x.stat().st_size > BLOB_MIN]
+            if (st.st_dev, st.st_ino) in files or (big and all(size_ in sizes for size_ in big)):
+                continue
+            if ollama_name(path) in names:
+                continue
+            out.append({"id": str(path), "name": SHARD.sub("", path.name).removesuffix(".gguf"), "size": size,
+                        "max_ctx": gguf_ctx(path), "vision": gguf_projector(path) is not None, "import": True})
+    return out
+
+
+def _sha256(path, say, done, total):
+    """A file's sha256 hex (Ollama names its blobs by it), with the progress of the whole import."""
+    h = hashlib.sha256()
+    step, shown = 64 << 20, -1
+    with open(path, "rb") as f:
+        while chunk := f.read(step):
+            h.update(chunk)
+            done += len(chunk)
+            pct = int(done * 100 / max(total, 1))
+            if pct != shown:
+                shown = pct
+                say(f"reading {path.name} for Ollama", pct)
+    return h.hexdigest(), done
+
+
+def ollama_import(path, say):
+    """A GGUF model of the model folders into Ollama, under ollama_name(path). Its files become Ollama's blobs by
+    hard links (no copy of a 100 GB model, as the Qwen4 import was made by hand); only on another disk does Ollama
+    copy them, and only when the disk has room. Then `ollama create` writes the model: FROM its first part (Ollama
+    finds the other parts by their names) and the vision projector next to it. -> (name, error)"""
+    exe = ollama_cli()
+    if not exe:
+        return None, "the ollama program is not found"
+    name = ollama_name(path)
+    projector = gguf_projector(path)
+    files = gguf_parts(path) + ([projector] if projector else [])
+    total = sum(f.stat().st_size for f in files)
+    blobs = ollama_dir() / "blobs"
+    blobs.mkdir(parents=True, exist_ok=True)
+    done, copies = 0, 0
+    for f in files:
+        digest, done = _sha256(f, say, done, total)
+        blob = blobs / f"sha256-{digest}"
+        if blob.exists():
+            continue
+        try:
+            os.link(f, blob)
+        except OSError:
+            copies += f.stat().st_size            # another disk: Ollama copies it
+    if copies and shutil.disk_usage(blobs).free < copies + (2 << 30):
+        return None, f"Ollama's models are on another disk and it has no room for a copy ({copies >> 30} GB): {blobs}"
+    folder = home() / "ollama-import"
+    folder.mkdir(parents=True, exist_ok=True)
+    modelfile = folder / f"{name}.Modelfile"
+    modelfile.write_text("".join(f"FROM {x}\n" for x in [gguf_parts(path)[0], *([projector] if projector else [])]),
+                         encoding="utf-8")
+    say(f"ollama create {name}")
+    code, out = run([exe, "create", name, "-f", str(modelfile)], timeout=7200)
+    if code != 0 and projector:                   # a projector this Ollama does not take: the model without it
+        say("without its vision projector")
+        modelfile.write_text(f"FROM {gguf_parts(path)[0]}\n", encoding="utf-8")
+        code, out = run([exe, "create", name, "-f", str(modelfile)], timeout=7200)
+    if code != 0:
+        return None, (out.strip().splitlines() or ["ollama create failed"])[-1][:300]
+    say(f"{name} is in Ollama now")
+    return name, ""
 
 
 def ollama_kill():
@@ -1028,6 +1144,10 @@ def ollama_start(model, ctx, say, opts=None):
 
     if servers.port_down(base) and not serve():
         return _fail("Ollama did not start: start it from the Start menu (or: ollama serve)")
+    if str(model).lower().endswith(".gguf"):          # a GGUF file of the model folders: into Ollama first
+        model, err = ollama_import(model, say)
+        if err:
+            return _fail(f"Ollama did not import the model: {err}")
     err = load()
     # the window is read back; the other variables only take effect at a start of the server
     other = {k: v for k, v in env.items() if k != "OLLAMA_CONTEXT_LENGTH"}

@@ -1,9 +1,9 @@
-/** A model's name as the window shows it: no folder, no publisher, no ".gguf", no "-00001-of-00003". */
+/** A model's name as the window shows it: no folder, no publisher, no ".gguf" or ".basalt", no "-00001-of-00003". */
 export function shortModelName(model: string): string {
   return String(model ?? '')
     .split(/[\\/]/)
     .pop()!
-    .replace(/\.gguf$/i, '')
+    .replace(/\.(gguf|basalt)$/i, '')
     .replace(/-0+1-of-\d+$/, '');
 }
 

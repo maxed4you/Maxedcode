@@ -19,7 +19,6 @@
         tabindex="0"
         [class.on]="model.id === chosen().model?.id"
         [attr.aria-checked]="model.id === chosen().model?.id"
-        [title]="model.id"
         (click)="pickModel(model)"
         (keydown.enter)="pickModel(model)"
       >
@@ -35,6 +34,9 @@
         }
         @if (model.loaded) {
           <span class="tag ok">{{ 'runLoaded' | language }}</span>
+        }
+        @if (model.import) {
+          <span class="tag" [title]="'runImportHint' | language">{{ 'runImport' | language }}</span>
         }
       </div>
     }

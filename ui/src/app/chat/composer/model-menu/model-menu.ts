@@ -1,7 +1,7 @@
 import { Component, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
 import { AgentSettings } from '../../../agent-settings/agent-settings';
 import { SERVER_KINDS } from '../../../agent-settings/constants/server-kinds';
-import { contextLabel, shortModelName } from '../../../agent-settings/model-names';
+import { contextLabel, shortAddress, shortModelName } from '../../../agent-settings/model-names';
 import { LanguagePipe } from '../../../language/language-pipe';
 import { Layout } from '../../../layout/layout';
 import { Icon } from '../../../shared/icon/icon';
@@ -45,7 +45,8 @@ export class ModelMenu {
     if (!server) return '';
     return [SERVER_KINDS[server.kind] ?? '', server.online && server.ctx ? contextLabel(server.ctx) : ''].filter(Boolean).join(' · ');
   });
-  protected readonly fullName = computed(() => this.agentSettings.model() + '\n' + this.agentSettings.address());
+  /** The tooltip: the model as people name it (never the path of its files) and the server's address. */
+  protected readonly fullName = computed(() => [this.modelName(), shortAddress(this.agentSettings.address())].filter(Boolean).join('\n'));
 
   constructor() {
     afterNextRender(() => this.place());

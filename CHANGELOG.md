@@ -18,6 +18,11 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- Start models -> Ollama lists the GGUF models of your model folders that Ollama does not have yet ("imports at the
+  start"): the first start brings one into Ollama by hard links to the same files (no copy of a 100 GB model; only
+  on another disk does Ollama copy it, when there is room), with its vision projector, then loads it. A model Ollama
+  already has (by link or by a copy of the same files) is not offered twice.
+- Tooltips of models show their name, never the path of their files.
 - The app says when no model is running: a message sent while the model server on this computer is off stays in
   the input, and a dialog offers what the terminal offers - start the same model again (with its context), run
   another model here (Start models), use another server (Connection), open the settings folder. The window also
