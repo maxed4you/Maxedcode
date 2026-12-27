@@ -1,6 +1,6 @@
 """Start and stop a model server on this PC the way each user starts it, in one click.
 
-The window (Settings -> Models, the model menu under the input) and the CLI (/local) use it. Every program
+The window (Settings -> Start models, the model menu under the input) and the CLI (/local) use it. Every program
 has its ways to start (catalog()["servers"][i]["ways"]), and each user keeps their own:
 
 * builtin  - a model and a context, plus this program's own settings (OPTIONS: GPU offload, cache format,
@@ -68,7 +68,7 @@ def _o(key, label, choices, hint=None, default="", flag=None, env=None):
 
 
 AS_IS = "opt.as_usual"
-# The settings of each builtin start (Settings -> Models -> More settings): a choice "" keeps the program's own
+# The settings of each builtin start (Settings -> Start models -> More settings): a choice "" keeps the program's own
 # default. "args" and "env" (free text) are added for every program but Ollama (env only: `ollama serve` has no
 # model flags).
 OPTIONS = {

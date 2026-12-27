@@ -789,7 +789,7 @@ class Setup:
                 if want.get("link"):
                     how += ", maxedcode in Launchpad" if self.m.MACOS else ", maxedcode in the app menu"
             how += ", maxed in a new terminal" if want.get("path") else ""
-            self.h_sub.configure(text=f"In {root}: {how}. Change the model server later: Settings - maxedcode in "
+            self.h_sub.configure(text=f"In {root}: {how}. Change the model server later: Settings - Connection in "
                                       "the app, or maxed configure." if not self.configure else
                                  "maxedcode uses the new server from its next start.")
             self.say_status("done", "ok")

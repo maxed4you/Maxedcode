@@ -13,11 +13,12 @@ URL.
 
 You get three things:
 
-- **maxedcode app**: its own window with chats, projects, a real terminal and a browser
+- **maxedcode app**: its own window with chats, projects, the files of the project, a real terminal, a browser and the
+  changes of each chat; the same on Windows, macOS and Linux
 - **maxedcode CLI**: the same agent in any terminal (`maxed`), plus `maxed --print "..."` for scripts and CI
 - **browser extension**: the agent works in your own Chrome / Edge
 
-![maxedcode app: a chat with the agent's steps and file changes, a terminal on the right](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/app.png)
+![maxedcode app: a chat with the agent's steps, and the chat's changes in the panel on the right](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/app.png)
 
 | maxedcode CLI | browser extension |
 |---|---|
@@ -36,8 +37,8 @@ so that a small local model on a home PC is still useful:
   repaired or caught before they waste a step. PowerShell commands are checked before they run.
 - **Big models get room.** With a large model and context it plans the work, delegates parts to subagents, checks
   the result with a reviewer and fixes what fails (`ultra` effort).
-- **Windows first.** A persistent PowerShell session, CRLF-safe edits, cp1251 / UTF-8 detection, a ConPTY terminal
-  in the app, no WSL needed.
+- **Windows first, the others too.** A persistent PowerShell session, CRLF-safe edits, cp1251 / UTF-8 detection, no
+  WSL needed; the app window and its terminal work the same on Linux and macOS, on x64 and ARM64.
 
 Tested with models from small quantized ones (Qwen3 in IQ2/IQ3 on a 32-49k context) up to large ones such as
 Qwen 3.8 Flash Next.
@@ -48,11 +49,12 @@ Qwen 3.8 Flash Next.
 |---|---|
 | **Modes** | Plan, Manual, Accept edits, Auto. Allow / deny / ask rules per tool and command, protected paths |
 | **Tools** | read / edit / patch / write files, grep, PowerShell, Python, background tasks, web search and fetch, browser |
-| **Voice** | `maxed voice`: say "Jarvis" and talk; 32 languages, speech recognition and the voice run on your PC. It can answer only your voice. New, tried on Windows only |
+| **Voice** | `maxed voice`: say "Jarvis" and talk; 32 languages, speech recognition and the voice run on your PC. It can answer only your voice. Turn it on in Settings → General (its models, 320 MB to 1 GB, are installed from there). New, tried on Windows only |
 | **Undo** | a checkpoint before every edit: `/undo` and rewind to any earlier message |
 | **Memory** | `MEMORY.md` files per project and per user, path-scoped rules, `@imports` |
 | **Extend** | skills, custom slash commands, subagents, hooks (7 events), MCP servers |
 | **Headless** | `--print` with `text`, `json` or `stream-json` output, `--continue`, `--allowed-tools`, `--max-turns` |
+| **Interface** | English or Russian (Settings → General); every text is one row of `agent/maxedcode/texts.csv`, so a language is one more column |
 | **Cloud help** | `/cloud` asks a cloud model about a task while the project code stays on your PC |
 
 ## What you need
@@ -119,9 +121,10 @@ No sudo is needed. `MAXEDCODE_YES=1` installs with the defaults, `MAXEDCODE_ARGS
 installer options.
 
 > **About Windows warnings.** maxedcode has no paid code-signing certificate. The PowerShell and npm installs don't
-> trigger SmartScreen. The app window's `.exe` is compiled and signed on your own PC during setup. Only the
-> `Maxedcode_setup.exe` from the zip may show "Windows protected your PC": click **More info → Run anyway**. If
-> Smart App Control blocks it, use the PowerShell or npm install instead.
+> trigger SmartScreen. The app window (Electron, about 110 MB, downloaded once from its official releases) is signed
+> on your own PC during setup, so Smart App Control lets it run. Only the `Maxedcode_setup.exe` from the zip may show
+> "Windows protected your PC": click **More info → Run anyway**. If Smart App Control blocks it, use the PowerShell or
+> npm install instead.
 
 <details>
 <summary>More install options</summary>
@@ -196,7 +199,7 @@ maxedcode runs commands and edits files on your PC, so read what it is about to 
 - Nothing leaves your PC except the requests to the model server you chose, web search / fetch when the agent uses
   them, and `/cloud` requests you approve (they carry the task, not your code).
 
-Found a security problem? See [SECURITY.md](SECURITY.md).
+maxedcode is provided as is, without warranty or liability: see [SECURITY.md](SECURITY.md).
 
 ## Browser extension
 

@@ -18,6 +18,8 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- SECURITY.md says it plainly: maxedcode is provided as is, without warranty or liability; problems are fixed when
+  it is needed and possible.
 - Settings files: every part of maxedcode reads and writes the same user settings file (an outside agent added in the
   window was not seen when maxedcode ran with its own home folder).
 

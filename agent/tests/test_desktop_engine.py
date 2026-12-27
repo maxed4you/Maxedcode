@@ -235,7 +235,7 @@ class WebAppTests(unittest.TestCase):
 
 
 class AppCliTests(unittest.TestCase):
-    """Settings -> CLI commands: rules and MCP servers go to the CLI's own files; a skill typed as /name expands."""
+    """Settings -> Tools / MCP / Permissions: rules and MCP servers go to the CLI's own files; a skill typed as /name expands."""
 
     def setUp(self):
         import tempfile

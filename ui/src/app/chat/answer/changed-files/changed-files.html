@@ -4,7 +4,9 @@
     <button class="changed-row" (click)="panel.openPath(file.path)">
       <mx-icon name="file" size="s14" />
       <span class="n">{{ fileName(file.path) }}</span>
-      <span class="p">{{ file.path }}</span>
+      @if (file.path !== fileName(file.path)) {
+        <span class="p">{{ file.path }}</span>
+      }
       <span class="add">+{{ file.added }}</span>
       <span class="del">−{{ file.removed }}</span>
     </button>

@@ -713,7 +713,7 @@ def module(name, *args, body=None, cwd=None, timeout=60):
     return {"error": (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1]}
 
 
-# Settings -> Models: one start or stop of a model server at a time (maxedcode.launch), owned by this server like
+# Settings -> Start models: one start or stop of a model server at a time (maxedcode.launch), owned by this server like
 # a turn: loading a big model takes minutes, so the page polls /api/launch?job=1 instead of holding a request.
 LAUNCH = {"job": None}
 LAUNCH_LOCK = threading.Lock()
@@ -776,14 +776,14 @@ def launch_begin(data):
 
 
 def settings(body=None):
-    """Settings -> maxedcode (maxedcode.appsettings)."""
+    """Settings -> Connection and Answers (maxedcode.appsettings)."""
     if body:
         EFFORTS_CACHE["at"] = 0.0         # maybe another server: its effort levels are asked again
     return module("maxedcode.appsettings", "set" if body is not None else "get", body=body)
 
 
 def cli(cwd, body=None):
-    """Settings -> CLI commands (maxedcode.appcli), for the chat's folder: project rules, memory and skills are per folder."""
+    """Settings -> Tools, MCP, Hooks, Permissions, Memory (maxedcode.appcli), for the chat's folder: project rules, memory and skills are per folder."""
     where = folder(cwd)
     return module("maxedcode.appcli", "set" if body is not None else "get", where, body=body, cwd=where)
 
@@ -1229,7 +1229,7 @@ class Handler(BaseHTTPRequestHandler):
             if query.get("lan"):             # ... or on the other PCs of the own network (5-15 s)
                 return self.send(200, module("maxedcode.servers", "lan", timeout=90))
             return self.send(200, module("maxedcode.servers", "scan"))
-        if url.path == "/api/launch":        # Settings -> Models: servers, their models; ?job=1 only the job
+        if url.path == "/api/launch":        # Settings -> Start models: servers, their models; ?job=1 only the job
             if query.get("job"):
                 return self.send(200, {"job": launch_job()})
             if query.get("find"):            # "Find programs": the disks are looked through (up to 30 s)

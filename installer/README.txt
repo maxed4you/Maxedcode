@@ -16,8 +16,8 @@ What gets installed:
        is never used: Windows keeps its files in a private copy, so nothing would appear
      - the setup window opens: install folder, model server, model and options, Install
      - the Python packages come from the internet (1-2 minutes)
-     - Microsoft Edge WebView2 Runtime (the app window needs it; Windows 11 has it) is
-       installed when it is missing
+     - the app window (Electron, about 110 MB, from its official releases) is downloaded
+       once for this computer (x64 or ARM64) and signed on this PC
    Python without Tk, or Maxedcode_setup.exe --console: the same questions in the console
    (Up/Down arrows, Enter selects, Space ticks a checkbox, Esc goes back).
    Something went wrong? Every run writes %TEMP%\maxedcode-setup.log - send that file.
@@ -47,9 +47,10 @@ What gets installed:
 
    The "maxedcode app" and "maxedcode CLI" shortcuts (desktop and Start menu) run the same.
    Deleted a shortcut? Type maxed shortcuts (or double-click program\bin\shortcuts.bat).
-   The app needs nothing extra: Microsoft Edge WebView2 (built into Windows 11). Its window
-   (maxedcode.exe) is compiled and signed on this PC during setup; if Windows still blocks
-   it, the same window starts through Windows PowerShell instead.
+   The app window is Electron: setup downloads it once into C:\Users\YOU\.maxedcode\electron
+   and signs its maxedcode.exe with this PC's own certificate, so Smart App Control lets it
+   run. Without it (no internet during setup) maxed app opens in your web browser and gets
+   the window at its next start.
    Each chat without a project works in its own folder under C:\Users\YOU\.maxedcode\chats;
    a project is any folder you pick above the input.
    README.txt in the install folder repeats all of this, and says where the browser extension is.

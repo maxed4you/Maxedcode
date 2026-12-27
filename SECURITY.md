@@ -1,26 +1,20 @@
 # Security
 
-maxedcode runs commands and edits files on the user's PC, so security reports are taken seriously.
+maxedcode is provided **as is**, without warranty of any kind, express or implied, and without any liability of its
+authors or contributors (see sections 7 and 8 of the [license](LICENSE)). You use it at your own risk.
 
-## Reporting a problem
+maxedcode runs commands and edits files on your computer, and sends your requests to the model servers and services
+you choose. What it does there is your responsibility:
 
-Please **do not open a public issue**. Use GitHub's private reporting instead:
-**Security → Report a vulnerability** on this repository.
+- choose its mode and its allow / deny / ask rules (see [Safety](README.md#safety)), and read what it is about to do;
+- keep your work in version control or backed up;
+- give it only the folders, keys and accounts you are ready to let it use.
 
-Include what an attacker can do, the steps or a prompt / file that triggers it, and the maxedcode version
-(`maxedcode --npm-version`, or the date of your install). You will get an answer within a week.
+Nobody watches over its security for you, and there are no promised response or fix times. Problems, security ones
+included, are fixed when it is needed and when it is possible.
 
-## In scope
+## Found a problem?
 
-- A way to make the agent run a command, write a file or send data **without** the confirmation its mode promises
-  (see [Safety](README.md#safety)): bypassing the dangerous-command checks, protected paths or permission rules
-- Prompt injection from a file, web page or tool result that leads to such an action
-- `/cloud` sending project code or secrets despite its privacy filter
-- The app's local server (`maxed app`) or the browser bridge being reachable by other users or websites
-- The installers (`install.ps1`, npm, `Maxedcode_setup.exe`) running or downloading something they shouldn't
-
-## Out of scope
-
-- What the agent does in **Auto** mode or with `--yes` when the action is not in the protected list: that mode is
-  meant to run without asking
-- Bad answers from the model itself
+You may tell us: a bug in a public issue, or a security problem through GitHub's private report on this repository
+(**Security → Report a vulnerability**), with the steps that show it and your maxedcode version
+(`maxedcode --npm-version`, or the date of your install). There is no promise of an answer or a fix.

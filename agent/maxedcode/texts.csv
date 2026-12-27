@@ -44,11 +44,11 @@ noteSaved,Note saved,Заметка сохранена
 cmdNotNeeded,"Not needed in the window: the input grows by itself, the window closes as usual","В окне не нужно: поле ввода растягивается само, окно закрывается как обычно"
 helpHead,Commands,Команды
 helpMore,"Your commands and skills are in the ""/"" menu. Settings: Ctrl+,","Ваши команды и навыки — в меню «/». Настройки: Ctrl+,"
-helpModel,Settings → Models,Настройки → Модели
-helpServer,Settings → Models → Find servers,Настройки → Модели → Найти серверы
+helpModel,"the model menu under the input, or Settings → Connection",меню модели под полем ввода или Настройки → Подключение
+helpServer,Settings → Connection → Search the network,Настройки → Подключение → Искать в сети
 helpCloud,Settings → Cloud,Настройки → Облако
 helpEffort,the slider next to the input,ползунок у поля ввода
-helpSampling,Settings → Models → Answers,Настройки → Модели → Ответы
+helpSampling,Settings → Answers,Настройки → Ответы
 helpMemory,Settings → Memory,Настройки → Память
 helpPerms,Settings → Permissions,Настройки → Разрешения
 helpMcp,Settings → MCP,Настройки → MCP

@@ -2784,7 +2784,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         """/local: run a model on this PC the way this user starts it - the program (LM Studio, Ollama,
         llama.cpp, any other engine), the way (the builtin start with a model and a context, a found script, an
         own way), then the agent uses it. /local stop stops the one that runs. maxedcode/launch.py does the work,
-        the same as Settings -> Models in the window (the same ways and settings, launch.json)."""
+        the same as Settings -> Start models in the window (the same ways and settings, launch.json)."""
         from .. import launch
         if arg.strip().lower() == "add" or arg.strip().lower().startswith("add "):
             return await self._local_add_engine(arg.strip()[3:].strip())
@@ -2884,7 +2884,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                                                     "without compaction, but more graphics memory. 32K-64K is "
                                                     "comfortable; the agent needs 16K at least. Custom: a number "
                                                     "of tokens (64k works too). The program's own settings "
-                                                    "(Settings -> Models -> More settings in the window) stay."),
+                                                    "(Settings -> Start models -> More settings in the window) stay."),
                                           wait_for_dismiss=True)
             if not pick:
                 return

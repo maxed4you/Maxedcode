@@ -163,7 +163,7 @@ English (and so are the root `README.md`, `install.ps1` and `install.sh`).
 ```
 agent/
 ├─ local_agent.py        entry point: --print/-p → headless.run, otherwise AgentApp().run()
-├─ install.py            setup wizard (EN): copies local_agent.py, system_prompt.md, install.py, maxedcode/ and desktop/ (next to it or ../desktop in the repo) into <install>\program; launchers to the root, bin\*.bat, PATH, shortcuts "maxedcode app"/"maxedcode CLI", desktop\app\python.txt; moves the old layout
+├─ install.py            setup wizard (EN): copies local_agent.py, system_prompt.md, install.py, maxedcode/ and desktop/ (next to it or ../desktop in the repo) into <install>\program; launchers to the root, bin\*.bat, PATH, shortcuts "maxedcode app"/"maxedcode CLI", the app window (Electron, webapp/electron.py); builds the window page from a git copy; moves the old layout
 ├─ install_gui.py        installer window (tkinter): the same steps as the console wizard install.py, the work is done by install.run_install;
 │                        without Tk or with --console/--yes — console. Everything the setup says goes to %TEMP%\maxedcode-setup.log
 ├─ run_all_tests.py      sequential runner of the test suites (does not stop at the first failure)
@@ -201,10 +201,10 @@ agent/
    │                     with its loaded window; the configured one only when it is loaded or nothing is
    │                     CLOUD — clouds for the main model (OpenAI, Claude, Gemini, DeepSeek, Groq, Mistral, xAI,
    │                     OpenRouter, Together, Cerebras; all via their OpenAI-compatible endpoint, no separate protocol needed):
-   │                     the installer ("Cloud API" line), /server, the app window (Settings → maxedcode: provider + API key).
+   │                     the installer ("Cloud API" line), /server, the app window (Settings → Cloud: provider + API key).
    │                     find_base/candidates — an address in any form (IP, ip:port, URL) → the URL that responds;
    │                     auth_headers — the Anthropic key for /models goes in x-api-key
-   ├─ launch.py          run a model on this PC the way each user starts it (window Settings -> Models, the model menu
+   ├─ launch.py          run a model on this PC the way each user starts it (window Settings -> Start models, the model menu
    │                     under the input; CLI /local, /local stop). Every program has ways to start: builtin (a model
    │                     + a context + the program's own settings, OPTIONS: GPU, cache format, slots, own flags, env),
    │                     script (own: any .bat/.sh/
@@ -243,9 +243,9 @@ agent/
    ├─ headless.py        --print mode: its own loop (up to max_turns) and its own exec_tool
    ├─ update.py          auto-update: npm (then GitHub) is asked at every start, download + --prepare, install at the next
    │                     start (install.py --update), running-instance registry; version.py — VERSION
-   ├─ appsettings.py     app window "Settings → maxedcode": server, model (auto), temperature, effort, shared memory;
+   ├─ appsettings.py     app window Settings → Connection / Answers: server, model (auto), temperature, effort, shared memory;
    │                     the last 3 servers before the current one (~\.maxedcode\recent_servers.json, no keys)
-   ├─ appcli.py          app window "Settings → CLI commands": rules, MCP, hooks, memory, skills, commands, subagents, tools
+   ├─ appcli.py          app window Settings → Tools / MCP / Hooks / Permissions / Memory: rules, MCP, hooks, memory, skills, commands, subagents, tools
    ├─ webapp/            app window (--app): server.py (stdlib HTTP, turns via headless), window.py (opens the Electron
    │                     window or the browser), electron.py (downloads Electron), pty.py (terminals), app_config.py
    │                     (~/.maxedcode/app-config.json: the window's settings, editable by hand), ui/ (the built page)

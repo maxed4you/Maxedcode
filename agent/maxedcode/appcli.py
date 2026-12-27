@@ -1,4 +1,4 @@
-"""The window's "Settings -> CLI commands" page: what the CLI's slash commands show or change, on the same files.
+"""The window's Settings -> Tools, MCP, Hooks, Permissions and Memory: what the CLI's slash commands show or change, on the same files.
 
     python -m maxedcode.appcli get [cwd]          JSON: rules, MCP servers, hooks, memory, skills, commands, agents, tools
     python -m maxedcode.appcli set [cwd] < JSON    one action, then the fresh page data
