@@ -964,14 +964,14 @@ class ChatFollowTests(unittest.IsolatedAsyncioTestCase):
             chat = app.query_one("#chat", Chat)
             await chat.mount_all([Static(f"line {i}") for i in range(80)])
             chat.stick()
-            await pilot.pause()
+            await self.at_bottom(pilot, chat)
             self.assertEqual(chat.scroll_y, chat.max_scroll_y)
             await chat.remove_children()   # content shrinks under the view: a layout clamp
             await pilot.pause()
             self.assertTrue(chat.follow)
             await chat.mount_all([Static(f"line {i}") for i in range(80)])
             chat.stick()
-            await pilot.pause()
+            await self.at_bottom(pilot, chat)
             self.assertEqual(chat.scroll_y, chat.max_scroll_y)
 
 
