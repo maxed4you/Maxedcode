@@ -1,12 +1,39 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { Appearance } from './appearance/appearance';
+import { Chats } from './chats/chats';
 import { LanguagePipe } from './language/language-pipe';
-import { Icon } from './shared/icon/icon';
+import { Layout } from './layout/layout';
+import { Projects } from './projects/projects';
+import { ServerStatus } from './server/server-status';
+import { MenuHost } from './shared/menu/menu-host';
+import { ToastHost } from './shared/toast/toasts';
+import { Sidebar } from './sidebar/sidebar';
 
 /** The window: the sidebar with projects and chats, the chat in the middle, the panel on the right. */
 @Component({
   selector: 'mx-root',
-  imports: [Icon, LanguagePipe],
+  imports: [LanguagePipe, MenuHost, Sidebar, ToastHost],
   templateUrl: './app.html',
-  styleUrl: './app.css',
+  host: {
+    '(document:keydown.control.equal)': 'appearance.stepFontSize(1); $event.preventDefault()',
+    '(document:keydown.control.minus)': 'appearance.stepFontSize(-1); $event.preventDefault()',
+    '(document:keydown.control.alt.keyb)': 'layout.setRail(!layout.rail()); $event.preventDefault()',
+  },
 })
-export class App {}
+export class App implements OnInit {
+  private readonly projects = inject(Projects);
+  private readonly chats = inject(Chats);
+  protected readonly status = inject(ServerStatus);
+  protected readonly appearance = inject(Appearance);
+  protected readonly layout = inject(Layout);
+
+  ngOnInit(): void {
+    this.loadProjectsAndChats();
+    this.status.start();
+  }
+
+  private async loadProjectsAndChats(): Promise<void> {
+    await this.projects.load();
+    await this.chats.load();
+  }
+}

@@ -1,0 +1,66 @@
+@if (menus.current(); as open) {
+  <div #menu class="menu" role="menu" [class]="open.options.cssClass ?? ''" [class.with-detail]="hasDetails()">
+    @if (searchable()) {
+      <input
+        class="field menu-find"
+        [placeholder]="'pickFind' | language"
+        [value]="filter()"
+        (input)="filter.set($any($event.target).value)"
+      />
+    }
+    <div class="menu-list">
+      @for (entry of entries(); track $index) {
+        @if (entry === separator) {
+          <div class="sep"></div>
+        } @else if (isHeading(entry)) {
+          <div class="head">{{ entry.heading }}</div>
+        } @else if (isItem(entry)) {
+          <button
+            #row
+            class="mi"
+            role="menuitem"
+            [class.danger]="entry.danger"
+            [class.sel]="items().indexOf(entry) === selected()"
+            [title]="entry.title ?? ''"
+            (mouseenter)="highlight(entry, row)"
+            (click)="pick(entry, row); $event.stopPropagation()"
+          >
+            @if (entry.icon) {
+              <mx-icon [name]="entry.icon" />
+            }
+            <span class="txt">
+              {{ entry.label }}
+              @if (entry.sub) {
+                <span class="sub">{{ entry.sub }}</span>
+              }
+            </span>
+            @if (entry.value) {
+              <span class="val">{{ entry.value }}</span>
+            }
+            @if (entry.checked) {
+              <mx-icon name="check" size="s14" />
+            }
+            @if (entry.submenu) {
+              <mx-icon name="chevronRight" size="s14" />
+            }
+          </button>
+        }
+      }
+    </div>
+    @if (hasDetails()) {
+      <div class="menu-detail">{{ detail() }}</div>
+    }
+  </div>
+}
+@if (submenu(); as sub) {
+  <div #submenu class="menu" role="menu">
+    @for (item of sub.items; track $index) {
+      <button class="mi" role="menuitem" (click)="pickFromSubmenu(item); $event.stopPropagation()">
+        <span class="txt">{{ item.label }}</span>
+        @if (item.checked) {
+          <mx-icon name="check" size="s14" />
+        }
+      </button>
+    }
+  </div>
+}

@@ -12,17 +12,19 @@ Every text goes through the `language` pipe (templates) or `Language.text()` (co
 - [x] language/Language + `language` pipe (GET /api/texts)
 - [x] window-settings/WindowSettings (app-config.json)
 - [x] desktop/Desktop (window.maxedcodeDesktop)
-- [ ] window-memory/WindowMemory (localStorage: drafts, panel tabs, unseen, widths)
-- [ ] appearance: theme, font size, Ctrl +/-
-- [ ] app shell: sidebar | main | panel, rail mode, resizers, keyboard shortcuts, connection lost box
-- [ ] shared: icon, icon button, menu (+ keyboard), toast, row, pick, toggle, modal, inline rename
+- [x] window-memory/WindowMemory (localStorage: drafts, panel tabs, unseen, widths)
+- [x] appearance: theme, font size, Ctrl +/-
+- [x] app shell: sidebar, rail mode, sidebar resizer, connection lost box
+- [ ] app shell: main and panel, the other keyboard shortcuts, quote button
+- [x] shared: icon, menu (+ keyboard, submenu, search), toast, inline rename, resize handle, clipboard
+- [ ] shared: row, pick, toggle, modal (with the settings)
 
 ## Sidebar (app.js 1425-1760)
-- [ ] projects: known folders, labels for same names, aliases, hide, open folder, copy path
-- [ ] project folders (groups) of chats, move chat, drag a chat onto a group
-- [ ] chats: running spinner, unseen dot, rename, archive, delete (confirm), "More N", "All folders"
-- [ ] search: filter by title, full-text hits with snippets (GET /api/search)
-- [ ] sort menu (recent / name / show archived), new project, open project
+- [x] projects: known folders, labels for same names, aliases, hide, open folder, copy path
+- [x] project folders (groups) of chats, move chat, drag a chat onto a group
+- [x] chats: running spinner, unseen dot, rename, archive, delete (confirm), "More N", "All folders"
+- [x] search: filter by title, full-text hits with snippets (GET /api/search)
+- [x] sort menu (recent / name / show archived), new project, open project
 - [ ] update button (auto-update)
 
 ## Chat (app.js 616-1420, 1761-2690, 2960-3120, 5477-5843)

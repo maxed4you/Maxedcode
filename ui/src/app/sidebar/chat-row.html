@@ -1,0 +1,38 @@
+<div
+  class="chat"
+  draggable="true"
+  [class.nested]="nested()"
+  [class.active]="isOpen()"
+  [class.archived]="chat().archived"
+  [title]="chat().title"
+  (click)="openChat()"
+  (dragstart)="startDrag($event)"
+>
+  @if (chat().running) {
+    <span class="spin"></span>
+  } @else if (unseen()) {
+    <span class="dot done"></span>
+  }
+  @if (renaming()) {
+    <mx-inline-rename [value]="chat().title" (saved)="saveName($event)" (closed)="renaming.set(false)" />
+  } @else {
+    <span class="name">{{ chat().title }}</span>
+  }
+  <span class="when">{{ age() }}</span>
+  <button #move class="icon-btn" [title]="'moveTo' | language" (click)="moveAsked.emit(move); $event.stopPropagation()">
+    <mx-icon name="folder" />
+  </button>
+  <button class="icon-btn" [title]="'rename' | language" (click)="renaming.set(true); $event.stopPropagation()">
+    <mx-icon name="pencil" />
+  </button>
+  <button
+    class="icon-btn"
+    [title]="(chat().archived ? 'unarchive' : 'archive') | language"
+    (click)="toggleArchived(); $event.stopPropagation()"
+  >
+    <mx-icon name="archive" />
+  </button>
+  <button class="icon-btn" [title]="'deleteChat' | language" (click)="deleteChat(); $event.stopPropagation()">
+    <mx-icon name="trash" />
+  </button>
+</div>

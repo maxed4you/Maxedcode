@@ -793,3 +793,5 @@ window.letItFinish,Let it finish in the background,Пусть доделает �
 window.cancel,Cancel,Отмена
 window.stillWorking,maxedcode is still working (chats: {n}).,maxedcode ещё работает (чатов: {n}).
 window.stillWorkingDetail,"If it finishes in the background, open the window again to see the result.","Если оставить работу в фоне, откройте окно снова, чтобы увидеть результат."
+moreChats,More {n},Ещё {n}
+allFolders,All folders ({n}),Все папки ({n})

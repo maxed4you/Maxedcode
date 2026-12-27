@@ -1,0 +1,54 @@
+<aside id="side" #side>
+  <div class="brand">
+    <span class="mark" (click)="layout.rail() && layout.setRail(false)">&gt;_</span>
+    <span class="brand-name">maxedcode</span>
+    <span class="grow"></span>
+    <button class="icon-btn" [title]="'toggleSide' | language" (click)="layout.setRail(true)">
+      <mx-icon name="panelLeft" />
+    </button>
+  </div>
+  <button class="new-btn" [title]="'newChatKey' | language" (click)="newChat()">
+    <mx-icon name="plusCircle" /><span class="label">{{ 'newChat' | language }}</span>
+  </button>
+  <div class="side-head">
+    <span class="side-head-title">{{ 'workspaces' | language }}</span>
+    <button class="icon-btn" [title]="'search' | language" (click)="toggleSearch()"><mx-icon name="search" /></button>
+    <button #sortButton class="icon-btn" [title]="'sort' | language" (click)="showSortMenu(sortButton)">
+      <mx-icon name="sliders" />
+    </button>
+    <button #addButton class="icon-btn" [title]="'addFolder' | language" (click)="showAddProjectMenu(addButton)">
+      <mx-icon name="folderPlus" />
+    </button>
+  </div>
+  @if (searching()) {
+    <input
+      #search
+      class="side-search"
+      spellcheck="false"
+      [value]="filter()"
+      (input)="searchFor($any($event.target).value)"
+      (keydown.escape)="clearSearch()"
+    />
+  }
+  <div id="chats">
+    <mx-project-list [filter]="filter()" [hits]="hits()" [showArchived]="showArchived()" />
+  </div>
+  <div class="rail">
+    <button class="icon-btn" [title]="'newChat' | language" (click)="newChat()"><mx-icon name="plusCircle" /></button>
+    <button #railAdd class="icon-btn" [title]="'addFolder' | language" (click)="showAddProjectMenu(railAdd)">
+      <mx-icon name="folderPlus" />
+    </button>
+    <button class="icon-btn" [title]="'search' | language" (click)="toggleSearch()"><mx-icon name="search" /></button>
+  </div>
+  <div
+    class="resize"
+    mxResizeHandle
+    [panel]="side"
+    widthKey="sideW"
+    [smallest]="220"
+    [largest]="widest"
+  ></div>
+  <button class="side-foot" (click)="layout.settingsOpen.set(true)">
+    <mx-icon name="gear" /><span class="label">{{ 'settings' | language }}</span>
+  </button>
+</aside>

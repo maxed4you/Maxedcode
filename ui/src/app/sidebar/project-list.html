@@ -1,0 +1,110 @@
+@if (creatingProject()) {
+  <div class="folder-row open">
+    <span class="fi"><mx-icon name="folderPlus" /></span>
+    <mx-inline-rename
+      [placeholder]="'projectName' | language"
+      (saved)="createProject($event)"
+      (closed)="creatingProject.set(false)"
+    />
+  </div>
+}
+
+@for (row of rows(); track row.key) {
+  <div
+    class="folder-row"
+    [class.open]="row.open"
+    [class.drop]="dropTarget() === row.key"
+    [title]="row.folder"
+    (click)="toggle(row.key, row.open)"
+    (dragover)="allowDrop($event, row.key)"
+    (dragleave)="dropTarget.set(null)"
+    (drop)="dropChat($event, row.folder, '')"
+  >
+    <span class="fi"><mx-icon [name]="row.open ? 'folderOpen' : 'folder'" /></span>
+    @if (renaming() === row.key) {
+      <mx-inline-rename [value]="row.name" (saved)="renameProject(row.folder, $event)" (closed)="renaming.set(null)" />
+    } @else {
+      <span class="name">{{ row.name }}</span>
+    }
+    <button
+      #projectActions
+      class="icon-btn"
+      [title]="'folderActions' | language"
+      (click)="showProjectMenu(row.folder, projectActions); $event.stopPropagation()"
+    >
+      <mx-icon name="dots" />
+    </button>
+    <button class="icon-btn" [title]="'newChat' | language" (click)="newChatIn(row.folder); $event.stopPropagation()">
+      <mx-icon name="plus" />
+    </button>
+  </div>
+
+  <div class="folder-body" [class.open]="row.open">
+    @if (row.open) {
+      @for (view of row.groups; track view.group.id) {
+        <div
+          class="group-row"
+          [class.open]="view.open"
+          [class.drop]="dropTarget() === 'g:' + view.group.id"
+          (click)="toggle('g:' + view.group.id, view.open)"
+          (dragover)="allowDrop($event, 'g:' + view.group.id)"
+          (dragleave)="dropTarget.set(null)"
+          (drop)="dropChat($event, row.folder, view.group.id)"
+        >
+          <span class="fi"><mx-icon [name]="view.open ? 'folderOpen' : 'folder'" size="s14" /></span>
+          @if (renaming() === 'g:' + view.group.id) {
+            <mx-inline-rename
+              [value]="view.group.name"
+              (saved)="renameGroup(row.folder, view.group, $event)"
+              (closed)="renaming.set(null)"
+            />
+          } @else {
+            <span class="name">{{ view.group.name }}</span>
+          }
+          <span class="count">{{ view.chats.length || '' }}</span>
+          <button
+            #groupActions
+            class="icon-btn"
+            [title]="'folderActions' | language"
+            (click)="showGroupMenu(row.folder, view.group, groupActions); $event.stopPropagation()"
+          >
+            <mx-icon name="dots" />
+          </button>
+        </div>
+        @if (view.open) {
+          @for (chat of view.chats; track chat.id) {
+            <mx-chat-row [chat]="chat" [nested]="true" (moveAsked)="showMoveMenu(chat, $event)" />
+          }
+        }
+      }
+      @for (chat of row.chats; track chat.id) {
+        <mx-chat-row [chat]="chat" (moveAsked)="showMoveMenu(chat, $event)" />
+      }
+      @if (row.more) {
+        <div class="chat more" (click)="showMoreChats(row.key)">{{ 'moreChats' | language: { n: row.more } }}</div>
+      }
+    }
+  </div>
+}
+
+@if (hitsShown().length) {
+  <div class="side-sub">{{ 'inText' | language }}</div>
+  @for (found of hitsShown(); track found.hit.id) {
+    <mx-chat-row [chat]="found.chat" (moveAsked)="showMoveMenu(found.chat, $event)" />
+    <div class="snippet" (click)="openChat(found.chat)">
+      @for (part of found.hit.snippet | markedParts; track $index) {
+        @if (part.marked) {
+          <mark>{{ part.text }}</mark>
+        } @else {
+          {{ part.text }}
+        }
+      }
+    </div>
+  }
+}
+
+@if (hiddenProjects()) {
+  <div class="folder-row muted" (click)="showAllProjects.set(true)">
+    {{ 'allFolders' | language: { n: hiddenProjects() } }}
+  </div>
+}

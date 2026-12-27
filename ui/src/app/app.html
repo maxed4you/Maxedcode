@@ -1,19 +1,14 @@
-<div id="app" class="home">
-  <aside id="side">
-    <div class="brand">
-      <span class="mark">&gt;_</span><span class="brand-name">maxedcode</span>
-      <span class="grow"></span>
+<div id="app" class="home" [class.rail-mode]="layout.rail()">
+  <mx-sidebar />
+  <main id="main">
+    <div id="body">
+      <div id="center">
+        @if (!status.connected()) {
+          <div class="conn">{{ 'connLost' | language }}</div>
+        }
+      </div>
     </div>
-    <button id="new-chat" class="new-btn" [title]="'newChatKey' | language">
-      <mx-icon name="plusCircle" /><span class="label">{{ 'newChat' | language }}</span>
-    </button>
-    <div class="side-head">
-      <span class="side-head-title">{{ 'workspaces' | language }}</span>
-    </div>
-    <span class="grow"></span>
-    <button id="open-settings" class="side-foot">
-      <mx-icon name="gear" /><span class="label">{{ 'settings' | language }}</span>
-    </button>
-  </aside>
-  <main id="main"></main>
+  </main>
 </div>
+<mx-menu-host />
+<mx-toast-host />
