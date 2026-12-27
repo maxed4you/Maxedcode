@@ -930,15 +930,29 @@ def ollama_models():
         with cf.ThreadPoolExecutor(8) as pool:
             list(pool.map(show, models[:40]))
         return [m for m in models if not m.get("embed")]
-    # the server is off: the downloaded models from the manifests (registry/<namespace>/<name>/<tag>)
-    lib = ollama_dir() / "manifests"
-    with suppress(OSError):
-        for tag in lib.glob("*/*/*/*"):
-            if tag.is_file():
+    # the server is off: the downloaded models from the manifests (<registry>/<namespace>/<name>/<tag>), in
+    # "manifests" or, since Ollama 0.13, "manifests-v2" (there the old folder stays empty: no model was seen)
+    seen = set()
+    for lib in (ollama_dir() / "manifests-v2", ollama_dir() / "manifests"):
+        with suppress(OSError):
+            for tag in sorted(lib.glob("*/*/*/*")):
+                if not tag.is_file():
+                    continue
                 ns, name = tag.parent.parent.name, tag.parent.name
                 full = f"{name}:{tag.name}" if ns == "library" else f"{ns}/{name}:{tag.name}"
-                models.append({"id": full, "name": full, "size": None, "max_ctx": None})
+                if full not in seen:
+                    seen.add(full)
+                    models.append({"id": full, "name": full, "size": ollama_size(tag), "max_ctx": None})
     return models
+
+
+def ollama_size(manifest):
+    """The size of a downloaded model: its model layers, as its manifest lists them (None when it cannot tell)."""
+    with suppress(OSError, ValueError, TypeError, AttributeError):
+        layers = json.loads(manifest.read_text(encoding="utf-8")).get("layers") or []
+        size = sum(int(x.get("size") or 0) for x in layers if str(x.get("mediaType", "")).endswith(".model"))
+        return size or None
+    return None
 
 
 def ollama_kill():
@@ -1052,7 +1066,10 @@ def gguf_dirs():
         lms = json.loads((h / ".lmstudio" / "settings.json").read_text(encoding="utf-8"))
         if lms.get("downloadsFolder"):
             dirs.insert(0, Path(lms["downloadsFolder"]))
-    dirs += [Path(d) for d in load_state().get("gguf_dirs", [])]
+    st = load_state()
+    # the folders added by hand, and the ones with model files the search of the disks found (find_programs): GGUF
+    # files kept in a folder of one's own (C:\LocalModels\models) were listed for an own engine, never for llama.cpp
+    dirs += [Path(d) for d in st.get("gguf_dirs", [])] + [Path(d) for d in st.get("model_dirs") or []]
     seen, out = set(), []
     for d in dirs:
         key = str(d).lower()
@@ -1066,22 +1083,31 @@ SHARD = re.compile(r"-(\d{5})-of-\d{5}\.gguf$", re.I)
 
 
 def gguf_files(limit=200, roots=None):
-    """GGUF models on this PC: no vision projectors (mmproj), only the first part of a split model."""
-    found = []
+    """GGUF models on this PC: no vision projectors (mmproj) and no draft heads (mtp-...: they speed up a model, they
+    run nothing alone); a split model once, by its first part, with the size of all its parts. A folder found inside
+    another one listed too is not counted twice."""
+    found, seen = [], set()
     for root in gguf_dirs() if roots is None else roots:
         for dirpath, dirnames, files in os.walk(root):
             if len(Path(dirpath).relative_to(root).parts) >= 5:
                 dirnames[:] = []
             for f in files:
-                if not f.lower().endswith(".gguf") or "mmproj" in f.lower():
+                low = f.lower()
+                if not low.endswith(".gguf") or "mmproj" in low or low.startswith("mtp-"):
                     continue
                 m = SHARD.search(f)
                 if m and m.group(1) != "00001":
                     continue
                 p = Path(dirpath, f)
+                if str(p).lower() in seen:
+                    continue
                 with suppress(OSError):
                     size = p.stat().st_size
+                    if m:                             # all its parts: the first one alone is often only its header
+                        stem = f[:m.start()]
+                        size = sum(x.stat().st_size for x in Path(dirpath).glob(stem + "-*-of-*.gguf"))
                     if size > 50_000_000 or m:
+                        seen.add(str(p).lower())
                         found.append((p, size))
             if len(found) >= limit:
                 break

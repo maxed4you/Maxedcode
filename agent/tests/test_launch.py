@@ -74,6 +74,43 @@ class Gguf(unittest.TestCase):
             self.assertEqual(names, ["big-00001-of-00002.gguf", "solo.gguf"])
 
 
+    def test_a_folder_of_ones_own_counts_once_without_draft_heads_with_the_size_of_all_parts(self):
+        # C:\LocalModels\models and its folders, as the search of the disks found them (2026-12-27): every model
+        # twice, an MTP head as a model, and a split model as big as its first part (its header only)
+        with tempfile.TemporaryDirectory() as d:
+            inner = Path(d, "Qwen-125B")
+            inner.mkdir()
+            for name, size in (("q-00001-of-00002.gguf", 1000), ("q-00002-of-00002.gguf", 70_000_000),
+                               ("mtp-q-Q8_0.gguf", 60_000_000), ("mmproj-F16.gguf", 60_000_000)):
+                with open(inner / name, "wb") as f:
+                    f.truncate(size)
+            with patch.object(launch, "load_state", lambda: {"model_dirs": [d, str(inner)]}), \
+                    patch.object(Path, "home", lambda: Path(d, "nobody")):
+                found = launch.gguf_files()
+            self.assertEqual([(p.name, size) for p, size in found], [("q-00001-of-00002.gguf", 70_001_000)])
+
+
+class OllamaOff(unittest.TestCase):
+    """Ollama is off: its models come from its manifests; since Ollama 0.13 in manifests-v2 (manifests stays empty),
+    and OLLAMA_MODELS may put them anywhere (C:\LocalModels\ollama\models here)."""
+
+    def test_the_models_of_both_folders_with_their_sizes(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            new = Path(d, "manifests-v2", "ollama.com", "library", "qwen4")
+            new.mkdir(parents=True)
+            (new / "35b-a3b").write_text(json.dumps({"layers": [
+                {"mediaType": "application/vnd.ollama.image.model", "size": 30_000_000_000},
+                {"mediaType": "application/vnd.ollama.image.model", "size": 22_000_000_000},
+                {"mediaType": "application/vnd.ollama.image.template", "size": 900}]}), encoding="utf-8")
+            old = Path(d, "manifests", "registry.ollama.ai", "someone", "tiny")
+            old.mkdir(parents=True)
+            (old / "latest").write_text("{}", encoding="utf-8")
+            with patch.object(launch, "ollama_dir", lambda: Path(d)), patch.object(servers, "port_down", lambda base: True):
+                models = launch.ollama_models()
+        self.assertEqual([(m["id"], m["size"]) for m in models], [("qwen4:35b-a3b", 52_000_000_000), ("someone/tiny:latest", None)])
+
+
 class Port(unittest.TestCase):
     def test_an_unknown_program_on_the_port_is_never_killed(self):
         said = []

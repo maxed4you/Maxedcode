@@ -18,6 +18,10 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- Start models / `/local`: Ollama's models are listed while it is off again: since Ollama 0.13 they are in
+  `manifests-v2` (with their size now), and `OLLAMA_MODELS` may put them anywhere. GGUF files in folders the search of
+  the disks found (a folder of one's own, such as `C:\LocalModels\models`) are offered to llama.cpp too, each once,
+  with the size of all its parts and without draft heads (`mtp-…`).
 - Terminal (`maxed`): when the model server in the settings is not running, it says so at once, with where the
   settings file is, and offers to start it again (the last start: program, model, context), another model on this
   computer (`/local`), another server (`/server`) or to open the settings file. A message sent meanwhile stays in the
