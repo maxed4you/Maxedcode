@@ -15,6 +15,7 @@ itself ("auto:<recipe>"). remember() makes an engine from a server the user star
 import glob
 import json
 import os
+import platform
 import re
 import secrets
 import shlex
@@ -34,11 +35,31 @@ MIN_MODEL = 50_000_000          # smaller model files are vocabularies and test 
 AS_IS = "opt.as_usual"
 
 
-def _basalt_env():
-    """Basalt loads cuBLAS 13 at run time: the CUDA 13 folder goes on PATH when its installer did not put it there."""
-    found = glob.glob(os.path.join(os.environ.get("ProgramFiles", "-"), "NVIDIA GPU Computing Toolkit", "CUDA", "v13*",
-                                   "bin", "x64", "cublas64_13.dll"))
-    return {"PATH": str(Path(max(found, key=version)).parent) + os.pathsep + os.environ.get("PATH", "")} if found else {}
+CUBLAS = "cublas64_13.dll"
+ARM = platform.machine().lower() in ("arm64", "aarch64")
+
+
+def _cuda13_folders(exe):
+    """The bin folders CUDA 13 may be in: those of CUDA_PATH*, of the toolkit's install, and of a portable copy
+    ("cuda-13*") up to three folders above the program (C:\\LocalModels\\cuda-13.5 beside C:\\LocalModels\\basalt).
+    This processor's own folder (bin\\arm64 or bin\\x64) comes first: the other kind does not load."""
+    roots = [os.environ[k] for k in sorted(os.environ) if k.upper().startswith("CUDA_PATH")]
+    roots += glob.glob(os.path.join(os.environ.get("ProgramFiles", "-"), "NVIDIA GPU Computing Toolkit", "CUDA", "v13*"))
+    if exe:
+        for above in list(Path(exe).resolve().parents)[:3]:
+            roots += [str(x) for x in above.glob("cuda-13*")] + [str(x) for x in above.glob("cuda13*")]
+    kinds = ["arm64", "x64"] if ARM else ["x64"]
+    return [os.path.join(root, "bin", *([kind] if kind else [])) for root in roots for kind in [*kinds, ""]]
+
+
+def _basalt_env(exe=None):
+    """Basalt loads cuBLAS 13 at run time: a CUDA 13 bin folder goes on PATH when neither the program's folder nor
+    PATH has it."""
+    places = ([str(Path(exe).parent)] if exe else []) + os.environ.get("PATH", "").split(os.pathsep)
+    if any(place and os.path.isfile(os.path.join(place, CUBLAS)) for place in places):
+        return {}
+    found = [folder for folder in _cuda13_folders(exe) if os.path.isfile(os.path.join(folder, CUBLAS))]
+    return {"PATH": found[0] + os.pathsep + os.environ.get("PATH", "")} if found else {}
 
 
 # file: how the program's file name starts; exts: the model files it reads; port: its usual one (a free one is used)
@@ -577,7 +598,7 @@ def start(e, model, ctx, say, opts=None):
         line = " ".join([*(f'"{x}"' for x in python), line, *extra, str(opts.get("args") or "")]).strip()
     else:
         line = python + line + extra + shlex.split(str(opts.get("args") or ""))
-    env = {**os.environ, **(recipe["env"]() if recipe.get("env") else {}), **launch.opt_env(e["id"], opts)}
+    env = {**os.environ, **(recipe["env"](exe) if recipe.get("env") else {}), **launch.opt_env(e["id"], opts)}
     log = launch.log_file(e["id"].replace(":", "-"))
     log.write_text("", encoding="utf-8")
     fixed = "{port}" in e["command"]

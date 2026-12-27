@@ -85,7 +85,7 @@ class Known(Case):
         ways = engines.ways(e)
         self.assertEqual([(w["id"][:7], w.get("name"), w.get("base")) for w in ways],
                          [("builtin", None, None), ("config:", "tuned", "http://127.0.0.1:8090/v1")])
-        self.assertEqual([c[1][1] for c in engines.options(e)[0]["choices"]], ["Basalt 0.10.0", "Basalt 0.7.2"])
+        self.assertEqual([c[1] for c in engines.options(e)[0]["choices"]], ["Basalt 0.10.0", "Basalt 0.7.2"])
         engines.remove("auto:basalt")
         self.assertIsNone(engines.get("auto:basalt"))                          # and it stays away
 
@@ -141,6 +141,49 @@ class Known(Case):
         table[3]["command"] = "cmd.exe"                     # typed by hand in a console
         got = engines.origin(5, table, lambda pid: str(self.root))
         self.assertEqual((got["command"], got["cwd"]), (f'"{exe}" serve --config c.json', str(self.root)))
+
+
+class BasaltCuda(unittest.TestCase):
+    """Basalt loads cuBLAS 13 at run time: its folder is found and put on PATH when the program's own folder and
+    PATH do not have it (a portable copy beside the program, as on an ARM laptop: C:\\LocalModels\\cuda-13.5)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name).resolve()
+        self.exe = self.root / "basalt" / "bin" / ("basalt" + engines.EXE)
+        self.exe.parent.mkdir(parents=True)
+        self.exe.write_bytes(b"")
+        self.env = patch.dict(os.environ, {"PATH": "", "ProgramFiles": str(self.root / "none")}, clear=False)
+        self.env.start()
+        for key in [k for k in os.environ if k.upper().startswith("CUDA_PATH")]:
+            del os.environ[key]
+
+    def tearDown(self):
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def dll(self, folder):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / engines.CUBLAS).write_bytes(b"")
+        return folder
+
+    def test_a_portable_copy_beside_the_program_goes_on_path(self):
+        kind = "arm64" if engines.ARM else "x64"
+        found = self.dll(self.root / "cuda-13.5" / "bin" / kind)
+        self.assertEqual(engines._basalt_env(str(self.exe))["PATH"].split(os.pathsep)[0], str(found))
+
+    def test_cuda_path_is_used(self):
+        found = self.dll(self.root / "toolkit" / "bin")
+        os.environ["CUDA_PATH_V13_5"] = str(self.root / "toolkit")
+        self.assertEqual(engines._basalt_env(str(self.exe))["PATH"].split(os.pathsep)[0], str(found))
+
+    def test_nothing_is_added_when_the_program_has_it_beside_it(self):
+        self.dll(self.exe.parent)
+        self.dll(self.root / "cuda-13.5" / "bin")
+        self.assertEqual(engines._basalt_env(str(self.exe)), {})
+
+    def test_nothing_found_adds_nothing(self):
+        self.assertEqual(engines._basalt_env(str(self.exe)), {})
 
 
 class Terminal(Case):
