@@ -8,6 +8,7 @@ import { FolderCli } from '../../cli/folder-cli';
 import { Projects } from '../../projects/projects';
 import { AnswersSection } from '../answers-section/answers-section';
 import { ChatSection } from '../chat-section/chat-section';
+import { ConnectionSection } from '../connection-section/connection-section';
 import { SETTINGS_SECTIONS } from '../constants/settings-sections';
 import { GeneralSection } from '../general-section/general-section';
 import { HooksSection } from '../hooks-section/hooks-section';
@@ -22,6 +23,7 @@ import { ToolsSection } from '../tools-section/tools-section';
   imports: [
     AnswersSection,
     ChatSection,
+    ConnectionSection,
     GeneralSection,
     HooksSection,
     Icon,

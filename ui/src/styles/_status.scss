@@ -1,0 +1,20 @@
+// A small round light: green when something runs, red when it failed, grey when it is off.
+@mixin state-dot($size: 8px) {
+  width: $size;
+  height: $size;
+  border-radius: 50%;
+  flex: none;
+  background: var(--muted);
+
+  &.ok {
+    background: #22c55e;
+  }
+
+  &.err {
+    background: var(--err);
+  }
+
+  &.off {
+    background: var(--faint);
+  }
+}
