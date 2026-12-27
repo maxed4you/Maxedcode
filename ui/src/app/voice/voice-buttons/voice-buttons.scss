@@ -1,0 +1,86 @@
+@keyframes voice-wait {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.35;
+  }
+}
+
+@keyframes voice-pulse {
+  from {
+    transform: scale(0.9);
+    opacity: 0.8;
+  }
+
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+:host {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.round-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--seat);
+  cursor: pointer;
+
+  &:hover {
+    filter: brightness(1.15);
+  }
+
+  // connected: filled, with a ring that pulses while it listens, dictates or speaks
+  &.on {
+    background: var(--accent-hi);
+    color: var(--accent-ink);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      border: 2px solid var(--accent-hi);
+      opacity: 0;
+    }
+  }
+
+  &.v-listen::after,
+  &.v-dictate::after {
+    animation: voice-pulse 1.4s ease-out infinite;
+  }
+
+  &.v-speak::after {
+    animation: voice-pulse 0.7s ease-out infinite;
+  }
+
+  &.v-think {
+    opacity: 0.7;
+  }
+
+  &.muted {
+    color: var(--err);
+  }
+
+  &.starting {
+    animation: voice-wait 1s ease-in-out infinite alternate;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &.on::after {
+      animation: none;
+      opacity: 0.6;
+    }
+  }
+}

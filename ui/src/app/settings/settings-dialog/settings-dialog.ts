@@ -19,6 +19,7 @@ import { McpSection } from '../mcp-section/mcp-section';
 import { MemorySection } from '../memory-section/memory-section';
 import { PermsSection } from '../perms-section/perms-section';
 import { ToolsSection } from '../tools-section/tools-section';
+import { VoiceSection } from '../voice-section/voice-section';
 
 /** The settings over the window: the sections on the left, the one picked on the right. Esc closes it. */
 @Component({
@@ -38,6 +39,7 @@ import { ToolsSection } from '../tools-section/tools-section';
     MemorySection,
     PermsSection,
     ToolsSection,
+    VoiceSection,
   ],
   templateUrl: './settings-dialog.html',
   styleUrl: './settings-dialog.scss',

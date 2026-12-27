@@ -36,6 +36,7 @@ import { ModelMenu } from '../model-menu/model-menu';
 import { QueueList } from '../queue-list/queue-list';
 import { StatusLine } from '../status-line/status-line';
 import { Uploads } from '../uploads';
+import { VoiceButtons } from '../../../voice/voice-buttons/voice-buttons';
 
 const TALLEST = 280; // px: a longer message scrolls inside the input
 const MOST_COMMANDS = 30;
@@ -62,7 +63,7 @@ interface FoundFile {
  */
 @Component({
   selector: 'mx-composer',
-  imports: [AttachmentCard, Icon, LanguagePipe, ModelMenu, QueueList, QuoteCard, StatusLine],
+  imports: [AttachmentCard, Icon, LanguagePipe, ModelMenu, QueueList, QuoteCard, StatusLine, VoiceButtons],
   templateUrl: './composer.html',
   styleUrl: './composer.scss',
   host: {

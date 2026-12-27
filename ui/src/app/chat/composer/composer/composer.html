@@ -52,6 +52,7 @@
     <button #modelButton class="seat" [class.on]="modelMenuOpen()" [title]="modelTitle()" (click)="modelMenuOpen.set(!modelMenuOpen())">
       <span>{{ modelName() }}</span><span class="muted">{{ effortKey() | language }}</span><mx-icon name="chevron" size="s14" />
     </button>
+    <mx-voice-buttons />
     <button
       class="send"
       [class.stop]="stops()"

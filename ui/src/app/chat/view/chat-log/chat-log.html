@@ -12,7 +12,7 @@
             <mx-answer-view [answer]="entry.answer" />
           }
           @case ('side') {
-            <mx-side-question [question]="entry.question" [answer]="entry.answer" />
+            <mx-side-question [question]="entry.question" [answer]="entry.answer" [labelKey]="entry.labelKey ?? 'btw'" />
           }
           @case ('help') {
             <mx-help-box />

@@ -1,0 +1,62 @@
+@use 'controls';
+
+@include controls.buttons;
+
+.muted {
+  color: var(--muted);
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+// the download: a thin bar
+.bar {
+  height: 4px;
+  margin: 8px 0;
+  border-radius: 2px;
+  background: var(--raised);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s ease;
+  }
+}
+
+// learning the owner's voice: the line to read aloud
+.lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--panel);
+
+  .line {
+    font-size: 16px;
+    color: var(--strong);
+  }
+
+  .why {
+    color: var(--warn);
+    font-size: 12.5px;
+  }
+
+  .btn {
+    align-self: flex-start;
+  }
+}
+
+.error-box {
+  border: 1px solid var(--err);
+  color: var(--err);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+}

@@ -20,6 +20,7 @@ import { isLocalCommand } from './local-command';
 import { MessageQueues } from './message-queues';
 import { OpenChats } from './open-chats';
 import { SavedChats } from './saved-chats';
+import { TurnListeners } from './turn-listeners';
 import { TurnProgress } from './turn-progress';
 
 const LONGEST_TITLE = 60;
@@ -56,6 +57,7 @@ export class Turns {
   private readonly notifier = inject(Notifier);
   private readonly turnCommands = inject(TurnCommands);
   private readonly sideQuestions = inject(SideQuestions);
+  private readonly listeners = inject(TurnListeners);
 
   /**
    * Sends a message as a new turn of the chat. `shown`: what the chat shows when it differs. A command that runs as
@@ -177,8 +179,11 @@ export class Turns {
     const progress = new TurnProgress(session, answer, this.hooks(), (key) => this.language.text(key), this.foldWhenDone());
     let lost = false;
     let gone = false;
+    this.listeners.tell(session, { type: '_start', text: shown });
     try {
-      await read((line) => progress.apply(line as TurnLine));
+      await read((line) => {
+        if (!this.listeners.tell(session, line as TurnLine)) progress.apply(line as TurnLine);
+      });
     } catch (error) {
       if (error instanceof ServerError && error.status === 404) gone = true; // ended meanwhile: the saved chat has it all
       else {
@@ -186,7 +191,9 @@ export class Turns {
         progress.answer.addError(this.language.text('failed') + ': ' + (error as Error).message);
       }
     }
+    const stopped = session.stopping;
     this.turnEnded(session, progress, { lost, gone, local });
+    this.listeners.tell(session, { type: '_end', error: lost, stopped });
   }
 
   private turnEnded(session: ChatSession, progress: TurnProgress, how: { lost: boolean; gone: boolean; local: boolean }): void {

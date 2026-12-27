@@ -13,4 +13,6 @@ import { AnswerView } from '../../answer/answer-view/answer-view';
 export class SideQuestion {
   readonly question = input.required<string>();
   readonly answer = input.required<AnswerState>();
+  /** Its label: btw, or voiceSide for a question said to the voice. */
+  readonly labelKey = input('btw');
 }
