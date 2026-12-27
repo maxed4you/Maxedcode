@@ -75,6 +75,10 @@ class UpdateTests(unittest.TestCase):
         self.assertFalse(update.newer("1.0.0", "1.0.0"))
         self.assertFalse(update.newer("", "1.0.0"))
         self.assertFalse(update.newer("latest", "0"))
+        order = ["1.4.1", "1.4.2-dev", "1.4.2-dev.2", "1.4.2", "1.4.3-dev"]      # a dev version gets the real one
+        for i, a in enumerate(order):
+            for j, b in enumerate(order):
+                self.assertEqual(update.newer(a, b), i > j, (a, b))
 
     def test_version_py_and_package_json_agree(self):
         pkg = REPO / "package.json"

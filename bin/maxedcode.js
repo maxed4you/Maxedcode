@@ -71,11 +71,17 @@ function defaultDir () {
 }
 
 // "1.2.10" -> [1, 2, 10]; newer(a, b): a is above b
-const parse = v => (/^v?(\d+(\.\d+)*)$/.exec(String(v || '').trim()) || [null, ''])[1].split('.').filter(Boolean).map(Number)
-function newer (a, b) {
-  const x = parse(a); const y = parse(b)
-  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0)
-  return false
+// 1.4.1 < 1.4.2-dev < 1.4.2-dev.2 < 1.4.2, as in maxedcode/update.py
+const order = v => {
+  const m = /^v?(\d+(?:\.\d+)*)(?:-(dev)(?:\.(\d+))?)?$/.exec(String(v || '').trim())
+  return m ? { parts: m[1].split('.').map(Number), dev: m[2] ? Number(m[3] || 1) : Infinity } : { parts: [], dev: Infinity }
+}
+const newer = (a, b) => {
+  const x = order(a); const y = order(b)
+  for (let i = 0; i < Math.max(x.parts.length, y.parts.length); i++) {
+    if ((x.parts[i] || 0) !== (y.parts[i] || 0)) return (x.parts[i] || 0) > (y.parts[i] || 0)
+  }
+  return x.parts.length > 0 && x.dev > y.dev
 }
 
 // the version of the program installed in dir (maxedcode/version.py); '0' for one older than that file

@@ -46,14 +46,20 @@ STALE_LOCK = 3600
 
 
 def parse(version):
-    """"v1.2.10" -> (1, 2, 10); () for anything else."""
-    m = re.fullmatch(r"v?(\d+(?:\.\d+)*)", str(version or "").strip())
+    """"v1.2.10" -> (1, 2, 10), also of a dev version ("1.2.10-dev"); () for anything else."""
+    m = re.fullmatch(r"v?(\d+(?:\.\d+)*)(?:-dev(?:\.\d+)?)?", str(version or "").strip())
     return tuple(int(x) for x in m.group(1).split(".")) if m else ()
 
 
+def _order(version):
+    """What versions are compared by: 1.4.1 < 1.4.2-dev < 1.4.2-dev.2 < 1.4.2."""
+    dev = re.search(r"-dev(?:\.(\d+))?$", str(version or "").strip())
+    return parse(version), (0, int(dev.group(1) or 1)) if dev else (1, 0)
+
+
 def newer(a, b):
-    """True when version a is a real version above b."""
-    return bool(parse(a)) and parse(a) > parse(b)
+    """a is a later version than b."""
+    return bool(parse(a)) and _order(a) > _order(b)
 
 
 def install_root(program=None):
