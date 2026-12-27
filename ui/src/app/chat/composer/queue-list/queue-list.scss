@@ -1,0 +1,43 @@
+@use 'controls';
+@use 'motion';
+
+@include motion.pop-in;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 14px 4px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.queued {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  animation: pop-in 0.14s ease-out;
+}
+
+.txt {
+  flex: 1;
+  cursor: pointer;
+  @include controls.one-line;
+}
+
+.q-file {
+  display: inline-flex;
+  vertical-align: top;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  color: var(--text);
+}
+
+.icon-btn {
+  @include controls.icon-button(22px);
+}

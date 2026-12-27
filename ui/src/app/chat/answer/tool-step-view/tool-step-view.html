@@ -31,7 +31,7 @@
   @if (open() || step().notRun()) {
     <div class="step-body">
       @if (step().edit; as lines) {
-        <div class="label">{{ 'changes' | language }} · {{ step().path }}</div>
+        <div class="label">{{ 'changes' | language }} · <span class="as-is">{{ step().path }}</span></div>
         <mx-diff-view [lines]="lines" />
       } @else if (todos(); as todos) {
         <ul class="todo">
@@ -43,7 +43,7 @@
           }
         </ul>
       } @else {
-        <div class="label">{{ 'args' | language }} · {{ step().name }}</div>
+        <div class="label">{{ 'args' | language }} · <span class="as-is">{{ step().name }}</span></div>
         <pre class="mono">{{ argsText() }}</pre>
       }
       @if (step().done()) {

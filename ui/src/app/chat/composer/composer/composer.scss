@@ -1,0 +1,198 @@
+@use 'motion';
+
+@include motion.fade-in;
+
+:host {
+  display: block;
+  max-width: 749px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.composer {
+  position: relative;
+  background: var(--panel);
+  border-radius: 28px;
+  padding: 8px 0 0;
+  cursor: text;
+  box-shadow:
+    var(--hairline) 0 0 0 0.5px,
+    rgba(0, 0, 0, 0.03) 0 4px 16px,
+    rgba(0, 0, 0, 0.03) 0 0 24px;
+
+  &:focus-within {
+    box-shadow:
+      color-mix(in srgb, var(--accent) 45%, transparent) 0 0 0 1px,
+      rgba(0, 0, 0, 0.05) 0 4px 18px;
+  }
+
+  // files dragged over the window
+  &.drop {
+    box-shadow: 0 0 0 1.5px var(--accent);
+
+    .drop-hint {
+      display: flex;
+      animation: fade-in 0.12s ease-out;
+    }
+  }
+
+  button {
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.attached {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 14px 8px;
+  max-height: 236px;
+  overflow-y: auto;
+}
+
+.input {
+  display: block;
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: 0;
+  background: none;
+  padding: 4px 8px 0 14px;
+  min-height: 52px;
+  max-height: 280px;
+  line-height: 24px;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--chat-size, 14px);
+
+  &::placeholder {
+    color: var(--faint);
+  }
+}
+
+.drop-hint {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: inherit;
+  font-weight: 500;
+  color: var(--accent-hi);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  pointer-events: none;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+}
+
+.grow {
+  flex: 1;
+}
+
+.round-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--seat);
+
+  &:hover {
+    filter: brightness(1.15);
+  }
+}
+
+// the mode and the model: quiet buttons that open their choice
+.seat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--seat);
+
+  &:hover,
+  &.on {
+    background: var(--raised);
+  }
+
+  .muted {
+    font-weight: 400;
+    color: var(--muted);
+  }
+}
+
+// the mode's dot: Plan only reads, Auto does, Accept edits asks for commands, Manual asks for everything
+.mode::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.mode[data-mode='plan']::before {
+  background: var(--accent);
+}
+
+.mode[data-mode='auto']::before {
+  background: var(--ok);
+}
+
+.mode[data-mode='accept-edits']::before {
+  background: var(--warn);
+}
+
+.send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--accent-hi);
+  color: var(--accent-ink);
+  margin-left: 6px;
+  transition:
+    background-color 0.14s ease,
+    transform 0.12s ease,
+    opacity 0.14s ease;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+
+  &:disabled {
+    background: var(--raised);
+    color: var(--faint);
+    cursor: default;
+  }
+
+  &.stop {
+    background: var(--raised);
+    color: var(--text);
+  }
+}

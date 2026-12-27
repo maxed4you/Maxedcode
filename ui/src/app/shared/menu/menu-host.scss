@@ -1,64 +1,18 @@
 @use 'controls';
+@use 'menu';
 @use 'motion';
 
 @include motion.pop-in;
 
 // A menu: a card over the window with one row per choice.
 .menu {
-  position: fixed;
-  z-index: 30;
-  background: var(--panel);
-  border-radius: 12px;
-  box-shadow:
-    var(--hairline) 0 0 0 0.5px,
-    var(--shadow);
-  padding: 6px;
-  min-width: 150px;
-  max-width: 420px;
-  max-height: 60vh;
-  overflow-y: auto;
+  @include menu.card;
   animation: pop-in 0.13s ease-out;
   transform-origin: top left;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
 }
 
 .mi {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  padding: 7px 10px;
-  border-radius: 8px;
-  font-size: 13.5px;
-  @include controls.soft-changes;
-
-  &:hover,
-  &.sel {
-    background: var(--raised);
-  }
-
-  &.danger {
-    color: var(--err);
-  }
-
-  .txt {
-    flex: 1;
-    min-width: 0;
-    @include controls.one-line;
-  }
-
-  .val {
-    color: var(--muted);
-  }
-
-  .sub {
-    display: block;
-    font-size: 12px;
-    color: var(--muted);
-  }
+  @include menu.row;
 }
 
 .head {
@@ -68,9 +22,7 @@
 }
 
 .sep {
-  height: 1px;
-  background: var(--line);
-  margin: 4px 0;
+  @include menu.separator;
 }
 
 // a long list keeps its search field on top

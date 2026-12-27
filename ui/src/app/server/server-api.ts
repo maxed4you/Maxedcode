@@ -53,6 +53,30 @@ export class ServerApi {
     if (rest.trim()) onLine(JSON.parse(rest));
   }
 
+  /**
+   * Sends a file's bytes (POST /api/upload): the server keeps it in the chat's uploads and answers where.
+   * `onProgress` gets how much is sent, 0 to 100. (XMLHttpRequest: fetch cannot tell an upload's progress.)
+   */
+  upload<T>(name: string, file: Blob, onProgress: (percent: number) => void): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open('POST', '/api/upload');
+      request.setRequestHeader('x-file-name', encodeURIComponent(name));
+      request.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
+      };
+      request.onerror = () => reject(new ServerError(0, 'upload failed'));
+      request.onload = () => {
+        try {
+          resolve(JSON.parse(request.responseText) as T);
+        } catch {
+          reject(new ServerError(request.status, request.responseText));
+        }
+      };
+      request.send(file);
+    });
+  }
+
   private async send<T>(path: string, init: RequestInit): Promise<T> {
     const response = await fetch(path, init);
     const text = await response.text();

@@ -1,0 +1,73 @@
+<div #box class="composer" [class.drop]="dropping()" (mousedown)="focusFromBox($event)">
+  <mx-queue-list [session]="session()" />
+  @if (draft().quotes.length || draft().files.length || uploads().length) {
+    <div class="attached" role="group" [attr.aria-label]="'attList' | language">
+      @for (quote of draft().quotes; track $index) {
+        <mx-quote-card [text]="quote" [removable]="true" (removed)="removeQuote($index)" />
+      }
+      @for (file of draft().files; track file.path) {
+        <mx-attachment-card [file]="file" [gallery]="draft().files" [removable]="true" (removed)="removeFile(file.path)" />
+      }
+      @for (upload of uploads(); track upload) {
+        <mx-attachment-card
+          [file]="{ path: '', name: upload.name, size: upload.size }"
+          [previewUrl]="upload.previewUrl"
+          [loading]="!upload.error"
+          [progress]="upload.progress"
+          [error]="upload.error"
+          [removable]="true"
+          (removed)="removeUpload(upload)"
+          (retry)="retryUpload(upload)"
+        />
+      }
+    </div>
+  }
+  <textarea
+    #input
+    class="input"
+    rows="1"
+    spellcheck="false"
+    [placeholder]="placeholderKey() | language"
+    [value]="draft().text"
+    (input)="typed(input.value)"
+    (keydown)="onKey($event)"
+    (paste)="onPaste($event)"
+  ></textarea>
+  <div class="drop-hint" aria-hidden="true"><mx-icon name="download" /><span>{{ 'dropHere' | language }}</span></div>
+  <div class="bar">
+    <button #attachButton class="round-btn" [title]="'attach' | language" aria-haspopup="menu" (click)="attachMenu(attachButton)">
+      <mx-icon name="plus" />
+    </button>
+    <button
+      #modeButton
+      class="seat mode"
+      [attr.data-mode]="session().mode()"
+      [title]="'modeSeat' | language"
+      aria-haspopup="menu"
+      (click)="modeMenu(modeButton)"
+    >
+      <span>{{ 'mode.' + session().mode() | language }}</span><mx-icon name="chevron" size="s14" />
+    </button>
+    <span class="grow"></span>
+    <button #modelButton class="seat" [class.on]="modelMenuOpen()" [title]="modelTitle()" (click)="modelMenuOpen.set(!modelMenuOpen())">
+      <span>{{ modelName() }}</span><span class="muted">{{ effortKey() | language }}</span><mx-icon name="chevron" size="s14" />
+    </button>
+    <button
+      class="send"
+      [class.stop]="stops()"
+      [disabled]="!stops() && !hasDraft()"
+      [title]="(stops() ? 'stopTurn' : 'sendMsg') | language"
+      [attr.aria-label]="(stops() ? 'stopTurn' : 'sendMsg') | language"
+      (click)="submit()"
+    >
+      <mx-icon [name]="stops() ? 'square' : 'arrowUp'" />
+    </button>
+    @if (modelMenuOpen()) {
+      <mx-model-menu [session]="session()" [anchor]="modelButton" (closed)="modelMenuOpen.set(false)" />
+    }
+  </div>
+  <input #imagePicker type="file" accept="image/*" multiple hidden (change)="picturesPicked(imagePicker)" />
+</div>
+@if (!session().isEmpty()) {
+  <mx-status-line [session]="session()" />
+}

@@ -1,0 +1,14 @@
+/** A model's name as the window shows it: no folder, no publisher, no ".gguf", no "-00001-of-00003". */
+export function shortModelName(model: string): string {
+  return String(model ?? '')
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/\.gguf$/i, '')
+    .replace(/-0+1-of-\d+$/, '');
+}
+
+/** A context window as people say it: 65536 -> "64K", 200000 -> "200K" (a cloud's round number is a thousand). */
+export function contextLabel(tokens: number): string {
+  const unit = tokens % 1024 ? 1000 : 1024;
+  return tokens >= 1_000_000 ? +(tokens / unit / unit).toFixed(1) + 'M' : Math.round(tokens / unit) + 'K';
+}

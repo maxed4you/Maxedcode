@@ -123,13 +123,9 @@ def save(changes):
 
 
 def language():
-    """The interface language of the window ("ru" / "en"), else the system's."""
+    """The interface language of the window ("ru" / "en"); English until one is picked."""
     with suppress(OSError):
         lang = (Path.home() / ".maxedcode-app" / "lang.txt").read_text(encoding="utf-8").strip()
         if lang in ("ru", "en"):
             return lang
-    if os.name == "nt":
-        with suppress(Exception):
-            import ctypes
-            return "ru" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x19 else "en"
-    return "ru" if os.environ.get("LANG", "").startswith("ru") else "en"
+    return "en"

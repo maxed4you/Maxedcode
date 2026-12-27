@@ -1,0 +1,22 @@
+/** The names of the model server programs and clouds the agent knows (ModelServer.kind). */
+export const SERVER_KINDS: Record<string, string> = {
+  strata: 'Strata',
+  basalt: 'Basalt',
+  lmstudio: 'LM Studio',
+  ollama: 'Ollama',
+  llamacpp: 'llama.cpp',
+  vllm: 'vLLM',
+  koboldcpp: 'KoboldCpp',
+  jan: 'Jan',
+  tgwui: 'text-generation-webui',
+  openai: 'OpenAI',
+  anthropic: 'Claude',
+  gemini: 'Gemini',
+  openrouter: 'OpenRouter',
+  deepseek: 'DeepSeek',
+  groq: 'Groq',
+  mistral: 'Mistral',
+  xai: 'xAI',
+  together: 'Together AI',
+  cerebras: 'Cerebras',
+};

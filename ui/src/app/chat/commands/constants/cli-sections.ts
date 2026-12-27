@@ -1,0 +1,20 @@
+/** The terminal's commands that are a section of Settings here: typed without a value, that section opens. */
+export const CLI_SECTIONS: Record<string, string> = {
+  model: 'conn',
+  models: 'conn',
+  server: 'conn',
+  settings: 'general',
+  config: 'general',
+  sampling: 'answers',
+  cloud: 'cloud',
+  mcp: 'mcp',
+  hooks: 'hooks',
+  permissions: 'perms',
+  allow: 'perms',
+  deny: 'perms',
+  memory: 'memory',
+  tools: 'cli',
+  commands: 'cli',
+  agents: 'cli',
+  skill: 'cli',
+};

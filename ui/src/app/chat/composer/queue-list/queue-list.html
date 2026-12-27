@@ -1,0 +1,12 @@
+@for (row of rows(); track $index) {
+  <div class="queued">
+    <span>{{ row.labelKey | language }}:</span>
+    <span class="txt" [title]="'editQueued' | language" (click)="takeOut(row, true)">
+      {{ row.parts.text || row.parts.quotes[0] || '' }}
+      @for (file of row.parts.files; track $index) {
+        <span class="q-file"><mx-icon [name]="isPicture(file.name) ? 'image' : 'file'" size="s14" />{{ file.name }}</span>
+      }
+    </span>
+    <button class="icon-btn" [title]="'takeBack' | language" (click)="takeOut(row, false)"><mx-icon name="x" /></button>
+  </div>
+}

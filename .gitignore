@@ -69,3 +69,6 @@ desktop/README.md
 ui/node_modules/
 ui/.angular/
 agent/maxedcode/webapp/ui/
+
+# local development data (a scratch maxedcode home for `npm start` in ui/)
+.dev/

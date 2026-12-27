@@ -123,6 +123,12 @@
   .label {
     @include step-body.small-label;
   }
+
+  // a path or a tool's name in a label keeps its letters
+  .as-is {
+    text-transform: none;
+    letter-spacing: normal;
+  }
 }
 
 .diff-add {

@@ -1,0 +1,19 @@
+<div #card class="menu" role="menu">
+  <mx-effort-picker [session]="session()" />
+  <div class="sep"></div>
+  <button class="mi" [title]="fullName()" (click)="open('conn')">
+    <span class="txt">
+      {{ modelName() || ('model' | language) }}
+      @if (where()) {
+        <span class="sub">{{ where() }}</span>
+      }
+    </span>
+    @if (modelServer()?.online) {
+      <mx-icon name="check" size="s14" />
+    } @else {
+      <span class="val">{{ 'offline' | language }}</span>
+    }
+  </button>
+  <button class="mi" (click)="open('conn')"><mx-icon name="link" /><span class="txt">{{ 'connTab' | language }}…</span></button>
+  <button class="mi" (click)="open('launch')"><mx-icon name="play" /><span class="txt">{{ 'runWindow' | language }}…</span></button>
+</div>

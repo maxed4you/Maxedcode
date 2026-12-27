@@ -1,0 +1,19 @@
+@use 'menu';
+@use 'motion';
+
+@include motion.pop-in;
+
+.menu {
+  @include menu.card;
+  max-height: none;
+  animation: pop-in 0.13s ease-out;
+  transform-origin: bottom right;
+}
+
+.mi {
+  @include menu.row;
+}
+
+.sep {
+  @include menu.separator;
+}

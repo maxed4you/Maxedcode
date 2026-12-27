@@ -1,0 +1,10 @@
+@if (sideQuestions.popup(); as shown) {
+  <div class="side-modal" (mousedown)="clickOutside($event)">
+    <div class="side-dialog" role="dialog" aria-modal="true">
+      <div class="label">{{ 'btw' | language }}</div>
+      <div class="question">{{ shown.question }}</div>
+      <mx-answer-view [answer]="shown.answer" [side]="true" />
+      <div class="hint">{{ 'btwClose' | language }}</div>
+    </div>
+  </div>
+}

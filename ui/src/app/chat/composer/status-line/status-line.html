@@ -1,0 +1,27 @@
+@if (stats(); as stats) {
+  <span [title]="speedTitle()">
+    <mx-icon name="gauge" size="s14" />
+    {{ 'turns' | language }}: {{ stats.turns }}, {{ 'steps' | language }}: {{ stats.steps }}
+    @if (speed()) {
+      · {{ speed() }} {{ 'tokPerSec' | language }}
+    }
+  </span>
+  @if (used()) {
+    <span>
+      <mx-icon name="database" size="s14" />
+      {{ usedText() }} {{ 'tok' | language }}
+      @if (cacheHit()) {
+        · {{ 'cacheHit' | language }}: {{ cacheHit() }}%
+      }
+    </span>
+    @if (contextSize()) {
+      <span [class]="ringClass()" [title]="contextTitle()">
+        <svg class="ring" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" class="track" />
+          <circle cx="12" cy="12" r="8" class="arc" pathLength="100" [attr.stroke-dasharray]="filled() + ' 100'" transform="rotate(-90 12 12)" />
+        </svg>
+        {{ 'ctxUsed' | language }} {{ filled() }}%
+      </span>
+    }
+  }
+}

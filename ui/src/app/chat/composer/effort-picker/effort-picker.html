@@ -1,0 +1,26 @@
+<div class="effort-pop">
+  <div class="ef-head">
+    <span>{{ 'effort' | language }}</span>
+    <span class="ef-name">{{ 'effort.' + level() | language }}</span>
+    <span class="grow"></span>
+    <span class="ef-info" [title]="'effortInfo' | language"><mx-icon name="info" size="s14" /></span>
+  </div>
+  <div class="ef-ends">
+    <span>{{ 'faster' | language }}</span>
+    <span>{{ 'smarter' | language }}</span>
+  </div>
+  <input
+    #slider
+    class="ef-range"
+    type="range"
+    min="0"
+    step="1"
+    [max]="levels().length - 1"
+    [value]="position()"
+    [disabled]="levels().length < 2"
+    (input)="moved($any($event.target).value)"
+  />
+  <button type="button" class="ef-reset" [disabled]="!session().effort()" (click)="byDefault()">
+    {{ 'byDefault' | language }}@if (session().effort()) {: {{ 'effort.' + defaultLevel() | language }}}
+  </button>
+</div>

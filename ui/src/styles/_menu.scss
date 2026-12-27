@@ -1,0 +1,68 @@
+@use 'controls';
+
+// A menu over the window: a card with one row per choice. The menus of Menus (MenuHost) and the popovers that are
+// more than a list (the model and effort popover) look the same.
+
+/// The card.
+@mixin card {
+  position: fixed;
+  z-index: 30;
+  background: var(--panel);
+  border-radius: 12px;
+  box-shadow:
+    var(--hairline) 0 0 0 0.5px,
+    var(--shadow);
+  padding: 6px;
+  min-width: 150px;
+  max-width: 420px;
+  max-height: 60vh;
+  overflow-y: auto;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+/// A row: an icon, its text (with a second, smaller line), a value on the right.
+@mixin row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  @include controls.soft-changes;
+
+  &:hover,
+  &.sel {
+    background: var(--raised);
+  }
+
+  &.danger {
+    color: var(--err);
+  }
+
+  .txt {
+    flex: 1;
+    min-width: 0;
+    @include controls.one-line;
+  }
+
+  .val {
+    color: var(--muted);
+  }
+
+  .sub {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+  }
+}
+
+/// A line between rows.
+@mixin separator {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}

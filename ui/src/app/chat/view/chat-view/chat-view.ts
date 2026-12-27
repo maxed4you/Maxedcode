@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { Composer } from '../../composer/composer/composer';
 import { OpenChats } from '../../session/open-chats';
 import { ChatHeader } from '../chat-header/chat-header';
 import { ChatLog } from '../chat-log/chat-log';
@@ -10,7 +11,7 @@ import { StartScreen } from '../start-screen/start-screen';
  */
 @Component({
   selector: 'mx-chat-view',
-  imports: [ChatHeader, ChatLog, StartScreen],
+  imports: [ChatHeader, ChatLog, Composer, StartScreen],
   templateUrl: './chat-view.html',
   styleUrl: './chat-view.scss',
 })

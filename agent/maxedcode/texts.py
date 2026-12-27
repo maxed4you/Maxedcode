@@ -23,9 +23,14 @@ def system():
     return "mac" if sys.platform == "darwin" else "linux"
 
 
-@lru_cache(maxsize=1)
 def table():
-    """-> (languages, {key: {language: text}}) from texts.csv, read once."""
+    """-> (languages, {key: {language: text}}) from texts.csv; read again only when the file has changed."""
+    return _read(FILE.stat().st_mtime_ns)
+
+
+@lru_cache(maxsize=1)
+def _read(changed):
+    """texts.csv as it is at the time `changed` (the file's modification time: a new one reads it again)."""
     with open(FILE, encoding="utf-8", newline="") as f:
         rows = list(csv.reader(f))
     languages = rows[0][1:]

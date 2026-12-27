@@ -12,8 +12,9 @@ export class Menus {
 
   /** Opens a menu at an element. Entries that are null or false are left out (a row only some cases have). */
   show(anchor: HTMLElement, entries: (MenuEntry | null | false)[], options: MenuOptions = {}): void {
-    // a click on the button whose menu was just closed by that very click only closes it
-    if (this.closedAt.anchor === anchor && Date.now() - this.closedAt.time < 700) {
+    // a click on the button whose menu was just closed by that very click only closes it (a menu of the input,
+    // shown again on every key, is never such a click)
+    if (!options.keyboard && this.closedAt.anchor === anchor && Date.now() - this.closedAt.time < 700) {
       this.closedAt = { anchor: null, time: 0 };
       return;
     }

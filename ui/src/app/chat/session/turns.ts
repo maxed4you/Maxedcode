@@ -7,7 +7,9 @@ import { ServerApi } from '../../server/server-api';
 import { ServerError } from '../../server/server-error';
 import { WindowSettings } from '../../window-settings/window-settings';
 import { AnswerState } from '../answer/answer-state';
+import { TurnCommands } from '../commands/turn-commands';
 import { Drafts } from '../composer/drafts';
+import { SideQuestions } from '../side-questions/side-questions';
 import { splitMessage } from '../message/message-format';
 import { ChatSession } from './chat-session';
 import { QueuedMessage } from './interfaces/queued-message';
@@ -52,9 +54,18 @@ export class Turns {
   private readonly settings = inject(WindowSettings);
   private readonly language = inject(Language);
   private readonly notifier = inject(Notifier);
+  private readonly turnCommands = inject(TurnCommands);
+  private readonly sideQuestions = inject(SideQuestions);
 
-  /** Sends a message as a new turn of the chat. `shown`: what the chat shows when it differs (a command). */
+  /**
+   * Sends a message as a new turn of the chat. `shown`: what the chat shows when it differs. A command that runs as
+   * a turn (/compact, /init, a skill ...) is turned into its text first.
+   */
   run(session: ChatSession, text: string, shown?: string): void {
+    if (shown === undefined && this.turnCommands.startsTurn(text)) {
+      this.runCommand(session, text);
+      return;
+    }
     const body = {
       session: session.id(),
       cwd: session.cwd() || this.projects.folder(),
@@ -63,6 +74,11 @@ export class Turns {
       effort: session.effort() || null,
     };
     this.follow(session, shown || text, text, null, (onLine) => this.server.readLines('/api/turn', body, onLine));
+  }
+
+  private async runCommand(session: ChatSession, text: string): Promise<void> {
+    const turn = await this.turnCommands.toTurn(session, text);
+    if (turn) this.run(session, turn.text, turn.shown);
   }
 
   /** Follows a turn the server still runs, from its first line (the chat as of its start is drawn already). */
@@ -236,11 +252,8 @@ export class Turns {
         const target = String(request.input['command'] ?? request.input['path'] ?? request.tool);
         this.notifier.notify(session.title(), this.language.text('apHead') + ' ' + target, this.openChats.isShown(session));
       },
-      sideAnswered: (session, _id, question, answerText, stopped) => {
-        const answer = new AnswerState(true);
-        answer.addText(stopped ? this.language.text('stopped') : answerText);
-        answer.end();
-        session.add({ kind: 'side', question, answer });
+      sideAnswered: (session, id, question, answerText, stopped) => {
+        this.sideQuestions.answered(session, id, question, answerText, stopped);
       },
       messagesLeft: (session, messages) => {
         session.queue.update((all) => [...messages, ...all]);

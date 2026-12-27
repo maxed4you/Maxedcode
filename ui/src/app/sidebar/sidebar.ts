@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ChatHit } from '../chats/interfaces/chat-hit';
 import { ChatSessions } from '../chat/session/chat-sessions';
 import { Chats } from '../chats/chats';
@@ -45,6 +45,19 @@ export class Sidebar {
   protected readonly hits = signal<ChatHit[]>([]);
   protected readonly showArchived = signal(false);
   protected readonly widest = 420;
+
+  constructor() {
+    // /search typed in the input: the search field opens with its words
+    effect(() => {
+      const request = this.layout.searchRequest();
+      if (!request) return;
+      untracked(() => {
+        this.searching.set(true);
+        this.searchFor(request.words);
+        setTimeout(() => this.searchField()?.nativeElement.focus());
+      });
+    });
+  }
 
   protected newChat(): void {
     this.chatSessions.startNew();

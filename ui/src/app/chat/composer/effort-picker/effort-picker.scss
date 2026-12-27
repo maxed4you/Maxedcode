@@ -1,0 +1,102 @@
+.effort-pop {
+  width: 290px;
+  padding: 10px 10px 6px;
+  --ef-name: #b4a5ff;
+  --ef-dot: rgba(255, 255, 255, 0.55);
+  --ef-thumb: #efeaff;
+
+  :host-context([data-theme='light']) & {
+    --ef-name: #6d4fe0;
+    --ef-dot: rgba(0, 0, 0, 0.35);
+    --ef-thumb: #ffffff;
+  }
+}
+
+.ef-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.ef-name {
+  color: var(--ef-name);
+  font-weight: 600;
+}
+
+.grow {
+  flex: 1;
+}
+
+.ef-info {
+  display: inline-flex;
+  color: var(--muted);
+  cursor: help;
+}
+
+.ef-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 16px 2px 8px;
+}
+
+// the slider: a dotted track that fades in from the left, a tall thumb
+.ef-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  outline: none;
+  background:
+    linear-gradient(to right, var(--raised) 0%, transparent 85%),
+    radial-gradient(circle, var(--ef-dot) 1px, transparent 1.7px) 0 0 / 6px 6px,
+    var(--raised);
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--ef-name);
+  }
+
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 34px;
+    border-radius: 7px;
+    background: var(--ef-thumb);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.25),
+      0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+
+  &::-moz-range-thumb {
+    width: 18px;
+    height: 34px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--ef-thumb);
+  }
+}
+
+.ef-reset {
+  display: block;
+  margin: 8px 2px 2px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+
+  &:hover:not(:disabled) {
+    color: var(--strong);
+    text-decoration: underline;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.7;
+  }
+}

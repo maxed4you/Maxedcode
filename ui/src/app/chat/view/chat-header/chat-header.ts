@@ -10,7 +10,7 @@ import { MenuEntry } from '../../../shared/menu/interfaces/menu-entry';
 import { Menus } from '../../../shared/menu/menus';
 import { Toasts } from '../../../shared/toast/toasts';
 import { ChatSession } from '../../session/chat-session';
-import { chatMarkdown } from '../../session/chat-markdown';
+import { downloadChat } from '../../session/download-chat';
 import { ChatSessions } from '../../session/chat-sessions';
 
 /** The programs that can open a folder, with their icon in the "Open in" menu. */
@@ -103,13 +103,7 @@ export class ChatHeader {
   }
 
   private exportChat(): void {
-    const session = this.session();
-    const text = chatMarkdown(session.title(), session.items, this.language.text('you'));
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
-    link.download = (session.title() || 'chat').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 60) + '.md';
-    link.click();
-    URL.revokeObjectURL(link.href);
+    downloadChat(this.session(), this.language.text('you'));
   }
 
   private async copyPath(): Promise<void> {

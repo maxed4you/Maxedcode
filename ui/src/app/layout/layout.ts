@@ -14,6 +14,21 @@ export class Layout {
   /** The settings section to show (general, chat, conn, cli ...). */
   readonly settingsSection = signal('general');
 
+  /** Words to look for in the chats, asked from outside the sidebar (/search): the sidebar shows its search. */
+  readonly searchRequest = signal<{ words: string } | null>(null);
+
+  searchChats(words: string): void {
+    this.setRail(false);
+    this.searchRequest.set({ words });
+  }
+
+  /** Asks the input to take the focus (a quote was added to it, a card's button put text there). */
+  readonly inputFocusRequests = signal(0);
+
+  focusInput(): void {
+    this.inputFocusRequests.update((n) => n + 1);
+  }
+
   /** Opens the settings at a section. */
   openSettings(section = 'general'): void {
     this.settingsSection.set(section);

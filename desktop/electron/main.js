@@ -248,9 +248,9 @@ function closeQuestion(running) {
   }
 }
 
-/** A text of maxedcode/texts.csv in the page's language (the one it last told the server, else the system's). */
+/** A text of maxedcode/texts.csv in the page's language (the one it last told the server, else English). */
 function text(key, values) {
-  const lang = pageLanguage() || app.getLocale().slice(0, 2)
+  const lang = pageLanguage() || 'en'
   const system = { win32: 'win', darwin: 'mac' }[process.platform] || 'linux'
   let csv = ''
   try {

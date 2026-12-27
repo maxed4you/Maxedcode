@@ -866,3 +866,7 @@ fsDelete.linux,Move to the Trash,Удалить в корзину
 fsDeleteAsk.mac,Move to the Trash?,Переместить в корзину?
 fsDeleteAsk.linux,Move to the Trash?,Переместить в корзину?
 logoMotto,local-first coding agent,локальный агент для программирования
+mode.manual,Manual,Manual
+mode.accept-edits,Accept edits,Accept edits
+mode.auto,Auto,Auto
+mode.plan,Plan,Plan

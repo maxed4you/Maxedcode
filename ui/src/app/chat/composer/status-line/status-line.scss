@@ -1,0 +1,39 @@
+:host {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 28px;
+  height: 30px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+// the context ring: empty is an empty context
+.ring {
+  fill: none;
+  stroke-width: 2.5;
+
+  .track {
+    stroke: var(--line);
+  }
+
+  .arc {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    transition: stroke-dasharray 0.4s ease;
+  }
+}
+
+.warm .arc {
+  stroke: var(--warn);
+}
+
+.hot .arc {
+  stroke: var(--err);
+}
