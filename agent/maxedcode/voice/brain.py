@@ -11,12 +11,13 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
+from .. import configs
 from . import HOME
 
 AGENT_DIR = Path(__file__).resolve().parents[2]
 PROJECT = HOME.parent / "projects" / "Jarvis"
 NEW_CHAT_AFTER = 30 * 60                 # seconds of silence after which a new conversation starts
-WATCHED = (AGENT_DIR / "config.json", HOME.parent / "settings.json", AGENT_DIR / "maxedcode" / "version.py")
+WATCHED = (configs.SERVER, configs.SETTINGS, AGENT_DIR / "maxedcode" / "version.py")
 HINT = ("<voice>Spoken request, recognized by ear: a word may be misheard, take the likely meaning. The answer is read "
         "aloud: one to three short plain sentences in the user's language, no markdown, lists, code or paths. Do the "
         "job with the tools, then say the result. Before sending, buying, publishing or deleting anything, say what "

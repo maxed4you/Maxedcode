@@ -415,7 +415,7 @@ provider,Where the model runs,Где работает модель
 providerSub,Your own server (this PC or the network) or a cloud API,Свой сервер (этот ПК или сеть) или облачный API
 provOwn,Own server,Свой сервер
 apiKey,API key,API-ключ
-apiKeySub,For a cloud or a server with a key; kept in the program's config.json,Для облака или сервера с ключом; хранится в config.json программы
+apiKeySub,For a cloud or a server with a key; kept in configs\config.json,Для облака или сервера с ключом; хранится в configs\config.json
 noSampling,"This model picks its words itself and refuses requests with temperature, top_p, top_k and min_p: they are not sent to it.","Эта модель сама решает, как выбирать слова, и отказывается от запросов с temperature, top_p, top_k и min_p: они ей не отправляются."
 keyNew,this provider's key (or already added in Cloud),ключ этого провайдера (или уже добавлен в «Облако»)
 modelPick,- pick a model -,— выберите модель —
@@ -970,3 +970,9 @@ voiceCli.learned,Your voice is learned: only you are answered now. To answer eve
 voiceCli.forgot,The voice is forgotten: everybody is answered.,Голос забыт: отвечаю всем.
 voiceCli.unlearned,The voice was not learned: nothing was heard.,Голос не выучен: я ничего не услышал.
 voice.hearing,Hearing,Слышу
+mcp.signIn,Sign in,Войти
+mcp.signingIn,Signing in in the browser…,Вход в браузере…
+mcp.signOut,Sign out,Выйти
+mcp.signedInTag,signed in,вход выполнен
+mcp.signedIn,maxedcode: signed in. You can close this tab.,maxedcode: вход выполнен. Эту вкладку можно закрыть.
+mcp.signInFailed,maxedcode: the sign-in did not finish. Try again from maxedcode.,maxedcode: вход не завершён. Попробуйте ещё раз из maxedcode.

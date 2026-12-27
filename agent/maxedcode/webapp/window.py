@@ -86,7 +86,9 @@ def start_window(port):
     program = electron.install(folder, say)
     if program is None:
         return False
-    command = [str(program), str(folder), f"--port={port}", f"--python={sys.executable}", f"--agent={AGENT}"]
+    from .. import configs
+    command = [str(program), str(folder), f"--port={port}", f"--python={sys.executable}", f"--agent={AGENT}",
+               f"--configs={configs.DIR}"]
     if electron.needs_no_sandbox(program):
         command.append("--no-sandbox")
     APP_HOME.mkdir(parents=True, exist_ok=True)

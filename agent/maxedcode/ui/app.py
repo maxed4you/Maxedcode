@@ -25,7 +25,7 @@ from textual.css.query import NoMatches
 from textual.widgets import Button, Collapsible, Input, OptionList, Static, TextArea
 from textual.widgets.option_list import Option
 from .. import hooks, memory, permissions, skills, subagent, state, cloud
-from .. import batch, compact, config, ultra
+from .. import batch, compact, config, configs, ultra
 from .. import instruction_state
 from .. import llmretry
 from ..config import LOOP_RETRY_THINK, CACHE_DEBUG, PROMISE_CHECK, TOOL_CHOICE_NONE,API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, COMPACT_KEEP, COMPACT_KEEP_TOKENS, COMPACT_MAX_CHARS, CTX_SIZE_RE, CTX_SRC, CTX_WINDOW, ENV_BLOCK, FINISH_TOOL_ENABLED, HIST_FILE, RUNTIME, HOME, MCP_FILE, MIN_THINK, PERMS_FILE, SESS, SETTINGS, SYSTEM, ANSWER_ROOM, THINK_BUDGET, THINK_CAP, answer_room, cost_text, effort_body, summary_effort, edit_format_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, LENGTH_CONTINUES, length_continue, top_k_for, min_p_for, usage_cost
@@ -479,6 +479,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         self.client = adapt_client(AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY, **llmretry.client_options()))
         cloud.set_approval_handler(self._approve_cloud_request)
         self.mcp = MCP()
+        self.mcp.interactive = True          # an OAuth server without tokens opens the browser to sign in
+        self.mcp.say = lambda text: asyncio.get_running_loop().create_task(self.note(text, "cyan"))
         self.sid, self.title_, self.msgs = new_session_id(), None, [{"role": "system", "content": SYSTEM}]
         state.track_open_session(self.sid)
         self._session_tabs_signature = None
@@ -2968,7 +2970,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         where the settings are, and offer what helps - start it again here, another model or server, the file.
         sending: a message waits in the input; it is sent with Enter once a model answers."""
         from .. import launch, plat, servers
-        settings_file = config.APP_DIR / "config.json"
+        settings_file = configs.SERVER
         if not launch.load_state().get("searched"):        # once: the programs and models on the disks
             await self.note("looking for model servers and models on this computer…", "grey50")
             await asyncio.to_thread(launch.find_programs)
@@ -3211,6 +3213,15 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         elif a[:1] == ["remove"] and len(a) == 2:
             servers.pop(a[1], None); self.mcp.save(servers); self.mcp.stop(a[1])
             await self.note(f'MCP "{a[1]}" removed')
+        elif a[:1] in (["login"], ["logout"]) and len(a) == 2 and isinstance(servers.get(a[1]), dict):
+            from ..tools import mcp_auth
+            mcp_auth.forget(a[1])                # logout; a login signs in from the start (the browser opens)
+            if a[0] == "login":
+                self.mcp.start(a[1], servers[a[1]])
+                await self.note(f'MCP "{a[1]}": sign in in the browser, it connects when that is done', "cyan")
+            else:
+                self.mcp.stop(a[1])
+                await self.note(f'MCP "{a[1]}": signed out', "cyan")
         elif a[:1] == ["reload"]:
             for n in list(self.mcp.srv):
                 self.mcp.stop(n)
@@ -3220,7 +3231,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         else:
             lines = [f"{n:<16} {st['status']}" for n, st in self.mcp.srv.items()] or ["no servers"]
             await self.note("MCP servers:\n" + "\n".join(lines) + f"\n\nFile: {MCP_FILE}\n"
-                            "Add: /mcp add name command [arguments…]  or  /mcp add name https://url", "cyan")
+                            "Add: /mcp add name command [arguments…]  or  /mcp add name https://url\n"
+                            "OAuth (\"auth\": \"oauth\" in the file): /mcp login name, /mcp logout name", "cyan")
 
     # ── sessions ──
     async def reset(self):

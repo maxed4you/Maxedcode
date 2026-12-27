@@ -23,12 +23,13 @@ from contextlib import suppress
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import configs
 from .config import HOME
 from .request_compat import adapt_client
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 DEFAULT_MODEL = "gemini-3.8-flash"
-CONFIG_PATH = HOME / "cloud_config.json"
+CONFIG_PATH = configs.CLOUD                       # the providers and accounts, no keys
 KEY_PATH = HOME / "cloud_api_key.dpapi"          # the key of the first ("default") account
 KEYS_DIR = HOME / "cloud_keys"                     # keys of the other accounts: <id>.dpapi
 # Known OpenAI-compatible providers: name -> (base URL, key prefix that identifies a pasted key)

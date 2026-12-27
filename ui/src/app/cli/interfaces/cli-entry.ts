@@ -6,6 +6,9 @@ export interface CliEntry {
   command?: string;
   /** An MCP server reached at an address. */
   url?: string;
+  /** An MCP server that signs in with OAuth in the browser, and whether it has. */
+  oauth?: boolean;
+  signedIn?: boolean;
   /** The file it is written in (a click opens it). */
   path?: string;
 }

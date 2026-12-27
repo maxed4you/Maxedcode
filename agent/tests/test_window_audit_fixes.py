@@ -392,7 +392,7 @@ class ServerTests(TempCase):
         self.assertEqual((d.get("agent_timeout"), d.get("agent_out")), (77, 1234), d.get("error"))
         d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "rule-add", "kind": "allow", "rule": "read_file"}, timeout=60)[1]
         self.assertEqual((d.get("agent_timeout"), d.get("agent_out")), (77, 1234), d.get("error"))
-        (a.home / ".maxedcode" / "settings.json").write_text("{broken", encoding="utf-8")
+        (a.home / ".maxedcode" / "configs" / "settings.json").write_text("{broken", encoding="utf-8")
         d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "agent-limits", "timeout": "5", "out": ""}, timeout=60)[1]
         self.assertIn("settings.json", d.get("error", ""))
 

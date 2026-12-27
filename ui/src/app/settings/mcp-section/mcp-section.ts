@@ -17,6 +17,8 @@ import { SettingsItem } from '../settings-item/settings-item';
 })
 export class McpSection {
   protected readonly folderCli = inject(FolderCli);
+  /** The server whose sign-in page is open in the browser now. */
+  protected readonly signingIn = signal('');
   /** The server being added. */
   protected readonly newServer = signal({ name: '', command: '' });
   protected readonly serverForm = form(this.newServer);
@@ -31,5 +33,19 @@ export class McpSection {
 
   protected remove(name: string): void {
     void this.folderCli.act({ do: 'mcp-remove', name });
+  }
+
+  /** OAuth: the browser opens the server's sign-in page; the list shows it signed in once that is done. */
+  protected async signIn(name: string): Promise<void> {
+    this.signingIn.set(name);
+    try {
+      await this.folderCli.act({ do: 'mcp-login', name });
+    } finally {
+      this.signingIn.set('');
+    }
+  }
+
+  protected signOut(name: string): void {
+    void this.folderCli.act({ do: 'mcp-logout', name });
   }
 }

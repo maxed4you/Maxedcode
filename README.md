@@ -161,11 +161,17 @@ maxedcode app.bat   the app window
 maxedcode CLI.bat   the agent in a terminal
 README.txt          what is what, how to change the server, the browser extension
 program\            everything else
+configs\            every setting, and nothing else
 ```
 
-Your chats, memory and settings live in `%USERPROFILE%\.maxedcode`. Updating or reinstalling never touches them.
+`configs\` holds every setting you can change: `config.json` (the model server), `settings.json` (the agent),
+`mcp.json` (MCP servers), `permissions.json`, `app-config.json` (the window), `launch.json` (Start models),
+`voice.json`, `cloud.json`, `trusted_folders.json` and `texts.csv` (every text of the interface: add a column for a
+new language). Edit them by hand, in the app (Settings shows a change at once), or ask the agent to. Your chats and
+memory live in `%USERPROFILE%\.maxedcode`. Updating or reinstalling keeps both; an update keeps your own changes to
+`texts.csv`.
 
-On Linux / macOS the folder (`~/.local/share/maxedcode`) holds `README.txt` and `program/` (with
+On Linux / macOS the folder (`~/.local/share/maxedcode`) holds `README.txt`, `configs/` and `program/` (with
 `program/bin/maxed`, the launcher); the data is in `~/.maxedcode`. `maxed shortcuts` makes the menu entries /
 `maxedcode.app` again.
 
@@ -211,8 +217,8 @@ guide shows, with screenshots, which folder to load in `chrome://extensions` (De
 - **Update:** run the install command again (npm: `npm update -g maxedcode`, then `maxedcode`). Your chats and
   settings stay.
 - **Uninstall:** `maxed uninstall` (or `program\bin\uninstall.bat` in the install folder). It removes the program,
-  its shortcuts, its PATH entry and the browser bridge, and keeps your chats and settings in `%USERPROFILE%\.maxedcode`;
-  `maxed uninstall --purge` removes those too.
+  its shortcuts, its PATH entry and the browser bridge, and keeps `configs\` and your chats in
+  `%USERPROFILE%\.maxedcode`; `maxed uninstall --purge` removes those too.
 - **Installed with npm:** `maxedcode uninstall` does the same and then removes the npm package. (`npm uninstall -g
   maxedcode` alone would leave the program behind: npm runs no uninstall scripts.)
 

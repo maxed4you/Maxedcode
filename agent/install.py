@@ -56,14 +56,15 @@ MACOS = sys.platform == "darwin"
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from maxedcode import servers  # noqa: E402  (stdlib only: works before the packages are installed)
+from maxedcode import configs, servers, texts  # noqa: E402  (stdlib only: works before the packages are installed)
 
-# the program: <root>\program; root has only the two launchers and README.txt. The data (sessions, memory,
-# settings.json) is in DATA_DIR, as always: an update or another install folder never touches it.
+# the program: <root>\program; next to it <root>\configs, every setting a person may change (maxedcode/configs.py);
+# root has only the two launchers, README.txt, program\ and configs\. The data (sessions, memory) is in DATA_DIR,
+# as always: an update or another install folder never touches it.
 # Linux / macOS: $XDG_DATA_HOME/maxedcode (~/.local/share/maxedcode)
 DEFAULT_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "Programs" / "maxedcode" \
     if WINDOWS else Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "maxedcode"
-DATA_DIR = Path.home() / ".maxedcode"
+DATA_DIR = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode")     # as config.HOME
 LEGACY_DIR = DATA_DIR             # older setups put the program here too, next to the data
 # the app window's files: next to this file in an install / the setup zip, ../desktop in the git repository
 SRC_DESKTOP = HERE / "desktop" if (HERE / "desktop" / "electron").is_dir() else HERE.parent / "desktop"
@@ -803,13 +804,28 @@ def chat_test(base, key, model):
 
 # ---------- files ----------
 
+def configs_dir(dest):
+    """configs/ next to the program folder dest: every setting a person may change (maxedcode/configs.py). The
+    copy this file runs from (--configure, a git copy) uses its own one, where its program looks."""
+    return configs.DIR if dest.resolve() == HERE else dest.parent / "configs"
+
+
+def bring_settings(dest):
+    """Settings kept where earlier versions kept them (program/config.json, ~/.maxedcode/settings.json ...) move
+    into configs/ (one already there wins); a git copy copies them."""
+    for f in configs.move_old(dest, configs_dir(dest), copy=is_checkout(dest), old=DATA_DIR):
+        say(f"settings moved to {f}", "ok")
+
+
 def load_cur(dest):
-    """Current settings: config.json, and settings.bat of old installs (AGENT_BASE_URL, AGENT_MODEL)."""
+    """Current settings: configs/config.json, and settings.bat of old installs (AGENT_BASE_URL, AGENT_MODEL)."""
     cur = {}
-    if not (dest / "config.json").exists():     # an old-layout install: its settings come along
-        dest = next((d for d in legacy_installs(dest) if (d / "config.json").exists()), dest)
+    bring_settings(dest)
+    file = configs_dir(dest) / "config.json"
+    if not file.exists():     # an old-layout install: its settings come along
+        file = next((d / "config.json" for d in legacy_installs(dest) if (d / "config.json").exists()), file)
     with suppress(Exception):
-        cur = json.loads((dest / "config.json").read_text(encoding="utf-8"))
+        cur = json.loads(file.read_text(encoding="utf-8"))
     with suppress(OSError):
         for k, v in re.findall(r'set "AGENT_(\w+)=([^"]*)"', (dest / "settings.bat").read_text(encoding="utf-8", errors="replace")):
             if k in ("BASE_URL", "MODEL", "CTX", "HOME"):
@@ -827,7 +843,7 @@ def choose_dir():
     section("Install folder")
     n = select("Install to", [(str(first), ("found: updates it; " if (first / PROGRAM / "install.py").exists() else
                                             "default; " if first == DEFAULT_DIR else "") +
-                               f"chats and settings stay in {DATA_DIR}"),
+                               f"settings stay in its configs folder, chats in {DATA_DIR}"),
                               ("Another folder ...", "")], 0)
     path = str(first) if n == 0 else ask("Folder", str(first))
     root = Path(path).expanduser().resolve()
@@ -853,12 +869,14 @@ def window_page():
 
 
 def copy_files(dest):
-    """Puts the agent files into dest. Data (sessions, memory, settings.json, config.json) is left alone."""
+    """Puts the agent files into dest. Data (sessions, memory) and configs/ are left alone, but for texts.csv:
+    this version's texts with the person's own changes kept (texts.merge)."""
     window_page()
     if dest.resolve() == HERE:
         return
     say(f"copying files to {dest} ...")
     dest.mkdir(parents=True, exist_ok=True)
+    before = texts.rows_of(dest / "maxedcode" / "texts.csv")      # the texts the configs copy was made from
     for f in ("local_agent.py", "system_prompt.md", "install.py", "install_gui.py"):
         if (HERE / f).exists():
             shutil.copy2(HERE / f, dest / f)
@@ -866,6 +884,7 @@ def copy_files(dest):
     if (pkg / "config.py").exists():
         shutil.rmtree(pkg, ignore_errors=True)   # no stale modules from an older version
     shutil.copytree(HERE / "maxedcode", pkg, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    write_texts(dest, before)
     if (SRC_DESKTOP / "electron").is_dir():          # the app window (see app_window)
         shutil.rmtree(dest / "desktop" / "app", ignore_errors=True)    # the window of older versions (C#, WebView2)
         shutil.copytree(SRC_DESKTOP, dest / "desktop", dirs_exist_ok=True,
@@ -945,6 +964,15 @@ def install_deps(dest=None):
     return False
 
 
+def write_texts(dest, before):
+    """configs/texts.csv: every text of the interface, to change by hand (a new language is one more column)."""
+    mine = configs_dir(dest) / "texts.csv"
+    rows = texts.merge(before, texts.rows_of(mine), texts.rows_of(dest / "maxedcode" / "texts.csv"))
+    if rows:
+        with suppress(OSError):
+            texts.write_rows(rows, mine)
+
+
 def write_config(dest, cur, base, key, model, ctx, kind=""):
     """config.json (other keys are kept; model None = taken from the server); an old settings.bat is renamed,
     otherwise it would override config.json. "server": the kind, so a run does not have to find it out."""
@@ -958,14 +986,15 @@ def write_config(dest, cur, base, key, model, ctx, kind=""):
             cfg["home"] = str(Path.home() / ".local-agent")   # history of old installs started via the old launcher
         with suppress(OSError):
             legacy.replace(dest / "settings.bat.old")
-    dest.mkdir(parents=True, exist_ok=True)
-    (dest / "config.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
-    say(f"settings saved: {dest / 'config.json'}", "ok")
+    file = configs_dir(dest) / "config.json"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    say(f"settings saved: {file}", "ok")
 
 
-def write_strata_settings():
-    """First install with Strata: user settings.json with the model profiles (never overwrites an existing one)."""
-    f = Path.home() / ".maxedcode" / "settings.json"
+def write_strata_settings(dest):
+    """First install with Strata: configs/settings.json with the model profiles (never overwrites an existing one)."""
+    f = configs_dir(dest) / "settings.json"
     if f.exists():
         return
     with suppress(OSError):
@@ -1065,8 +1094,12 @@ Start it with one of the two files in this folder:
   maxedcode app.bat   the app: its own window with chats, projects, a terminal and a browser
   maxedcode CLI.bat   the CLI: the same agent in a terminal window
 
+configs\\ holds every setting, and nothing else - change them by hand, in the app, or ask the agent to:
+  config.json (the model server), settings.json (the agent), mcp.json (MCP servers), permissions.json,
+  app-config.json (the window), launch.json (Start models), voice.json, cloud.json, trusted_folders.json,
+  texts.csv (every text of the interface: a new language is one more column).
 Everything else is in program\\ - there is nothing to open there.
-Your chats, memory and settings are in {home} (kept when you install again or update).
+Your chats and memory are in {home}. Settings and chats are kept when you install again or update.
 
 SHORTCUTS
   Setup puts "maxedcode app" and "maxedcode CLI" on the desktop and in the Start menu.
@@ -1095,7 +1128,7 @@ BROWSER EXTENSION (the agent in your own Chrome / Edge)
 
 UPDATE: run the installer again (same folder).
 UNINSTALL: type  maxed uninstall  (or double-click program\\bin\\uninstall.bat). It removes this folder, its
-  shortcuts, its PATH entry and the browser bridge; your chats and settings in {home} stay.
+  shortcuts, its PATH entry and the browser bridge; configs\\ and your chats in {home} stay.
   maxed uninstall --purge  removes them too. Installed with npm? maxedcode uninstall  also removes the npm package.
 """
 
@@ -1282,8 +1315,10 @@ UV_PYTHON = "3.12"
 POSIX_README = """maxedcode
 =========
 
-Everything is in program/ - there is nothing to open there. Your chats, memory and settings are in
-{home} (kept when you install again or update).
+configs/ holds every setting, and nothing else (config.json, settings.json, mcp.json, permissions.json,
+app-config.json, launch.json, voice.json, cloud.json, trusted_folders.json, texts.csv) - change them by hand,
+in the app, or ask the agent to. Everything else is in program/ - there is nothing to open there. Your chats
+and memory are in {home}. Settings and chats are kept when you install again or update.
 
 START (in any terminal; setup links ~/.local/bin/maxed to program/bin/maxed)
   maxed                   the CLI, working in the folder you are in
@@ -1996,7 +2031,7 @@ def run_uninstall():
     print(c("\n  maxedcode - uninstall\n  ---------------------", "36;1"))
     print(f"    removes:  {root} (the program, its launchers), its shortcuts, its PATH entry, its browser bridge,")
     print(f"              the app window's Electron ({DATA_DIR / 'electron'})")
-    print(f"    {'removes' if ARGS.purge else 'keeps'}:    {DATA_DIR} (chats, memory, settings)"
+    print(f"    {'removes' if ARGS.purge else 'keeps'}:    {root / 'configs'} (settings), {DATA_DIR} (chats, memory)"
           + ("" if ARGS.purge else "  - add --purge to remove them too"))
     if not ARGS.yes and sys.stdin.isatty() and answer("\n  Uninstall? (y/N) ").lower() not in ("y", "yes"):
         say("cancelled, nothing was removed")
@@ -2013,14 +2048,17 @@ def run_uninstall():
     with suppress(OSError):
         (DATA_DIR / "npm-install.json").unlink()      # the npm launcher's note of this install
     if ARGS.purge:
-        for d in (DATA_DIR, Path.home() / ".maxedcode-app"):
+        for d in (root / "configs", DATA_DIR, Path.home() / ".maxedcode-app"):
             shutil.rmtree(d, ignore_errors=True)
+        with suppress(OSError):
+            root.rmdir()                  # only when empty
     say(f"shortcuts removed: {', '.join(links) or 'none'}; PATH entries removed: {paths}"
         + ("; browser bridge removed" if bridge else ""), "ok")
     if left:
         say(f"{len(left)} file(s) are in use (close the maxedcode window and terminals), then delete {root}", "warn")
         return 1
-    say(f"maxedcode is removed{'' if ARGS.purge else f'; your chats and settings are still in {DATA_DIR}'}", "ok")
+    kept = f"; your settings are still in {root / 'configs'}, your chats in {DATA_DIR}"
+    say("maxedcode is removed" + ("" if ARGS.purge else kept), "ok")
     return 0
 
 
@@ -2172,6 +2210,7 @@ def run_update():
     stale = []
     for old in legacy_installs(dest):
         stale += move_legacy(old, dest)
+    bring_settings(dest)
     rehost(dest)
     if not deps_ok(dest) and not install_deps(dest):
         say("the update finished but Python packages are missing: maxedcode will not start until they are "
@@ -2199,9 +2238,10 @@ def run_install(dest, cur, base, key, models, kind, model, ctx, want):
         say("install stopped here: the Python packages did not install, so the program cannot start yet. "
             "Connect to the internet (proxy? set HTTPS_PROXY) and run the setup again; details are in the log", "err")
         return False
+    bring_settings(dest)
     write_config(dest, cur, base, key, model, ctx, kind)
     if kind == "strata":
-        write_strata_settings()
+        write_strata_settings(dest)
     if want.get("ollama_env"):
         try:
             servers.set_user_env({"OLLAMA_CONTEXT_LENGTH": ctx, "OLLAMA_KEEP_ALIVE": "30m"})

@@ -19,6 +19,7 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-window-tests-")
 os.environ["AGENT_HOME"] = _HOME.name
 
+from maxedcode import configs  # noqa: E402
 from maxedcode.webapp import electron, server, window       # noqa: E402
 
 APP_DIR = Path(__file__).resolve().parents[2] / "desktop" / "electron"
@@ -89,7 +90,8 @@ class StartWindowTests(unittest.TestCase):
         self.assertTrue(ok)
         command, options = started[0]
         self.assertEqual(command, [str(Path("/e/electron")), str(APP_DIR), "--port=3091",
-                                   f"--python={sys.executable}", f"--agent={window.AGENT}"])
+                                   f"--python={sys.executable}", f"--agent={window.AGENT}",
+                                   f"--configs={configs.DIR}"])
         self.assertEqual(options["stdin"], window.subprocess.DEVNULL)          # it outlives `maxed app`
 
     def test_linux_without_a_usable_sandbox(self):

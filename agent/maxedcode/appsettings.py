@@ -17,11 +17,11 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-from . import config
+from . import config, configs
 from .state import EFFORTS
 
 USER_SETTINGS = config.USER_SETTINGS     # where config.SETTINGS reads the user layer
-CONFIG_FILE = config.APP_DIR / "config.json"
+CONFIG_FILE = configs.SERVER
 MEMORY_FILE = config.MEM_DIR / "MEMORY.md"                      # memory.index_files(): global, every session
 MEMORY_CHARS = 20_000
 # The servers used last, newest first (the current one + RECENT - 1 before it): switching back without retyping.

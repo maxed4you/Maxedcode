@@ -25,6 +25,7 @@ os.environ.setdefault("AGENT_HOME", _HOME.name)
 from maxedcode import launch, servers  # noqa: E402
 
 launch.home = lambda: Path(_HOME.name)
+launch.state_file = lambda: Path(_HOME.name) / "launch.json"      # configs/launch.json of this suite alone
 ROUNDS = max(1, int(os.environ.get("MAXEDCODE_STRESS") or 1))
 SEED = int(os.environ.get("MAXEDCODE_STRESS_SEED") or time.time())
 KINDS = ["", "strata", "llamacpp", "lmstudio", "ollama", "vllm", "koboldcpp", "jan", "tgwui"]

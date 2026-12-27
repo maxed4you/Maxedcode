@@ -1,4 +1,4 @@
-"""The window's own settings file: ~/.maxedcode/app-config.json.
+"""The window's own settings file: configs/app-config.json.
 
 What the user picks in the app window (theme, language, font size, how turns are shown, the projects in the
 sidebar ...) is kept here, one key each, as plain JSON with sorted keys, so it can also be edited by hand; the
@@ -9,14 +9,14 @@ import json
 import threading
 from pathlib import Path
 
-from .. import config
+from .. import configs
 
 LOCK = threading.Lock()          # two pages saving at once must not lose one another's key
 MAX_BYTES = 1_000_000            # a settings file, not a store: one page cannot fill the disk through it
 
 
 def path():
-    return Path(config.HOME) / "app-config.json"
+    return configs.WINDOW
 
 
 def _load(file):

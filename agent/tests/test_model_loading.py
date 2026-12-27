@@ -21,6 +21,7 @@ os.environ.setdefault("AGENT_HOME", _HOME.name)
 from maxedcode import launch, servers  # noqa: E402
 
 launch.home = lambda: Path(_HOME.name)
+launch.state_file = lambda: Path(_HOME.name) / "launch.json"      # configs/launch.json of this suite alone
 
 
 class FakeServer:

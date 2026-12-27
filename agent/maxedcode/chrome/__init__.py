@@ -20,6 +20,8 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
+from .. import configs
+
 if os.name == "nt":
     import winreg
 
@@ -34,7 +36,7 @@ DIR = Path.home() / ".maxedcode-app" / "browser"
 def live_dir():
     """Where running hosts announce themselves (host.py LIVE): a test browser uses its own folder."""
     return Path(os.environ.get("MAXEDCODE_BROWSER_LIVE") or DIR)
-SETTINGS = Path.home() / ".maxedcode" / "settings.json"
+SETTINGS = configs.SETTINGS
 SETTING = "browser_tool"
 # registry roots where each browser looks for native messaging hosts (HKCU\<root>\NativeMessagingHosts\<name>)
 BROWSERS = {

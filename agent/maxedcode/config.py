@@ -12,13 +12,14 @@ import sys
 import time
 import urllib.parse
 
-from . import efforts, servers, trust
+from . import configs, efforts, servers, trust
 from .shelltool import POSIX
 
 APP_DIR = Path(__file__).resolve().parent.parent
+configs.copy_old()                      # settings of an earlier version, where it kept them, come into configs/
 CFG = {}
 with suppress(Exception):
-    CFG = json.loads((APP_DIR / "config.json").read_text(encoding="utf-8-sig"))
+    CFG = json.loads(configs.SERVER.read_text(encoding="utf-8-sig"))
 
 def load_json(f, strict=False):
     """A settings file as a dict, {} when it is missing or broken (Notepad and PowerShell 5.1 write a BOM: read too).
@@ -47,9 +48,9 @@ def cli_settings(flags_only=False):
             out.update(load_json(a[i + 1]))
     return out
 
-# The user's settings file: in the folder AGENT_HOME names (tests, a copy with data of its own), else ~/.maxedcode,
-# the same place update.py and the voice read. A "home" key inside it cannot move the file itself.
-USER_SETTINGS = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode") / "settings.json"
+# The user's settings file: configs/settings.json (configs.py), the same file update.py and the voice read. A "home"
+# key inside it cannot move the file itself.
+USER_SETTINGS = configs.SETTINGS
 
 # precedence: managed > CLI > project > user
 SETTINGS = {**load_json(USER_SETTINGS),
@@ -83,8 +84,8 @@ MODEL = _get("AGENT_MODEL", "model", "local")
 # Set by the installer / first start ("server" in config.json); empty = found out at the first request.
 SERVER_KIND = str(_get("AGENT_SERVER", "server", "")).strip().lower()
 HOME = Path(_get("AGENT_HOME", "home", str(Path.home() / ".maxedcode")))
-SESS, MCP_FILE, HIST_FILE = HOME / "sessions", HOME / "mcp.json", HOME / "input_history.jsonl"
-STATE_FILE, PERMS_FILE = HOME / "state.json", HOME / "permissions.json"
+SESS, MCP_FILE, HIST_FILE = HOME / "sessions", configs.MCP, HOME / "input_history.jsonl"
+STATE_FILE, PERMS_FILE = HOME / "state.json", configs.PERMISSIONS
 MEM_DIR = HOME / "memory"
 # Runtime sampling override set by the CLI (/sampling, /temp, /topk). Restored from state.json, so it
 # survives restarts, and it wins over model_settings and env.
@@ -206,7 +207,7 @@ ENV_BLOCK = (f"<env>\n{_os_line()}\n"
              f"Working directory: {os.getcwd()}\nUser home: {Path.home()}\nToday: {time.strftime('%Y-%m-%d, %A')}\n"
              # Without this line the model searched the disk to find the server when asked to switch models.
              # Kept neutral: a paragraph about "this CLI" made small models talk about it in unrelated chats.
-             f"Model server (OpenAI-compatible): {BASE_URL}; config: {HOME / 'config.json'}\n</env>")
+             f"Model server (OpenAI-compatible): {BASE_URL}; settings: {configs.DIR}\n</env>")
 # Sampling. Without explicit values the server can run almost greedily, which makes Q2 loop.
 SAMPLING = {"temperature": float(os.environ.get("AGENT_TEMP", "0.6")), "top_p": float(os.environ.get("AGENT_TOP_P", "0.95")),
             "presence_penalty": float(os.environ.get("AGENT_PRESENCE", "0"))}

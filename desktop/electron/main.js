@@ -5,7 +5,7 @@
 // dropped files, links in the system browser, notifications, the title bar color and real browser tabs.
 //
 // How it is started (agent/maxedcode/webapp/window.py does it for `maxed app`):
-//   electron <this folder> --port=3077 --python=<python> --agent=<local_agent.py>
+//   electron <this folder> --port=3077 --python=<python> --agent=<local_agent.py> --configs=<configs folder>
 // Setup runs it once more on Windows to make the "maxedcode app" shortcuts:
 //   electron <this folder> --create-shortcuts --python=<python> --agent=<local_agent.py>
 'use strict'
@@ -55,6 +55,7 @@ const options = {
   port: parseInt(readOption('port'), 10) || DEFAULT_PORT,
   python: readOption('python') || (process.platform === 'win32' ? 'python' : 'python3'),
   agent: readOption('agent') || findAgent(),
+  configs: readOption('configs'),             // configs/ of the program (maxedcode/configs.py): texts.csv is there
   createShortcuts: process.argv.includes('--create-shortcuts'),
 }
 
@@ -255,15 +256,23 @@ function closeQuestion(running) {
   }
 }
 
-/** A text of maxedcode/texts.csv in the page's language (the one it last told the server, else English). */
+/**
+ * A text in the page's language (the one it last told the server, else English): configs/texts.csv, which an
+ * installation writes, else the texts.csv the program brings (maxedcode/configs.py texts_file).
+ */
 function text(key, values) {
   const lang = pageLanguage() || 'en'
   const system = { win32: 'win', darwin: 'mac' }[process.platform] || 'linux'
+  const files = [path.join(path.dirname(options.agent), 'maxedcode', 'texts.csv')]
+  if (options.configs) files.unshift(path.join(options.configs, 'texts.csv'))
   let csv = ''
-  try {
-    csv = fs.readFileSync(path.join(path.dirname(options.agent), 'maxedcode', 'texts.csv'), 'utf8')
-  } catch (error) {
-    // no texts file: the key itself is shown
+  for (const file of files) {
+    try {
+      csv = fs.readFileSync(file, 'utf8')
+      break
+    } catch (error) {
+      // not there: the next one; none at all: the key itself is shown
+    }
   }
   return textsFor(csv, lang, system).get(key, values)
 }

@@ -157,7 +157,8 @@ def home():
 
 
 def state_file():
-    return home() / "launch.json"
+    from . import configs
+    return configs.LAUNCH
 
 
 MAPS = ("model", "ctx", "way", "opts", "pid", "paths", "applied", "engine_files", "way_base")     # launch.json fields that are objects

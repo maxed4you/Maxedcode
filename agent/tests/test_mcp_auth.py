@@ -1,0 +1,93 @@
+"""OAuth sign-in for MCP servers (tools/mcp_auth.py): which entries sign in that way, the tokens kept encrypted in
+the data folder, the page the browser comes back to, a turn of the window that is not signed in, the window's list."""
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import unittest
+import urllib.request
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-mcp-auth-tests-")
+os.environ.setdefault("AGENT_HOME", _HOME.name)        # never the real ~/.maxedcode
+
+from maxedcode.tools import mcp_auth  # noqa: E402
+
+try:
+    import mcp  # noqa: F401
+    HAS_MCP = True
+except ImportError:
+    HAS_MCP = False
+
+
+class Entries(unittest.TestCase):
+    def test_oauth_as_a_word_or_with_scopes_and_nothing_else(self):
+        self.assertEqual(mcp_auth.scopes({"url": "https://x", "auth": "oauth"}), [])
+        self.assertEqual(mcp_auth.scopes({"url": "https://x", "auth": {"type": "oauth", "scopes": ["read"]}}), ["read"])
+        self.assertIsNone(mcp_auth.scopes({"url": "https://x"}))
+        self.assertIsNone(mcp_auth.scopes({"command": "npx", "args": []}))
+        self.assertIsNone(mcp_auth.provider("x", {"command": "npx", "auth": "oauth"}, True))   # no address: no sign-in
+
+
+@unittest.skipUnless(HAS_MCP, "the mcp package is not installed")
+class Tokens(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        p = patch.object(mcp_auth, "FOLDER", Path(self.tmp.name) / "mcp-auth")
+        p.start()
+        self.addCleanup(p.stop)
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_they_are_kept_unreadable_and_come_back(self):
+        from mcp.shared.auth import OAuthToken
+        storage = mcp_auth._storage("sentry")
+        self.assertFalse(mcp_auth.signed_in("sentry"))
+        asyncio.run(storage.set_tokens(OAuthToken(access_token="secret-123", token_type="Bearer", refresh_token="r-9")))
+        self.assertTrue(mcp_auth.signed_in("sentry"))
+        self.assertEqual(asyncio.run(storage.get_tokens()).access_token, "secret-123")
+        raw = next(Path(self.tmp.name, "mcp-auth").iterdir()).read_bytes()
+        if os.name == "nt":
+            self.assertNotIn(b"secret-123", raw)          # DPAPI
+        mcp_auth.forget("sentry")
+        self.assertFalse(mcp_auth.signed_in("sentry"))
+
+    def test_a_turn_without_tokens_says_how_to_sign_in(self):
+        auth = mcp_auth.provider("sentry", {"url": "https://mcp.example/mcp", "auth": "oauth"}, interactive=False)
+        with self.assertRaisesRegex(RuntimeError, "/mcp login sentry"):
+            asyncio.run(auth.context.redirect_handler("https://auth.example/authorize"))
+
+
+class BackFromTheBrowser(unittest.TestCase):
+    def test_the_code_is_taken_and_the_tab_is_told(self):
+        callback = mcp_auth._Callback()
+        callback.start()
+        try:
+            with urllib.request.urlopen(mcp_auth.CALLBACK + "?code=abc&state=s1", timeout=10) as r:
+                page = r.read().decode("utf-8")
+        finally:
+            callback.stop()
+        self.assertTrue(callback.done.is_set())
+        self.assertEqual((callback.result["code"], callback.result["state"]), ("abc", "s1"))
+        self.assertIn("maxedcode", page)
+
+
+class WindowList(unittest.TestCase):
+    def test_an_oauth_server_shows_whether_it_is_signed_in(self):
+        from maxedcode import appcli
+        with tempfile.TemporaryDirectory() as d:
+            file = Path(d, "mcp.json")
+            file.write_text(json.dumps({"mcpServers": {
+                "grafana": {"url": "https://mcp.grafana.com/mcp", "auth": {"type": "oauth", "scopes": []}},
+                "devtools": {"command": "npx", "args": ["-y", "chrome-devtools-mcp@latest"]}}}), encoding="utf-8")
+            with patch.object(appcli, "MCP_FILE", file), patch.object(mcp_auth, "signed_in", lambda name: name == "grafana"):
+                rows = {r["name"]: r for r in appcli.mcp_servers()}
+        self.assertEqual((rows["grafana"]["oauth"], rows["grafana"]["signedIn"]), (True, True))
+        self.assertEqual((rows["devtools"]["oauth"], rows["devtools"]["command"]),
+                         (False, "npx -y chrome-devtools-mcp@latest"))
+
+
+if __name__ == "__main__":
+    unittest.main()

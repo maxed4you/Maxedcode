@@ -42,9 +42,19 @@ start: Settings → General → "Force update" / the "Install X" button above Se
 version back. A release: package.json and
 version.py carry the same number (`release.yml` checks it against the tag; the author's release button bumps both).
 Installation (default `%LOCALAPPDATA%\Programs\maxedcode`): the root contains only `maxedcode app.bat`, `maxedcode CLI.bat`,
-`README.txt` and `program\` (the whole program + `config.json` + `bin\maxed.bat`/`configure.bat`/`shortcuts.bat`, with `bin` on PATH;
-`maxed app`, `maxed configure`, `maxed shortcuts`). Data (sessions, memory, settings.json) still lives in
-`~\.maxedcode` (config.HOME); the program is no longer copied there. The installer moves the old layout (program in `~\.maxedcode`)
+`README.txt`, `program\` (the whole program + `bin\maxed.bat`/`configure.bat`/`shortcuts.bat`, with `bin` on PATH;
+`maxed app`, `maxed configure`, `maxed shortcuts`) and `configs\`.
+**configs\** (`maxedcode/configs.py`) holds every setting a person may change — by hand, in the window, or by asking
+the agent (its `<env>` names the folder) — and nothing else: `config.json` (the model server), `settings.json` (the
+agent), `mcp.json`, `permissions.json`, `app-config.json` (the window), `launch.json` (Start models), `voice.json`,
+`cloud.json` (no keys: those stay encrypted in the data folder), `trusted_folders.json`, `texts.csv` (every interface
+text; an update merges this version's texts in and keeps the person's own changes and languages: `texts.merge`). It is
+next to `program\` (next to `agent\` in a git copy, git-ignored; `AGENT_HOME\configs` when AGENT_HOME is set: tests;
+`MAXEDCODE_CONFIGS` names it). Setup moves the settings of earlier versions there (`program\config.json`,
+`~\.maxedcode\settings.json` ...: `configs.move_old`), a start copies what is missing (`copy_old`); uninstall keeps
+configs\ unless `--purge`. The window's Settings read the files again on opening and on every section switch, so a
+change by hand shows at once. Data (sessions, memory, chats, models) still lives in `~\.maxedcode` (config.HOME); the
+program is no longer copied there. The installer moves the old layout (program in `~\.maxedcode`)
 to `~\.maxedcode\old-program` (`move_legacy`): it takes config.json, and if the browser loads the extension folder, it leaves a
 junction to the new one there; the browser bridge is re-registered (`rehost`, only if the old host.py is gone). In the git copy
 (`agent\`) the launchers are not touched. App window language → `~\.maxedcode-app\lang.txt` (`/api/lang`) → `chrome/host.py`
@@ -150,9 +160,9 @@ tests, reports, `*.db`, keys, sessions and config.json do not get in there — t
 `Maxedcode_setup.exe --yes --base-url 192.168.0.10:1234 --model qwen3`).
 `install.py` accepts the server address in any form (`192.168.0.10`, `ip:port`, `http://host/v1`, `.../chat/completions`),
 picks the port itself (1234 LM Studio, 11434 Ollama, 8080 llama.cpp, 8000, 5001, 5000) and `/v1`, can scan its own /24
-subnet, takes the model list and the context from the server, writes `program\config.json`, two launchers, README.txt,
+subnet, takes the model list and the context from the server, writes `configs\config.json`, two launchers, README.txt,
 `program\bin\*.bat` and the user's PATH (`maxed` from any folder; `--no-path`, `--no-shortcut`). It does not touch the data
-(`~\.maxedcode`: sessions, memory, settings.json); the old `settings.bat` is renamed to `settings.bat.old`.
+(`~\.maxedcode`: sessions, memory); the old `settings.bat` is renamed to `settings.bat.old`.
 Linux / macOS (see "Running"): `install.sh` + `installer/bootstrap.sh` are the setup exe there; the release also carries
 `maxedcode-setup.sh` (a copy of install.sh). `maxedcode.zip` is packed by `installer/zip_program.py` (release.yml), not
 Compress-Archive: forward slashes, 755 + LF for `*.sh`, plus `desktop/maxedcode.png` and `bootstrap.sh`;
@@ -174,6 +184,7 @@ agent/
 ├─ start.bat             launch in Windows Terminal (wt) or cmd
 ├─ system_prompt.md      the agent's system prompt (read by config.py)
 └─ maxedcode/
+   ├─ configs.py         configs/: where every setting a person may change lives (see "Repository and installer")
    ├─ config.py          settings: settings.json (user → project → CLI → managed) → env → config.json → defaults;
    │                     SYSTEM build (without memory), compaction constants, PROTECTED paths; per-model temperature/top_k/max_turns/edit_format
    ├─ repo_map.py        AST map of a Python repo with a repo_map_tokens budget, added as a separate user message
@@ -214,7 +225,7 @@ agent/
    │                     script (own: any .bat/.sh/
    │                     .ps1 or command line + its address, for any program incl. "other": KoboldCpp, vLLM, Jan …),
    │                     run in a console of its own. The last way/model/context/settings per program and own ways:
-   │                     ~/.maxedcode/launch.json. A started server becomes the agent's; a dead local server is followed
+   │                     configs/launch.json. A started server becomes the agent's; a dead local server is followed
    │                     to the only one that runs (follow_target, window + CLI start). Never wakes a program to look
    │                     (no `lms` while LM Studio is off), never kills an unknown program on a busy port.
    │                     Window: POST /api/launch {do: start|stop|cancel|way-save|way-remove}, GET /api/launch?job=1
@@ -252,7 +263,7 @@ agent/
    ├─ appcli.py          app window Settings → Tools / MCP / Hooks / Permissions / Memory: rules, MCP, hooks, memory, skills, commands, subagents, tools
    ├─ webapp/            app window (--app): server.py (stdlib HTTP, turns via headless), window.py (opens the Electron
    │                     window or the browser), electron.py (downloads Electron), pty.py (terminals), app_config.py
-   │                     (~/.maxedcode/app-config.json: the window's settings, editable by hand), ui/ (the built page)
+   │                     (configs/app-config.json: the window's settings, editable by hand), ui/ (the built page)
    ├─ voice/             talk to it ("Jarvis", `maxed voice`, `/voice`, the two buttons by the input, Settings → Voice): a process of
    │                     its own that owns microphone and speakers (service.py: local port + token, hotkey, orb.py). Packages
    │                     (sherpa-onnx, sounddevice, pywebrtc-audio) and models go to ~/.maxedcode/voice, never into install.py's
@@ -271,7 +282,7 @@ agent/
    │                     Remote (the attached window / terminal runs the turn; web.py + ui/src/app/voice, tui.py). A yes to an
    │                     approval counts only as a plain "да"/"yes" in silence. While a turn runs, talker.py answers what is said
    │                     in a free slot of the model server (TALK) or passes it to the turn (PASS); without a free slot a ready
-   │                     phrase comes at once and the turn is asked the same after its step, as a /btw (<voice-aside>). Settings: ~/.maxedcode/voice/settings.json.
+   │                     phrase comes at once and the turn is asked the same after its step, as a /btw (<voice-aside>). Settings: configs/voice.json.
    │                     Off is off: started by the talk button (`start` with `session`) it ends with that talk, or 60 s after its window is gone;
    │                     from Settings / `maxed voice` / "Start with the window" it stays. stop() also ends one that still loads; Service.end
    │                     ends the process when the orb or a device hangs. No Tk menu in orb.py: an open one holds the main loop.
@@ -302,7 +313,11 @@ agent/
    │  │                  Automation (computer_uia.ps1), click/type/key/scroll/open/volume/screenshot; never maxedcode's own
    │  │                  window, terminals, password fields, Win+R
    │  ├─ pysrc.py        py_source — source of a library object
-   │  ├─ mcp.py          MCP server client (names mcp__<server>__<tool>)
+   │  ├─ mcp.py          MCP server client (names mcp__<server>__<tool>), servers from configs/mcp.json
+   │  ├─ mcp_auth.py     OAuth sign-in of an MCP server ("auth": "oauth" / {"type": "oauth", "scopes": [...]}): the browser
+   │  │                  opens its sign-in page (the TUI at start, /mcp login, Settings -> MCP servers -> Sign in:
+   │  │                  /api/cli mcp-login), the code comes back to 127.0.0.1:47813/callback; tokens in
+   │  │                  HOME/mcp-auth, DPAPI on Windows. A window turn without tokens reports how to sign in
    │  ├─ todo.py         todo_write: MARK, validate, copy_tasks, TaskProgressGuard
    │  └─ undo.py         checkpoints before edit/write, /undo rollback (up to 50 per session) and rewind(ts)
    └─ ui/
@@ -334,7 +349,8 @@ home in `.dev/`) are in `ui/README.md`.
   `'motion'`, `'menu'`, `'settings'` ...); the global `styles.scss` holds only the theme's colours, resets and the helpers
   `.muted`, `.small`, `.grow` — a global class reaches into every component.
 - Every text goes through the `language` pipe (`{{ 'key' | language }}`) or `Language.text('key')`; the texts are the
-  rows of `agent/maxedcode/texts.csv` (key, en, ru; `.mac` / `.linux` variants), read live by the server. No sentence of
+  rows of `agent/maxedcode/texts.csv` (key, en, ru; `.mac` / `.linux` variants; an installation reads its
+  `configs\texts.csv`), read live by the server. No sentence of
   any language lives in a `.ts` or `.html` file. The interface is English until the user picks another language.
 - A promise nobody waits for is written `void this.load();` (`@typescript-eslint/no-floating-promises` in `ng lint`).
 - Every component has a test; helpers (pure functions) have tests of their own. `ng lint` passes with no errors.

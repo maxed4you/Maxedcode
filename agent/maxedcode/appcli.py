@@ -43,9 +43,15 @@ def rules():
 
 
 def mcp_servers():
+    from .tools import mcp_auth
     servers = _read(MCP_FILE).get("mcpServers", {}) or {}
-    return [{"name": n, "url": c.get("url") or "", "command": " ".join([str(c.get("command") or "")] + [str(a) for a in c.get("args") or []]).strip()}
-            for n, c in servers.items() if isinstance(c, dict)]
+    out = []
+    for n, c in servers.items():
+        if isinstance(c, dict):
+            oauth = mcp_auth.scopes(c) is not None and bool(c.get("url"))
+            out.append({"name": n, "url": c.get("url") or "", "oauth": oauth, "signedIn": oauth and mcp_auth.signed_in(n),
+                        "command": " ".join([str(c.get("command") or "")] + [str(a) for a in c.get("args") or []]).strip()})
+    return out
 
 
 def hook_list():
@@ -122,6 +128,21 @@ def apply(action, cwd=None):
             servers.pop(str(action.get("name") or "").strip(), None) or servers.pop(name, None)
         data["mcpServers"] = servers
         _write(MCP_FILE, data)
+    elif kind in ("mcp-login", "mcp-logout"):
+        # OAuth: the browser opens the server's sign-in page (mcp_auth); the answer waits until it is done
+        import asyncio
+        from .tools import mcp_auth
+        name = str(action.get("name") or "").strip()
+        server = (_read(MCP_FILE).get("mcpServers") or {}).get(name)
+        if not isinstance(server, dict) or mcp_auth.scopes(server) is None:
+            raise ValueError(f"{name or 'this server'} does not sign in with OAuth")
+        if kind == "mcp-logout":
+            mcp_auth.forget(name)
+        else:
+            try:
+                asyncio.run(mcp_auth.login(name, server))
+            except Exception as e:
+                raise ValueError(f"MCP {name}: {type(e).__name__}: {e}"[:300]) from None
     elif kind in ("agent-add", "agent-remove"):
         # an external agent in the user's settings.json: the page writes the same key the CLI's agent_chat reads
         import shlex

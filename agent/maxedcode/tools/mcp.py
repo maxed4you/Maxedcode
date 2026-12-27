@@ -15,6 +15,10 @@ class MCP:
     def __init__(self):
         self.srv = {}  # name -> {status, tools, client, stop}
         self.selected = set()  # deferred MCP schemas requested by the model
+        # An OAuth server without tokens: the terminal opens the browser to sign in (interactive), a turn of the
+        # window reports it instead (mcp_auth); say tells the person where to sign in
+        self.interactive = False
+        self.say = None
 
     def _all_specs(self):
         out = []
@@ -58,7 +62,7 @@ class MCP:
 
     @staticmethod
     def save(servers):
-        HOME.mkdir(parents=True, exist_ok=True)
+        MCP_FILE.parent.mkdir(parents=True, exist_ok=True)
         MCP_FILE.write_text(json.dumps({"mcpServers": servers}, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def start(self, name, c):
@@ -94,8 +98,10 @@ class MCP:
                 from mcp.client.stdio import stdio_client
             except ImportError:
                 raise RuntimeError('the mcp 2.x package is required: pip install -U "mcp>=2"') from None
+            auth = None
             if c.get("url"):
-                target = c["url"]
+                from .mcp_auth import provider
+                target, auth = c["url"], provider(name, c, self.interactive, self.say)
             else:
                 cmd = c["command"]
                 params = StdioServerParameters(command=shutil.which(cmd) or cmd, args=c.get("args", []),
@@ -105,7 +111,7 @@ class MCP:
                 HOME.mkdir(parents=True, exist_ok=True)
                 errlog = open(HOME / f"mcp-{name}.log", "a", encoding="utf-8")
                 target = stdio_client(params, errlog=errlog)
-            async with MCPClient(target) as cl:
+            async with MCPClient(target, auth=auth) as cl:
                 tools = (await cl.list_tools()).tools
                 st.update(tools=tools, client=cl, status=f"ok, tools: {len(tools)}")
                 await st["stop"].wait()

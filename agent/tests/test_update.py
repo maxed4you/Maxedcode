@@ -46,6 +46,10 @@ class UpdateTests(unittest.TestCase):
             p = patch.object(update, name, value)
             p.start()
             self.addCleanup(p.stop)
+        for p in (patch.object(update.configs, "SETTINGS", self.data / "settings.json"),
+                  patch.object(update.configs, "copy_old", lambda: [])):
+            p.start()
+            self.addCleanup(p.stop)
         for var in ("MAXEDCODE_NO_UPDATE", "MAXEDCODE_OFFLINE", "MAXEDCODE_UPDATED"):
             p = patch.dict(os.environ)
             p.start()

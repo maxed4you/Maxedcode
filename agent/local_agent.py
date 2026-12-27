@@ -24,9 +24,11 @@ def needs_setup():
     """No model server chosen anywhere yet (a fresh git clone: no config.json, no base_url, no AGENT_BASE_URL)."""
     if os.environ.get("AGENT_BASE_URL") or "--base-url" in sys.argv or "--settings" in sys.argv:
         return False
-    if (HERE / "config.json").exists():
+    from maxedcode import configs
+    configs.copy_old()
+    if configs.SERVER.exists():
         return False
-    for f in (Path.home() / ".maxedcode" / "settings.json", Path.cwd() / ".maxedcode" / "settings.json"):
+    for f in (configs.SETTINGS, Path.cwd() / ".maxedcode" / "settings.json"):
         try:
             if json.loads(f.read_text(encoding="utf-8")).get("base_url"):
                 return False
@@ -86,7 +88,8 @@ if "--trust" in sys.argv[1:2]:          # maxed --trust: this folder's own .maxe
 if needs_setup():
     if "--app" not in sys.argv and "--print" not in sys.argv and "-p" not in sys.argv and sys.stdin.isatty():
         rc = subprocess.run([sys.executable, str(HERE / "install.py"), "--first-run"]).returncode
-        if rc or not (HERE / "config.json").exists():
+        from maxedcode import configs
+        if rc or not configs.SERVER.exists():
             sys.exit(rc or 1)
     elif "--app" not in sys.argv:
         auto_server()

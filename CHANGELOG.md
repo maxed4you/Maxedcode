@@ -18,6 +18,15 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- Settings live in one folder: `configs\` next to `program\` holds every setting you can change, and nothing
+  else: config.json (the model server), settings.json, mcp.json, permissions.json, app-config.json, launch.json,
+  voice.json, cloud.json, trusted_folders.json and texts.csv (every text of the interface; a new language is one more
+  column). Change them by hand, in the app, or ask the agent: it knows the folder. The installer moves the settings
+  of earlier versions there; an update keeps your own changes to texts.csv. The app's Settings read the files again
+  when opened and on every section switch, so a change made by hand shows at once. Chats and memory stay where they
+  were.
+- MCP servers that sign in with OAuth (`"auth": "oauth"`): sign in once in the browser (Settings -> MCP servers ->
+  Sign in, or `/mcp login <name>`); the tokens are kept encrypted and refresh by themselves.
 - Start models: a model is offered every context it was trained for, up to 1M. The context of Basalt model files
   (`.basalt`, from their "meta" part) and of Ollama's models while Ollama is off (the model layer's GGUF header) is
   read now; before, they were offered the usual steps, which stopped at 256K. A model whose limit is unknown still

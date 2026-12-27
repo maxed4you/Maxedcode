@@ -15,6 +15,7 @@ from maxedcode import launch, servers  # noqa: E402
 
 # config may be imported already with another home (several suites in one process): never the real one
 launch.home = lambda: Path(_HOME.name)
+launch.state_file = lambda: Path(_HOME.name) / "launch.json"      # configs/launch.json of this suite alone
 
 
 def gguf(path, ctx, arch="llama", extra_array=True):

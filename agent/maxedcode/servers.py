@@ -597,10 +597,10 @@ def strata_source():
 
 def picked(kind):
     """A program's file found by "Find programs" or picked by the user (maxedcode.launch keeps them in
-    <home>/launch.json "paths"), while it is still there."""
-    home = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode")
+    configs/launch.json "paths"), while it is still there."""
+    from . import configs
     with suppress(Exception):
-        path = (json.loads((home / "launch.json").read_text(encoding="utf-8")).get("paths") or {}).get(kind)
+        path = (json.loads(configs.LAUNCH.read_text(encoding="utf-8")).get("paths") or {}).get(kind)
         if path and Path(path).exists():
             return path
     return None

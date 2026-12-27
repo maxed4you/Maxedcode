@@ -16,7 +16,9 @@ from contextlib import redirect_stdout, suppress
 from pathlib import Path
 from unittest.mock import patch
 
-import install
+_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-installer-tests-")
+os.environ.setdefault("AGENT_HOME", _HOME.name)       # never the real ~/.maxedcode: setup moves settings from there
+import install  # noqa: E402
 
 UP, DOWN = "\xe0H", "\xe0P"
 # installer/bootstrap.sh against fake pythons / uv: prints 1 ok, 2 ok, 3 ok
@@ -132,9 +134,10 @@ class StrataDefaultTests(unittest.TestCase):
     def test_silent_install_saves_strata_when_it_is_not_running(self):
         root = Path(self.tmp.name) / "maxedcode"
         self.silent(root)
-        cfg = json.loads((root / "program" / "config.json").read_text(encoding="utf-8"))
+        cfg = json.loads((root / "configs" / "config.json").read_text(encoding="utf-8"))
         self.assertEqual(sorted(f.name for f in root.iterdir()),
-                         ["README.txt", "maxedcode CLI.bat", "maxedcode app.bat", "program"])
+                         ["README.txt", "configs", "maxedcode CLI.bat", "maxedcode app.bat", "program"])
+        self.assertIn("texts.csv", [f.name for f in (root / "configs").iterdir()])   # the texts, to change by hand
         self.assertEqual(cfg["base_url"], install.STRATA_URL)
         self.assertNotIn("model", cfg)   # the agent takes the model Strata has loaded
         self.assertEqual(cfg["ctx"], 32768)
@@ -226,8 +229,8 @@ class StrataDefaultTests(unittest.TestCase):
 
     def test_unpinned_model_drops_an_old_one(self):
         with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()):
-            install.write_config(Path(d), {"model": "old", "home": "x"}, install.STRATA_URL, "local", None, 8192)
-            cfg = json.loads((Path(d) / "config.json").read_text(encoding="utf-8"))
+            install.write_config(Path(d, "program"), {"model": "old", "home": "x"}, install.STRATA_URL, "local", None, 8192)
+            cfg = json.loads((Path(d) / "configs" / "config.json").read_text(encoding="utf-8"))
         self.assertEqual(cfg, {"home": "x", "base_url": install.STRATA_URL, "api_key": "local", "ctx": 8192})
 
     def test_strata_address_is_recognized(self):
@@ -371,7 +374,7 @@ class OddFolderInstallTests(unittest.TestCase):
         StrataDefaultTests.setUp(self)                    # no real ~\.maxedcode, bridge, app window
         StrataDefaultTests.silent(self, root)
         self.assertEqual(sorted(f.name for f in root.iterdir()),
-                         ["README.txt", "maxedcode CLI.bat", "maxedcode app.bat", "program"])
+                         ["README.txt", "configs", "maxedcode CLI.bat", "maxedcode app.bat", "program"])
         bats = [root / "maxedcode CLI.bat", root / "maxedcode app.bat", *(dest / "bin").glob("*.bat")]
         for bat in bats:                                  # every file a launcher names is there
             text = bat.read_text(encoding="utf-8")
@@ -410,7 +413,7 @@ class OddFolderInstallTests(unittest.TestCase):
         # maxed uninstall: the real install.py removes the folder it lives in, the folder around it stays
         rc, out = self.cmd(maxed, "uninstall", "--yes")
         self.assertIn("maxedcode is removed", out)
-        self.assertFalse(root.exists(), out)
+        self.assertEqual([f.name for f in root.iterdir()], ["configs"], out)     # the settings stay
         self.assertTrue(self.work.exists())
 
     def test_double_click_uninstall_with_a_non_ascii_python(self):
@@ -489,7 +492,7 @@ class PosixInstallTests(unittest.TestCase):
     def test_layout_launcher_and_readme(self):
         self.install()
         program = self.root / "program"
-        self.assertEqual(sorted(f.name for f in self.root.iterdir()), ["README.txt", "program"])
+        self.assertEqual(sorted(f.name for f in self.root.iterdir()), ["README.txt", "configs", "program"])
         self.assertFalse(list(self.root.rglob("*.bat")) and list((program / "bin").glob("*.bat")))
         self.assertEqual(sorted(f.name for f in (program / "bin").iterdir()), ["maxed"])
         maxed = program / "bin" / "maxed"
@@ -510,7 +513,7 @@ class PosixInstallTests(unittest.TestCase):
         self.assertIn(f"{self.root}/program/bin/maxed", readme)
         self.assertIn('export PATH="$HOME/.local/bin:$PATH"', readme)
         self.assertNotIn(".bat", readme)
-        cfg = json.loads((program / "config.json").read_text(encoding="utf-8"))
+        cfg = json.loads((self.root / "configs" / "config.json").read_text(encoding="utf-8"))
         self.assertEqual(cfg["base_url"], install.STRATA_URL)
         self.assertEqual((self.tmp / "dir.txt").read_text(encoding="utf-8"), str(self.root))   # npm learns the folder
 
@@ -586,7 +589,7 @@ class PosixInstallTests(unittest.TestCase):
         (self.home / ".maxedcode").mkdir(exist_ok=True)
         (self.home / ".maxedcode" / "settings.json").write_text("{}", encoding="utf-8")
         self.assertEqual(self.uninstall(), 0)
-        self.assertFalse(self.root.exists())
+        self.assertEqual([f.name for f in self.root.iterdir()], ["configs"])     # the settings stay
         self.assertFalse((self.home / ".local" / "bin" / "maxed").exists())
         self.assertEqual(list((self.home / ".local" / "share" / "applications").iterdir()), [])
         self.assertFalse((self.home / ".local" / "share" / "icons" / "hicolor" / "256x256" / "apps" /
@@ -597,7 +600,7 @@ class PosixInstallTests(unittest.TestCase):
         self.install()
         maxed = self.root / "program" / "bin" / "maxed"
         maxed.write_text("old\n", encoding="utf-8")
-        cfg = (self.root / "program" / "config.json").read_text(encoding="utf-8")
+        cfg = (self.root / "configs" / "config.json").read_text(encoding="utf-8")
         (self.root / "program" / ".venv").mkdir()
         before = sorted(p.name for p in (self.home / ".local" / "share" / "applications").iterdir())
         install.ARGS = argparse.Namespace(dir=str(self.root))
@@ -607,7 +610,7 @@ class PosixInstallTests(unittest.TestCase):
         self.assertTrue(maxed.read_text(encoding="utf-8").startswith("#!/bin/sh"))
         if os.name != "nt":
             self.assertEqual(stat.S_IMODE(maxed.stat().st_mode), 0o755)
-        self.assertEqual((self.root / "program" / "config.json").read_text(encoding="utf-8"), cfg)
+        self.assertEqual((self.root / "configs" / "config.json").read_text(encoding="utf-8"), cfg)
         self.assertTrue((self.root / "program" / ".venv").is_dir())
         self.assertEqual(sorted(p.name for p in (self.home / ".local" / "share" / "applications").iterdir()), before)
 
@@ -741,7 +744,7 @@ class MacInstallTests(PosixInstallTests):
     def test_uninstall_removes_what_it_made_and_keeps_the_data(self):
         self.install()
         self.assertEqual(self.uninstall(), 0)
-        self.assertFalse(self.root.exists())
+        self.assertEqual([f.name for f in self.root.iterdir()], ["configs"])     # the settings stay
         self.assertFalse((self.home / "Applications" / "maxedcode.app").exists())
         self.assertFalse((self.home / ".local" / "bin" / "maxed").exists())
 
