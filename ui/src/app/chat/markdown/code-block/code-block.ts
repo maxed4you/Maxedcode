@@ -1,9 +1,9 @@
 import { Component, inject, input, signal } from '@angular/core';
-import { LanguagePipe } from '../../language/language-pipe';
-import { Panel } from '../../panel/panel';
-import { copyText } from '../../shared/clipboard';
-import { Icon } from '../../shared/icon/icon';
-import { CodeBlock } from './interfaces/markdown-tree';
+import { LanguagePipe } from '../../../language/language-pipe';
+import { Panel } from '../../../panel/panel';
+import { copyText } from '../../../shared/clipboard';
+import { Icon } from '../../../shared/icon/icon';
+import { CodeBlock } from '../interfaces/markdown-tree';
 
 const COPIED_FOR = 1200;
 

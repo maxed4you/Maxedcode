@@ -10,11 +10,11 @@ import { LanguagePipe } from './language/language-pipe';
 import { Layout } from './layout/layout';
 import { Projects } from './projects/projects';
 import { ServerStatus } from './server/server-status';
-import { LightboxHost } from './shared/lightbox/lightbox-host';
-import { MenuHost } from './shared/menu/menu-host';
-import { ToastHost } from './shared/toast/toast-host';
+import { LightboxHost } from './shared/lightbox/lightbox-host/lightbox-host';
+import { MenuHost } from './shared/menu/menu-host/menu-host';
+import { ToastHost } from './shared/toast/toast-host/toast-host';
 import { SettingsDialog } from './settings/settings-dialog/settings-dialog';
-import { Sidebar } from './sidebar/sidebar';
+import { Sidebar } from './sidebar/sidebar/sidebar';
 import { UpdateVeil } from './update/update-veil/update-veil';
 import { Updates } from './update/updates';
 

@@ -1,13 +1,13 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { ChatSummary } from '../chats/interfaces/chat-summary';
-import { ChatSessions } from '../chat/session/chat-sessions';
-import { Chats } from '../chats/chats';
-import { timeAgo } from '../chats/time-ago';
-import { Language } from '../language/language';
-import { LanguagePipe } from '../language/language-pipe';
-import { Icon } from '../shared/icon/icon';
-import { InlineRename } from '../shared/inline-rename/inline-rename';
-import { Toasts } from '../shared/toast/toasts';
+import { ChatSummary } from '../../chats/interfaces/chat-summary';
+import { ChatSessions } from '../../chat/session/chat-sessions';
+import { Chats } from '../../chats/chats';
+import { timeAgo } from '../../chats/time-ago';
+import { Language } from '../../language/language';
+import { LanguagePipe } from '../../language/language-pipe';
+import { Icon } from '../../shared/icon/icon';
+import { InlineRename } from '../../shared/inline-rename/inline-rename';
+import { Toasts } from '../../shared/toast/toasts';
 
 /**
  * One chat in the sidebar: a spinner while its turn runs, a dot when it finished unseen, its name and age, and

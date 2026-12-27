@@ -1,6 +1,6 @@
 import { Component, inject, input } from '@angular/core';
-import { Panel } from '../../panel/panel';
-import { Inline } from './interfaces/markdown-tree';
+import { Panel } from '../../../panel/panel';
+import { Inline } from '../interfaces/markdown-tree';
 
 /** The pieces of one markdown line: text, marks, code, links and paths (a click on a path opens it). */
 @Component({

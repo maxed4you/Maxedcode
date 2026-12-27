@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { LanguagePipe } from '../../../language/language-pipe';
 import { prettyArgs, resultDiff } from '../../answer/step-info';
-import { MarkdownView } from '../../markdown/markdown-view';
+import { MarkdownView } from '../../markdown/markdown-view/markdown-view';
 import { ChatSession } from '../../session/chat-session';
 import { Language } from '../../../language/language';
 import { traceTurns } from './trace-turns';

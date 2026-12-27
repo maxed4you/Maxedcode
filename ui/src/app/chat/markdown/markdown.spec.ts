@@ -3,7 +3,7 @@ import { Language } from '../../language/language';
 import { fakeServer } from '../../server/fake-server';
 import { highlight } from './highlight';
 import { parseInline, parseMarkdown } from './markdown';
-import { MarkdownView } from './markdown-view';
+import { MarkdownView } from './markdown-view/markdown-view';
 
 describe('parseMarkdown', () => {
   it('finds headings, paragraphs, rules and quotes', () => {

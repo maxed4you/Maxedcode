@@ -1,10 +1,10 @@
 import { Component, ElementRef, afterRenderEffect, computed, inject, signal, viewChild } from '@angular/core';
-import { LanguagePipe } from '../../language/language-pipe';
-import { Icon } from '../icon/icon';
-import { MenuEntry, MenuItem } from './interfaces/menu-entry';
-import { SEPARATOR } from './constants/separator';
-import { isHeading, isItem } from './menu-rows';
-import { Menus } from './menus';
+import { LanguagePipe } from '../../../language/language-pipe';
+import { Icon } from '../../icon/icon';
+import { MenuEntry, MenuItem } from '../interfaces/menu-entry';
+import { SEPARATOR } from '../constants/separator';
+import { isHeading, isItem } from '../menu-rows';
+import { Menus } from '../menus';
 
 const ROWS_WITHOUT_SEARCH = 15;
 

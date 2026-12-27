@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { Toasts } from './toasts';
+import { Toasts } from '../toasts';
 
 /** Draws the toast (one place in the window: the app shell). */
 @Component({

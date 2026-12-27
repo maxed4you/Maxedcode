@@ -7,7 +7,7 @@ import { Icon } from '../../../shared/icon/icon';
 import { Ticker } from '../../../shared/ticker/ticker';
 import { Toasts } from '../../../shared/toast/toasts';
 import { WindowSettings } from '../../../window-settings/window-settings';
-import { MarkdownView } from '../../markdown/markdown-view';
+import { MarkdownView } from '../../markdown/markdown-view/markdown-view';
 import { ChatSessions } from '../../session/chat-sessions';
 import { OpenChats } from '../../session/open-chats';
 import { Turns } from '../../session/turns';

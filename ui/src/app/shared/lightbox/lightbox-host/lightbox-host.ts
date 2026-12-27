@@ -1,10 +1,10 @@
 import { Component, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { LanguagePipe } from '../../language/language-pipe';
-import { sizeText } from '../../chat/message/size-text';
-import { Language } from '../../language/language';
-import { ServerApi } from '../../server/server-api';
-import { Icon } from '../icon/icon';
-import { Lightbox } from './lightbox';
+import { LanguagePipe } from '../../../language/language-pipe';
+import { sizeText } from '../../../chat/message/size-text';
+import { Language } from '../../../language/language';
+import { ServerApi } from '../../../server/server-api';
+import { Icon } from '../../icon/icon';
+import { Lightbox } from '../lightbox';
 
 const SMALLEST = 0.05;
 const LARGEST = 8;

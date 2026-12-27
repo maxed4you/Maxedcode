@@ -1,19 +1,19 @@
 import { Component, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { ChatHit } from '../chats/interfaces/chat-hit';
-import { ChatSessions } from '../chat/session/chat-sessions';
-import { Chats } from '../chats/chats';
-import { Dialogs } from '../desktop/dialogs';
-import { Language } from '../language/language';
-import { LanguagePipe } from '../language/language-pipe';
-import { Layout } from '../layout/layout';
-import { Projects } from '../projects/projects';
-import { Icon } from '../shared/icon/icon';
-import { SEPARATOR } from '../shared/menu/constants/separator';
-import { Menus } from '../shared/menu/menus';
-import { ResizeHandle } from '../shared/resize-handle/resize-handle';
-import { Updates } from '../update/updates';
-import { WindowSettings } from '../window-settings/window-settings';
-import { ProjectList } from './project-list';
+import { ChatHit } from '../../chats/interfaces/chat-hit';
+import { ChatSessions } from '../../chat/session/chat-sessions';
+import { Chats } from '../../chats/chats';
+import { Dialogs } from '../../desktop/dialogs';
+import { Language } from '../../language/language';
+import { LanguagePipe } from '../../language/language-pipe';
+import { Layout } from '../../layout/layout';
+import { Projects } from '../../projects/projects';
+import { Icon } from '../../shared/icon/icon';
+import { SEPARATOR } from '../../shared/menu/constants/separator';
+import { Menus } from '../../shared/menu/menus';
+import { ResizeHandle } from '../../shared/resize-handle/resize-handle';
+import { Updates } from '../../update/updates';
+import { WindowSettings } from '../../window-settings/window-settings';
+import { ProjectList } from '../project-list/project-list';
 
 const SEARCH_DELAY = 250;
 

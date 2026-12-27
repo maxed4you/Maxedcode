@@ -82,7 +82,13 @@
           }
         },
         "test": {
-          "builder": "@angular/build:unit-test"
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "providersFile": "src/testing/test-providers.ts",
+            "setupFiles": [
+              "src/testing/test-setup.ts"
+            ]
+          }
         }
       }
     }
