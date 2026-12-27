@@ -46,10 +46,9 @@ jobs:
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File installer/build.ps1
           # the program alone (installer/app: no tests, no docs) for install.ps1, install.sh and auto-update, as
-          # opencode ships a built package; with what Linux / macOS need and Maxedcode_setup.exe does not: the png
-          # icon (menu entries, maxedcode.app) and bootstrap.sh. Packed with Python's zipfile, not Compress-Archive:
-          # forward slashes in the names, 755 for *.sh (installer/zip_program.py); Windows unpacks it the same way
-          Copy-Item desktop/maxedcode.png installer/app/desktop/maxedcode.png
+          # opencode ships a built package; with what Linux / macOS need and Maxedcode_setup.exe does not:
+          # bootstrap.sh. Packed with Python's zipfile, not Compress-Archive: forward slashes in the names, 755 for
+          # *.sh (installer/zip_program.py); Windows unpacks it the same way
           Copy-Item installer/bootstrap.sh installer/app/bootstrap.sh
           python installer/zip_program.py installer/app installer/maxedcode.zip
       - uses: actions/upload-artifact@v4

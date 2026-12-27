@@ -9,10 +9,8 @@ import os
 import stat
 import sys
 import tempfile
-import threading
 import time
 import unittest
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -21,7 +19,7 @@ _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-posix-tests-")
 os.environ["AGENT_HOME"] = _HOME.name
 
 from maxedcode import chrome, cloud, filewatch, plat, servers, util       # noqa: E402
-from maxedcode.webapp import native, server                              # noqa: E402
+from maxedcode.webapp import server                                      # noqa: E402
 
 POSIX = os.name != "nt"
 
@@ -343,167 +341,6 @@ class PtyTests(unittest.TestCase):
             finally:
                 term.close()
             self.assertFalse(term.alive())
-
-
-class AppWindowTests(unittest.TestCase):
-    """--app on macOS / Linux: a pywebview window when it can be had, else the default browser."""
-
-    def test_wayland_first_and_the_x11_package_hint(self):
-        # live Ubuntu 24.04 (X11): Qt could not load "xcb" without libxcb-cursor0; with it the window opened
-        from maxedcode.webapp import native
-        with patch.object(native.sys, "platform", "linux"):
-            self.assertEqual(native.qt_platform({"WAYLAND_DISPLAY": "wayland-0"}), "wayland;xcb")
-            self.assertIsNone(native.qt_platform({"DISPLAY": ":0"}))
-            self.assertEqual(native.qt_platform({"QT_QPA_PLATFORM": "offscreen"}), "offscreen")
-            with patch.object(native, "xcb_cursor_missing", return_value=True):
-                self.assertIn("libxcb-cursor0", native.window_hint({"DISPLAY": ":0"}))
-                self.assertEqual(native.window_hint({"WAYLAND_DISPLAY": "wayland-0"}), "")
-            with patch.object(native, "xcb_cursor_missing", return_value=False):
-                self.assertEqual(native.window_hint({"DISPLAY": ":0"}), "")
-        with patch.object(native.sys, "platform", "darwin"):
-            self.assertEqual(native.window_hint({}), "")
-
-    def test_choose_window_or_browser(self):
-        env = {"DISPLAY": ":0"}
-        with patch.object(native, "webview_module", lambda: object()):
-            self.assertEqual(native.choose(["--app"], env), "window")
-            self.assertEqual(native.choose(["--app", "--browser"], env), "browser")
-            self.assertEqual(native.choose(["--app"], {**env, "MAXEDCODE_APP_BROWSER": "1"}), "browser")
-            self.assertEqual(native.choose(["--app", "--no-window"], env), "none")
-            with patch.object(native.sys, "platform", "linux"):
-                self.assertEqual(native.choose(["--app"], {}), "browser")       # no X11 / Wayland session
-            with patch.object(native.sys, "platform", "darwin"):
-                self.assertEqual(native.choose(["--app"], {}), "window")
-        with patch.object(native, "webview_module", lambda: None):
-            self.assertEqual(native.choose(["--app"], env), "browser")
-
-    def launch(self, how, shown=True, opened=True):
-        calls = []
-        with patch.object(native, "choose", lambda argv: how), \
-                patch.object(native, "ensure_server", lambda port: "http://127.0.0.1:3077/?t=abc"), \
-                patch.object(native, "show_window", lambda url: calls.append(("window", url)) or shown), \
-                patch.object(native, "quit_server", lambda url, browser=False: calls.append(("quit", browser))), \
-                patch.object(native.plat, "open_path", lambda url: calls.append(("browser", url)) or opened), \
-                patch.object(native, "say", lambda t: calls.append(("say", t))):
-            self.assertEqual(native.launch(["--app"]), 0)
-        return calls
-
-    def test_window_close_tells_the_server_as_the_exe_does(self):
-        self.assertEqual(self.launch("window"), [("window", "http://127.0.0.1:3077/?t=abc"), ("quit", False)])
-
-    def test_a_window_that_cannot_start_falls_back_to_the_browser_calmly(self):
-        with patch.object(native, "window_hint", return_value=""):    # the package hint: its own test
-            calls = self.launch("window", shown=False)
-        self.assertEqual([c[0] for c in calls], ["window", "browser", "say", "quit"])
-        self.assertEqual(calls[2], ("say", "opened in your web browser"))     # one calm line, no error text
-        self.assertEqual(calls[-1], ("quit", True))       # a tab: the server exits once no page asks
-
-    def test_without_pywebview_the_browser(self):
-        url = "http://127.0.0.1:3077/?t=abc"
-        self.assertEqual(self.launch("browser"), [("browser", url), ("say", "opened in your web browser"),
-                                                  ("quit", True)])
-        self.assertEqual(self.launch("browser", opened=False)[0], ("browser", url))
-
-    def test_backends_are_tried_in_turn(self):
-        tried = []
-        with patch.object(native, "window_process", lambda url, gui: tried.append(gui) or gui == "gtk"), \
-                patch.object(native.sys, "platform", "linux"):
-            self.assertTrue(native.show_window("u"))
-        self.assertEqual(tried, [None, "qt", "gtk"])
-        tried.clear()
-        with patch.object(native, "window_process", lambda url, gui: tried.append(gui) or False), \
-                patch.object(native.sys, "platform", "darwin"):
-            self.assertFalse(native.show_window("u"))
-        self.assertEqual(tried, [None])
-
-    def test_a_failing_window_process_stays_off_screen(self):
-        """A backend that cannot start reports "not shown"; what it printed goes to the log, not the screen."""
-        with tempfile.TemporaryDirectory() as d, patch.object(native, "APP_HOME", Path(d)):
-            shown = native.window_process("http://127.0.0.1:1/?t=x", "no-such-gui")
-            log = (Path(d) / "window.log").read_text(encoding="utf-8", errors="replace")
-        self.assertFalse(shown)
-        self.assertIn("gui=no-such-gui", log)
-        self.assertIn("Error", log)                 # no pywebview here, or an unknown backend: a traceback
-
-    def test_server_main_hands_posix_app_to_the_launcher(self):
-        with patch.object(server, "os", PosixOs()), patch.object(native, "launch", lambda argv: 7):
-            with self.assertRaises(SystemExit) as stop:
-                server.main(["local_agent.py", "--app"])
-        self.assertEqual(stop.exception.code, 7)
-
-    def test_dropped_paths_reach_the_page(self):
-        bridge = native.Bridge()
-        bridge._on_drop({"dataTransfer": {"files": [{"name": "a", "pywebviewFullPath": "/home/u/a"},
-                                                    {"name": "b", "pywebviewFullPath": "/home/u/b"}]}})
-        self.assertEqual(bridge.take_drop(2), ["/home/u/a", "/home/u/b"])
-        self.assertIsNone(bridge.take_drop(1, timeout=0.05))           # taken: nothing left
-        threading.Timer(0.05, bridge._on_drop, args=({"dataTransfer": {"files": [{"name": "c"}]}},)).start()
-        self.assertIsNone(bridge.take_drop(1, timeout=1))               # an old pywebview: no paths
-        bridge._on_drop({"dataTransfer": {"files": [{"pywebviewFullPath": "/x"}]}})
-        self.assertIsNone(bridge.take_drop(2))                          # not this drop
-
-    def test_bridge_dialogs_and_links(self):
-        bridge = native.Bridge()
-        asked = {}
-
-        class Window:
-            def create_file_dialog(self, kind, directory="", **kw):
-                asked.update(kind=kind, directory=directory, **kw)
-                return ("/home/u/proj",)
-        bridge._window = Window()
-        fake = SimpleNamespace(FOLDER_DIALOG=20, OPEN_DIALOG=10)
-        with patch.dict(sys.modules, {"webview": fake}):
-            self.assertEqual(bridge.pick_folder(str(Path.home()), "Add"), "/home/u/proj")
-            self.assertEqual(asked["kind"], 20)
-            self.assertEqual(bridge.pick_files("/nowhere"), ["/home/u/proj"])
-            self.assertEqual(asked, {"kind": 10, "directory": str(Path.home()), "allow_multiple": True})
-        with patch.object(native.plat, "open_path", lambda url: True):
-            self.assertTrue(bridge.open_url("https://example.com"))
-            self.assertFalse(bridge.open_url("file:///etc/passwd"))
-        self.assertNotIn("_window", [k for k in dir(bridge) if not k.startswith("_")])
-
-    def test_reuses_a_running_server_and_quits_it_like_the_exe(self):
-        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
-        port = httpd.server_address[1]
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        try:
-            with tempfile.TemporaryDirectory() as d, patch.object(native, "APP_HOME", Path(d)):
-                url = f"http://127.0.0.1:{port}/?t={server.TOKEN}"
-                native.url_file(port).write_text(url, encoding="ascii")
-                self.assertEqual(native.ensure_server(port), url)
-                native.url_file(port).write_text(url[:-3] + "bad", encoding="ascii")
-                with patch.object(native, "say", lambda t: None):
-                    self.assertIsNone(native.ensure_server(port))       # someone else's server on the port
-                native.quit_server(url, browser=True)
-                self.assertTrue(server.QUIT_WHEN_IDLE.is_set())
-                self.assertTrue(server.QUIT_STICKY.is_set())
-        finally:
-            server.QUIT_WHEN_IDLE.clear()
-            server.QUIT_STICKY.clear()
-            httpd.shutdown()
-            httpd.server_close()
-
-    def test_closing_the_window_ends_an_idle_server_at_once(self):
-        # the next window must start a new server: reusing the old one kept a downloaded update from installing
-        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
-        port = httpd.server_address[1]
-        serving = threading.Thread(target=httpd.serve_forever, daemon=True)
-        serving.start()
-        url = f"http://127.0.0.1:{port}/?t={server.TOKEN}"
-        try:
-            check = native.urllib.request.Request(url.replace("/?t=", "/api/quit?t=") + "&check=1", data=b"",
-                                                  method="POST")
-            with native.NOPROXY.open(check, timeout=5) as r:
-                self.assertEqual(json.loads(r.read()), {"running": 0})
-            self.assertFalse(server.QUIT_WHEN_IDLE.is_set())        # asking is not closing
-            native.quit_server(url)
-            serving.join(timeout=5)
-            self.assertFalse(serving.is_alive())
-            self.assertTrue(server.QUIT_NOW.is_set())
-        finally:
-            for flag in (server.QUIT_WHEN_IDLE, server.QUIT_STICKY, server.QUIT_NOW):
-                flag.clear()
-            httpd.server_close()
 
 
 class AppServerPosixTests(unittest.TestCase):

@@ -53,9 +53,7 @@
     "!**/__pycache__/",
     "desktop/",
     "!desktop/README.md",
-    "!desktop/app/maxedcode.exe",
-    "!desktop/app/maxedcode.new.exe",
-    "!desktop/app/python.txt",
+    "!desktop/electron/node_modules/",
     "installer/bootstrap.ps1",
     "installer/bootstrap.sh"
   ]

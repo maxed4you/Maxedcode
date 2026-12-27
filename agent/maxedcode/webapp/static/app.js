@@ -374,8 +374,8 @@
     nrDanger: ['Опасная команда не выполнена. Проверьте её и выполните сами, если уверены.', 'A dangerous command was not run. Check it and run it yourself if you are sure.'],
     nrTerminal: ['Открыть в терминале', 'Open in the terminal'],
   }
-  // macOS / Linux (a browser tab or the pywebview window, see webapp/native.py): their own names for the file
-  // manager, the terminal and the trash. The Windows app window (navigator.platform "Win32") keeps the texts above.
+  // macOS / Linux: their own names for the file manager, the terminal and the trash. Windows (navigator.platform
+  // "Win32") keeps the texts above.
   var OS = /^Mac/i.test(navigator.platform || '') ? 'mac' : /^Win/i.test(navigator.platform || '') ? 'win' : 'other'
   if (OS !== 'win') {
     var FM = OS === 'mac' ? ['Finder', 'Finder'] : ['файловом менеджере', 'the file manager']
@@ -390,18 +390,11 @@
     TEXT.cloudKeySafe = ['Ключ хранится в связке ключей системы (или в файле, доступном только вам) и не показывается снова. Несколько ключей одного провайдера — запасные: при лимите запрос уходит на следующий.',
       'The key is kept in the system keyring (or in a file only you can read) and never shown again. Several keys of one provider are spares: a rate-limited request moves to the next one.']
   }
-  // The pywebview window (macOS / Linux) gives the page what a desktop window can: dialogs, real paths of dropped
-  // files, outside links in the system browser, notifications. undefined in the Windows exe and in a browser.
-  function pyApi() { return !(window.chrome && window.chrome.webview) && window.pywebview && window.pywebview.api || null }
-  if (!(window.chrome && window.chrome.webview)) {
-    var openPage = window.open
-    window.open = function (url) {
-      var a = pyApi(), u
-      try { u = new URL(String(url || ''), location.href) } catch (e) { u = null }
-      if (a && a.open_url && u && u.origin !== location.origin && /^(https?|mailto):$/.test(u.protocol)) { a.open_url(u.href); return null }
-      return openPage.apply(window, arguments)
-    }
-  }
+  // The app window (desktop/electron, the same on Windows, macOS and Linux) gives the page what only a desktop
+  // window can: folder and file dialogs, real paths of dropped files, notifications, the title bar color and real
+  // browser tabs (see desktop/electron/preload.js). In a plain browser tab it is null and the page does without.
+  // Links to other sites open in the system browser by themselves: the window sends them there.
+  var desktop = window.maxedcodeDesktop || null
   var TOOL_LABELS = {
     grep: ['Искомый код', 'Searched code', 'search'], glob: ['Поиск файлов', 'Found files', 'search'],
     read_file: ['Прочитан файл', 'Read a file', 'file'], edit_file: ['Изменён файл', 'Edited a file', 'pencil'],
@@ -444,7 +437,7 @@
     try { var v = localStorage.getItem('mx.' + key); return v === null ? fallback : JSON.parse(v) } catch (e) { return fallback }
   }
   function setPref(key, value) { try { localStorage.setItem('mx.' + key, JSON.stringify(value)) } catch (e) {} }
-  // Until picked in Settings -> General: the language of Windows (WebView2 reports it), English for any other
+  // Until picked in Settings -> General: the system's language (the window reports it), English for any other
   var lang = pref('lang', /^ru\b/i.test(navigator.language || '') ? 'ru' : 'en')
   // Once: while Plan/Auto was one switch for the whole window, picking Plan in a chat also saved it as the
   // default, and every chat went on in Plan. Back to Auto, as the old window ran.
@@ -1740,13 +1733,12 @@
       loadSessions()
     })
   }
-  // A finished turn or an approval request while the window is not in front: a Windows notification (the app
+  // A finished turn or an approval request while the window is not in front: a system notification (the app
   // window shows it and flashes its taskbar button), in a plain browser the page's own notification.
   function notify(chat, text) {
     if (document.hasFocus() && visible(chat)) return
     var title = (chat.title || 'maxedcode').slice(0, 80)
-    if (window.chrome && chrome.webview) chrome.webview.postMessage({ notify: true, title: title, text: text })
-    else if (pyApi() && pyApi().notify) pyApi().notify(title, text)
+    if (desktop) desktop.notify(title, text)
     else if (window.Notification && Notification.permission === 'granted') new Notification(title, { body: text })
     else if (window.Notification && Notification.permission === 'default') Notification.requestPermission()
   }
@@ -2893,16 +2885,13 @@
   }
   function mention(p) { return '@' + (/\s/.test(p) ? '"' + p + '"' : p) + ' ' }
 
-  // The folder / file dialogs: the server shows them (Windows, a browser tab on macOS / Linux), the pywebview
-  // window its own over the window
+  // The folder / file dialogs: the app window shows its own over the window; for a browser tab the server shows them
   function askFolder(start, title) {
-    var a = pyApi()
-    if (a && a.pick_folder) return Promise.resolve(a.pick_folder(start || '', title || '')).then(function (p) { return { path: p || null } }, function () { return { path: null } })
+    if (desktop) return desktop.pickFolder(start, title).then(function (p) { return { path: p || null } }, function () { return { path: null } })
     return api('/api/pick-folder', { start: start, title: title })
   }
   function askFiles(start) {
-    var a = pyApi()
-    if (a && a.pick_files) return Promise.resolve(a.pick_files(start || '')).then(function (p) { return { paths: p || [] } }, function () { return { paths: [] } })
+    if (desktop) return desktop.pickFiles(start).then(function (p) { return { paths: p || [] } }, function () { return { paths: [] } })
     return api('/api/pick-file', { start: start })
   }
   function pickFiles() {
@@ -3595,16 +3584,13 @@
     if (u.origin === location.origin) return { error: 'bErrSelf' }
     return { url: u.href, title: u.hostname }
   }
-  // In the app window (desktop\app, WebView2) a Browser tab is a real browser of its own, laid by the window over
-  // the tab's area: any site opens, not only those that allow an iframe. The page keeps the address bar and tells
-  // the window where the area is (syncBrowsers); the window reports the address, title and history back.
-  var HOST = !!(window.chrome && chrome.webview)
+  // In the app window a Browser tab is a real browser of its own, laid by the window over the tab's area: any site
+  // opens, not only those that allow an iframe (desktop/electron/browser-tabs.js). The page keeps the address bar
+  // and tells the window where the area is (syncBrowsers); the window reports the address, title and history back.
   var hostTabs = {}
-  function hostPost(msg) { if (HOST) chrome.webview.postMessage(msg) }
-  if (HOST) chrome.webview.addEventListener('message', function (ev) {
-    var d = ev.data
+  function hostPost(msg) { if (desktop) desktop.browserTab(msg) }
+  if (desktop) desktop.onBrowserTabState(function (d) {
     if (d && d.browser === 'state' && hostTabs[d.id]) hostTabs[d.id].state(d)
-    if (d && d.dropped && drops[d.dropped]) { var x = drops[d.dropped]; delete drops[d.dropped]; x(d.paths || []) }
   })
   // The panel's own browser is a window laid over the page: anything the page shows over it hides it (Start models
   // and the first-start dialog are modals of their own, made when first opened: watchCover adds them)
@@ -3613,7 +3599,7 @@
     return COVERS.some(function (id) { return $(id) && !$(id).hidden }) || !!panelAnim
   }
   function watchCover(box) {
-    if (HOST && watch) watch.observe(box, { attributes: true, attributeFilter: ['hidden'] })
+    if (desktop && watch) watch.observe(box, { attributes: true, attributeFilter: ['hidden'] })
     syncBrowsers()
   }
   function syncBrowsers() {
@@ -3621,10 +3607,10 @@
       var b = hostTabs[id], r = b.area.getBoundingClientRect()
       var visible = !$('panel').hidden && panel.active === id && b.area.isConnected && r.width > 4 && r.height > 4 &&
         !b.blank && !covered()
-      hostPost({ browser: 'bounds', id: id, visible: visible, x: r.left, y: r.top, w: r.width, h: r.height, dpr: window.devicePixelRatio || 1 })
+      hostPost({ browser: 'bounds', id: id, visible: visible, x: r.left, y: r.top, w: r.width, h: r.height })
     })
   }
-  if (HOST) {
+  if (desktop) {
     window.addEventListener('resize', syncBrowsers)
     var watch = new MutationObserver(syncBrowsers)
     ;['menu', 'submenu', 'modal', 'panel'].forEach(function (id) { watch.observe($(id), { attributes: true, attributeFilter: ['hidden'] }) })
@@ -3713,7 +3699,7 @@
   function openBrowser(url, quiet) {
     panel.browserN = (panel.browserN || 0) + 1
     var tab = { id: 'browser:' + panel.browserN, label: url ? (parseAddress(url).title || t('browser')) : t('browser'), icon: 'globe', keep: { kind: 'browser', arg: url || '' } }
-    tab.make = function () { return HOST ? nativeBrowserTab(tab, url) : browserTab(tab, url) }
+    tab.make = function () { return desktop ? nativeBrowserTab(tab, url) : browserTab(tab, url) }
     addTab(tab, quiet)
   }
   function browserTab(tab, startUrl) {
@@ -3878,8 +3864,8 @@
     var theme = pref('theme', 'dark')
     var dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-    // the app window (desktop\app\maxedcode.exe, WebView2) matches its title bar to the theme
-    if (window.chrome && chrome.webview) chrome.webview.postMessage('theme:' + (dark ? 'dark' : 'light'))
+    // the app window matches its title bar and background to the theme
+    if (desktop) desktop.setTheme(theme, dark)
     document.documentElement.lang = lang
     document.documentElement.style.setProperty('--chat-size', pref('fontSize', 14) + 'px')
     Array.prototype.forEach.call(document.querySelectorAll('[data-t]'), function (n) { n.textContent = t(n.dataset.t) })
@@ -5777,19 +5763,12 @@
     lightbox = makeLightbox()
     lightbox.open(list, f, from)
   }
-  // Something dropped from Windows anywhere in the window: a folder becomes its path in the message (dropped on the
-  // sidebar it opens as a project), a file is attached as before. Only the app window knows the paths (dropPaths).
-  var drops = {}
+  // Something dropped from the system anywhere in the window: a folder becomes its path in the message (dropped on
+  // the sidebar it opens as a project), a file is attached as before. Only the app window knows the paths: a
+  // browser tab gets null and attaches files by their content.
   function dropPaths(files, done) {
-    var py = pyApi()
-    if (!HOST && py && py.take_drop) {
-      // the pywebview window: its Python side got the real paths of this drop (an older pywebview: none)
-      return Promise.resolve(py.take_drop(files.length)).then(function (p) { done(p && p.length ? p : null) }, function () { done(null) })
-    }
-    if (!(HOST && chrome.webview.postMessageWithAdditionalObjects)) return done(null)
-    var token = 'd' + Date.now() + Math.random().toString(36).slice(2, 6)
-    drops[token] = done
-    try { chrome.webview.postMessageWithAdditionalObjects({ dropped: token }, files) } catch (err) { delete drops[token]; done(null) }
+    var paths = desktop ? desktop.pathsOfFiles(Array.prototype.slice.call(files)) : []
+    done(paths.some(Boolean) ? paths : null)
   }
   function isDirEntry(item) { try { var en = item.webkitGetAsEntry && item.webkitGetAsEntry(); return !!(en && en.isDirectory) } catch (err) { return false } }
   function dropped(e, toSide) {

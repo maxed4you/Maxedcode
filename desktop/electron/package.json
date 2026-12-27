@@ -1,0 +1,14 @@
+{
+  "name": "maxedcode",
+  "productName": "maxedcode",
+  "private": true,
+  "description": "maxedcode app: the desktop window around maxedcode's local web page (Windows, macOS, Linux).",
+  "main": "main.js",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}

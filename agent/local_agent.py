@@ -92,7 +92,7 @@ if needs_setup():
         auto_server()
 
 if "--app" in sys.argv:
-    # The desktop window: a local web page over headless turns (maxedcode/webapp, window desktop/app/maxedcode.exe).
+    # The desktop window: a local web page over headless turns (maxedcode/webapp, window desktop/electron).
     from maxedcode.webapp.server import main
     main(sys.argv)
 elif "--print" in sys.argv or "-p" in sys.argv:

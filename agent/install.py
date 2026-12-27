@@ -14,8 +14,11 @@ https://api.example.com/v1, .../v1/chat/completions; the installer finds the por
 Linux / macOS: the program goes to <dir>/program (default ~/.local/share/maxedcode) with its own virtual
 environment program/.venv (PEP 668: the system Python takes no packages), the launcher program/bin/maxed (a shell
 script, linked as ~/.local/bin/maxed), README.txt, and the app menu entries (Linux: ~/.local/share/applications) or
-~/Applications/maxedcode.app (macOS). Everything Windows-only (the exe, WebView2, .lnk shortcuts, the registry PATH,
-.bat launchers, the old ~/.maxedcode layout) is skipped there.
+~/Applications/maxedcode.app (macOS). Everything Windows-only (.lnk shortcuts, the registry PATH, .bat launchers,
+the old ~/.maxedcode layout) is skipped there.
+
+The app window is the same everywhere: desktop/electron, drawn by Electron, which setup downloads once for this
+computer (maxedcode/webapp/electron.py).
 """
 import argparse
 import concurrent.futures as cf
@@ -63,7 +66,7 @@ DEFAULT_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "
 DATA_DIR = Path.home() / ".maxedcode"
 LEGACY_DIR = DATA_DIR             # older setups put the program here too, next to the data
 # the app window's files: next to this file in an install / the setup zip, ../desktop in the git repository
-SRC_DESKTOP = HERE / "desktop" if (HERE / "desktop" / "app").is_dir() else HERE.parent / "desktop"
+SRC_DESKTOP = HERE / "desktop" if (HERE / "desktop" / "electron").is_dir() else HERE.parent / "desktop"
 DEPS = ["openai>=2.0", "ddgs>=3.0", "textual>=2.0", "mcp>=2", "pillow", "rich"]
 CHECK_IMPORTS = "import openai, ddgs, textual, rich, PIL, mcp"
 PORTS = {8080: "Strata / llama.cpp", 1234: "LM Studio", 11434: "Ollama", 8000: "vLLM", 5001: "KoboldCpp",
@@ -846,89 +849,36 @@ def copy_files(dest):
     if (pkg / "config.py").exists():
         shutil.rmtree(pkg, ignore_errors=True)   # no stale modules from an older version
     shutil.copytree(HERE / "maxedcode", pkg, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    if (SRC_DESKTOP / "app").is_dir():               # the app window (see app_window)
-        try:
-            shutil.copytree(SRC_DESKTOP, dest / "desktop", dirs_exist_ok=True,
-                            ignore=shutil.ignore_patterns("__pycache__", "maxedcode.exe", "python.txt"))
-        except shutil.Error as e:     # an open app window holds desktop\app\lib\*.dll: the rest of setup still runs
-            say(f"some window files are in use ({len(e.args[0])}): close the maxedcode app and run setup again", "warn")
-        with suppress(OSError):
-            (dest / "desktop" / "app" / "maxedcode.exe").unlink()   # an older install's exe: app_window builds it anew
+    if (SRC_DESKTOP / "electron").is_dir():          # the app window (see app_window)
+        shutil.rmtree(dest / "desktop" / "app", ignore_errors=True)    # the window of older versions (C#, WebView2)
+        shutil.copytree(SRC_DESKTOP, dest / "desktop", dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
     say("program files copied", "ok")
 
 
-WEBVIEW2_ID = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"     # the Evergreen WebView2 Runtime in EdgeUpdate
-WEBVIEW2_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"   # its small bootstrapper from Microsoft
-
-
-def webview2_ready():
-    """The WebView2 Runtime the app window draws with: in Windows 11, often missing on a fresh Windows 10."""
-    import winreg
-    keys = [(winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{WEBVIEW2_ID}"),
-            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{WEBVIEW2_ID}"),
-            (winreg.HKEY_CURRENT_USER, rf"Software\Microsoft\EdgeUpdate\Clients\{WEBVIEW2_ID}")]
-    for hive, path in keys:
-        with suppress(OSError), winreg.OpenKey(hive, path) as k:
-            if str(winreg.QueryValueEx(k, "pv")[0]) not in ("", "0.0.0.0"):
-                return True
-    return False
-
-
-def install_webview2():
-    """No WebView2 Runtime: winget, else Microsoft's bootstrapper (installs for this user without admin rights)."""
-    say("the app window needs Microsoft Edge WebView2 Runtime: installing it ...")
-    if shutil.which("winget"):
-        run_logged(["winget", "install", "-e", "--id", "Microsoft.EdgeWebView2Runtime", "--source", "winget",
-                    "--accept-package-agreements", "--accept-source-agreements"])
-    if not webview2_ready():
-        exe = Path(os.environ.get("TEMP") or Path.home()) / "MicrosoftEdgeWebview2Setup.exe"
-        try:
-            req = urllib.request.Request(WEBVIEW2_URL, headers=UA)
-            with urllib.request.urlopen(req, timeout=60) as r:
-                exe.write_bytes(r.read())
-            subprocess.run([str(exe), "/silent", "/install"], timeout=600)
-        except (OSError, urllib.error.URLError, subprocess.SubprocessError) as e:
-            say(f"WebView2 download / install failed: {e}")
-        with suppress(OSError):
-            exe.unlink()
-    if webview2_ready():
-        say("WebView2 Runtime installed", "ok")
-    else:
-        say("WebView2 Runtime is missing, the app window will not open: install it from "
-            "https://developer.microsoft.com/microsoft-edge/webview2/ (the CLI works without it)", "err")
-
-
 def app_window(dest, shortcuts):
-    """The app window: maxedcode.exe, built and signed on this PC by desktop/app/build-exe.ps1 (Smart App Control
-    blocks an unsigned exe; the script checks that this one runs). When that fails, desktop/app/maxedcode.ps1, which
-    compiles the same C# in memory at start. Setup checks the window and, if asked, creates the "maxedcode app"
-    shortcuts on the desktop and in the Start menu. The window starts the agent with the Python of this install.
-    Linux / macOS: nothing to build (maxed app opens the window itself; its menu entries come from shortcut())."""
-    if not WINDOWS:
+    """The app window (desktop/electron) for this computer: Electron is downloaded once, into a folder every
+    install shares (maxedcode/webapp/electron.py), so an update downloads it only when its version changes.
+    Windows: the "maxedcode app" shortcuts on the desktop and in Start, when asked. Linux / macOS: their app menu
+    entries come from shortcut(). Nothing here stops setup: without Electron, maxed app opens the web browser."""
+    app_dir = dest / "desktop" / "electron"
+    if not (app_dir / "main.js").exists():
         return
-    app = dest / "desktop" / "app"
-    if not (app / "maxedcode.cs").exists():
+    from maxedcode.webapp import electron
+    program = electron.install(app_dir, say)
+    if program is None:
+        say("the app window is not ready: maxed app tries again, or opens in your web browser (the CLI works "
+            "without it)", "warn")
         return
-    if not webview2_ready():
-        install_webview2()
-    (app / "python.txt").write_text(sys.executable, encoding="utf-8")
-    exe = app / "maxedcode.exe"
-    if (app / "build-exe.ps1").exists():
-        b = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(app / "build-exe.ps1")],
-                           capture_output=True, text=True, errors="replace")
-        say(f"app exe: {(b.stdout or b.stderr).strip()[:300]}", "ok" if b.returncode == 0 else "warn")
-    r = None
-    if exe.exists():
-        with suppress(OSError):         # Windows refused to start it: the script window below
-            r = subprocess.run([str(exe), "--shortcuts" if shortcuts else "--check"], capture_output=True, text=True,
-                               errors="replace")
-    if r is None or r.returncode != 0:
-        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(app / "maxedcode.ps1"),
-                            "-Shortcuts" if shortcuts else "-Check"], capture_output=True, text=True, errors="replace")
+    if not (shortcuts and WINDOWS):
+        say("maxedcode app window ready", "ok")
+        return
+    r = subprocess.run([str(program), str(app_dir), "--create-shortcuts", f"--python={program_python(dest)}",
+                        f"--agent={dest / 'local_agent.py'}"], capture_output=True, text=True, errors="replace")
     if r.returncode == 0:
-        say("maxedcode app window ready" + (": \"maxedcode app\" on the desktop and in Start" if shortcuts else ""), "ok")
+        say("maxedcode app window ready: \"maxedcode app\" on the desktop and in Start", "ok")
     else:
-        say(f"app window not ready: {(r.stderr or r.stdout).strip()[:300]}", "warn")
+        say(f"app shortcuts not created: {(r.stderr or r.stdout).strip()[:300]}", "warn")
 
 
 def run_logged(cmd, env=None):
@@ -948,8 +898,7 @@ def run_logged(cmd, env=None):
 
 def install_deps(dest=None):
     """pip install of the dependencies into the Python that runs the installer. -> True when they import.
-    Linux / macOS, for an install (dest = <root>/program): into its own venv <program>/.venv (made here), and
-    pywebview for the app's own window as an optional extra."""
+    Linux / macOS, for an install (dest = <root>/program): into its own venv <program>/.venv (made here)."""
     py = sys.executable
     if not WINDOWS and dest is not None and dest.name == PROGRAM and not is_checkout(dest):
         venv = ensure_venv(dest)
@@ -969,8 +918,6 @@ def install_deps(dest=None):
     r = subprocess.run([py, "-c", CHECK_IMPORTS], capture_output=True, text=True)
     if r.returncode == 0:
         say("Python packages installed", "ok")
-        if not WINDOWS:
-            window_package(py)
         return True
     say(f"Python packages are missing: {(r.stderr.strip().splitlines() or ['?'])[-1]}", "err")
     if not WINDOWS and not in_venv(py):
@@ -1042,7 +989,7 @@ if errorlevel 1 pause
 APP_LAUNCH = r'''@echo off
 rem maxedcode app: the agent in its own window (chats, projects, a terminal and a browser).
 rem Same as the "maxedcode app" shortcut; from any folder: maxed app
-call "%~dp0program\desktop\maxedcode-app.bat" %*
+start "" "{pyw}" "%~dp0program\local_agent.py" --app %*
 '''
 # launcher of old installs (Cyrillic name); if present it is turned into a call of maxedcode CLI.bat
 OLD_LAUNCHER = "ЗАПУСТИТЬ.bat"
@@ -1057,7 +1004,6 @@ rem   maxed uninstall         remove this install (--purge: also chats and setti
 rem setlocal: PY does not leak into the caller's CMD; the caller's code page comes back on exit.
 rem goto, not ( ) blocks: a ")" in the prompt would end a block.
 setlocal
-if /i "%~1"=="app" goto app
 for /f "tokens=2 delims=:." %%c in ('chcp') do set "CP=%%c"
 chcp 65001 >nul
 set "PY={py}"
@@ -1065,6 +1011,7 @@ if not exist "%PY%" set "PY=python"
 if /i "%~1"=="configure" goto configure
 if /i "%~1"=="shortcuts" goto shortcuts
 if /i "%~1"=="uninstall" goto uninstall
+if /i "%~1"=="app" goto app
 "%PY%" "%~dp0..\local_agent.py" %*
 set "RC=%errorlevel%"
 goto done
@@ -1079,8 +1026,9 @@ set "RC=%errorlevel%"
 if defined CP chcp %CP% >nul
 exit /b %RC%
 :app
-call "%~dp0..\desktop\maxedcode-app.bat"
-exit /b 0
+"%PY%" "%~dp0..\local_agent.py" --app %2 %3 %4 %5 %6
+set "RC=%errorlevel%"
+goto done
 :uninstall
 rem This file is deleted while it runs: one line, and (goto) leaves it without reading it again (exit /b alone
 rem printed "The system cannot find the path specified" twice).
@@ -1159,11 +1107,12 @@ def write_launchers(dest):
              dest / "bin" / "configure.bat": CONFIGURE, dest / "bin" / "shortcuts.bat": SHORTCUTS,
              dest / "bin" / "uninstall.bat": UNINSTALL_BAT,
              root / "README.txt": README.replace("{root}", str(root)).replace("{home}", str(DATA_DIR))}
-    if (dest / "desktop" / "maxedcode-app.bat").exists():
+    if (dest / "desktop" / "electron").is_dir():
         files[root / "maxedcode app.bat"] = APP_LAUNCH
     (dest / "bin").mkdir(parents=True, exist_ok=True)
     for path, text in files.items():
-        path.write_text(text.replace("{py}", sys.executable), encoding="utf-8", newline="\r\n")
+        path.write_text(text.replace("{pyw}", windowless_python()).replace("{py}", sys.executable),
+                        encoding="utf-8", newline="\r\n")
     for name in OLD_FILES:
         for folder in (root, dest):
             with suppress(OSError):
@@ -1171,6 +1120,12 @@ def write_launchers(dest):
     old = root / OLD_LAUNCHER
     if old.exists():
         old.write_text('@echo off\ncall "%~dp0maxedcode CLI.bat"\n', encoding="utf-8", newline="\r\n")
+
+
+def windowless_python():
+    """pythonw.exe next to this python.exe: maxedcode app starts from it without a console window."""
+    pythonw = Path(sys.executable).with_name("pythonw.exe")
+    return str(pythonw) if pythonw.exists() else sys.executable
 
 
 def shortcut(dest):
@@ -1307,10 +1262,6 @@ PATH_MARK = "# added by maxedcode setup: maxed from any folder (maxed uninstall 
 # python3-venv), uv and its own Python go to ~/.maxedcode/uv - one download, no sudo; uv pip is used when it is there
 UV_URL = "https://astral.sh/uv/install.sh"
 UV_PYTHON = "3.12"
-# the app's own window: pywebview; on Linux with Qt from wheels (QtPy + PyQt6 + PyQt6-WebEngine, nothing from
-# the system's package manager), on macOS with Cocoa (pyobjc wheels)
-WINDOW_PACKAGE = {"linux": "pywebview[qt]", "darwin": "pywebview"}
-WINDOW_PROBE = {"linux": "from qtpy import QtWebEngineWidgets", "darwin": "import webview"}
 POSIX_README = """maxedcode
 =========
 
@@ -1319,8 +1270,8 @@ Everything is in program/ - there is nothing to open there. Your chats, memory a
 
 START (in any terminal; setup links ~/.local/bin/maxed to program/bin/maxed)
   maxed                   the CLI, working in the folder you are in
-  maxed app               the app: chats, projects, a terminal and a browser (its own window when pywebview
-                          can draw one, otherwise a tab in your web browser)
+  maxed app               the app: chats, projects, a terminal and a browser, in its own window (without a
+                          desktop, as over SSH, in your web browser)
   maxed --print "prompt"  one answer without the UI (for scripts)
   maxed configure         change the model server / model
   maxed shortcuts         make the app menu entries (Linux) / ~/Applications/maxedcode.app (macOS) again
@@ -1332,8 +1283,10 @@ START (in any terminal; setup links ~/.local/bin/maxed to program/bin/maxed)
 PYTHON
   maxedcode runs in its own virtual environment, program/.venv (setup makes it and puts the packages there,
   not into the system Python). When the system Python cannot make one, setup gets uv and its own Python into
-  ~/.maxedcode/uv (no sudo). The app's own window is pywebview (Linux: with Qt); without it the app opens in
-  your web browser.
+  ~/.maxedcode/uv (no sudo).
+
+THE APP WINDOW
+  It is drawn by Electron, which setup downloads once for this computer into ~/.maxedcode/electron.
 
 THE MODEL SERVER
   maxedcode talks to a model server on this computer or the network (Strata, LM Studio, Ollama, llama.cpp ...).
@@ -1479,28 +1432,6 @@ def ensure_venv(dest):
         f"again - Debian/Ubuntu: sudo apt install python3-venv (or python{v}-venv), Fedora: sudo dnf install "
         "python3, Arch: sudo pacman -S python, macOS: brew install python", "err")
     return None
-
-
-def window_package(py):
-    """pywebview for the app's own window (else the app opens in the web browser): on Linux with Qt from wheels,
-    on macOS with Cocoa. Optional: when it cannot be installed or loaded, setup says so and goes on."""
-    system = "darwin" if MACOS else "linux"
-    say(f"the app's own window: {WINDOW_PACKAGE[system]} (optional, a large download on Linux) ...")
-    if pip_install(py, [WINDOW_PACKAGE[system]]):
-        say("the app's own window is not installed: maxed app opens it in your web browser", "warn")
-        return False
-    r = subprocess.run([str(py), "-c", WINDOW_PROBE[system]], capture_output=True, text=True)
-    if r.returncode == 0:
-        say("pywebview installed: maxed app opens its own window", "ok")
-        import ctypes.util
-        if system == "linux" and ctypes.util.find_library("xcb-cursor") is None:
-            # Qt under X11 needs it and Ubuntu / Debian desktops lack it (Wayland sessions do not need it)
-            say("on an X11 desktop the window also needs one system package: sudo apt install libxcb-cursor0 "
-                "(Fedora / Arch: xcb-util-cursor); without it the app opens in the web browser", "warn")
-        return True
-    say("the app's own window cannot load here (" + ((r.stderr.strip().splitlines() or ["?"])[-1])[:160] +
-        "): maxed app opens it in your web browser", "warn")
-    return False
 
 
 def write_posix_launchers(dest):
@@ -1966,7 +1897,7 @@ def remove_shortcuts(root):
     for line in r.stdout.decode("utf-8", "replace").splitlines():
         lnk, _, rest = line.strip().partition("|")
         target, _, args = rest.partition("|")
-        # the app shortcut without the exe runs conhost.exe with -File "<root>\...\maxedcode.ps1"
+        # the app shortcut runs pythonw.exe with "<root>\program\local_agent.py" --app
         if target and (_inside(target, root) or any(_inside(a, root) for a in re.findall(r'"([^"]+)"', args))):
             with suppress(OSError):
                 Path(lnk).unlink()
@@ -2046,7 +1977,8 @@ def run_uninstall():
         say(f"no maxedcode install in {root} (nothing removed)", "warn")
         return 1 if ARGS.dir else 0
     print(c("\n  maxedcode - uninstall\n  ---------------------", "36;1"))
-    print(f"    removes:  {root} (the program, its launchers), its shortcuts, its PATH entry, its browser bridge")
+    print(f"    removes:  {root} (the program, its launchers), its shortcuts, its PATH entry, its browser bridge,")
+    print(f"              the app window's Electron ({DATA_DIR / 'electron'})")
     print(f"    {'removes' if ARGS.purge else 'keeps'}:    {DATA_DIR} (chats, memory, settings)"
           + ("" if ARGS.purge else "  - add --purge to remove them too"))
     if not ARGS.yes and sys.stdin.isatty() and answer("\n  Uninstall? (y/N) ").lower() not in ("y", "yes"):
@@ -2060,6 +1992,7 @@ def run_uninstall():
         paths = 0
         say(f"PATH not changed: {e}", "warn")
     left = remove_files(root)
+    shutil.rmtree(DATA_DIR / "electron", ignore_errors=True)     # program files, not data (webapp/electron.py)
     with suppress(OSError):
         (DATA_DIR / "npm-install.json").unlink()      # the npm launcher's note of this install
     if ARGS.purge:
@@ -2098,7 +2031,8 @@ def parse():
                    help="update the install (--dir) to this version's files, nothing asked: config.json, chats, "
                         "settings, shortcuts and PATH stay (auto-update, npm update)")
     p.add_argument("--prepare", action="store_true",
-                   help="only make sure this version's Python packages import (pip when they do not)")
+                   help="only make sure this version's Python packages import (pip when they do not) and its "
+                        "app window is downloaded")
     a = p.parse_args()
     if a.first_run:
         a.configure = True
@@ -2120,7 +2054,9 @@ def main():
     if ARGS.uninstall:
         sys.exit(run_uninstall())
     if ARGS.prepare:
-        sys.exit(0 if deps_ok() or install_deps() else 1)
+        ready = deps_ok() or install_deps()
+        app_window(HERE, False)          # a new Electron version is downloaded now, not when the window opens
+        sys.exit(0 if ready else 1)
     if ARGS.update:
         sys.exit(run_update())
     if store_python() and not ARGS.configure:
@@ -2197,14 +2133,6 @@ def deps_ok(dest=None):
     return subprocess.run([program_python(dest), "-c", CHECK_IMPORTS], capture_output=True).returncode == 0
 
 
-def app_sources(dest):
-    """The C# of the app window as text: the exe is built again only when it changed."""
-    app = dest / "desktop" / "app"
-    with suppress(OSError):
-        return "".join((app / f).read_text(encoding="utf-8") for f in ("maxedcode.cs", "program.cs"))
-    return None
-
-
 def mark_dir(dest):
     """npm (bin/maxedcode.js) learns the folder this setup installed to."""
     if os.environ.get("MX_DIRFILE"):
@@ -2215,14 +2143,13 @@ def mark_dir(dest):
 def run_update():
     """--update: this version's program files into the install, with nothing asked and nothing chosen again;
     config.json (the server), the data, shortcuts and PATH stay as they are. Quick on purpose: the app window waits
-    30 s for its server, so pip runs only when a package is missing and the exe is built only when its C# changed."""
+    for its server, so pip runs only when a package is missing, and Electron is already here (--prepare got it)."""
     root = Path(ARGS.dir).expanduser().resolve() if ARGS.dir else DEFAULT_DIR
     dest = root / PROGRAM
     if not (dest / "install.py").exists() or is_checkout(dest):
         say(f"no maxedcode install in {root} to update", "err")
         return 1
     log(f"update: dest={dest}")
-    before = app_sources(dest)
     copy_files(dest)
     mark_dir(dest)
     stale = []
@@ -2233,12 +2160,7 @@ def run_update():
         say("the update finished but Python packages are missing: maxedcode will not start until they are "
             "installed - connect to the internet and run install.py --configure again", "err")
     write_launchers(dest)
-    app = dest / "desktop" / "app"
-    if before is not None and before == app_sources(dest) and (app / "maxedcode.exe").exists():
-        with suppress(OSError):
-            (app / "python.txt").write_text(sys.executable, encoding="utf-8")
-    else:
-        app_window(dest, False)
+    app_window(dest, False)
     if stale:
         add_to_path(dest, stale)
     say("maxedcode is updated; the server, chats and settings are as they were", "ok")

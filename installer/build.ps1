@@ -22,10 +22,10 @@ New-Item -ItemType Directory -Force -Path $app | Out-Null
 robocopy $src $app /E /XD $EXCLUDE_DIRS /XF $EXCLUDE_FILES /NFL /NDL /NJH /NJS | Out-Null
 if ($LASTEXITCODE -ge 8) { Write-Warning "robocopy failed (code $LASTEXITCODE)"; exit 1 }
 
-# the app window: maxedcode.ps1 + maxedcode.cs + program.cs + build-exe.ps1 + the WebView2 DLLs (signed by Microsoft);
-# no exe in the package: setup builds maxedcode.exe on the user's PC and signs it there (an unsigned one is blocked)
-robocopy (Join-Path $root "desktop") (Join-Path $app "desktop") /E /XD __pycache__ `
-    /XF maxedcode.exe python.txt README.md maxedcode.png /NFL /NDL /NJH /NJS | Out-Null
+# the app window: desktop\electron (JavaScript) and the icons; Electron itself is downloaded by setup for the
+# user's computer (agent\maxedcode\webapp\electron.py)
+robocopy (Join-Path $root "desktop") (Join-Path $app "desktop") /E /XD __pycache__ node_modules `
+    /XF README.md /NFL /NDL /NJH /NJS | Out-Null
 if ($LASTEXITCODE -ge 8) { Write-Warning "robocopy of desktop failed (code $LASTEXITCODE)"; exit 1 }
 
 # step 1 of the setup: finds or installs Python (see bootstrap.ps1)
@@ -49,7 +49,7 @@ $out = & $csc -nologo -target:exe -optimize "-out:$exe" "-win32icon:$(Join-Path 
     (Join-Path $here "setup.cs") 2>&1
 if ($LASTEXITCODE -ne 0) { Write-Warning "setup.exe did not compile: $($out -join ' ')"; exit 1 }
 Remove-Item $payload
-# a code-signing certificate "CN=maxedcode" of this PC (made once, like desktop\app\build-exe.ps1): a signed exe
+# a code-signing certificate "CN=maxedcode" of this PC (made once, like webapp\electron.py does): a signed exe
 # passes Smart App Control where an unsigned one is blocked; other PCs still see an unknown publisher
 $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object { $_.Subject -eq "CN=maxedcode" -and $_.NotAfter -gt (Get-Date).AddDays(30) } |
     Sort-Object NotAfter -Descending | Select-Object -First 1

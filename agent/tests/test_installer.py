@@ -152,7 +152,7 @@ class StrataDefaultTests(unittest.TestCase):
         self.assertIn("goto shortcuts", bat)
         self.assertIn(r"%~dp0program\local_agent.py", cli)
         self.assertIn("maxed shortcuts", readme)
-        self.assertTrue((root / "program" / "desktop" / "app" / "maxedcode.ps1").exists())
+        self.assertTrue((root / "program" / "desktop" / "electron" / "main.js").exists())
 
     @WINDOWS_ONLY
     def test_old_layout_install_is_moved_and_its_settings_kept(self):
@@ -175,8 +175,7 @@ class StrataDefaultTests(unittest.TestCase):
     def test_launchers_replace_old_ones(self):
         with tempfile.TemporaryDirectory() as d:
             dest = Path(d) / "program"
-            (dest / "desktop").mkdir(parents=True)
-            (dest / "desktop" / "maxedcode-app.bat").write_text("@echo off\n")
+            (dest / "desktop" / "electron").mkdir(parents=True)
             for name in ("start.bat", "maxed.bat", "configure.bat"):
                 (Path(d) / name).write_text("@echo off\n")
             install.write_launchers(dest)
@@ -254,7 +253,7 @@ class UninstallTests(unittest.TestCase):
     @WINDOWS_ONLY
     def test_inside_knows_the_install_folder(self):
         self.assertTrue(install._inside(str(self.root / "program" / "bin"), self.root))
-        self.assertTrue(install._inside(f'"{self.root}\\program\\desktop\\app\\maxedcode.exe"', self.root))
+        self.assertTrue(install._inside(f'"{self.root}\\program\\local_agent.py"', self.root))
         self.assertFalse(install._inside(str(self.root.parent / "maxedcode-other" / "program"), self.root))
 
     def test_files_go_and_a_shared_folder_keeps_the_rest(self):
@@ -285,15 +284,15 @@ class UninstallTests(unittest.TestCase):
         self.assertTrue(self.root.exists())
 
     @WINDOWS_ONLY
-    def test_app_shortcut_of_the_script_window_goes_too(self):
-        # without the exe the "maxedcode app" shortcut runs conhost.exe; its install is in the arguments
+    def test_app_shortcut_goes_too(self):
+        # the "maxedcode app" shortcut runs pythonw.exe; its install is in the arguments
         desk = self.root.parent / "desk"
         desk.mkdir()
         mine, other = desk / "maxedcode app.lnk", desk / "maxedcode CLI.lnk"
         for f in (mine, other):
             f.write_text("x", encoding="utf-8")
-        ps1 = self.root / "program" / "desktop" / "app" / "maxedcode.ps1"
-        out = (f"{mine}|C:\\Windows\\System32\\conhost.exe|--headless powershell.exe -STA -File \"{ps1}\"\r\n"
+        agent = self.root / "program" / "local_agent.py"
+        out = (f"{mine}|C:\\Python313\\pythonw.exe|\"{agent}\" --app\r\n"
                f"{other}|C:\\Other\\maxedcode CLI.bat|\r\n")
         done = subprocess.CompletedProcess([], 0, out.encode("utf-8"), b"")
         with patch.object(install.subprocess, "run", return_value=done):
@@ -373,26 +372,26 @@ class OddFolderInstallTests(unittest.TestCase):
         StrataDefaultTests.silent(self, root)
         self.assertEqual(sorted(f.name for f in root.iterdir()),
                          ["README.txt", "maxedcode CLI.bat", "maxedcode app.bat", "program"])
-        bats = [root / "maxedcode CLI.bat", root / "maxedcode app.bat", dest / "desktop" / "maxedcode-app.bat",
-                *(dest / "bin").glob("*.bat")]
+        bats = [root / "maxedcode CLI.bat", root / "maxedcode app.bat", *(dest / "bin").glob("*.bat")]
         for bat in bats:                                  # every file a launcher names is there
             text = bat.read_text(encoding="utf-8")
             for rel in re.findall(r'%~dp0([^"]*)"', text):
-                if not rel.endswith("maxedcode.exe"):     # built by app_window, not in this test
-                    self.assertTrue(Path(os.path.normpath(f"{bat.parent}\\{rel}")).exists(), f"{bat.name}: {rel}")
+                self.assertTrue(Path(os.path.normpath(f"{bat.parent}\\{rel}")).exists(), f"{bat.name}: {rel}")
             if bat.parent.name == "bin":
                 self.assertIn(sys.executable, text)
 
         with patch("sys.executable", str(self.py)), redirect_stdout(io.StringIO()):
             install.write_launchers(dest)
         (dest / "local_agent.py").write_text(STUB, encoding="utf-8")
-        (dest / "desktop" / "maxedcode-app.bat").write_text("@echo off\necho APP %*\n", encoding="utf-8")
         maxed = dest / "bin" / "maxed.bat"
         rc, out = self.cmd(maxed, "--print", '"a b"', '"x)y"')
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.ran(out), (str(self.py), str(self.work), "['--print', 'a b', 'x)y']"))
-        self.assertIn("APP", self.cmd(maxed, "app")[1])
-        self.assertIn("APP z", self.cmd(root / "maxedcode app.bat", "z")[1])
+        self.assertEqual(self.ran(self.cmd(maxed, "app", "--port", "3091")[1])[2], "['--app', '--port', '3091']")
+        # maxedcode app.bat starts the window detached (start ""), as the shortcut does
+        app_bat = (root / "maxedcode app.bat").read_text(encoding="utf-8")
+        self.assertIn(r'"%~dp0program\local_agent.py" --app %*', app_bat)
+        self.assertIn('start ""', app_bat)
 
         # maxedcode CLI.bat opens a new window; here both of its ways run in this one
         cli = (root / "maxedcode CLI.bat").read_text(encoding="utf-8")
@@ -699,16 +698,6 @@ class PosixInstallTests(unittest.TestCase):
             install.pip_install("/v/bin/python", ["rich"])
         self.assertEqual(logged[1][:4], ["/v/bin/python", "-m", "pip", "install"])
 
-    def test_window_package_is_optional(self):
-        said, wanted = [], []
-        fail = install.subprocess.CompletedProcess([], 1, "", "ImportError: libEGL.so.1")
-        with patch.object(install, "pip_install", side_effect=lambda py, pkgs: wanted.extend(pkgs) or 0), \
-                patch.object(install.subprocess, "run", return_value=fail), \
-                patch.object(install, "say", side_effect=lambda m, k="": said.append(k)):
-            self.assertFalse(install.window_package("/v/bin/python"))
-        self.assertEqual(wanted, ["pywebview" if self.macos else "pywebview[qt]"])
-        self.assertNotIn("err", said)                              # a warning, never a failed setup
-
     def test_bootstrap_sh_parses_and_picks_a_python_whose_venv_works(self):
         """installer/bootstrap.sh with fake pythons and a fake uv (no network, a temporary HOME): a python whose venv
         works is taken; one without venv is skipped for uv's own Python; neither: exit 1 and the instructions."""
@@ -772,8 +761,7 @@ class PlatformSwitchTests(unittest.TestCase):
     def test_windows_launchers_stay_as_they_were(self):
         with tempfile.TemporaryDirectory() as d, patch.object(install, "WINDOWS", True):
             dest = Path(d) / "program"
-            (dest / "desktop").mkdir(parents=True)
-            (dest / "desktop" / "maxedcode-app.bat").write_text("@echo off\n")
+            (dest / "desktop" / "electron").mkdir(parents=True)
             with patch.object(install, "write_posix_launchers", side_effect=AssertionError("not on Windows")):
                 install.write_launchers(dest)
             self.assertEqual(sorted(f.name for f in (dest / "bin").iterdir()),
@@ -787,9 +775,10 @@ class PlatformSwitchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(install, "WINDOWS", False), \
                 patch.object(install.subprocess, "run", side_effect=AssertionError("nothing to run")):
             dest = Path(d) / "program"
-            (dest / "desktop" / "app").mkdir(parents=True)
-            (dest / "desktop" / "app" / "maxedcode.cs").write_text("")
-            install.app_window(dest, True)                         # no exe, no WebView2, no powershell
+            (dest / "desktop" / "electron").mkdir(parents=True)
+            (dest / "desktop" / "electron" / "main.js").write_text("")
+            with patch("maxedcode.webapp.electron.install", return_value=Path("/e/electron")):
+                install.app_window(dest, True)                     # no shortcuts to make: nothing runs
             install.rehost(dest)                                   # no host.bat
             self.assertEqual(install.legacy_installs(dest), [])    # no old ~/.maxedcode layout
 

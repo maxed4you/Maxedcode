@@ -1,9 +1,9 @@
 """maxedcode app: the window's local web server (stdlib only, no Node, no build step).
 
-    python local_agent.py --app [--port 3077]      prints "maxedcode app: http://127.0.0.1:<port>/?t=<token>"
+    python local_agent.py --app [--port 3077]          the window (webapp/window.py), or the page in a browser
+    python local_agent.py --app --serve [--port 3077]  this server; prints "maxedcode app: http://127.0.0.1:<port>/?t=<token>"
 
-On macOS / Linux `--app` also shows the page (webapp/native.py: a pywebview window, else the default browser;
---browser, --no-window) and runs the server itself with `--app --serve` in the background.
+The window (desktop/electron) starts this server with `--app --serve` in the background, or reuses it.
 
 The page (static/) talks to this server; the server runs maxedcode exactly as the CLI's headless mode does:
 one turn = `local_agent.py --print --output-format stream-json --session <id>` in the chat's folder, with
@@ -74,10 +74,10 @@ ARCHIVED = Path.home() / ".maxedcode-app" / "archived.json"   # the window's arc
 TOOL_CHARS = 30_000           # a tool result shown in a card (the model saw maxedcode's own clip)
 LAST_SEEN = [time.monotonic()]       # the last request of a page
 QUIT_WHEN_IDLE = threading.Event()   # the launcher's window closed: exit once no turn runs and no page is left
-# macOS / Linux with the page in a browser tab (webapp/native.py): nobody reports the tab closing and a page load
-# must not cancel the wish, so the server exits once idle even with a page that loaded again
+# the page in a browser tab (webapp/window.py): nobody reports the tab closing and a page load must not cancel
+# the wish, so the server exits once idle even with a page that loaded again
 QUIT_STICKY = threading.Event()
-# the window (exe / pywebview) closed for real: exit as soon as no turn runs, without IDLE_GRACE. Reusing an old
+# the window (desktop/electron) closed for real: exit as soon as no turn runs, without IDLE_GRACE. Reusing an old
 # server for the next window kept a downloaded update from ever installing ("installs at the next start")
 QUIT_NOW = threading.Event()
 RESTART = threading.Event()          # "update now": the server ends, installs the download and starts again
@@ -821,7 +821,8 @@ public static class MxPick {
 
 def pick_folder(start, title=""):
     """The Explorer "Select Folder" dialog, on top of the app window. -> the folder or None (cancelled).
-    macOS / Linux: the desktop's own dialog (Finder, zenity, kdialog); the native window asks pywebview instead."""
+    macOS / Linux: the desktop's own dialog (Finder, zenity, kdialog). The app window shows its own dialog instead
+    (desktop/electron): this is for the page in a browser tab."""
     if os.name != "nt":
         return plat.pick_folder(folder(start), title)
     script = ("Add-Type -AssemblyName System.Windows.Forms; Add-Type -TypeDefinition $env:MX_CS; "
@@ -1682,9 +1683,9 @@ def quit_when_idle(httpd):
 
 
 def main(argv):
-    if os.name != "nt" and "--serve" not in argv:
-        # macOS / Linux have no exe to start the server and show the page: --app does both (webapp/native.py)
-        from .native import launch
+    if "--serve" not in argv:
+        # `maxed app`: the window, which starts this server with --serve (webapp/window.py)
+        from .window import launch
         sys.exit(launch(argv))
     port = 3077
     if "--port" in argv:

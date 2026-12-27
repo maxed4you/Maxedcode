@@ -1,0 +1,216 @@
+"""`maxed app` (`python local_agent.py --app`): maxedcode's desktop window, the same on Windows, macOS and Linux.
+
+The window is the Electron program in desktop/electron (see electron.py for how Electron itself gets here). It
+starts the local server itself, or reuses the one already running (desktop/electron/server.js), so this only
+starts the window and returns.
+
+When no window can be had, the page opens in the default web browser instead:
+* `--browser` or MAXEDCODE_APP_BROWSER=1 asks for that;
+* Linux without a display (an SSH session) has nowhere to show a window;
+* Electron could not be downloaded (no internet on the first start).
+Then the server is started here (`--app --serve`, output in ~/.maxedcode-app/server-<port>.log) and told that its
+page is a browser tab: nobody reports a tab's closing, so the server exits once no page has asked anything for a
+while. `--no-window` only prints the page address (tests, a remote browser).
+"""
+import os
+import re
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from .. import plat
+from . import electron
+
+APP_HOME = Path.home() / ".maxedcode-app"
+AGENT_DIR = Path(__file__).resolve().parents[2]
+AGENT = AGENT_DIR / "local_agent.py"
+DEFAULT_PORT = 3077
+NOPROXY = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+NOREDIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+
+
+def say(text):
+    print(f"maxedcode app: {text}", flush=True)
+
+
+def port_of(argv, default=DEFAULT_PORT):
+    if "--port" in argv:
+        return int(argv[argv.index("--port") + 1])
+    return default
+
+
+def has_display(env=None):
+    """Linux needs an X11 or Wayland session for any window; Windows and macOS always have one."""
+    env = os.environ if env is None else env
+    return not sys.platform.startswith("linux") or bool(env.get("DISPLAY") or env.get("WAYLAND_DISPLAY"))
+
+
+def choose(argv, env=None):
+    """How to show the page: "window" (Electron), "browser" (the default browser) or "none" (--no-window)."""
+    env = os.environ if env is None else env
+    if "--no-window" in argv:
+        return "none"
+    if "--browser" in argv or env.get("MAXEDCODE_APP_BROWSER") == "1":
+        return "browser"
+    return "window" if has_display(env) else "browser"
+
+
+def app_dir():
+    """desktop/electron: inside the program folder of an install, next to the agent folder in the repository."""
+    for desktop in (AGENT_DIR / "desktop", AGENT_DIR.parent / "desktop"):
+        if (desktop / "electron" / "main.js").is_file():
+            return desktop / "electron"
+    return None
+
+
+# ---------- the window ----------
+
+def start_window(port):
+    """Starts the Electron window (Electron is downloaded the first time). -> False when there is no window to be
+    had here; the reason has been said."""
+    folder = app_dir()
+    if folder is None:
+        say("desktop/electron is missing from this copy of maxedcode")
+        return False
+    program = electron.install(folder, say)
+    if program is None:
+        return False
+    command = [str(program), str(folder), f"--port={port}", f"--python={sys.executable}", f"--agent={AGENT}"]
+    if electron.needs_no_sandbox(program):
+        command.append("--no-sandbox")
+    APP_HOME.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(APP_HOME / "window.log", "ab") as log:
+            log.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} {command}\n".encode("utf-8", "replace"))
+            log.flush()
+            subprocess.Popen(command, cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                             close_fds=True, **detached())
+    except OSError as e:
+        say(f"the window did not start: {e}")
+        return False
+    return True
+
+
+def detached():
+    """Popen options for a program that outlives this one and has no console of its own."""
+    if os.name == "nt":
+        return {"creationflags": subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP}
+    return {"start_new_session": True}
+
+
+# ---------- the server, for the browser instead of the window ----------
+
+def listening(port):
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
+def token_accepted(url):
+    """A valid token answers with the redirect that sets the cookie; a stale one gets 401."""
+    try:
+        with NOREDIRECT.open(url, timeout=3) as r:
+            return r.status == 302
+    except urllib.error.HTTPError as e:
+        e.close()
+        return e.code == 302
+    except (OSError, ValueError):
+        return False
+
+
+def url_file(port):
+    return APP_HOME / f"app-url-{port}.txt"
+
+
+def ensure_server(port, wait=90):
+    """The page URL with its token: the running server's, or a new one started in the background. None + a
+    reason said when it cannot be had."""
+    if listening(port):
+        try:
+            known = url_file(port).read_text(encoding="utf-8").strip()
+        except OSError:
+            known = ""
+        if f"127.0.0.1:{port}/" in known and token_accepted(known):
+            return known
+        say(f"port {port} is taken by another program: start with --port <other>")
+        return None
+    APP_HOME.mkdir(parents=True, exist_ok=True)
+    log = APP_HOME / f"server-{port}.log"
+    err = APP_HOME / f"server-{port}.log.err"
+    cmd = [sys.executable, str(AGENT), "--app", "--serve", "--port", str(port)]
+    with open(log, "wb") as out, open(err, "wb") as errs:
+        proc = subprocess.Popen(cmd, cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=out, stderr=errs,
+                                close_fds=True, env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
+                                **detached())
+    start = time.monotonic()
+    end, told = start + wait, False
+    while time.monotonic() < end:
+        time.sleep(0.15)
+        if not told and time.monotonic() - start > 3:
+            say("starting ...")           # the first start of a fresh install can take a while
+            told = True
+        try:
+            m = re.search(r"maxedcode app: (http\S+)", log.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            m = None
+        if m:
+            url_file(port).write_text(m.group(1), encoding="ascii")
+            return m.group(1)
+        if proc.poll() is not None:
+            break
+    with_err = ""
+    try:
+        with_err = err.read_text(encoding="utf-8", errors="replace").strip()[-1500:]
+    except OSError:
+        pass
+    say("the server did not start" + (f":\n{with_err}" if with_err else f" (see {log})"))
+    return None
+
+
+def quit_server(url, browser=False):
+    """The page closed: the server exits once no turn runs (a running turn goes on). `browser`: the page is a browser
+    tab whose closing nobody reports, so the server keeps that wish even when the page loads again and exits
+    once no page has asked anything for a while (an open page pings every 10 s)."""
+    try:
+        quit_url = url.replace("/?t=", "/api/quit?t=") + ("&browser=1" if browser else "&now=1")
+        req = urllib.request.Request(quit_url, data=b"", method="POST")
+        with NOPROXY.open(req, timeout=3):
+            pass
+    except (OSError, ValueError):
+        pass
+
+
+# ---------- maxed app ----------
+
+def launch(argv):
+    """`--app`: the window, else the page in the browser. -> exit code."""
+    port = port_of(argv)
+    how = choose(argv)
+    if how == "window" and start_window(port):
+        return 0
+    url = ensure_server(port)
+    if not url:
+        return 1
+    if how == "none":
+        say(url)
+        return 0
+    if not plat.open_path(url):
+        # no browser here (an SSH session): the address is printed, the server stays until stopped
+        say(f"open this address in a browser: {url}")
+        return 0
+    say("opened in your web browser")
+    quit_server(url, browser=True)
+    return 0

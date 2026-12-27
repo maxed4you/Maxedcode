@@ -1,0 +1,427 @@
+// maxedcode app: the desktop window. One program for Windows, macOS and Linux, on x64 and ARM.
+//
+// The window shows maxedcode's own local web page (agent/maxedcode/webapp). All the agent's work is done by that
+// Python server; the window only gives the page what a desktop app can: folder and file dialogs, real paths of
+// dropped files, links in the system browser, notifications, the title bar color and real browser tabs.
+//
+// How it is started (agent/maxedcode/webapp/window.py does it for `maxed app`):
+//   electron <this folder> --port=3077 --python=<python> --agent=<local_agent.py>
+// Setup runs it once more on Windows to make the "maxedcode app" shortcuts:
+//   electron <this folder> --create-shortcuts --python=<python> --agent=<local_agent.py>
+'use strict'
+
+const { app, BrowserWindow, Menu, Notification, dialog, ipcMain, nativeTheme, screen, shell } = require('electron')
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const server = require('./server')
+const browserTabs = require('./browser-tabs')
+
+const APP_ID = 'maxedcode.app'                                   // its own taskbar button and pin on Windows
+const HOME = path.join(os.homedir(), '.maxedcode-app')         // server logs, window size, the window's profile
+const DESKTOP_DIR = path.dirname(__dirname)                      // desktop/: the icons
+const ICON_PNG = path.join(DESKTOP_DIR, 'maxedcode.png')
+const ICON = process.platform === 'win32' ? path.join(DESKTOP_DIR, 'maxedcode.ico') : ICON_PNG
+const BOUNDS_FILE = path.join(HOME, 'window.json')
+const DARK_BACKGROUND = '#0a0a0a'                                // --bg of app.css
+const LIGHT_BACKGROUND = '#ffffff'
+const DEFAULT_PORT = 3077
+
+// ---------- command line ----------
+
+function readOption(name) {
+  const prefix = `--${name}=`
+  const found = process.argv.find(arg => arg.startsWith(prefix))
+  return found ? found.slice(prefix.length) : ''
+}
+
+/** local_agent.py near this folder: desktop/electron -> agent/ in the repository, program/ in an install. */
+function findAgent() {
+  let dir = __dirname
+  for (let up = 0; up < 4; up++) {
+    for (const candidate of [path.join(dir, 'local_agent.py'), path.join(dir, 'agent', 'local_agent.py')]) {
+      if (fs.existsSync(candidate)) return candidate
+    }
+    dir = path.dirname(dir)
+  }
+  return ''
+}
+
+const options = {
+  port: parseInt(readOption('port'), 10) || DEFAULT_PORT,
+  python: readOption('python') || (process.platform === 'win32' ? 'python' : 'python3'),
+  agent: readOption('agent') || findAgent(),
+  createShortcuts: process.argv.includes('--create-shortcuts'),
+}
+
+/** On Windows, pythonw.exe next to python.exe starts maxedcode without a console window. */
+function windowlessPython() {
+  if (process.platform !== 'win32') return options.python
+  const pythonw = path.join(path.dirname(options.python), 'pythonw.exe')
+  return fs.existsSync(pythonw) ? pythonw : options.python
+}
+
+// ---------- state of the running window ----------
+
+let mainWindow = null
+let pageUrl = null              // the page address with its access token, once the server answers
+let pageOrigin = null
+let closeConfirmed = false      // the user agreed to close (or nothing was running)
+let stopTurnsOnClose = false    // "stop it and close" was chosen
+const notifications = new Set() // kept until closed, or a click on one would be lost
+
+// ---------- start ----------
+
+// Each port has its own profile, so a test window on another port does not take over the main one.
+app.setPath('userData', path.join(HOME, options.port === DEFAULT_PORT ? 'electron' : `electron-${options.port}`))
+
+if (options.createShortcuts) {
+  app.whenReady().then(() => app.exit(createShortcuts()))
+} else if (!app.requestSingleInstanceLock()) {
+  app.quit()                    // this window is open already: it comes to the front ('second-instance' below)
+} else {
+  if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
+  app.on('second-instance', bringWindowToFront)
+  app.on('window-all-closed', onAllWindowsClosed)
+  app.whenReady().then(openWindow)
+}
+
+async function openWindow() {
+  copyOldWindowStorage()
+  setMenu()
+  if (process.platform === 'darwin' && app.dock) app.dock.setIcon(ICON_PNG)
+
+  const saved = loadWindowBounds()
+  mainWindow = new BrowserWindow({
+    ...saved.bounds,
+    minWidth: 480,
+    minHeight: 360,
+    title: 'maxedcode',
+    icon: ICON,
+    show: false,
+    backgroundColor: DARK_BACKGROUND,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  })
+  if (saved.maximized) mainWindow.maximize()
+  if (process.platform === 'win32') {
+    // a taskbar pin of the window starts maxedcode, not electron.exe
+    mainWindow.setAppDetails({
+      appId: APP_ID,
+      appIconPath: ICON,
+      relaunchCommand: `"${windowlessPython()}" "${options.agent}" --app`,
+      relaunchDisplayName: 'maxedcode app',
+    })
+  }
+  watchWindow(mainWindow)
+  browserTabs.attach(mainWindow, state => sendToPage('browser-tab-state', state))
+  mainWindow.once('ready-to-show', () => mainWindow.show())
+  mainWindow.loadFile(path.join(__dirname, 'loading.html'))
+
+  try {
+    pageUrl = await server.ensureServer({ port: options.port, python: options.python, agent: options.agent, home: HOME })
+  } catch (error) {
+    dialog.showErrorBox('maxedcode', error.message)
+    closeConfirmed = true
+    mainWindow.close()
+    return
+  }
+  pageOrigin = new URL(pageUrl).origin
+  allowPagePermissions(mainWindow.webContents.session)
+  mainWindow.loadURL(pageUrl)
+}
+
+/** Every event of the main window and its page in one place. */
+function watchWindow(window) {
+  const page = window.webContents
+  // links that open a new window: the system browser
+  page.setWindowOpenHandler(({ url }) => {
+    openOutside(url)
+    return { action: 'deny' }
+  })
+  // the window itself only ever shows maxedcode's page (a Browser tab of the panel is a view of its own)
+  page.on('will-navigate', (event, url) => {
+    if (isOwnPage(url)) return
+    event.preventDefault()
+    openOutside(url)
+  })
+  page.on('page-title-updated', (event, title) => {
+    event.preventDefault()
+    window.setTitle(!title || title.startsWith('http') ? 'maxedcode' : title)
+  })
+  page.on('render-process-gone', (event, details) => {
+    if (details.reason !== 'clean-exit' && pageUrl) page.loadURL(pageUrl)
+  })
+  page.on('did-fail-load', (event, code, description, url, isMainFrame) => {
+    if (isMainFrame && code !== -3 && pageUrl && url.startsWith(pageOrigin)) {
+      dialog.showMessageBox(window, {
+        type: 'error',
+        message: `The maxedcode server does not answer (${description}).`,
+        detail: 'Close the window and open it again.',
+      })
+    }
+  })
+  page.on('before-input-event', (event, input) => {
+    if (handleShortcutKey(page, input)) event.preventDefault()
+  })
+  window.on('focus', () => window.flashFrame(false))
+  window.on('close', onCloseRequested)
+}
+
+// ---------- the page's requests (preload.js) ----------
+
+function fromOwnPage(event) {
+  return Boolean(event.senderFrame && isOwnPage(event.senderFrame.url))
+}
+
+function sendToPage(channel, message) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, message)
+}
+
+ipcMain.handle('pick-folder', async (event, start, title) => {
+  if (!fromOwnPage(event)) return null
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: title || undefined,
+    defaultPath: existingFolder(start),
+    properties: ['openDirectory', 'createDirectory'],
+  })
+  return result.canceled ? null : result.filePaths[0] || null
+})
+
+ipcMain.handle('pick-files', async (event, start) => {
+  if (!fromOwnPage(event)) return []
+  const result = await dialog.showOpenDialog(mainWindow, {
+    defaultPath: existingFolder(start),
+    properties: ['openFile', 'multiSelections'],
+  })
+  return result.canceled ? [] : result.filePaths
+})
+
+ipcMain.on('notify', (event, title, text) => {
+  if (fromOwnPage(event)) notify(title, text)
+})
+
+ipcMain.on('set-theme', (event, preference, isDark) => {
+  if (!fromOwnPage(event) || !mainWindow) return
+  // "system" keeps following the system theme, so the page's own "system" setting still sees its changes
+  nativeTheme.themeSource = ['dark', 'light'].includes(preference) ? preference : 'system'
+  mainWindow.setBackgroundColor(isDark ? DARK_BACKGROUND : LIGHT_BACKGROUND)
+})
+
+ipcMain.on('browser-tab', (event, message) => {
+  if (fromOwnPage(event)) browserTabs.handle(message)
+})
+
+// ---------- closing ----------
+
+async function onCloseRequested(event) {
+  if (closeConfirmed || !pageUrl) {
+    saveWindowBounds()
+    return
+  }
+  event.preventDefault()
+  // A turn still running: closing the window used to leave the agent working unseen. Ask what to do.
+  const running = await server.runningTurns(pageUrl)
+  if (running > 0) {
+    const answer = await dialog.showMessageBox(mainWindow, closeQuestion(running))
+    if (answer.response === 2) return                 // Cancel: the window stays open
+    stopTurnsOnClose = answer.response === 0
+  }
+  closeConfirmed = true
+  mainWindow.close()
+}
+
+function closeQuestion(running) {
+  if (pageLanguage() === 'ru') {
+    return {
+      type: 'question',
+      buttons: ['Остановить и закрыть', 'Пусть доделает в фоне', 'Отмена'],
+      defaultId: 0,
+      cancelId: 2,
+      message: `maxedcode ещё работает (чатов: ${running}).`,
+      detail: 'Если оставить работу в фоне, откройте окно снова, чтобы увидеть результат.',
+    }
+  }
+  return {
+    type: 'question',
+    buttons: ['Stop and close', 'Let it finish in the background', 'Cancel'],
+    defaultId: 0,
+    cancelId: 2,
+    message: `maxedcode is still working (${running} ${running === 1 ? 'chat' : 'chats'}).`,
+    detail: 'If it finishes in the background, open the window again to see the result.',
+  }
+}
+
+/** The page's language as it last told the server (~/.maxedcode-app/lang.txt), else "". */
+function pageLanguage() {
+  try {
+    return fs.readFileSync(path.join(HOME, 'lang.txt'), 'utf8').trim()
+  } catch (error) {
+    return ''
+  }
+}
+
+async function onAllWindowsClosed() {
+  if (pageUrl) await server.tellWindowClosed(pageUrl, stopTurnsOnClose)
+  app.quit()
+}
+
+// ---------- small helpers ----------
+
+function isOwnPage(url) {
+  if (!pageOrigin || !url) return false
+  return url === pageOrigin || url.startsWith(pageOrigin + '/') || url.startsWith('about:')
+}
+
+/** An outside address goes to the system browser (or mail program); nothing else is opened. */
+function openOutside(url) {
+  if (/^(https?:|mailto:)/i.test(url)) shell.openExternal(url).catch(() => {})
+}
+
+function existingFolder(folder) {
+  try {
+    if (folder && fs.statSync(folder).isDirectory()) return folder
+  } catch (error) {
+    // not there any more
+  }
+  return os.homedir()
+}
+
+function bringWindowToFront() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+/** A finished turn or a question while the window is not in front. */
+function notify(title, text) {
+  if (!mainWindow || (mainWindow.isFocused() && !mainWindow.isMinimized())) return
+  if (process.platform === 'darwin' && app.dock) app.dock.bounce('informational')
+  else mainWindow.flashFrame(true)
+  if (!Notification.isSupported()) return
+  const note = new Notification({ title: title || 'maxedcode', body: text || '', icon: ICON_PNG })
+  notifications.add(note)
+  note.on('click', bringWindowToFront)
+  note.on('close', () => notifications.delete(note))
+  note.show()
+}
+
+/**
+ * The app page may use the clipboard; nothing else (camera, microphone, location ...) is ever granted.
+ * Voice runs in its own Python process, not in the page.
+ */
+function allowPagePermissions(pageSession) {
+  const allowed = new Set(['clipboard-read', 'clipboard-sanitized-write', 'fullscreen'])
+  pageSession.setPermissionRequestHandler((contents, permission, allow, details) => {
+    allow(allowed.has(permission) && isOwnPage(details.requestingUrl))
+  })
+}
+
+/** The application menu: macOS needs one for copy / paste / quit; Windows and Linux show none. */
+function setMenu() {
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null)
+    return
+  }
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
+  ]))
+}
+
+/**
+ * Windows and Linux have no menu, so the usual keys are handled here: Ctrl + / - / 0 zoom the page,
+ * F12 or Ctrl+Shift+I opens the developer tools. -> true when the key was used.
+ */
+function handleShortcutKey(page, input) {
+  if (process.platform === 'darwin' || input.type !== 'keyDown') return false
+  if (input.key === 'F12' || (input.control && input.shift && input.key.toLowerCase() === 'i')) {
+    page.toggleDevTools()
+    return true
+  }
+  if (!input.control || input.alt) return false
+  const zoom = page.getZoomLevel()
+  if (input.key === '=' || input.key === '+') page.setZoomLevel(Math.min(zoom + 0.5, 5))
+  else if (input.key === '-') page.setZoomLevel(Math.max(zoom - 0.5, -5))
+  else if (input.key === '0') page.setZoomLevel(0)
+  else return false
+  return true
+}
+
+// ---------- window size and position ----------
+
+/** The last size and place, when it is still on a screen; else 80% of the screen, centered. */
+function loadWindowBounds() {
+  const area = screen.getPrimaryDisplay().workAreaSize
+  const fallback = {
+    bounds: { width: Math.min(Math.round(area.width * 0.8), 1800), height: Math.min(Math.round(area.height * 0.85), 1150) },
+    maximized: false,
+  }
+  try {
+    const saved = JSON.parse(fs.readFileSync(BOUNDS_FILE, 'utf8'))
+    const bounds = { x: saved.x, y: saved.y, width: saved.width, height: saved.height }
+    if (!Object.values(bounds).every(Number.isFinite)) return fallback
+    const onScreen = screen.getAllDisplays().some(display => overlaps(display.workArea, bounds))
+    return onScreen ? { bounds, maximized: Boolean(saved.maximized) } : fallback
+  } catch (error) {
+    return fallback
+  }
+}
+
+function overlaps(a, b) {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+}
+
+function saveWindowBounds() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  try {
+    fs.mkdirSync(HOME, { recursive: true })
+    fs.writeFileSync(BOUNDS_FILE, JSON.stringify({ ...mainWindow.getNormalBounds(), maximized: mainWindow.isMaximized() }))
+  } catch (error) {
+    // the size is only a convenience
+  }
+}
+
+// ---------- once: things the older windows left ----------
+
+/**
+ * The page keeps its chat folders and project names in localStorage. The older Windows window (WebView2) kept them
+ * in ~/.maxedcode-app/webview2: on the first start they are copied into this window's own profile.
+ */
+function copyOldWindowStorage() {
+  const target = path.join(app.getPath('userData'), 'Local Storage')
+  const source = path.join(HOME, 'webview2', 'EBWebView', 'Default', 'Local Storage')
+  if (fs.existsSync(target) || !fs.existsSync(source)) return
+  try {
+    fs.cpSync(source, target, { recursive: true })
+  } catch (error) {
+    // nothing lost: the page starts with an empty list of folders
+  }
+}
+
+/** "maxedcode app" on the desktop and in the Start menu (Windows; setup asks for them). -> exit code. */
+function createShortcuts() {
+  if (process.platform !== 'win32') return 0
+  const startMenu = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
+  let failed = 0
+  for (const folder of [app.getPath('desktop'), startMenu]) {
+    const link = path.join(folder, 'maxedcode app.lnk')
+    const made = shell.writeShortcutLink(link, 'create', {
+      target: windowlessPython(),
+      args: `"${options.agent}" --app`,
+      cwd: path.dirname(options.agent),
+      icon: ICON,
+      iconIndex: 0,
+      appUserModelId: APP_ID,          // notifications and the taskbar pin belong to this shortcut
+      description: 'maxedcode in its own window',
+    })
+    console.log(made ? `Shortcut: ${link}` : `Shortcut not created: ${link}`)
+    if (!made) failed++
+  }
+  return failed ? 1 : 0
+}
