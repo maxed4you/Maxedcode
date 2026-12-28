@@ -5,12 +5,13 @@ import tempfile
 import threading
 import time
 import types
+from types import SimpleNamespace as N
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from maxedcode import slots, voice
+from maxedcode import slots, texts, voice
 from maxedcode.voice import brain, client, engine, install, languages, owner, service, talker, text as tx
 from maxedcode.voice.service import Events, Service
 from maxedcode.voice.talk import SPOKEN_LIMIT, Talk
@@ -148,6 +149,167 @@ class EveryLanguage(unittest.TestCase):
             p = languages.pack("de")
             self.assertEqual((p["names"], p["say"]["wait"], len(p["say"]["ack"])), (["computer"], "Sofort.", 3))
             self.assertIn("ja", p["yes"])
+
+
+class Packages(unittest.TestCase):
+    """Only ready-made builds are installed. WebRTC's echo canceller is optional: Windows on ARM has no build of it,
+    and the voice installed with an error there (2026-12-27); a needed package without a build is named plainly."""
+
+    def setUp(self):
+        self.lib = Path(tempfile.mkdtemp()) / "lib"
+        self.addCleanup(lambda: __import__("shutil").rmtree(self.lib.parent, True))
+        # nothing is built or kept on this computer: a test with a compiler here must not start a real build
+        for name, value in (("LIB", self.lib), ("WHEELS", self.lib.parent / "wheels"), ("can_build", lambda: False)):
+            patcher = patch.object(install, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def run_install(self, fails=()):
+        asked = []
+
+        def pip(target, packages, *more):
+            asked.append(packages)
+            target.mkdir(parents=True, exist_ok=True)
+            return "nope" if any(p in fails for p in packages) else ""
+        with patch.object(install, "pip_install", pip):
+            install.install_packages(lambda what, part: None)
+        return asked
+
+    def test_without_the_optional_one_the_voice_is_still_ready(self):
+        asked = self.run_install(fails=install.OPTIONAL)
+        self.assertEqual(asked, [install.PACKAGES, *[(o,) for o in install.OPTIONAL]])
+        self.assertTrue(install.packages_ready())
+        self.assertEqual((self.lib / ".ready").read_text(encoding="utf-8").splitlines(), list(install.PACKAGES))
+
+    def test_with_it_too(self):
+        self.run_install()
+        self.assertTrue(install.packages_ready())
+        self.assertIn(install.OPTIONAL[0], (self.lib / ".ready").read_text(encoding="utf-8"))
+
+    def test_a_needed_one_that_fails_stops_and_leaves_nothing(self):
+        with self.assertRaises(RuntimeError):
+            self.run_install(fails=install.PACKAGES[:1])
+        self.assertFalse(self.lib.exists())
+        self.assertFalse(install.packages_ready())
+
+    def test_an_install_of_the_old_list_stays_ready(self):
+        self.lib.mkdir(parents=True)
+        (self.lib / ".ready").write_text("\n".join([*install.PACKAGES[:2], "pywebrtc-audio==0.2.0", install.PACKAGES[2]]),
+                                         encoding="utf-8")
+        self.assertTrue(install.packages_ready())
+
+    def test_a_missing_build_is_named(self):
+        uv = ("Because pywebrtc-audio==0.2.0 has no usable wheels and you require pywebrtc-audio==0.2.0, we can "
+              "conclude that your requirements are unsatisfiable.")
+        pip = "ERROR: No matching distribution found for sherpa-onnx==2.0.4"
+        self.assertIn("pywebrtc-audio has no ready-made build for", install.install_error(uv))
+        self.assertIn("sherpa-onnx has no ready-made build for", install.install_error(pip))
+        self.assertIn("no internet", install.install_error("Connection reset by peer"))
+
+
+class OptionalBuilt(unittest.TestCase):
+    """WebRTC's canceller has no ready-made build for Windows on ARM: it is built here when a compiler is, once, and
+    kept (voice.WHEELS); without a compiler the voice does without it. An install that has the needed packages
+    already gets it too (add_optional), and a try that did not work is not repeated."""
+
+    def setUp(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: __import__("shutil").rmtree(root, True))
+        self.lib = root / "lib"
+        self.lib.mkdir()
+        (self.lib / ".ready").write_text("\n".join(install.PACKAGES), encoding="utf-8")
+        for name, value in (("LIB", self.lib), ("WHEELS", root / "wheels")):
+            patcher = patch.object(install, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def top_up(self, compiler=True, builds=True):
+        built = []
+
+        def pip(target, packages, *more):
+            return "" if built else "no usable wheels"
+
+        def build(package):
+            if builds:
+                built.append(package)
+            return "" if builds else "the compiler failed"
+        with patch.object(install, "pip_install", pip), patch.object(install, "can_build", lambda: compiler), \
+                patch.object(install, "build_wheel", build):
+            install.add_optional()
+        return built
+
+    def ready(self):
+        return (self.lib / ".ready").read_text(encoding="utf-8").splitlines()
+
+    def test_it_is_built_here_and_installed(self):
+        self.assertEqual(self.top_up(), list(install.OPTIONAL))
+        self.assertEqual(self.ready(), [*install.PACKAGES, *install.OPTIONAL])
+
+    def test_without_a_compiler_the_voice_does_without_it_and_does_not_try_again(self):
+        self.assertEqual(self.top_up(compiler=False), [])
+        self.assertEqual(self.ready(), list(install.PACKAGES))
+        self.assertEqual((self.lib / ".tried").read_text(encoding="utf-8").splitlines(), list(install.OPTIONAL))
+        with patch.object(install, "can_build") as asked:
+            install.add_optional()
+        asked.assert_not_called()
+
+    def test_a_failed_build_leaves_the_voice_ready(self):
+        self.top_up(builds=False)
+        self.assertTrue(install.packages_ready())
+
+    def test_one_built_before_is_used_as_a_ready_made_one(self):
+        install.WHEELS.mkdir()
+        with patch.object(install.subprocess, "run") as run:
+            run.return_value = N(returncode=0, stdout=b"", stderr=b"")
+            install.pip_install(self.lib, install.OPTIONAL, "--no-deps")
+        self.assertIn("--find-links", run.call_args.args[0])
+
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("numpy"), "numpy is not installed")
+class EchoLeft(unittest.TestCase):
+    """The own canceller in a simulated room: what is left of its echo where speech is looked for (speech()) is
+    taken out too, more than the filter alone does, most of all while it still learns; a person talking over the
+    voice is kept, so interrupting it still works."""
+    RATE = 16000
+
+    def talk(self, rng, seconds, loud):
+        import numpy as np
+        n = int(seconds * self.RATE)
+        x = np.convolve(rng.standard_normal(n), np.hanning(9), "same")
+        env, at = np.zeros(n), 0
+        while at < n:
+            on = int(rng.uniform(0.12, 0.25) * self.RATE)
+            env[at:at + on] = (np.hanning(on) * rng.uniform(0.5, 1.0))[:n - at]
+            at += on + int(rng.uniform(0.03, 0.12) * self.RATE)
+        return x * env * loud / (np.abs(x * env).max() + 1e-9)
+
+    def test_echo_goes_and_a_person_stays(self):
+        import numpy as np
+        from maxedcode.voice.echo import BLOCK, Canceller
+        rng, r = np.random.default_rng(0), self.RATE
+        far = self.talk(rng, 10, 0.5).astype(np.float32)
+        room = np.zeros(2400)
+        room[640] = 0.5
+        room[640:] += rng.standard_normal(1760) * np.exp(-np.arange(1760) / 700) * 0.08
+        echo = np.convolve(far, room)[:len(far)]
+        echo = echo + 0.05 * np.tanh(4 * echo)
+        person = np.zeros_like(far)
+        person[int(6.5 * r):int(8.0 * r)] = self.talk(rng, 1.5, 0.35)
+        near = (echo + person + rng.standard_normal(len(far)) * 1e-3).astype(np.float32)
+        c = Canceller(np)
+        clean, speech = [], []
+        for i in range(0, len(far) - BLOCK + 1, BLOCK):
+            clean.append(c.process(near[i:i + BLOCK], far[i:i + BLOCK]))
+            speech.append(c.speech())
+        clean, speech = np.concatenate(clean), np.concatenate(speech)
+
+        def db(a, b):
+            return 10 * np.log10((a ** 2).mean() / max((b ** 2).mean(), 1e-20))
+        first, only, both = slice(int(0.3 * r), int(1.5 * r)), slice(3 * r, int(6.4 * r)), slice(int(6.6 * r), int(7.9 * r))
+        self.assertGreater(db(near[first], speech[first]), db(near[first], clean[first]) + 6)   # while it learns
+        self.assertGreater(db(near[only], speech[only]), 30)
+        self.assertGreater(db(near[only], speech[only]), db(near[only], clean[only]) + 3)
+        self.assertGreater(-db(person[both], speech[both]), -2)       # the person talking over it: kept
 
 
 class Models(unittest.TestCase):
@@ -652,16 +814,17 @@ class Slots(unittest.TestCase):
 class Files(unittest.TestCase):
     def test_settings_are_checked(self):
         with tempfile.TemporaryDirectory() as d, patch.object(voice, "HOME", Path(d)), \
-                patch.object(voice, "SETTINGS", Path(d) / "settings.json"):
+                patch.object(voice, "SETTINGS", Path(d) / "voice.json"), \
+                patch.object(voice.configs, "DIR", Path(d)):
             self.assertEqual(voice.save({"voice": "3", "wake": False})["voice"], 3)
             self.assertIs(voice.settings()["wake"], False)
             for bad in ({"voice": 55}, {"mode": "yolo"}, {"nope": 1}, {"language": "xx"}, {"speed": "fast"}):
                 with self.assertRaises(ValueError):
                     voice.save(bad)
             for old, new in ((True, "active"), (False, "off")):          # what 1.3.1 saved
-                (Path(d) / "settings.json").write_text(json.dumps({"orb": old}), encoding="utf-8")
+                (Path(d) / "voice.json").write_text(json.dumps({"orb": old}), encoding="utf-8")
                 self.assertEqual(voice.settings()["orb"], new)
-            (Path(d) / "settings.json").write_text('{"voice": 99, "follow": 5, "x": 1}', encoding="utf-8")
+            (Path(d) / "voice.json").write_text('{"voice": 99, "follow": 5, "x": 1}', encoding="utf-8")
             self.assertEqual((voice.settings()["voice"], voice.settings()["follow"]), (0, 5))
 
     def test_the_chat_shows_only_the_words(self):
@@ -791,8 +954,8 @@ class Mark(unittest.TestCase):
         self.mod, o = orb, orb.Orb.__new__(orb.Orb)
         o.s = types.SimpleNamespace(cfg=dict(voice.DEFAULTS))
         o.talk = types.SimpleNamespace(approval=None, heard="", answer="", names=lambda: "джарвис,jarvis", mic=types.SimpleNamespace(error=""),
-                                       owner=None, stranger_at=0.0, speaking=False, brain=types.SimpleNamespace(busy=False))
-        o.t, o.open, o.drag, o.seen, o.until, o.changed, o.busy_at = orb.TEXT["ru"], False, None, ("", ""), 0.0, 100.0, 100.0
+                                       owner=None, stranger_at=0.0, hearing="", speaking=False, brain=types.SimpleNamespace(busy=False))
+        o.t, o.open, o.drag, o.seen, o.until, o.changed, o.busy_at = texts.group("orb", "ru"), False, None, ("", ""), 0.0, 100.0, 100.0
         self.orb = o
 
     def on(self, state, now):
@@ -821,8 +984,11 @@ class Mark(unittest.TestCase):
         self.assertNotIn("Джарвис", self.orb.how_to_call())
         cfg["hotkey"] = ""
         self.assertEqual(self.orb.how_to_call(), "")
-        self.assertEqual(set(self.mod.TEXT["ru"]), set(self.mod.TEXT["en"]))
-        self.assertLessEqual(set(self.mod.COLORS), set(self.mod.TEXT["ru"]))
+        # its texts are rows of texts.csv (orb.*): every state it colours has its words, in both languages
+        ru, en = texts.group("orb", "ru"), texts.group("orb", "en")
+        self.assertEqual(set(ru), set(en))
+        self.assertLessEqual(set(self.mod.COLORS), set(ru))
+        self.assertNotEqual(ru["listen"], en["listen"])
 
 
 class FakeOwner:
@@ -938,6 +1104,164 @@ class Voiceprint(unittest.TestCase):
             o.cfg["owner"] = False
             o.embed = None
             self.assertTrue(o.mine([0] * 16000))
+
+
+class Listening(Conversation):
+    """Called once (its name, the talk button, the hotkey), "listen": "always" keeps it listening without its name
+    until it is turned off or sent to sleep; "name" waits for its name again after "follow" seconds (2026-12-27: in a
+    talk from the window it fell asleep while its button still showed the talk on)."""
+
+    def test_always_it_does_not_fall_asleep(self):
+        self.talk.cfg["listen"] = "always"
+        self.talk.called()
+        self.talk.awake_until = time.monotonic() - 100          # long after the last words
+        self.assertTrue(self.talk.awake)
+        self.talk.sleep()                                        # "sleep", or "stop" said in silence
+        self.assertFalse(self.talk.awake)
+
+    def test_by_name_it_sleeps_after_a_while(self):
+        self.talk.cfg["listen"] = "name"
+        self.talk.called()
+        self.assertTrue(self.talk.awake)
+        self.talk.awake_until = time.monotonic() - 1
+        self.assertFalse(self.talk.awake)
+
+    def test_not_called_yet_it_waits_for_its_name(self):
+        self.talk.cfg["listen"] = "always"
+        self.assertFalse(self.talk.awake)
+
+    def test_the_setting_is_checked(self):
+        self.assertEqual(voice.clean({"listen": "name"}), {"listen": "name"})
+        with self.assertRaises(ValueError):
+            voice.clean({"listen": "sometimes"})
+
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("numpy"), "numpy is not installed")
+class QuietMicrophone(unittest.TestCase):
+    """A microphone that gives exact zeros between phrases (the system's noise suppression) is no missing one."""
+
+    def mic(self):
+        import numpy as np
+        from maxedcode.voice import audio
+        with patch.object(audio, "libs", lambda: (np, None)):
+            m = audio.Mic({"mic": ""}, types.SimpleNamespace(take=lambda n: np.zeros(n, np.float32)))
+        m.sound_at = m.last = time.monotonic()
+        return m, np
+
+    def test_silence_after_sound_is_no_fault(self):
+        m, np = self.mic()
+        m._take(np.full((320, 1), 0.01, np.float32), 320, None, None)
+        m.sound_at -= 30                                         # half a minute of zeros since
+        m._take(np.zeros((320, 1), np.float32), 320, None, None)
+        self.assertEqual(m.error, "")
+
+    def test_one_that_never_gave_a_sound_is_said(self):
+        m, np = self.mic()
+        m.sound_at -= 30
+        m._take(np.zeros((320, 1), np.float32), 320, None, None)
+        self.assertIn("silence", m.error)
+
+
+class WordsSoFar(Conversation):
+    """The words of a phrase while it is said go to the window and the mark: in a dictation, or when it listens;
+    not while it speaks (the microphone may hear its own voice); the phrase's end clears them."""
+
+    def heard(self):
+        return [d for kind, d in self.events if kind == "hearing"]
+
+    def test_asleep_nothing_is_shown(self):
+        self.talk.on_words("открой")
+        self.assertEqual(self.heard(), [])
+
+    def test_listening_they_are_shown_and_the_end_clears_them(self):
+        self.talk.called()
+        self.talk.on_words("открой")
+        self.talk.on_words("открой файл")
+        self.assertEqual(self.heard(), [{"text": "открой", "dictation": False}, {"text": "открой файл", "dictation": False}])
+        self.talk.on_text("открой файл readme")
+        self.assertEqual(self.heard()[-1], {"text": "", "dictation": False})
+        self.assertEqual(self.talk.hearing, "")
+
+    def test_not_while_it_speaks_unless_it_dictates(self):
+        self.talk.called()
+        self.speaker.active = True
+        self.talk.on_words("эхо")
+        self.assertEqual(self.heard(), [])
+        self.talk.dictating = time.monotonic() + 60
+        self.talk.on_words("пишу")
+        self.assertEqual(self.heard(), [{"text": "пишу", "dictation": True}])
+
+
+@unittest.skipUnless(__import__("importlib").util.find_spec("numpy"), "numpy is not installed")
+class EarLooks(unittest.TestCase):
+    """engine.Ear recognizes a phrase so far while it is said, in a thread of its own; the final recognition does
+    not wait for it, and words of a phrase that is over are never given out."""
+
+    def ear(self):
+        import numpy as np
+        ear = engine.Ear.__new__(engine.Ear)
+        ear.np, ear.lang, ear.took = np, "ru", 0.0
+        ear.rest, ear.kept, ear.count, ear.talking = np.zeros(0, np.float32), [], 0, False
+        ear.phrase, ear.began, ear.next_look, ear.looking, ear.seen = 0, 0, 0, False, None
+        ear.lock = threading.Lock()
+
+        class Stream:
+            def __init__(self):
+                self.result = types.SimpleNamespace(text="")
+
+            def accept_waveform(self, rate, samples):
+                self.result.text = f"{len(samples) // 320} blocks"
+
+            def set_option(self, *a):
+                pass
+        ear.asr = types.SimpleNamespace(create_stream=Stream, decode_stream=lambda s: None)
+        self.speech, self.segments = False, []
+        test = self
+
+        class Vad:
+            front = property(lambda v: test.segments[0])
+
+            def accept_waveform(self, x):
+                pass
+
+            def is_speech_detected(self):
+                return test.speech
+
+            def empty(self):
+                return not test.segments
+
+            def pop(self):
+                test.segments.pop(0)
+
+            def reset(self):
+                pass
+        ear.vad = Vad()
+        return ear, np
+
+    def feed(self, ear, np, n):
+        out = []
+        for _ in range(n):
+            out += ear.feed(np.full(320, 0.01, np.float32))
+            for _ in range(50):                  # a look's thread finishes in its own time
+                if not ear.looking:
+                    break
+                time.sleep(0.002)
+        return out
+
+    def test_words_come_while_it_is_said_then_the_phrase(self):
+        ear, np = self.ear()
+        self.speech = True
+        events = self.feed(ear, np, 80)
+        kinds = [e[0] for e in events]
+        self.assertEqual(kinds[0], "start")
+        looks = [e[1] for e in events if e[0] == "words"]
+        self.assertGreaterEqual(len(looks), 2)                      # every half second of speech
+        self.assertNotEqual(looks[0], looks[-1])                    # growing
+        self.speech = False
+        self.segments.append(types.SimpleNamespace(start=0, samples=np.zeros(16000, np.float32)))
+        events = self.feed(ear, np, 2)
+        self.assertEqual([e[0] for e in events], ["text"])          # the phrase, no late words of it after
+        self.assertEqual([e for e in self.feed(ear, np, 30) if e[0] == "words"], [])
 
 
 if __name__ == "__main__":

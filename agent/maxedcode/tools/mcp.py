@@ -1,20 +1,34 @@
 """MCP servers: config, startup, calls."""
 from contextlib import suppress
 import asyncio
+import builtins
 import json
 import os
 import shutil
-from ..config import DEFER_TOOLS, HOME, MCP_DEFER, MCP_FILE
+from ..config import DEFER_TOOLS, HOME, MCP_DEFER, MCP_FILE, load_json
 
 MCP_CALL_TIMEOUT = float(os.environ.get("AGENT_MCP_TIMEOUT", "120"))   # one tool call at most (DeepSeek Harness: 60)
 MCP_RESTARTS = 3          # reconnects of a dropped server per session
 MCP_CONNECT_WAIT = 15     # seconds a call waits for a reconnecting server
+
+def first_cause(e):
+    """The error inside a group of them (the MCP package runs its parts in task groups): "not signed in" instead of
+    "unhandled errors in a TaskGroup (1 sub-exception)"."""
+    group = getattr(builtins, "BaseExceptionGroup", ())          # Python 3.11+
+    while isinstance(e, group) and e.exceptions:
+        e = e.exceptions[0]
+    return e
+
 
 # ───────────────────────── MCP ─────────────────────────
 class MCP:
     def __init__(self):
         self.srv = {}  # name -> {status, tools, client, stop}
         self.selected = set()  # deferred MCP schemas requested by the model
+        # An OAuth server without tokens: the terminal opens the browser to sign in (interactive), a turn of the
+        # window reports it instead (mcp_auth); say tells the person where to sign in
+        self.interactive = False
+        self.say = None
 
     def _all_specs(self):
         out = []
@@ -58,8 +72,8 @@ class MCP:
 
     @staticmethod
     def save(servers):
-        HOME.mkdir(parents=True, exist_ok=True)
-        MCP_FILE.write_text(json.dumps({"mcpServers": servers}, ensure_ascii=False, indent=2), encoding="utf-8")
+        MCP_FILE.parent.mkdir(parents=True, exist_ok=True)
+        MCP_FILE.write_text(json.dumps({**load_json(MCP_FILE), "mcpServers": servers}, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def start(self, name, c):
         self.stop(name)
@@ -94,8 +108,10 @@ class MCP:
                 from mcp.client.stdio import stdio_client
             except ImportError:
                 raise RuntimeError('the mcp 2.x package is required: pip install -U "mcp>=2"') from None
+            auth = None
             if c.get("url"):
-                target = c["url"]
+                from .mcp_auth import provider
+                target, auth = c["url"], provider(name, c, self.interactive, self.say)
             else:
                 cmd = c["command"]
                 params = StdioServerParameters(command=shutil.which(cmd) or cmd, args=c.get("args", []),
@@ -105,11 +121,12 @@ class MCP:
                 HOME.mkdir(parents=True, exist_ok=True)
                 errlog = open(HOME / f"mcp-{name}.log", "a", encoding="utf-8")
                 target = stdio_client(params, errlog=errlog)
-            async with MCPClient(target) as cl:
+            async with MCPClient(target, auth=auth) as cl:
                 tools = (await cl.list_tools()).tools
                 st.update(tools=tools, client=cl, status=f"ok, tools: {len(tools)}")
                 await st["stop"].wait()
         except Exception as e:
+            e = first_cause(e)
             st["status"] = f"error: {type(e).__name__}: {e}"[:200]
         finally:
             st["client"] = None

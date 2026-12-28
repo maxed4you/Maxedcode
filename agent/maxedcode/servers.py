@@ -272,8 +272,11 @@ def kind_of(base, key="", timeout=2, health=None):
     if isinstance(lms, dict) and isinstance(lms.get("data"), list) and \
             any(isinstance(m, dict) and "state" in m for m in lms["data"]):
         return "lmstudio"
-    if isinstance(get(r + "/api/extra/version", key, timeout), dict):
-        return "koboldcpp"
+    kobold = get(r + "/api/extra/version", key, timeout)
+    if isinstance(kobold, dict):
+        # Basalt answers KoboldCpp's requests too ("1.122.1-basalt-raw"): while it loads its /health does not say
+        # "basalt", and it was taken for KoboldCpp then and saved so in connection.json
+        return "basalt" if "basalt" in str(kobold.get("version") or "").lower() else "koboldcpp"
     props = get(r + "/props", key, timeout)
     if isinstance(props, dict) and ("default_generation_settings" in props or "build_info" in props):
         return "llamacpp"
@@ -539,7 +542,7 @@ def describe(base, key="", kind="", model=None, timeout=3):
         with suppress(Exception):
             online = model_ids(base, key, timeout) is not None
     ctx_from = ""
-    if cloud and not ctx:               # never the number left in config.json: that is another server's window
+    if cloud and not ctx:               # never the number left in connection.json: that is another server's window
         ctx, known = cloud_ctx(use)
         ctx_from = "model" if known else "assumed"
     return {"kind": kind, "ctx": ctx, "model": loaded, "props": props, "online": online, "use": use,
@@ -594,10 +597,10 @@ def strata_source():
 
 def picked(kind):
     """A program's file found by "Find programs" or picked by the user (maxedcode.launch keeps them in
-    <home>/launch.json "paths"), while it is still there."""
-    home = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode")
+    configs/launch.json "paths"), while it is still there."""
+    from . import configs
     with suppress(Exception):
-        path = (json.loads((home / "launch.json").read_text(encoding="utf-8")).get("paths") or {}).get(kind)
+        path = (json.loads(configs.LAUNCH.read_text(encoding="utf-8")).get("paths") or {}).get(kind)
         if path and Path(path).exists():
             return path
     return None

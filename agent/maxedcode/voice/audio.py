@@ -216,9 +216,12 @@ class Mic:
         self.q = queue.Queue(maxsize=3000)           # a minute: recognition of a long phrase never loses sound
         self.stream, self.last, self.error = None, 0.0, ""
         self.sound_at = 0.0                          # when it last gave anything but digital silence
+        self.gave_sound = False                      # it gave some since it was opened: then silence is no fault
         self.level = 0.0
-        from pywebrtc_audio import AudioProcessor
-        self.clean = AudioProcessor(sample_rate=RATE, echo_cancellation=True)
+        self.clean = None
+        with suppress(ImportError):          # not here (install.OPTIONAL: no build, no compiler): echo.py does it
+            from pywebrtc_audio import AudioProcessor
+            self.clean = AudioProcessor(sample_rate=RATE, echo_cancellation=True)
         self.clear = Canceller(self.np)
 
     def open(self):
@@ -234,12 +237,16 @@ class Mic:
             self.error = str(e)
             self.stream = None
         self.last = self.sound_at = time.monotonic()
+        self.gave_sound = False
 
     def _take(self, data, frames, _time, _status):
         self.last = time.monotonic()
         if abs(data).max() > 5e-5:                   # a live microphone is never this quiet: one step of 16 bits is 3e-5
-            self.sound_at, self.error = self.last, ""
-        elif self.last - self.sound_at > 10:         # a muted headset, a virtual device: said, not switched by itself
+            self.sound_at, self.error, self.gave_sound = self.last, "", True
+        elif not self.gave_sound and self.last - self.sound_at > 10:
+            # a muted headset, a virtual device: said, not switched by itself. Only when it never gave a sound since it
+            # was opened: a microphone with the system's noise suppression (Windows Studio Effects, Voice Focus) gives
+            # exact zeros between phrases, and the voice showed "No microphone" while it heard fine
             self.error = "the microphone gives only silence"
         with suppress(queue.Full):
             self.q.put_nowait((data[:, 0].copy(), self.speaker.take(frames)))
@@ -253,9 +260,11 @@ class Mic:
                     self.stream is None and time.monotonic() - self.last > 5:
                 self._again()
             return None
-        x = self.clean.process(near, far)
+        clear = self.clear.process(near, far)
+        # where speech is looked for: WebRTC's canceller, else the own one with its suppressor of the echo left
+        x = self.clean.process(near, far) if self.clean else self.clear.speech()
         self.level = max(float(self.np.sqrt((x * x).mean())), self.level * 0.85)
-        return x, self.clear.process(near, far)
+        return x, clear
 
     def _again(self):
         """Unplugged, or the default changed: PortAudio only sees new devices after a restart, which also ends the

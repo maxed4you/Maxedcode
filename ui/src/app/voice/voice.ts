@@ -13,6 +13,7 @@ import { Toasts } from '../shared/toast/toasts';
 import { WindowSettings } from '../window-settings/window-settings';
 import { VoiceEvent } from './interfaces/voice-event';
 import { VoiceInfo } from './interfaces/voice-info';
+import { joinWords } from './join-words';
 
 const TEXT_EVERY = 120; // ms: streamed text goes to the voice in pieces
 const THINK_EVERY = 2500; // ms: the reasoning goes to the second voice this often at most
@@ -40,6 +41,10 @@ export class Voice {
   /** The open chat is connected to the voice (a talk). */
   readonly attached = signal(false);
   readonly dictating = signal(false);
+  /** The words of the phrase being said in a talk, so far (empty when none): shown over the input. */
+  readonly hearing = signal('');
+  /** The input as it was before the phrase being dictated: its words so far follow it. */
+  private dictatedBefore: string | null = null;
   /** The voice loads (~4 s): a click meanwhile takes it back. */
   readonly starting = signal(false);
 
@@ -210,6 +215,7 @@ export class Voice {
     const session = this.turnChat ?? this.openChats.current();
     switch (event.type) {
       case 'command': // what was said: a message for the open chat
+        this.hearing.set('');
         this.say(this.openChats.current(), event.message ?? '', event.text);
         break;
       case 'stop':
@@ -223,6 +229,10 @@ export class Voice {
         break;
       case 'approve':
         this.server.post('/api/approve', { id: event.id, decision: event.ok ? 'allow' : 'deny' }).catch(() => undefined);
+        break;
+      case 'hearing': // the words of the phrase being said, so far
+        if (event.dictation) this.dictateSoFar(event.text ?? '');
+        else this.hearing.set(event.text ?? '');
         break;
       case 'dictation':
         this.insert(event.text ?? '');
@@ -263,14 +273,25 @@ export class Voice {
   }
 
   /** Dictated words go at the end of the input, a space apart from what is there. */
+  /** A dictated phrase: into the input, in the place of its words so far (dictateSoFar). */
   private insert(text: string): void {
     const session = this.openChats.current();
-    const now = this.drafts.of(session)().text;
-    this.drafts.change(session, { text: now + (now && !/\s$/.test(now) ? ' ' : '') + text });
+    const now = this.dictatedBefore ?? this.drafts.of(session)().text;
+    this.dictatedBefore = null;
+    this.drafts.change(session, { text: joinWords(now, text) });
     this.layout.focusInput();
   }
 
+  /** The words of a phrase being dictated, so far: in the input after what it had, replaced as they grow. */
+  private dictateSoFar(words: string): void {
+    const session = this.openChats.current();
+    this.dictatedBefore ??= this.drafts.of(session)().text;
+    this.drafts.change(session, { text: words ? joinWords(this.dictatedBefore, words) : this.dictatedBefore });
+    if (!words) this.dictatedBefore = null;
+  }
+
   private lost(): void {
+    this.hearing.set('');
     this.attached.set(false);
     this.dictating.set(false);
     this.starting.set(false);

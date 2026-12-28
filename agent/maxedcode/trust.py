@@ -4,7 +4,7 @@
 agents (programs) and permissions, and a skill of the project can hold !`commands`. In a folder nobody has trusted only
 the harmless tuning keys (HARMLESS) count and those commands do not run. The terminal asks once per folder, before the
 interface starts; --print says what was left out, the window offers a button. `maxed --trust` in the folder trusts it; so does
-MAXEDCODE_TRUST_PROJECT=1 (CI). The answers are in ~/.maxedcode/trusted_folders.json. Stdlib only, no config: config.py
+MAXEDCODE_TRUST_PROJECT=1 (CI). The answers are in configs/trusted_folders.json. Stdlib only, no config: config.py
 reads its settings through here."""
 import json
 import os
@@ -20,7 +20,8 @@ IGNORED = []        # what this run left out of the folder's settings (names of 
 
 
 def _file():
-    return Path.home() / ".maxedcode" / "trusted_folders.json"
+    from . import configs
+    return configs.TRUSTED
 
 
 def _load():
@@ -34,7 +35,7 @@ def _load():
 def _save(d):
     with suppress(OSError):
         _file().parent.mkdir(parents=True, exist_ok=True)
-        _file().write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+        _file().write_text(json.dumps({"$schema": "./trusted_folders.schema.json", **d}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _norm(p):

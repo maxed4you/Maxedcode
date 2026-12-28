@@ -1,6 +1,7 @@
 """Run a model on this PC (maxedcode/launch.py): contexts offered, the remembered choice, GGUF files found and
 read, a busy port never freed by killing an unknown program, and the LM Studio start (one slot, nothing
 reloaded when it already serves the choice). No server is started: commands are faked."""
+import json
 import os
 import struct
 import tempfile
@@ -11,10 +12,12 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-launch-tests-")
 os.environ.setdefault("AGENT_HOME", _HOME.name)
 
-from maxedcode import launch, servers  # noqa: E402
+from maxedcode import configs, launch, servers  # noqa: E402
 
 # config may be imported already with another home (several suites in one process): never the real one
 launch.home = lambda: Path(_HOME.name)
+launch.state_file = lambda: Path(_HOME.name) / "launch.json"      # configs/launch.json of this suite alone
+launch.models_file = lambda: Path(_HOME.name) / "models.json"
 
 
 def gguf(path, ctx, arch="llama", extra_array=True):
@@ -34,6 +37,10 @@ class Contexts(unittest.TestCase):
         self.assertEqual(launch.ctx_options(131072), [16384, 32768, 65536, 131072])
         self.assertEqual(launch.ctx_options(None, 98304), [16384, 32768, 65536, 98304, 131072, 262144])
         self.assertEqual(launch.ctx_options(8192), [16384])          # never below what the agent needs
+
+    def test_a_model_of_a_million_is_offered_all_of_it_an_unknown_one_up_to_256k(self):
+        self.assertEqual(launch.ctx_options(1048576)[-3:], [262144, 524288, 1048576])
+        self.assertEqual(launch.ctx_options(None)[-1], 262144)
 
     def test_the_last_context_used_with_a_model_wins(self):
         st = {"ctx": {"lmstudio|m": 65536}}
@@ -72,6 +79,82 @@ class Gguf(unittest.TestCase):
                 names = sorted(p.name for p, _ in launch.gguf_files())
             # tiny.gguf is too small to be a model; the split model counts once
             self.assertEqual(names, ["big-00001-of-00002.gguf", "solo.gguf"])
+
+
+    def test_a_folder_of_ones_own_counts_once_without_draft_heads_with_the_size_of_all_parts(self):
+        # C:\LocalModels\models and its folders, as the search of the disks found them (2026-12-27): every model
+        # twice, an MTP head as a model, and a split model as big as its first part (its header only)
+        with tempfile.TemporaryDirectory() as d:
+            inner = Path(d, "Qwen-125B")
+            inner.mkdir()
+            for name, size in (("q-00001-of-00002.gguf", 1000), ("q-00002-of-00002.gguf", 70_000_000),
+                               ("mtp-q-Q8_0.gguf", 60_000_000), ("mmproj-F16.gguf", 60_000_000)):
+                with open(inner / name, "wb") as f:
+                    f.truncate(size)
+            with patch.object(launch, "load_state", lambda: {"model_dirs": [d, str(inner)]}), \
+                    patch.object(Path, "home", lambda: Path(d, "nobody")):
+                found = launch.gguf_files()
+            self.assertEqual([(p.name, size) for p, size in found], [("q-00001-of-00002.gguf", 70_001_000)])
+
+
+def basalt(path, meta):
+    """A Basalt model file: "BASALTMF", version 2, its parts' table from byte 64 (name, offset, size), the parts."""
+    import json
+    body = json.dumps(meta).encode()
+    parts = [(b"tokenizer/vocab.json", b"{}"), (b"meta", body)]
+    table, data, offset = b"", b"", 64 + 128 * len(parts)
+    for name, content in parts:
+        table += name.ljust(64, b"\0") + struct.pack("<QQ", offset + len(data), len(content)) + bytes(48)
+        data += content
+    Path(path).write_bytes(b"BASALTMF" + struct.pack("<IIQ", 2, len(parts), 0).ljust(56, b"\0") + table + data)
+
+
+class BasaltFiles(unittest.TestCase):
+    def test_the_context_comes_from_its_meta_part(self):
+        with tempfile.TemporaryDirectory() as d:
+            basalt(Path(d, "m.basalt"), {"format": "basalt", "gguf_kv": {"general.name": "M", "mistral5.context_length": 1048576}})
+            self.assertEqual(launch.model_ctx(Path(d, "m.basalt")), 1048576)
+            basalt(Path(d, "none.basalt"), {"format": "basalt", "gguf_kv": {}})
+            self.assertIsNone(launch.model_ctx(Path(d, "none.basalt")))
+            Path(d, "bad.basalt").write_bytes(b"nope")
+            self.assertIsNone(launch.model_ctx(Path(d, "bad.basalt")))
+            gguf(Path(d, "m.gguf"), 131072)
+            self.assertEqual(launch.model_ctx(Path(d, "m.gguf")), 131072)
+            self.assertIsNone(launch.model_ctx(Path(d, "m.safetensors")))
+
+
+class OllamaOff(unittest.TestCase):
+    """Ollama is off: its models come from its manifests; since Ollama 0.13 in manifests-v2 (manifests stays empty),
+    and OLLAMA_MODELS may put them anywhere (C:\LocalModels\ollama\models here)."""
+
+    def test_the_models_of_both_folders_with_their_sizes(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            new = Path(d, "manifests-v2", "ollama.com", "library", "qwen4")
+            new.mkdir(parents=True)
+            (new / "35b-a3b").write_text(json.dumps({"layers": [
+                {"mediaType": "application/vnd.ollama.image.model", "size": 30_000_000_000},
+                {"mediaType": "application/vnd.ollama.image.model", "size": 22_000_000_000},
+                {"mediaType": "application/vnd.ollama.image.template", "size": 900}]}), encoding="utf-8")
+            old = Path(d, "manifests", "registry.ollama.ai", "someone", "tiny")
+            old.mkdir(parents=True)
+            (old / "latest").write_text("{}", encoding="utf-8")
+            with patch.object(launch, "ollama_dir", lambda: Path(d)), patch.object(servers, "port_down", lambda base: True), \
+                    patch.object(launch, "gguf_dirs", lambda: []):          # not the models of the PC the test runs on
+                models = launch.ollama_models()
+        self.assertEqual([(m["id"], m["size"]) for m in models], [("qwen4:35b-a3b", 52_000_000_000), ("someone/tiny:latest", None)])
+
+    def test_the_context_comes_from_the_model_layer_file(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            tag = Path(d, "manifests-v2", "ollama.com", "library", "qwen4")
+            tag.mkdir(parents=True)
+            (tag / "35b").write_text(json.dumps({"layers": [
+                {"mediaType": "application/vnd.ollama.image.model", "digest": "sha256:abc", "size": 9}]}), encoding="utf-8")
+            Path(d, "blobs").mkdir()
+            gguf(Path(d, "blobs", "sha256-abc"), 1048576, "qwen4")
+            with patch.object(launch, "ollama_dir", lambda: Path(d)), patch.object(servers, "port_down", lambda base: True):
+                self.assertEqual(launch.ollama_models()[0]["max_ctx"], 1048576)
 
 
 class Port(unittest.TestCase):
@@ -431,3 +514,246 @@ class Start(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServerDown(unittest.TestCase):
+    """The model server in the settings is off here: the terminal and the window offer the same ways to start it."""
+
+    def test_the_server_in_use_is_read_fresh_from_the_settings(self):
+        from maxedcode import configs
+        with tempfile.TemporaryDirectory() as d, patch.object(configs, "SETTINGS", Path(d, "settings.json")), \
+                patch.object(configs, "SERVER", Path(d, "connection.json")), patch.dict(os.environ, {"AGENT_BASE_URL": "", "AGENT_SERVER": ""}):
+            Path(d, "connection.json").write_text('{"base_url": "http://127.0.0.1:8080/v1", "server": "basalt"}', encoding="utf-8")
+            self.assertEqual(launch.current_server(), ("http://127.0.0.1:8080/v1", "basalt"))
+            Path(d, "settings.json").write_text('{"base_url": "http://127.0.0.1:11434/v1", "server": "Ollama"}', encoding="utf-8")
+            self.assertEqual(launch.current_server(), ("http://127.0.0.1:11434/v1", "ollama"))     # settings.json wins
+
+    def test_off_here_the_window_gets_the_same_start_again(self):
+        basalt = {"kind": "auto:basalt", "label": "Basalt", "base": "http://127.0.0.1:8080/v1", "installed": True,
+                  "running": False, "ways": [{"id": "builtin"}], "models": []}
+        catalog = {"servers": [basalt], "recent": [{"kind": "auto:basalt", "label": "Basalt", "way": "builtin",
+                                                    "model": "C:\\models\\Mistral-5-Nano.basalt", "name": "", "ctx": 262144}]}
+        with patch.object(launch, "current_server", lambda: ("http://127.0.0.1:8080/v1", "koboldcpp")), \
+                patch.object(launch, "is_down", lambda base: True), patch.object(launch, "load_state", lambda: {"searched": True}), \
+                patch.object(launch, "catalog", lambda: catalog):
+            d = launch.down_answer()
+        self.assertEqual((d["down"], d["label"], d["program"]), (True, "Basalt", {"kind": "auto:basalt", "label": "Basalt"}))
+        self.assertEqual((d["again"]["what"], d["again"]["ctx"], d["again"]["way"]), ("Mistral-5-Nano", 262144, "builtin"))
+        with patch.object(launch, "current_server", lambda: ("http://127.0.0.1:8080/v1", "")), patch.object(launch, "is_down", lambda base: False):
+            self.assertEqual(launch.down_answer(), {"down": False, "base": "http://127.0.0.1:8080/v1"})
+
+    def test_only_a_server_on_this_computer_is_asked(self):
+        from maxedcode.webapp import server
+        asked = []
+        with patch.object(launch, "current_server", lambda: ("https://api.openai.com/v1", "openai")), \
+                patch.object(servers, "port_down", lambda base: asked.append(base) or True):
+            self.assertEqual(server.model_state(), {"base": "https://api.openai.com/v1", "kind": "openai", "local": False, "up": None})
+        with patch.object(launch, "current_server", lambda: ("http://127.0.0.1:8080/v1", "basalt")), \
+                patch.object(servers, "offline", lambda: False), patch.object(servers, "port_down", lambda base: asked.append(base) or True):
+            self.assertEqual(server.model_state()["up"], False)
+        self.assertEqual(asked, ["http://127.0.0.1:8080/v1"])
+
+
+class OllamaImport(unittest.TestCase):
+    """A GGUF model of the model folders shows in Ollama's list and goes into Ollama at its first start, by hard
+    links: a 100 GB model is never copied."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.models = self.root / "models" / "Qwen3.8-Flash-Next-125B-Q4_K_XL"
+        self.models.mkdir(parents=True)
+        for i in (1, 2):
+            (self.models / f"Qwen3.8-Flash-Next-UD-Q4_K_XL-0000{i}-of-00002.gguf").write_bytes(bytes([i]) * 1000)
+        (self.models / "mmproj-F16.gguf").write_bytes(b"p" * 100)
+        self.ollama = self.root / "ollama"
+        (self.ollama / "blobs").mkdir(parents=True)
+        self.first = self.models / "Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00002.gguf"
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_its_name_and_its_parts(self):
+        self.assertEqual(launch.ollama_name(self.first), "qwen3.8-flash-next-ud-q4_k_xl")
+        self.assertEqual([p.name[-20:] for p in launch.gguf_parts(self.first)], ["-00001-of-00002.gguf", "-00002-of-00002.gguf"])
+        self.assertEqual(launch.gguf_projector(self.first).name, "mmproj-F16.gguf")
+
+    def test_listed_until_ollama_has_it(self):
+        import shutil
+        blobs = self.ollama / "blobs"
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "BLOB_MIN", 500), \
+                patch.object(launch, "gguf_files", lambda: [(self.first, 2000)]):
+            offered = launch.ollama_importable([])
+            self.assertEqual([(m["name"], m["import"], m["vision"]) for m in offered], [("Qwen3.8-Flash-Next-UD-Q4_K_XL", True, True)])
+            self.assertEqual(launch.ollama_importable([{"id": "qwen3.8-flash-next-ud-q4_k_xl:latest"}]), [])   # its name
+            os.link(self.first, blobs / "sha256-a")                                 # its file is one of Ollama's blobs
+            self.assertEqual(launch.ollama_importable([]), [])
+            (blobs / "sha256-a").unlink()
+            for i, part in enumerate(launch.gguf_parts(self.first)):                 # a copy imported by hand
+                shutil.copy(part, blobs / f"sha256-{i}")
+            self.assertEqual(launch.ollama_importable([]), [])
+
+    def test_the_import_links_every_file_and_creates_the_model(self):
+        import hashlib
+        ran = []
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "ollama_cli", lambda: "ollama"), \
+                patch.object(launch, "run", lambda cmd, **kw: ran.append(cmd) or (0, "success")):
+            name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None)
+        self.assertEqual((name, err), ("qwen3.8-flash-next-ud-q4_k_xl", ""))
+        for f in [*launch.gguf_parts(self.first), self.models / "mmproj-F16.gguf"]:
+            blob = self.ollama / "blobs" / f"sha256-{hashlib.sha256(f.read_bytes()).hexdigest()}"
+            self.assertTrue(blob.exists())
+            self.assertTrue(os.path.samefile(blob, f))                         # a link, not a copy
+        self.assertEqual(ran[0][1:3], ["create", "qwen3.8-flash-next-ud-q4_k_xl"])
+        modelfile = Path(ran[0][-1]).read_text(encoding="utf-8").splitlines()
+        parts = launch.gguf_parts(self.first)                                  # every part: Ollama finds no other one
+        self.assertEqual(modelfile, [f"FROM {parts[0]}", f"FROM {parts[1]}", f"FROM {self.models / 'mmproj-F16.gguf'}"])
+
+    def test_a_projector_ollama_refuses_leaves_the_model_without_it(self):
+        ran = []
+        answers = iter([(1, "unsupported projector"), (0, "success")])
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "ollama_cli", lambda: "ollama"), \
+                patch.object(launch, "run", lambda cmd, **kw: ran.append(Path(cmd[-1]).read_text(encoding="utf-8")) or next(answers)):
+            name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None)
+        self.assertEqual(err, "")
+        self.assertEqual(ran[-1].strip().splitlines(), [f"FROM {p}" for p in launch.gguf_parts(self.first)])
+
+
+class ModelsFile(unittest.TestCase):
+    """configs/models.json: every program, the models it runs, its active one; a model written by hand shows."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        for name, value in (("state_file", lambda: Path(self.tmp.name) / "launch.json"),
+                            ("models_file", lambda: Path(self.tmp.name) / "models.json")):
+            p = patch.object(launch, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def read(self):
+        import json
+        return json.loads((Path(self.tmp.name) / "models.json").read_text(encoding="utf-8"))
+
+    def test_the_active_model_and_contexts_live_there_not_in_launch_json(self):
+        import json
+        launch.remember("auto:basalt", model="C:/m/Mistral.basalt", ctx=262144, way="builtin")
+        self.assertEqual(self.read()["auto:basalt"]["active"], "C:/m/Mistral.basalt")
+        self.assertEqual(self.read()["auto:basalt"]["models"][0]["ctx"], 262144)
+        state = json.loads((Path(self.tmp.name) / "launch.json").read_text(encoding="utf-8"))
+        self.assertNotIn("model", state)
+        self.assertNotIn("ctx", state)
+        self.assertEqual(launch.load_state()["model"], {"auto:basalt": "C:/m/Mistral.basalt"})
+
+    def test_an_active_model_changed_by_hand_is_the_one_used(self):
+        import json
+        launch.remember("ollama", model="qwen4:35b-a3b")
+        data = self.read()
+        data["ollama"]["active"] = "qwen4:35b-a3b-q4"
+        (Path(self.tmp.name) / "models.json").write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(launch.load_state()["model"]["ollama"], "qwen4:35b-a3b-q4")
+
+    def test_a_look_writes_what_was_found_and_keeps_what_was_written_by_hand(self):
+        import json
+        (Path(self.tmp.name) / "models.json").write_text(json.dumps({"ollama": {"label": "Ollama", "active": "", "models": [
+            {"id": "my-model:latest", "name": "my model", "max_ctx": 131072},
+            {"id": "gone:latest", "name": "gone", "found": True}]}}), encoding="utf-8")
+        found = [{"id": "qwen4:35b-a3b", "name": "qwen4:35b-a3b", "size": 52_200_000_000, "max_ctx": 1048576}]
+        own = launch.own_models("ollama", found, launch.read_models())
+        self.assertEqual([(m["id"], m["own"], m["max_ctx"]) for m in own], [("my-model:latest", True, 131072)])
+        launch.write_models_list([{"kind": "ollama", "label": "Ollama", "models": found + own}])
+        rows = self.read()["ollama"]["models"]
+        self.assertEqual([(m["id"], m.get("found", False)) for m in rows], [("qwen4:35b-a3b", True), ("my-model:latest", False)])
+        self.assertEqual(rows[0]["size_gb"], 52.2)
+
+
+class ReasoningSwitch(unittest.TestCase):
+    """Start models -> Reasoning: which models can answer without thinking, and what the agent sends then."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        for p in (patch.object(configs, "MODELS", root / "models.json"), patch.object(launch, "models_file", lambda: configs.MODELS),
+                  patch.object(launch, "state_file", lambda: root / "launch.json")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_which_models_have_it(self):
+        programs = [{"kind": "auto:basalt", "running": True, "base": "http://127.0.0.1:8080/v1", "loaded": {"model": "nano"}, "models": [
+            {"id": "a", "name": "Qwen4-35B"}, {"id": "b", "name": "gpt-oss-20b"}, {"id": "c", "name": "Nano"},
+            {"id": "d", "name": "Nano2", "loaded": True}, {"id": "e", "name": "Told"}]}]
+        mine = {"auto:basalt": {"models": [{"id": "a", "think": False}, {"id": "e", "levels": ["none", "on"]}]}}
+        with patch.object(launch.efforts, "detect", return_value=["none", "low", "high"]) as asked:
+            launch.with_thinking(programs, mine)
+        asked.assert_called_once_with("http://127.0.0.1:8080/v1", "", "nano", "basalt")       # only the one that runs
+        models = {m["id"]: m for m in programs[0]["models"]}
+        self.assertEqual({k: m.get("think") for k, m in models.items()}, {"a": False, "b": None, "c": None, "d": True, "e": True})
+        launch.write_models_list([{**programs[0], "label": "Basalt"}])
+        kept = {m["id"]: m for m in launch.read_models()["auto:basalt"]["models"]}
+        self.assertEqual(kept["d"]["levels"], ["none", "low", "high"])            # known when it does not run, too
+        self.assertIn("$schema", json.loads(configs.MODELS.read_text(encoding="utf-8")))
+
+    def test_the_switch_is_found_for_the_model_in_use(self):
+        here = "http://127.0.0.1:8080/v1"
+        launch.save_state({"model": {"auto:basalt": "C:/m/a.basalt", "ollama": "x"}})
+        launch.set_switch("auto:basalt", "C:/m/a.basalt", "think", False)
+        launch.set_switch("ollama", "q:latest", "think", False)
+        self.assertTrue(launch.thinking_off(here, "a", "basalt"))
+        self.assertTrue(launch.thinking_off("http://127.0.0.1:11434/v1", "q", "ollama"))
+        self.assertFalse(launch.thinking_off("http://127.0.0.1:11434/v1", "x", "ollama"))
+        self.assertFalse(launch.thinking_off("http://10.0.0.5:8080/v1", "a", "basalt"))      # another computer's
+        launch.save_state({"model": {"auto:basalt": "C:/m/b.basalt"}})
+        self.assertFalse(launch.thinking_off(here, "b", "basalt"))
+
+    def test_off_sends_none_whatever_level_is_chosen(self):
+        from maxedcode import config
+        launch.save_state({"model": {"auto:basalt": "a"}})
+        with patch.object(config, "BASE_URL", "http://127.0.0.1:8080/v1"), patch.object(config, "SERVER_KIND", "basalt"), \
+                patch.object(config, "MODEL", "qwen4"), patch.object(config, "_EFFORTS_FOR", None), \
+                patch.object(config, "_ANNOUNCED", False), patch.object(config, "SERVER_EFFORTS", []), \
+                patch.object(servers, "advertised_efforts", return_value=["none", "low", "high"]) as levels:
+            for on, want in ((False, {"low": "none", "high": "none", "ultra": "none"}), (True, {"low": "low", "high": "high", "ultra": "high"})):
+                launch.set_switch("auto:basalt", "a", "think", on)
+                config.detect_server_efforts()
+                self.assertEqual({e: config.wire_effort(e) for e in want}, want)
+            launch.set_switch("auto:basalt", "a", "think", False)
+            levels.return_value = ["low", "high"]                  # it always thinks: nothing to switch off
+            config.detect_server_efforts()
+            self.assertEqual(config.wire_effort("high"), "high")
+
+
+class OllamaImportWithMtp(OllamaImport):
+    """An MTP head next to a model (mtp-<model>-<quant>.gguf) goes in with it as DRAFT, by its switch in models.json."""
+
+    def setUp(self):
+        super().setUp()
+        self.head = self.models / "mtp-Qwen3.8-Flash-Next-Q8_0.gguf"
+        self.head.write_bytes(b"m" * 300)
+        for name, value in (("models_file", lambda: self.root / "models.json"), ("gguf_dirs", lambda: [self.root / "models"])):
+            p = patch.object(launch, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_the_head_of_its_family_is_found_and_on(self):
+        m = {"id": str(self.first), "name": "Qwen3.8-Flash-Next-UD-Q4_K_XL", "import": True}
+        launch.with_mtp([m], {})
+        self.assertEqual((Path(m["mtp"]).name, m["use_mtp"]), ("mtp-Qwen3.8-Flash-Next-Q8_0.gguf", True))
+        self.assertIsNone(launch.mtp_for("Qwen4-35B-A3B-Q4_K_XL", [self.head]))
+        launch.set_switch("ollama", str(self.first), "use_mtp", False)                       # the switch in Start models
+        self.assertIsNone(launch.mtp_choice(self.first))
+        launch.set_switch("ollama", str(self.first), "use_mtp", True)
+        self.assertEqual(launch.mtp_choice(self.first), self.head)
+
+    def test_the_import_takes_it_as_draft_or_goes_in_without_it(self):
+        ran, answers = [], iter([(0, "success")])
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "ollama_cli", lambda: "ollama"), \
+                patch.object(launch, "run", lambda cmd, **kw: ran.append((cmd[2], Path(cmd[-1]).read_text(encoding="utf-8"))) or next(answers)):
+            name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None, self.head)
+        self.assertEqual(name, "qwen3.8-flash-next-ud-q4_k_xl-mtp")
+        self.assertIn(f"DRAFT {self.head}", ran[0][1])
+        answers = iter([(1, "unsupported draft architecture"), (0, "success")])
+        ran.clear()
+        with patch.object(launch, "ollama_dir", lambda: self.ollama), patch.object(launch, "ollama_cli", lambda: "ollama"), \
+                patch.object(launch, "run", lambda cmd, **kw: ran.append((cmd[2], Path(cmd[-1]).read_text(encoding="utf-8"))) or next(answers)):
+            name, err = launch.ollama_import(str(self.first), lambda text, pct=None: None, self.head)
+        self.assertEqual((name, err), ("qwen3.8-flash-next-ud-q4_k_xl", ""))
+        self.assertNotIn("DRAFT", ran[-1][1])

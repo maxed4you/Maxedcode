@@ -101,9 +101,14 @@
     <mx-setting-row [label]="'voice.progress' | language" [sub]="'voice.progressSub' | language">
       <mx-toggle-switch [checked]="!!setting('progress')" (checkedChange)="set({ progress: $event })" />
     </mx-setting-row>
-    <mx-setting-row [label]="'voice.follow' | language" [sub]="'voice.followSub' | language">
-      <mx-pick-button [options]="follows()" [value]="value('follow')" (valueChange)="setNumber('follow', $event)" />
+    <mx-setting-row [label]="'voice.listen' | language" [sub]="'voice.listenSub' | language">
+      <mx-pick-button [options]="listens()" [value]="value('listen')" (valueChange)="set({ listen: $event })" />
     </mx-setting-row>
+    @if (value('listen') === 'name') {
+      <mx-setting-row [label]="'voice.follow' | language" [sub]="'voice.followSub' | language">
+        <mx-pick-button [options]="follows()" [value]="value('follow')" (valueChange)="setNumber('follow', $event)" />
+      </mx-setting-row>
+    }
     @if (devices()) {
       <mx-setting-row [label]="'voice.mic' | language">
         <mx-pick-button [options]="micOptions()" [value]="value('mic')" (valueChange)="set({ mic: $event })" />

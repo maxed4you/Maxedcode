@@ -25,6 +25,8 @@ os.environ.setdefault("AGENT_HOME", _HOME.name)
 from maxedcode import launch, servers  # noqa: E402
 
 launch.home = lambda: Path(_HOME.name)
+launch.state_file = lambda: Path(_HOME.name) / "launch.json"      # configs/launch.json of this suite alone
+launch.models_file = lambda: Path(_HOME.name) / "models.json"
 ROUNDS = max(1, int(os.environ.get("MAXEDCODE_STRESS") or 1))
 SEED = int(os.environ.get("MAXEDCODE_STRESS_SEED") or time.time())
 KINDS = ["", "strata", "llamacpp", "lmstudio", "ollama", "vllm", "koboldcpp", "jan", "tgwui"]
@@ -323,16 +325,17 @@ class SettingsValues(unittest.TestCase):
     """The window's settings form with any values: a ValueError naming the field, or saved; the files stay JSON."""
     def setUp(self):
         from maxedcode import appsettings
+        from maxedcode import sections
         self.s = appsettings
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root, True)
-        self.files = {"USER_SETTINGS": root / "settings.json", "CONFIG_FILE": root / "config.json",
+        self.files = {"USER_SETTINGS": root / "settings.json", "CONFIG_FILE": root / "connection.json",
                       "MEMORY_FILE": root / "MEMORY.md", "RECENT_FILE": root / "recent.json"}
         for name, path in self.files.items():
             p = patch.object(appsettings, name, path)
             p.start()
             self.addCleanup(p.stop)
-        for p in (patch.object(appsettings.config, "STATE_FILE", root / "state.json"),
+        for p in (patch.object(sections.configs, "DIR", root),
                   patch.object(servers, "find_base", lambda addr, key="", timeout=2: addr)):
             p.start()
             self.addCleanup(p.stop)

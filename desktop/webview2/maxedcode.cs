@@ -404,6 +404,8 @@ class MainWindow : Form
             if (data != null && data.ContainsKey("notify"))
                 Notify(Convert.ToString(data["title"]), data.ContainsKey("text") ? Convert.ToString(data["text"]) : "");
             if (data != null && data.ContainsKey("dropped")) Dropped(e, Convert.ToString(data["dropped"]));
+            if (data != null && data.ContainsKey("closeHeard") && closeWait != null) closeWait.Stop();
+            if (data != null && data.ContainsKey("closeAnswer")) CloseAnswered(Convert.ToString(data["closeAnswer"]));
         };
         core.ProcessFailed += delegate(object s, CoreWebView2ProcessFailedEventArgs e)
         {
@@ -420,11 +422,18 @@ class MainWindow : Form
     const string Bridge = @"
 if (window === window.top) (() => {
   const host = window.chrome.webview, drops = {}, states = []
-  let last = 0
+  let last = 0, closeAsked = null, asking = false
   host.addEventListener('message', event => {
     const data = event.data || {}
     if (data.dropped && drops[data.dropped]) { drops[data.dropped](data.paths || []); delete drops[data.dropped] }
     if (data.browser === 'state') states.forEach(callback => callback(data))
+    if (data.askClose && closeAsked) {
+      host.postMessage({ closeHeard: true })
+      if (asking) return            // its dialog is open already
+      asking = true
+      Promise.resolve().then(() => closeAsked(data.askClose)).catch(() => 'cancel')
+        .then(choice => { asking = false; host.postMessage({ closeAnswer: String(choice) }) })
+    }
   })
   const ask = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body) }).then(answer => answer.json())
@@ -441,6 +450,7 @@ if (window === window.top) (() => {
     setTheme: (preference, isDark) => host.postMessage('theme:' + (isDark ? 'dark' : 'light')),
     browserTab: message => host.postMessage({ dpr: window.devicePixelRatio, ...message }),
     onBrowserTabState: callback => { states.push(callback) },
+    onCloseAsked: answer => { closeAsked = answer },
   })
 })()";
 
@@ -631,10 +641,46 @@ if (window === window.top) (() => {
 
     bool stopTurns;                                         // the user chose "stop it and close"
 
+    // The page asks with its own dialog (window.maxedcodeDesktop.onCloseAsked), as in desktop/electron/main.js; when it
+    // does not take the question within 3 seconds (not loaded, broken), a message box asks.
+    System.Windows.Forms.Timer closeWait;                   // runs until the page has heard the question
+    bool closeAsking, closeAgreed, pageSilent;
+
+    void AskPageToClose(int running)
+    {
+        closeAsking = true;
+        if (closeWait == null)
+        {
+            closeWait = new System.Windows.Forms.Timer();
+            closeWait.Interval = 3000;
+            closeWait.Tick += delegate { closeWait.Stop(); closeAsking = false; pageSilent = true; Close(); };
+        }
+        closeWait.Start();
+        web.CoreWebView2.PostWebMessageAsJson("{\"askClose\":" + running + "}");
+    }
+
+    void CloseAnswered(string answer)
+    {
+        if (!closeAsking) return;
+        closeWait.Stop();
+        closeAsking = false;
+        if (answer != "stop" && answer != "background") return;     // Cancel: the window stays open
+        stopTurns = answer == "stop";
+        closeAgreed = true;
+        BeginInvoke(new Action(Close));                     // not inside the page's message
+    }
+
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         // A turn still running: closing the window used to leave the agent working unseen. Ask what to do.
-        int running = url != null && e.CloseReason == CloseReason.UserClosing ? Server.Running(url) : 0;
+        int running = url != null && !closeAgreed && e.CloseReason == CloseReason.UserClosing ? Server.Running(url) : 0;
+        if (running > 0 && !pageSilent && web != null && web.CoreWebView2 != null)
+        {
+            e.Cancel = true;
+            AskPageToClose(running);
+            return;
+        }
+        pageSilent = false;
         if (running > 0)
         {
             bool ru = Lang() == "ru";

@@ -21,6 +21,8 @@ os.environ.setdefault("AGENT_HOME", _HOME.name)
 from maxedcode import launch, servers  # noqa: E402
 
 launch.home = lambda: Path(_HOME.name)
+launch.state_file = lambda: Path(_HOME.name) / "launch.json"      # configs/launch.json of this suite alone
+launch.models_file = lambda: Path(_HOME.name) / "models.json"
 
 
 class FakeServer:
@@ -392,11 +394,11 @@ class ConnectionAfterStart(unittest.TestCase):
         launch.save_state({})
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root, True)
-        self.user, self.cfg, self.state = root / "settings.json", root / "config.json", root / "state.json"
+        self.user, self.cfg = root / "settings.json", root / "connection.json"
         for p in (patch.object(appsettings, "USER_SETTINGS", self.user), patch.object(appsettings, "CONFIG_FILE", self.cfg),
                   patch.object(appsettings, "MEMORY_FILE", root / "MEMORY.md"),
                   patch.object(appsettings, "RECENT_FILE", root / "recent.json"),
-                  patch.object(appsettings.config, "STATE_FILE", self.state),
+                  patch.object(appsettings.configs, "DIR", root),
                   patch.object(appsettings, "server_models", return_value=["gemma"]),
                   patch.object(launch, "listener", lambda port: 111),
                   patch.dict(os.environ, {"MAXEDCODE_OFFLINE": ""})):
@@ -423,7 +425,7 @@ class ConnectionAfterStart(unittest.TestCase):
         self.assertTrue(r["ok"], r)
         cfg = json.loads(self.cfg.read_text(encoding="utf-8"))
         self.assertEqual(cfg["base_url"], "http://127.0.0.1:8080/v1")
-        self.assertNotIn("model", cfg)              # a model id of the previous server would be sent to it
+        self.assertIsNone(cfg["model"])              # a model id of the previous server would be sent to it
 
     def test_connection_says_the_server_was_started_here(self):
         self.start("lmstudio", "http://127.0.0.1:1234/v1", "gemma")

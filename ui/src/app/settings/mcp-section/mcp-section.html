@@ -6,6 +6,16 @@
   <mx-settings-group>
     @for (server of data.mcp; track server.name) {
       <mx-settings-item [name]="server.name" [sub]="server.url || server.command || ''">
+        @if (server.oauth) {
+          @if (server.signedIn) {
+            <span class="tag ok">{{ 'mcp.signedInTag' | language }}</span>
+            <button type="button" class="btn small" (click)="signOut(server.name)">{{ 'mcp.signOut' | language }}</button>
+          } @else {
+            <button type="button" class="btn small" [disabled]="signingIn() === server.name" (click)="signIn(server.name)">
+              {{ (signingIn() === server.name ? 'mcp.signingIn' : 'mcp.signIn') | language }}
+            </button>
+          }
+        }
         <button type="button" class="icon-btn" [title]="'remove' | language" (click)="remove(server.name)"><mx-icon name="x" /></button>
       </mx-settings-item>
     } @empty {

@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "trusted_folders.json",
+  "description": "Folders whose own .maxedcode/settings.json may run commands.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints from it."
+    },
+    "trusted": {
+      "description": "Trusted folders.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "declined": {
+      "description": "Folders you said no to.",
+      "type": "object",
+      "default": {}
+    }
+  }
+}

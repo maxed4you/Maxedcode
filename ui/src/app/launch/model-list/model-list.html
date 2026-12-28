@@ -19,7 +19,6 @@
         tabindex="0"
         [class.on]="model.id === chosen().model?.id"
         [attr.aria-checked]="model.id === chosen().model?.id"
-        [title]="model.id"
         (click)="pickModel(model)"
         (keydown.enter)="pickModel(model)"
       >
@@ -36,6 +35,9 @@
         @if (model.loaded) {
           <span class="tag ok">{{ 'runLoaded' | language }}</span>
         }
+        @if (model.import) {
+          <span class="tag" [title]="'runImportHint' | language">{{ 'runImport' | language }}</span>
+        }
       </div>
     }
   </div>
@@ -50,6 +52,24 @@
         </button>
       }
     </div>
+  </div>
+}
+@if (chosen().model?.reasoning) {
+  <div class="switch think">
+    <mx-toggle-switch [checked]="!!chosen().model?.think" [label]="'runThink' | language" (checkedChange)="setThinking($event)" />
+    <span class="switch-text">
+      <span>{{ 'runThink' | language }}</span>
+      <span class="sub">{{ 'runThinkSub' | language }}</span>
+    </span>
+  </div>
+}
+@if (chosen().model?.mtp; as mtp) {
+  <div class="switch mtp">
+    <mx-toggle-switch [checked]="!!chosen().model?.use_mtp" [label]="'runMtp' | language" (checkedChange)="setMtp($event)" />
+    <span class="switch-text">
+      <span>{{ 'runMtp' | language }}</span>
+      <span class="sub">{{ 'runMtpSub' | language: { file: fileName(mtp) } }}</span>
+    </span>
   </div>
 }
 @if (readsFiles()) {

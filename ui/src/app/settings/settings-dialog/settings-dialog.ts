@@ -1,4 +1,7 @@
 import { Component, effect, inject, untracked } from '@angular/core';
+import { AgentSettings } from '../../agent-settings/agent-settings';
+import { Language } from '../../language/language';
+import { WindowSettings } from '../../window-settings/window-settings';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Layout } from '../../layout/layout';
 import { Icon } from '../../shared/icon/icon';
@@ -51,15 +54,28 @@ export class SettingsDialog {
 
   protected readonly sections = SETTINGS_SECTIONS;
 
+  private readonly openChats = inject(OpenChats);
+  private readonly projects = inject(Projects);
+  private readonly folderCli = inject(FolderCli);
+  private readonly agentSettings = inject(AgentSettings);
+  private readonly windowSettings = inject(WindowSettings);
+  private readonly language = inject(Language);
+
   constructor() {
-    const openChats = inject(OpenChats);
-    const projects = inject(Projects);
-    const folderCli = inject(FolderCli);
-    // opened: the lists of the open chat's folder, read again (a file may have been edited by hand)
+    // opened, and every other section picked: the files of configs/ are read again, so a change made by hand (or
+    // by the agent) shows at once
     effect(() => {
       if (!this.layout.settingsOpen()) return;
-      void untracked(() => folderCli.load(openChats.current().cwd() || projects.folder(), true));
+      this.layout.settingsSection();
+      untracked(() => this.readFilesAgain());
     });
+  }
+
+  private readFilesAgain(): void {
+    void this.folderCli.load(this.openChats.current().cwd() || this.projects.folder(), true);
+    this.agentSettings.load().catch(() => undefined);
+    this.windowSettings.load().catch(() => undefined);
+    this.language.use(this.language.code()).catch(() => undefined);
   }
 
   protected closeOnEscape(): void {

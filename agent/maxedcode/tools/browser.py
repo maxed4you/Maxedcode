@@ -6,7 +6,7 @@ parent's cached prefix stays where it was, and the page texts of many pages land
 parent gets the short report. (Every step through a helper was tried first: 15-50 s a step.) Each action goes to
 the extension through the native host's local port (one JSON line in, one out).
 
-The tool is in the catalog only when the user turned the browser on (settings.json "browser_tool"), like
+The tool is in the catalog only when the user turned the browser on (browser.json "browser_tool"), like
 code_mode: switching it changes the cached prompt once, never during a session.
 """
 import asyncio

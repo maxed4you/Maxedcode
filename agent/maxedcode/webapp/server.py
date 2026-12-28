@@ -32,7 +32,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .. import plat, texts, trust, util
+from .. import plat, sections, texts, trust, util
 from ..voice import web as voice
 from . import app_config
 from .pty import Pty
@@ -367,7 +367,8 @@ def clean_title(text):
 APP_PREFIXES = util.WINDOW_PREFIXES
 # A chat works in a project folder the user picked; without one it works in its own folder <chats>\<chat id>, made
 # when a turn or the user needs it and removed again while empty. <chats> is ~\.maxedcode\chats, next to the CLI's
-# sessions and memory, or the folder chosen in Settings -> General (kept in WORKSPACE_FILE).
+# sessions and memory, or the folder chosen in Settings -> General: chats_folder in general.json,
+# and WORKSPACE_FILE for the browser extension's host (chrome/host.py).
 WORKSPACE_FILE = Path.home() / ".maxedcode-app" / "workspace.txt"
 # The window's language (its own localStorage holds it): the browser extension follows it (chrome/host.py)
 LANG_FILE = Path.home() / ".maxedcode-app" / "lang.txt"
@@ -383,7 +384,7 @@ OLD_JUNK = {"debug.log", ".tmp"}      # DSH's own files there
 def shared_folder():
     """The folder of chats without a project."""
     with suppress(OSError):
-        p = Path(WORKSPACE_FILE.read_text(encoding="utf-8").strip())
+        p = Path(sections.get("general")["chats_folder"] or WORKSPACE_FILE.read_text(encoding="utf-8").strip())
         if p.is_absolute() and p.is_dir():
             return p
     return SHARED_DEFAULT
@@ -454,6 +455,7 @@ def set_shared_folder(path):
         raise ValueError("not a folder")
     WORKSPACE_FILE.parent.mkdir(parents=True, exist_ok=True)
     WORKSPACE_FILE.write_text(str(p), encoding="utf-8")
+    sections.write("general", {"chats_folder": str(p)})
     return str(p)
 
 
@@ -699,6 +701,15 @@ def fork(sid, cwd, turns, files=False):
     return {"id": new, "restored": restored}
 
 
+def last_error(stderr, code):
+    """What went wrong, from a module's error output: its last error line, not a warning a library printed after it
+    (such a warning's source line, "  warnings.warn(", was shown as the error)."""
+    lines = [x.strip() for x in stderr.splitlines() if x.strip()]
+    lines = [x for x in lines if not x.startswith("warnings.warn(") and "Warning:" not in x] or lines
+    errors = [x for x in lines if re.match(r"^[\w.]+(Error|Exception|Group)\b", x)]
+    return (errors or lines or [f"exit {code}"])[-1]
+
+
 def module(name, *args, body=None, cwd=None, timeout=60):
     """A maxedcode page module in a fresh process (its config is read when it is imported): its last JSON line."""
     try:
@@ -710,7 +721,7 @@ def module(name, *args, body=None, cwd=None, timeout=60):
     line = (r.stdout.strip().splitlines() or [""])[-1]
     if line.startswith("{"):
         return json.loads(line)
-    return {"error": (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1]}
+    return {"error": last_error(r.stderr, r.returncode)}
 
 
 # Settings -> Start models: one start or stop of a model server at a time (maxedcode.launch), owned by this server like
@@ -782,10 +793,21 @@ def settings(body=None):
     return module("maxedcode.appsettings", "set" if body is not None else "get", body=body)
 
 
+def model_state():
+    """The agent's model server as the settings name it now, and whether it takes a connection: only one on this PC
+    is asked (0.5 s at most, launch.is_down), a cloud's or another PC's is never called every few seconds."""
+    from .. import launch, servers
+    base, kind = launch.current_server()
+    local = launch.is_local(base) and not servers.offline()
+    return {"base": base, "kind": kind, "local": local, "up": (not servers.port_down(base)) if local else None}
+
+
 def cli(cwd, body=None):
     """Settings -> Tools, MCP, Hooks, Permissions, Memory (maxedcode.appcli), for the chat's folder: project rules, memory and skills are per folder."""
     where = folder(cwd)
-    return module("maxedcode.appcli", "set" if body is not None else "get", where, body=body, cwd=where)
+    # an MCP sign-in waits for the person in the browser (mcp_auth.WAIT, 5 min): 60 s cut it short
+    wait = 360 if isinstance(body, dict) and body.get("do") == "mcp-login" else 60
+    return module("maxedcode.appcli", "set" if body is not None else "get", where, body=body, cwd=where, timeout=wait)
 
 
 # The Explorer-style "Select Folder" dialog (IFileOpenDialog with FOS_PICKFOLDERS: address bar, search, Quick
@@ -1210,7 +1232,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, {"error": str(error)})
         if url.path == "/api/settings":
             return self.send(200, settings())
-        if url.path == "/api/app-config":    # the window's own settings file (app_config.py)
+        if url.path == "/api/app-config":    # the window's own settings (app_config.py)
             return self.send(200, app_config.read())
         if url.path == "/api/texts":         # the interface texts in one language (maxedcode/texts.csv)
             lang = query.get("lang") or "en"
@@ -1235,6 +1257,10 @@ class Handler(BaseHTTPRequestHandler):
             if query.get("find"):            # "Find programs": the disks are looked through (up to 30 s)
                 return self.send(200, {**module("maxedcode.launch", "find", timeout=90), "job": launch_job()})
             return self.send(200, {**module("maxedcode.launch", "get", timeout=90), "job": launch_job()})
+        if url.path == "/api/model-state":   # every 5 s: does the agent's model server on this PC take a connection
+            return self.send(200, model_state())
+        if url.path == "/api/model-down":    # before a message is sent: off here? then what starts it again
+            return self.send(200, module("maxedcode.launch", "down", timeout=90))
         if url.path == "/api/cli":
             return self.send(200, cli(query.get("cwd")))
         if url.path == "/api/browser":
@@ -1370,8 +1396,10 @@ class Handler(BaseHTTPRequestHandler):
             # servers.start waits up to 180 s for a model to load
             return self.send(200, module("maxedcode.servers", "start", str(data.get("start") or ""), timeout=200))
         if path == "/api/launch":           # start / stop / cancel a model server: {"do", "kind", "way", "model", "ctx"}
-            if data.get("do") in ("way-save", "way-remove", "path", "gguf-dir", "inspect", "engine-save", "engine-remove",
-                                  "remember"):       # own ways and engines, files, folders: the catalog after
+            if data.get("do") in ("way-save", "way-remove", "path", "gguf-dir", "inspect", "engine-save", "engine-remove", "mtp",
+                                  "think", "remember"):       # own ways and engines, files, folders, switches: the catalog after
+                if data["do"] == "think":
+                    EFFORTS_CACHE["at"] = 0.0         # the levels to offer changed
                 return self.send(200, {**module("maxedcode.launch", "set", body=data, timeout=90), "job": launch_job()})
             return self.send(200, {"job": launch_begin(data)})
         if path == "/api/cli":

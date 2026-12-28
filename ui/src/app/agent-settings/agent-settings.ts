@@ -6,7 +6,7 @@ import { AgentSettingsAnswer } from './interfaces/agent-settings-answer';
 const USUAL_EFFORTS = ['off', 'low', 'medium', 'high', 'ultra'];
 
 /**
- * The agent's own settings (Settings -> maxedcode, kept by the agent in settings.json): the model server, the
+ * The agent's own settings (Settings -> maxedcode, kept by the agent in the files of configs/): the model server, the
  * model, the effort level ... and the levels the model server offers.
  */
 @Service()
@@ -40,7 +40,7 @@ export class AgentSettings {
     return answer;
   }
 
-  private async loadEfforts(): Promise<void> {
+  async loadEfforts(): Promise<void> {
     const answer = await this.server.get<{ efforts?: string[] }>('/api/efforts').catch(() => null);
     if (answer?.efforts?.length) this.efforts.set(answer.efforts);
   }

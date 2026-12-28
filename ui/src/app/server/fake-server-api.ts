@@ -7,6 +7,8 @@
  */
 export class FakeServerApi {
   readonly posted: { path: string; body: unknown }[] = [];
+  /** The paths asked for with GET, in order. */
+  readonly got: string[] = [];
 
   constructor(
     private readonly answers: Record<string, unknown> = {},
@@ -14,6 +16,7 @@ export class FakeServerApi {
   ) {}
 
   get<T>(path: string): Promise<T> {
+    this.got.push(path);
     const answer = path in this.answers ? this.answers[path] : this.answers[path.split('?')[0]];
     if (answer === undefined) return Promise.reject(new Error(`no answer for GET ${path}`));
     if (answer instanceof Error) return Promise.reject(answer);

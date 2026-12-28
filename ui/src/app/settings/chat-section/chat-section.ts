@@ -8,7 +8,7 @@ import { WindowSettings } from '../../window-settings/window-settings';
 import { SectionHead } from '../section-head/section-head';
 import { SettingRow } from '../setting-row/setting-row';
 
-/** One choice setting of this section: its key in app-config.json, its default, its choices (texts.csv keys). */
+/** One choice setting of this section: its key in /api/app-config (kept in chat.json), its default, its choices (texts.csv keys). */
 interface ChoiceSetting {
   key: string;
   textKey: string;

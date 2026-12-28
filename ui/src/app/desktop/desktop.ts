@@ -10,6 +10,7 @@ interface DesktopBridge {
   setTheme(preference: string, isDark: boolean): void;
   browserTab(message: object): void;
   onBrowserTabState(callback: (state: BrowserTabState) => void): void;
+  onCloseAsked(answer: (running: number) => Promise<string>): void;
 }
 
 declare global {
@@ -53,6 +54,11 @@ export class Desktop {
 
   browserTab(message: object): void {
     this.bridge?.browserTab(message);
+  }
+
+  /** The window asks before it closes while turns run: `answer` gives stop | background | cancel. */
+  onCloseAsked(answer: (running: number) => Promise<string>): void {
+    this.bridge?.onCloseAsked?.(answer);
   }
 
   onBrowserTabState(callback: (state: BrowserTabState) => void): void {

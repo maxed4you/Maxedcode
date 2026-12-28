@@ -5,7 +5,7 @@
 // dropped files, links in the system browser, notifications, the title bar color and real browser tabs.
 //
 // How it is started (agent/maxedcode/webapp/window.py does it for `maxed app`):
-//   electron <this folder> --port=3077 --python=<python> --agent=<local_agent.py>
+//   electron <this folder> --port=3077 --python=<python> --agent=<local_agent.py> --configs=<configs folder>
 // Setup runs it once more on Windows to make the "maxedcode app" shortcuts:
 //   electron <this folder> --create-shortcuts --python=<python> --agent=<local_agent.py>
 'use strict'
@@ -19,6 +19,9 @@ const browserTabs = require('./browser-tabs')
 const { textsFor } = require('./texts')
 
 const APP_ID = 'maxedcode.app'                                   // its own taskbar button and pin on Windows
+// Windows: the id Electron registers for clicks on its notifications. Without a fixed one it makes a new registry
+// entry every time its own Start menu shortcut is gone (removeElectronShortcut)
+const TOAST_ID = '{E4111EFE-0168-4F42-AD36-E9C0AB9BD360}'
 const HOME = path.join(os.homedir(), '.maxedcode-app')         // server logs, window size, the window's profile
 const DESKTOP_DIR = path.dirname(__dirname)                      // desktop/: the icons
 const ICON_PNG = path.join(DESKTOP_DIR, 'maxedcode.png')
@@ -52,6 +55,7 @@ const options = {
   port: parseInt(readOption('port'), 10) || DEFAULT_PORT,
   python: readOption('python') || (process.platform === 'win32' ? 'python' : 'python3'),
   agent: readOption('agent') || findAgent(),
+  configs: readOption('configs'),             // configs/ of the program (maxedcode/configs.py): texts.csv is there
   createShortcuts: process.argv.includes('--create-shortcuts'),
 }
 
@@ -69,6 +73,8 @@ let pageUrl = null              // the page address with its access token, once 
 let pageOrigin = null
 let closeConfirmed = false      // the user agreed to close (or nothing was running)
 let stopTurnsOnClose = false    // "stop it and close" was chosen
+const pageQuestions = new Map() // questions the page answers with its own dialog: id -> { heard, answer }
+let questionCount = 0
 const notifications = new Set() // kept until closed, or a click on one would be lost
 
 // ---------- start ----------
@@ -81,13 +87,17 @@ if (options.createShortcuts) {
 } else if (!app.requestSingleInstanceLock()) {
   app.quit()                    // this window is open already: it comes to the front ('second-instance' below)
 } else {
-  if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
+  if (process.platform === 'win32') {
+    app.setAppUserModelId(APP_ID)
+    app.setToastActivatorCLSID(TOAST_ID)
+  }
   app.on('second-instance', bringWindowToFront)
   app.on('window-all-closed', onAllWindowsClosed)
   app.whenReady().then(openWindow)
 }
 
 async function openWindow() {
+  removeElectronShortcut()
   copyOldWindowStorage()
   setMenu()
   if (process.platform === 'darwin' && app.dock) app.dock.setIcon(ICON_PNG)
@@ -127,9 +137,9 @@ async function openWindow() {
   try {
     pageUrl = await server.ensureServer({ port: options.port, python: options.python, agent: options.agent, home: HOME })
   } catch (error) {
-    dialog.showErrorBox('maxedcode', error.textKey ? text(error.textKey, error.values) : error.message)
-    closeConfirmed = true
-    mainWindow.close()
+    // said in the window itself, where the page would be: no system message box
+    const reason = error.textKey ? text(error.textKey, error.values) : error.message
+    mainWindow.loadURL(startScreen(reason + '\n\n' + text('window.openAgain')))
     return
   }
   pageOrigin = new URL(pageUrl).origin
@@ -160,11 +170,7 @@ function watchWindow(window) {
   })
   page.on('did-fail-load', (event, code, description, url, isMainFrame) => {
     if (isMainFrame && code !== -3 && pageUrl && url.startsWith(pageOrigin)) {
-      dialog.showMessageBox(window, {
-        type: 'error',
-        message: text('window.noAnswer', { reason: description }),
-        detail: text('window.openAgain'),
-      })
+      page.loadURL(startScreen(text('window.noAnswer', { reason: description }) + '\n\n' + text('window.openAgain')))
     }
   })
   page.on('before-input-event', (event, input) => {
@@ -218,6 +224,32 @@ ipcMain.on('browser-tab', (event, message) => {
   if (fromOwnPage(event)) browserTabs.handle(message)
 })
 
+// the page heard a question (askPage) and shows its dialog; later its answer
+ipcMain.on('page-heard', (event, id) => {
+  if (fromOwnPage(event)) pageQuestions.get(id)?.heard()
+})
+ipcMain.on('page-answer', (event, id, answer) => {
+  if (!fromOwnPage(event)) return
+  pageQuestions.get(id)?.answer(answer)
+  pageQuestions.delete(id)
+})
+
+/**
+ * A question the page asks with its own dialog (shared/modal in the Angular page) -> its answer, or null when the
+ * page does not take it within `wait` ms (it is not loaded, or broken): then the caller asks the system way.
+ */
+function askPage(channel, message, wait = 3000) {
+  return new Promise(resolve => {
+    const id = ++questionCount
+    const timer = setTimeout(() => {
+      pageQuestions.delete(id)
+      resolve(null)
+    }, wait)
+    pageQuestions.set(id, { heard: () => clearTimeout(timer), answer: resolve })
+    sendToPage(channel, { id, ...message })
+  })
+}
+
 // ---------- closing ----------
 
 async function onCloseRequested(event) {
@@ -229,9 +261,11 @@ async function onCloseRequested(event) {
   // A turn still running: closing the window used to leave the agent working unseen. Ask what to do.
   const running = await server.runningTurns(pageUrl)
   if (running > 0) {
-    const answer = await dialog.showMessageBox(mainWindow, closeQuestion(running))
-    if (answer.response === 2) return                 // Cancel: the window stays open
-    stopTurnsOnClose = answer.response === 0
+    // the page's own dialog; the system's only when the page cannot answer
+    let answer = await askPage('ask-close', { running })
+    if (!answer) answer = ['stop', 'background', 'cancel'][(await dialog.showMessageBox(mainWindow, closeQuestion(running))).response]
+    if (answer !== 'stop' && answer !== 'background') return     // Cancel: the window stays open
+    stopTurnsOnClose = answer === 'stop'
   }
   closeConfirmed = true
   mainWindow.close()
@@ -248,15 +282,23 @@ function closeQuestion(running) {
   }
 }
 
-/** A text of maxedcode/texts.csv in the page's language (the one it last told the server, else English). */
+/**
+ * A text in the page's language (the one it last told the server, else English): configs/texts.csv, which an
+ * installation writes, else the texts.csv the program brings (maxedcode/configs.py texts_file).
+ */
 function text(key, values) {
   const lang = pageLanguage() || app.getLocale().slice(0, 2)      // a language without texts: English
   const system = { win32: 'win', darwin: 'mac' }[process.platform] || 'linux'
+  const files = [path.join(path.dirname(options.agent), 'maxedcode', 'texts.csv')]
+  if (options.configs) files.unshift(path.join(options.configs, 'texts.csv'))
   let csv = ''
-  try {
-    csv = fs.readFileSync(path.join(path.dirname(options.agent), 'maxedcode', 'texts.csv'), 'utf8')
-  } catch (error) {
-    // no texts file: the key itself is shown
+  for (const file of files) {
+    try {
+      csv = fs.readFileSync(file, 'utf8')
+      break
+    } catch (error) {
+      // not there: the next one; none at all: the key itself is shown
+    }
   }
   return textsFor(csv, lang, system).get(key, values)
 }
@@ -266,7 +308,7 @@ function startScreen(message) {
   const escaped = message.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
   const page = '<!DOCTYPE html><meta charset="utf-8"><title>maxedcode</title>' +
     '<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0a0a0a;' +
-    'color:#a0a0a0;font:15px system-ui,-apple-system,Segoe UI,sans-serif">' + escaped + '</body>'
+    'color:#a0a0a0;font:15px system-ui,-apple-system,Segoe UI,sans-serif;white-space:pre-line;text-align:center;padding:0 40px">' + escaped + '</body>'
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(page)
 }
 
@@ -281,6 +323,7 @@ function pageLanguage() {
 
 async function onAllWindowsClosed() {
   if (pageUrl) await server.tellWindowClosed(pageUrl, stopTurnsOnClose)
+  for (const note of notifications) note.close()   // a click on one after the window is gone would start an empty Electron
   app.quit()
 }
 
@@ -323,6 +366,34 @@ function notify(title, text) {
   note.on('click', bringWindowToFront)
   note.on('close', () => notifications.delete(note))
   note.show()
+  setTimeout(removeElectronShortcut, 3000)
+}
+
+/**
+ * Windows: whenever Electron shows a notification it writes a Start menu shortcut of its own, "Electron.lnk", to its
+ * bare program with our app id. Started from the Start menu that one opens an empty Electron, and it hides
+ * "maxedcode app" there (one entry per app id). It is removed: a shortcut with our app id, to this program, without
+ * arguments. "maxedcode app" starts Python and is never touched.
+ */
+function removeElectronShortcut() {
+  if (process.platform !== 'win32') return
+  const programs = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
+  let names = []
+  try {
+    names = fs.readdirSync(programs).filter((name) => name.toLowerCase().endsWith('.lnk'))
+  } catch (error) {
+    return
+  }
+  for (const name of names) {
+    const link = path.join(programs, name)
+    try {
+      const details = shell.readShortcutLink(link)
+      const toThisProgram = path.resolve(details.target || '').toLowerCase() === path.resolve(process.execPath).toLowerCase()
+      if (details.appUserModelId === APP_ID && toThisProgram && !details.args) fs.unlinkSync(link)
+    } catch (error) {
+      // not a shortcut it can read: left alone
+    }
+  }
 }
 
 /**

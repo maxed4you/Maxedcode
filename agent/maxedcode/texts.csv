@@ -415,7 +415,7 @@ provider,Where the model runs,Где работает модель
 providerSub,Your own server (this PC or the network) or a cloud API,Свой сервер (этот ПК или сеть) или облачный API
 provOwn,Own server,Свой сервер
 apiKey,API key,API-ключ
-apiKeySub,For a cloud or a server with a key; kept in the program's config.json,Для облака или сервера с ключом; хранится в config.json программы
+apiKeySub,For a cloud or a server with a key; kept in configs\connection.json,Для облака или сервера с ключом; хранится в configs\connection.json
 noSampling,"This model picks its words itself and refuses requests with temperature, top_p, top_k and min_p: they are not sent to it.","Эта модель сама решает, как выбирать слова, и отказывается от запросов с temperature, top_p, top_k и min_p: они ей не отправляются."
 keyNew,this provider's key (or already added in Cloud),ключ этого провайдера (или уже добавлен в «Облако»)
 modelPick,- pick a model -,— выберите модель —
@@ -502,7 +502,7 @@ commandsHead,Custom commands: /commands,Свои команды — /commands
 commandsSub,.md files in .maxedcode/commands (the project's or ~/.maxedcode). In the chat: /name arguments.,Файлы .md в .maxedcode/commands (проекта или ~/.maxedcode). В чате: /имя аргументы.
 agentsHead,Agents: /agents,Агенты — /agents
 agentsSub,"Definitions in .maxedcode/agents: the subagent tool picks them, and the agent can converse with them through agent_chat.",Описания в .maxedcode/agents: их выбирает инструмент subagent; переписываться с ними агент может через agent_chat.
-extAgentsSub,External agents: programs the agent talks to through agent_chat (e.g. Claude Code: the claude command). Kept in settings.json; the terminal shows them in /agents.,"Внешние агенты — программы, с которыми агент общается через agent_chat (например, Claude Code: команда claude). Хранятся в settings.json; в терминале видны в /agents."
+extAgentsSub,External agents: programs the agent talks to through agent_chat (e.g. Claude Code: the claude command). Kept in configs\tools.json; the terminal shows them in /agents.,"Внешние агенты — программы, с которыми агент общается через agent_chat (например, Claude Code: команда claude). Хранятся в configs\tools.json; в терминале видны в /agents."
 extAgentName,name,имя
 extAgentCmd,"a command with arguments, e.g. claude -p {message}","команда с аргументами, например claude -p {message}"
 presetsHead,Ready-made — one click adds the agent:,Готовые — один клик добавит агента:
@@ -510,7 +510,7 @@ agentLimits,"External agent answer limits (empty = default: 300 s, 8000 chars):"
 agentTimeoutPh,"time, seconds 10–3600","время, сек 10–3600"
 agentOutPh,"answer, chars 500–200000","ответ, символов 500–200000"
 hooksHead,Hooks: /hooks,Хуки — /hooks
-hooksSub,Commands from settings.json run on agent events (view only).,"Команды из settings.json, которые запускаются на события агента (только просмотр)."
+hooksSub,Commands from configs\hooks.json run on agent events (view only).,"Команды из configs\hooks.json, которые запускаются на события агента (только просмотр)."
 toolsHead,Tools: /tools,Инструменты — /tools
 toolsSub,What the agent can call (part of the prompt prefix).,Что агент умеет вызывать (входит в начало промта).
 cmdSkill,Skill,Навык
@@ -924,3 +924,80 @@ voice.speechSub,The model the agent speaks with; others can be added later,"Мо
 voice.byLanguage,Auto: {x},Авто: {x}
 voice.downloaded,downloaded,скачана
 closeTab,Close the tab,Закрыть вкладку
+voice.listen,Listening,Как слушать
+voice.listenSub,Once called or started from the talk button,После обращения или включения кнопкой разговора
+voice.listenAlways,"Without stopping, until the voice is off","Без остановки, пока голос не выключен"
+voice.listenName,Waits for its name after a pause,После паузы ждёт своё имя
+orb.off,Microphone is off,Микрофон выключен
+orb.nomic,No microphone,Нет микрофона
+orb.listen,Listening,Слушаю
+orb.think,Thinking,Думаю
+orb.dictate,Dictation,Диктовка
+orb.speak,Speaking,Говорю
+orb.ask,Waiting for your answer,Жду ответа
+orb.sleep,Waiting to be called,"Жду, когда позовут"
+orb.yes,Yes,Да
+orb.no,No,Нет
+orb.mute,Microphone off,Выключить микрофон
+orb.unmute,Microphone on,Включить микрофон
+orb.new,New conversation,Новый разговор
+orb.quit,✕  Close,✕  Закрыть
+orb.call,"Say ""{name}"" or press {key}",Скажи «{name}» или нажми {key}
+orb.call_name,"Say ""{name}""",Скажи «{name}»
+orb.call_key,To call it: {key},Чтобы позвать: {key}
+orb.back,Turn it on: {key},Включить: {key}
+orb.learn,Learning your voice,Запоминаю голос
+orb.read,Read aloud ({n} of {of}):,Прочитай вслух ({n} из {of}):
+orb.short,"Too short, once more.","Слишком коротко, ещё раз."
+orb.other,"Unlike the line before, once more.","Не похоже на прошлую фразу, ещё раз."
+orb.stranger,"Another voice, not answering","Другой голос, не отвечаю"
+voiceCli.packages,Packages,Пакеты
+voiceCli.vad,Speech detector,Детектор речи
+voiceCli.tts,Voice,Голос
+voiceCli.asr,Speech recognition,Распознавание речи
+voiceCli.unpack,unpacking,распаковка
+voiceCli.first,"First start: downloading recognition and the voice, about {mb} MB. Everything runs on this PC.","Первый запуск: скачаю распознавание и голос, около {mb} МБ. Всё работает на этом компьютере."
+voiceCli.on,"Jarvis is listening. Say ""Jarvis"" or press {key}. To stop: maxed voice stop",Джарвис слушает. Скажи «Джарвис» или нажми {key}. Остановить: maxed voice stop
+voiceCli.off,Stopped.,Остановлен.
+voiceCli.none,Not running.,Не запущен.
+voiceCli.gone,Packages and models removed.,Пакеты и модели удалены.
+voiceCli.speaker,Voice model,Модель голоса
+voiceCli.read,Read aloud,Прочитай вслух
+voiceCli.short,"too short, once more","слишком коротко, ещё раз"
+voiceCli.other,"unlike the line before, once more","не похоже на прошлую фразу, ещё раз"
+voiceCli.learned,Your voice is learned: only you are answered now. To answer everybody: maxed voice forget,Голос выучен: теперь отвечаю только тебе. Отвечать всем: maxed voice forget
+voiceCli.forgot,The voice is forgotten: everybody is answered.,Голос забыт: отвечаю всем.
+voiceCli.unlearned,The voice was not learned: nothing was heard.,Голос не выучен: я ничего не услышал.
+voice.hearing,Hearing,Слышу
+mcp.signIn,Sign in,Войти
+mcp.signingIn,Signing in in the browser…,Вход в браузере…
+mcp.signOut,Sign out,Выйти
+mcp.signedInTag,signed in,вход выполнен
+mcp.signedIn,maxedcode: signed in. You can close this tab.,maxedcode: вход выполнен. Эту вкладку можно закрыть.
+mcp.signInFailed,maxedcode: the sign-in did not finish. Try again from maxedcode.,maxedcode: вход не завершён. Попробуйте ещё раз из maxedcode.
+modal.ok,OK,ОК
+modal.delete,Delete,Удалить
+forkFilesYes,Put the files back too,Вернуть и файлы
+forkFilesNo,Only the chat,Только чат
+modelDown.title,{label} is not running,{label} не запущен
+modelDown.theServer,The model server,Сервер модели
+modelDown.text,"The agent sends its requests to {base}, where nothing answers now. Start a model and the agent uses it. Your message stays in the input.","Агент отправляет запросы на {base}, но там сейчас никто не отвечает. Запустите модель, и агент будет работать с ней. Ваше сообщение осталось в поле ввода."
+modelDown.settings,Settings: {file},Настройки: {file}
+modelDown.again,Start {label} again: {what},Запустить {label} снова: {what}
+modelDown.context,context {ctx},контекст {ctx}
+modelDown.program,Start {label} here (choose the model and the context),Запустить {label} здесь (выбрать модель и контекст)
+modelDown.local,Run another model on this computer,Запустить другую модель на этом компьютере
+modelDown.server,Use another model server,Подключиться к другому серверу модели
+modelDown.folder,Open the settings folder (configs),Открыть папку настроек (configs)
+modelDown.notNow,Not now,Не сейчас
+modelDown.starting,Starting {label}… Your message waits in the input: press Enter once the model is ready.,"Запускаю {label}… Сообщение ждёт в поле ввода: нажмите Enter, когда модель будет готова."
+runImport,imports at the start,импорт при запуске
+runImportHint,"A GGUF file of your model folders: the first start brings it into Ollama by links to the same files, with no copy (a few minutes to read it once).","GGUF-файл из ваших папок моделей: при первом запуске он попадёт в Ollama ссылками на те же файлы, без копии (один раз прочитать его — несколько минут)."
+runMtp,MTP: faster answers,MTP: быстрее ответы
+runMtpSub,"Loads {file} with the model: it drafts several tokens at once and the model checks them, same text. Ollama takes it at the import (the model then ends in -mtp).","Загружает {file} вместе с моделью: она набрасывает сразу несколько токенов, модель их проверяет, текст тот же. Ollama берёт его при импорте (у модели тогда в конце имени -mtp)."
+runThink,Reasoning,Рассуждения
+runThinkSub,"On: the model thinks as deep as the effort level says. Off: it answers at once, without thinking.","Включены: модель думает так глубоко, как задаёт уровень усилия. Выключены: отвечает сразу, без рассуждений."
+opt.mtp,MTP (faster answers),MTP (быстрее ответы)
+opt.mtp_pack,"on, as the model pack has it","включено, как в сборке модели"
+opt.mtp_off,off,выключено
+opt.mtp_hint,"The pack's own drafter guesses several tokens at once and the model checks them: faster answers, the same text. Off: --spec 0.","Встроенный в сборку черновик угадывает сразу несколько токенов, а модель их проверяет: ответы быстрее, текст тот же. Выключено: --spec 0."

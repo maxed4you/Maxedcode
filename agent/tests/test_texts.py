@@ -4,7 +4,7 @@ texts.csv (maxedcode/texts.csv) holds every interface text in every language: ke
 more column). Python reads it with maxedcode/texts.py, the desktop window with desktop/electron/texts.js: both must
 give the same text for every key. No translation lives in the code itself.
 
-app-config.json (~/.maxedcode/app-config.json) is what the user picks in the window, editable by hand
+The window's settings (general.json, chat.json, app-config.json ... in configs/) are what the user picks in the window, editable by hand
 (maxedcode/webapp/app_config.py, GET / POST /api/app-config).
 """
 import csv
@@ -24,7 +24,7 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-texts-tests-")
 os.environ["AGENT_HOME"] = _HOME.name
 
-from maxedcode import texts                              # noqa: E402
+from maxedcode import configs, texts                         # noqa: E402
 from maxedcode.webapp import app_config, server          # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -136,8 +136,8 @@ class NoTranslationsInCodeTests(unittest.TestCase):
 class AppConfigTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
-        self.file = Path(self.dir.name) / "app-config.json"
-        self.patch = patch.object(app_config, "path", return_value=self.file)
+        self.root = Path(self.dir.name)
+        self.patch = patch.object(configs, "DIR", self.root)
         self.patch.start()
 
     def tearDown(self):
@@ -145,30 +145,45 @@ class AppConfigTests(unittest.TestCase):
         self.dir.cleanup()
 
     def test_one_key_at_a_time_sorted_and_indented_for_hand_editing(self):
-        self.assertEqual(app_config.read(), {})
-        app_config.save("theme", "dark")
+        self.assertEqual(app_config.read()["theme"], "dark")            # nothing on the disk: the defaults
+        app_config.save("theme", "light")
         app_config.save("lang", "ru")
+        app_config.save("busySend", "queue")
         app_config.save("folders", ["C:\\work", "D:\\проект"])
-        self.assertEqual(app_config.read(), {"folders": ["C:\\work", "D:\\проект"], "lang": "ru", "theme": "dark"})
-        text = self.file.read_text(encoding="utf-8")
-        self.assertTrue(text.startswith('{\n  "folders": ['), text)
+        got = app_config.read()
+        self.assertEqual((got["folders"], got["lang"], got["theme"], got["busySend"], got["fontSize"]),
+                         (["C:\\work", "D:\\проект"], "ru", "light", "queue", 14))
+        general = json.loads((self.root / "general.json").read_text(encoding="utf-8"))
+        self.assertEqual((general["language"], general["theme"], general["font_size"]), ("ru", "light", 14))
+        self.assertEqual(json.loads((self.root / "chat.json").read_text(encoding="utf-8"))["busy_send"], "queue")
+        text = (self.root / "app-config.json").read_text(encoding="utf-8")
+        self.assertIn('\n  "folders": [', text)
         self.assertIn("D:\\\\проект", text)                    # readable, not \\u escapes
 
-    def test_none_removes_a_key(self):
-        app_config.save("theme", "dark")
+    def test_none_is_the_default_again(self):
+        app_config.save("theme", "light")
         app_config.save("theme", None)
-        self.assertEqual(app_config.read(), {})
+        app_config.save("sort", "name")
+        app_config.save("sort", None)
+        self.assertEqual(app_config.read()["theme"], "dark")
+        self.assertNotIn("name", app_config.read().values())
+
+    def test_a_value_an_option_cannot_have_is_refused(self):
+        for key, value in (("theme", "pink"), ("fontSize", 99), ("trace", "yes")):
+            with self.assertRaises(ValueError):
+                app_config.save(key, value)
+        self.assertFalse((self.root / "general.json").exists())
 
     def test_a_hand_edit_is_read_at_the_next_load(self):
-        self.file.write_text('{"fontSize": 16}', encoding="utf-8")
-        self.assertEqual(app_config.read(), {"fontSize": 16})
+        (self.root / "general.json").write_text('{"font_size": 16, "theme": "pink"}', encoding="utf-8")
+        self.assertEqual((app_config.read()["fontSize"], app_config.read()["theme"]), (16, "dark"))
 
     def test_a_file_broken_by_hand_is_kept_not_lost(self):
-        self.file.write_text('{"theme": "dark",}', encoding="utf-8")       # a trailing comma
-        self.assertEqual(app_config.read(), {})
-        app_config.save("lang", "en")
-        self.assertEqual(app_config.read(), {"lang": "en"})
-        self.assertEqual(self.file.with_name("app-config.json.broken").read_text(encoding="utf-8"), '{"theme": "dark",}')
+        (self.root / "general.json").write_text('{"theme": "light",}', encoding="utf-8")       # a trailing comma
+        self.assertEqual(app_config.read()["theme"], "dark")
+        app_config.save("lang", "ru")
+        self.assertEqual(app_config.read()["lang"], "ru")
+        self.assertEqual((self.root / "general.json.broken").read_text(encoding="utf-8"), '{"theme": "light",}')
 
     def test_bad_keys_and_a_huge_value_are_refused(self):
         for key in ("", None, 5, "k" * 101):
@@ -176,13 +191,13 @@ class AppConfigTests(unittest.TestCase):
                 app_config.save(key, 1)
         with self.assertRaises(ValueError):
             app_config.save("drafts", "x" * 2_000_000)
-        self.assertFalse(self.file.exists())
+        self.assertFalse((self.root / "app-config.json").exists())
 
 
 class ServerRouteTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
-        self.patch = patch.object(app_config, "path", return_value=Path(self.dir.name) / "app-config.json")
+        self.patch = patch.object(configs, "DIR", Path(self.dir.name))
         self.patch.start()
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
@@ -211,9 +226,9 @@ class ServerRouteTests(unittest.TestCase):
         self.assertEqual(self.ask("GET", "/api/texts?lang=en", cookie=False)[0], 401)
 
     def test_the_settings_file_through_the_server(self):
-        self.assertEqual(self.ask("GET", "/api/app-config"), (200, {}))
+        self.assertEqual(self.ask("GET", "/api/app-config")[1]["theme"], "dark")
         self.assertEqual(self.ask("POST", "/api/app-config", {"key": "theme", "value": "light"}), (200, {"ok": True}))
-        self.assertEqual(self.ask("GET", "/api/app-config"), (200, {"theme": "light"}))
+        self.assertEqual(self.ask("GET", "/api/app-config")[1]["theme"], "light")
         self.assertEqual(self.ask("POST", "/api/app-config", {"key": "", "value": 1})[0], 400)
         self.assertEqual(self.ask("POST", "/api/app-config", {"key": "theme", "value": 1}, cookie=False)[0], 401)
 

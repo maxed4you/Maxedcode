@@ -248,14 +248,16 @@ class SettingsFileTests(TempCase):
 
     def test_window_settings_keep_what_they_cannot_read(self):
         from maxedcode import appcli, appsettings, config
-        user, cfg, perms, mcp, state = (self.root / n for n in ("settings.json", "config.json", "permissions.json", "mcp.json", "state.json"))
+        user, cfg, perms, mcp, general, answers, tools = (self.root / f"{n}.json" for n in (
+            "settings", "connection", "permissions", "mcp", "general", "answers", "tools"))
+        broken_files = (user, perms, mcp, general, answers, tools)
         broken = '{"hooks": {"Stop": []},}'
-        for f in (user, perms, mcp, state):
+        for f in broken_files:
             f.write_text(broken, encoding="utf-8")
         cfg.write_text("{}", encoding="utf-8")
         with patch.object(appsettings, "USER_SETTINGS", user), patch.object(config, "USER_SETTINGS", user), \
              patch.object(appsettings, "CONFIG_FILE", cfg), \
-             patch.object(config, "STATE_FILE", state), patch.object(config, "HOME", self.root), \
+             patch.object(appsettings.configs, "DIR", self.root), patch.object(config, "HOME", self.root), \
              patch.object(appcli, "PERMS_FILE", perms), patch.object(appcli, "MCP_FILE", mcp):
             for change in ({"auto_update": False}, {"model": "m"}, {"temperature": 0.5}):
                 with self.assertRaises(ValueError, msg=str(change)):
@@ -264,7 +266,7 @@ class SettingsFileTests(TempCase):
                            {"do": "agent-limits", "timeout": "60", "out": "1000"}):
                 with self.assertRaises(ValueError, msg=str(action)):
                     appcli.apply(action, str(self.root))
-        for f in (user, perms, mcp, state):
+        for f in broken_files:
             self.assertEqual(f.read_text(encoding="utf-8"), broken)
 
 
@@ -392,9 +394,9 @@ class ServerTests(TempCase):
         self.assertEqual((d.get("agent_timeout"), d.get("agent_out")), (77, 1234), d.get("error"))
         d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "rule-add", "kind": "allow", "rule": "read_file"}, timeout=60)[1]
         self.assertEqual((d.get("agent_timeout"), d.get("agent_out")), (77, 1234), d.get("error"))
-        (a.home / ".maxedcode" / "settings.json").write_text("{broken", encoding="utf-8")
-        d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "agent-limits", "timeout": "5", "out": ""}, timeout=60)[1]
-        self.assertIn("settings.json", d.get("error", ""))
+        (a.home / ".maxedcode" / "configs" / "tools.json").write_text("{broken", encoding="utf-8")
+        d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "agent-limits", "timeout": "50", "out": ""}, timeout=60)[1]
+        self.assertIn("tools.json", d.get("error", ""))
 
 
 class ForkTests(TempCase):

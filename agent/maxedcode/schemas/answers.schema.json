@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "answers.json",
+  "description": "Settings -> Answers. null: what the model's own profile (model_settings in settings.json) says, else the number named here.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "effort": {
+      "description": "How deep the model thinks: off, low, medium, high, ultra, or a level of its own. null: medium.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "temperature": {
+      "description": "Randomness of the answers. null: 0.6.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 2,
+      "default": null
+    },
+    "top_p": {
+      "description": "Share of the likeliest words to choose from. null: 0.95.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1,
+      "default": null
+    },
+    "top_k": {
+      "description": "How many likeliest words to choose from. null: 20.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1000,
+      "default": null
+    },
+    "min_p": {
+      "description": "Words less likely than this share of the best one are dropped. null: 0.05.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1,
+      "default": null
+    },
+    "presence_penalty": {
+      "description": "Against repeating a topic. null: 0.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "default": null
+    },
+    "frequency_penalty": {
+      "description": "Against repeating a word. null: not sent.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "default": null
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { Service } from '@angular/core';
 
 /**
  * What the window remembers by itself on the way: drafts, open panel tabs, unseen chats, the width of the
- * sidebar ... It is not a setting the user picks (those are in WindowSettings, app-config.json), so it stays in the
+ * sidebar ... It is not a setting the user picks (those are in WindowSettings, configs/), so it stays in the
  * window's own storage (localStorage, under "mx.<key>").
  */
 @Service()

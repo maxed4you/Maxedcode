@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "engines.json",
+  "description": "Start models: the engines known by their program's file. Another one can be added by hand.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints from it."
+    }
+  },
+  "additionalProperties": {
+    "type": "object",
+    "properties": {
+      "label": {
+        "type": "string"
+      },
+      "file": {
+        "type": "string",
+        "description": "Regular expression of the program's file name."
+      },
+      "exts": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Extensions of its model files."
+      },
+      "port": {
+        "type": "integer"
+      },
+      "auto": {
+        "type": "boolean",
+        "description": "Look for it on the disks."
+      },
+      "command": {
+        "type": "string",
+        "description": "Start command with {exe} {model} {ctx} {port}."
+      },
+      "options": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        },
+        "description": "Options shown in Start models."
+      }
+    }
+  }
+}

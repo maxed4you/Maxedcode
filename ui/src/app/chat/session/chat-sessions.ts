@@ -14,6 +14,7 @@ import { OpenChats } from './open-chats';
 import { SavedChats } from './saved-chats';
 import { Seats } from './seats';
 import { Turns } from './turns';
+import { ModalService } from '../../shared/modal/modal';
 
 const LAST_CHAT = 'mx.chat'; // the open chat, kept across a reload of the page (sessionStorage)
 
@@ -30,6 +31,7 @@ export class ChatSessions {
   private readonly queues = inject(MessageQueues);
   private readonly drafts = inject(Drafts);
   private readonly language = inject(Language);
+  private readonly modal = inject(ModalService);
   private readonly toasts = inject(Toasts);
 
   /** A new chat in the folder picked for new chats (an untouched new chat of that folder is kept). */
@@ -86,7 +88,19 @@ export class ChatSessions {
         if (!message.local) seen++;
       } else if (seen > turn && (message.calls ?? []).some((call) => EDIT_TOOLS.has(call.name))) laterEdits = true;
     }
-    const files = laterEdits && confirm(this.language.text('forkFiles'));
+    let files = false;
+    if (laterEdits) {
+      const t = (key: string) => this.language.text(key);
+      const answer = await this.modal.openModal<boolean>({
+        content: t('forkFiles'),
+        buttons: [
+          { name: t('forkFilesNo'), action: () => false },
+          { name: t('forkFilesYes'), kind: 'main', action: () => true },
+        ],
+      });
+      if (answer === undefined) return; // left: no fork
+      files = answer;
+    }
     const answer = await this.server.post<{ id?: string; error?: string; restored?: string[] }>('/api/fork', {
       session: session.id(),
       cwd: session.cwd(),
@@ -119,14 +133,14 @@ export class ChatSessions {
     }
   }
 
-  /** Asks for a new name of the chat (the one given, else the system's prompt) and gives it. */
-  askNewName(session: ChatSession, given = ''): void {
+  /** Asks for a new name of the chat (the one given, else in the window's dialog) and gives it. */
+  async askNewName(session: ChatSession, given = ''): Promise<void> {
     const chat = this.summaryOf(session);
     if (!chat) {
       this.toasts.show(this.language.text('btwNeedsChat'));
       return;
     }
-    const title = given || prompt(this.language.text('rename'), session.title())?.trim();
+    const title = given || (await this.modal.prompt({ title: this.language.text('rename'), value: session.title(), confirmLabel: this.language.text('save') }))?.trim();
     if (title) this.rename(chat, title).catch((error) => this.toasts.show(String(error.message ?? error)));
   }
 
@@ -140,7 +154,12 @@ export class ChatSessions {
   async remove(chat: ChatSummary): Promise<void> {
     const running = this.openChats.runningChat(chat.id);
     const isRunning = chat.running || !!running?.running();
-    if (!confirm(this.language.text(isRunning ? 'deleteRunAsk' : 'deleteAsk'))) return;
+    const ok = await this.modal.confirm({
+      content: this.language.text(isRunning ? 'deleteRunAsk' : 'deleteAsk'),
+      confirmLabel: this.language.text('modal.delete'),
+      danger: true,
+    });
+    if (!ok) return;
     if (running) {
       running.stopping = true;
       running.deleted = true;

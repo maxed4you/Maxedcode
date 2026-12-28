@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "permissions.json",
+  "description": "Settings -> Permissions. A rule: tool, or tool(regular expression), e.g. powershell(^git ).",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "allow": {
+      "description": "Run without asking.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "deny": {
+      "description": "Never run.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    },
+    "ask": {
+      "description": "Ask every time.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": []
+    }
+  }
+}

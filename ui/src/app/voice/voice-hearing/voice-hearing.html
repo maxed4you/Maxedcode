@@ -1,0 +1,6 @@
+@if (voice.hearing()) {
+  <div class="hearing" aria-live="polite">
+    <span class="label">{{ 'voice.hearing' | language }}</span>
+    <span class="words">{{ voice.hearing() }}</span>
+  </div>
+}

@@ -18,6 +18,7 @@ from .install import ASR, SPEECH, recognizer, speech
 from .languages import LANGS, UNSPOKEN, chosen, of_text, pack
 
 RATE = 16000
+LOOK_EVERY = 25                          # blocks of 20 ms: a phrase being said is recognized so far every 0.5 s
 
 
 def libs():
@@ -48,6 +49,14 @@ class Ear:
         self.rest = self.np.zeros(0, dtype=self.np.float32)
         self.kept, self.count = [], 0                 # the last KEEP blocks of the words' signal; blocks fed so far
         self.talking = False
+        # the words of a phrase while it is said (look): recognized so far in a thread of their own, the final
+        # recognition of the phrase does not wait for them
+        self.phrase = 0                               # the number of the phrase being said
+        self.began = 0                                # the block it began at
+        self.next_look = 0
+        self.looking = False
+        self.seen = None                              # (phrase, words) of the last look, given out by feed()
+        self.lock = threading.Lock()
         self.hear(self.np.zeros(RATE, dtype=self.np.float32))       # the first run is slower: not on the user's time
 
     def _recognizer(self, so, cfg):
@@ -92,7 +101,7 @@ class Ear:
 
     def feed(self, frame, clear=None):
         """frame: where speech is looked for; clear: the same 20 ms as they are recognized (audio.Mic.read).
-        -> [("start",), ("text", words, seconds of speech, the speech itself)]"""
+        -> [("start",), ("words", what is said so far), ("text", words, seconds of speech, the speech itself)]"""
         out = []
         self.kept.append(frame if clear is None else clear)
         self.count += 1
@@ -104,17 +113,62 @@ class Ear:
             now = self.vad.is_speech_detected()
             if now and not self.talking:
                 out.append(("start",))
+                with self.lock:
+                    self.phrase += 1
+                self.began = max(0, self.count - 1 - (RATE // 4 + 512) // 320)    # the detector starts a little late
+                self.next_look = self.count + LOOK_EVERY
             self.talking = now
             while not self.vad.empty():
                 start, length = self.vad.front.start, len(self.vad.front.samples)
                 self.vad.pop()
                 part = self._part(start, length)
+                with self.lock:                       # a look still on its way is of a phrase that is over
+                    self.seen, done = None, self.phrase
                 out.append(("text", self.hear(part), length / RATE, part[RATE // 4:][:length]))
+                with self.lock:
+                    if self.phrase == done:
+                        self.seen = None
+        if self.talking and self.count >= self.next_look and not self.looking:
+            self._look()
+        with self.lock:
+            seen, self.seen = self.seen, None
+        if seen and seen[0] == self.phrase and self.talking:
+            out.append(("words", seen[1]))
         return out
+
+    def _look(self):
+        """What is said so far in this phrase, recognized in a thread of its own (feed gives it out). The next look
+        waits at least twice as long as this one took: it never takes the computer from the final recognition."""
+        first = self.count - len(self.kept)
+        got = self.kept[max(0, self.began - first):]
+        if not got:
+            return
+        samples, phrase = self.np.concatenate(got), self.phrase
+        self.looking = True
+
+        def run():
+            began = time.monotonic()
+            words = ""
+            with suppress(Exception):
+                s = self.asr.create_stream()
+                if len(LANGS[self.lang]) > 2:
+                    s.set_option("language", LANGS[self.lang][2])
+                s.accept_waveform(RATE, samples)
+                self.asr.decode_stream(s)
+                words = s.result.text.strip()
+            took = time.monotonic() - began
+            with self.lock:
+                if words and phrase == self.phrase:
+                    self.seen = (phrase, words)
+            self.next_look = self.count + max(LOOK_EVERY, int(2 * took * RATE / 320))
+            self.looking = False
+        threading.Thread(target=run, daemon=True).start()
 
     def reset(self):
         self.vad.reset()
         self.rest, self.kept, self.count, self.talking = self.rest[:0], [], 0, False
+        with self.lock:
+            self.phrase, self.seen = self.phrase + 1, None
 
 
 class Supertonic:

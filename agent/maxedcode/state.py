@@ -1,32 +1,27 @@
 """Session state, commands, modes and texts (compaction prompt, tool labels)."""
 from contextlib import suppress
 from collections import deque
-import json
 import os
-from .config import MODEL, RUNTIME, STATE_FILE, norm_effort
+from . import sections
+from .config import MODEL, RUNTIME, SAMPLING_KEYS, norm_effort
 
-def load_state():
-    """Settings kept between runs: the last effort."""
-    with suppress(Exception):
-        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
-    return {}
 def save_state():
+    """The effort and sampling chosen, kept between runs in answers.json."""
     with suppress(Exception):
-        STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        STATE_FILE.write_text(json.dumps({"effort": S["effort"], "sampling": RUNTIME}), encoding="utf-8")
+        sections.write("answers", {"effort": S["effort"], **{k: RUNTIME.get(k) for k in SAMPLING_KEYS}})
 S = {"model": MODEL, "mode": "act", "auto": False,
-     "ctx": 0, "ptok": 0, "cached": 0, "usage": True, "effort": norm_effort(os.environ.get("AGENT_EFFORT") or load_state().get("effort", "medium")),
+     "ctx": 0, "ptok": 0, "cached": 0, "usage": True, "effort": norm_effort(os.environ.get("AGENT_EFFORT") or sections.get("answers")["effort"]),
      "last_mode": None, "pre_plan": "manual"}
 EFFORTS = ("off", "low", "medium", "high", "ultra")
 CMDS = {"/new": "New session", "/compact": "Compress history into a summary: /compact [N] (the last N messages stay as is)",
         "/context": "What goes into the context (token estimate and estimated cost)",
-        "/search": "Search saved sessions: /search query (Enter opens the matching session)", "/copy": "Copy the whole chat (/copy last — only the last reply)", "/effort": "Reasoning depth: /effort shows the levels this model has (ultra: big multi-part tasks, staged run with review)", "/sampling": "Sampling live: /sampling | /sampling temp=0.3 topk=20 top_p=0.95 | /sampling reset (saved to state.json)",
+        "/search": "Search saved sessions: /search query (Enter opens the matching session)", "/copy": "Copy the whole chat (/copy last — only the last reply)", "/effort": "Reasoning depth: /effort shows the levels this model has (ultra: big multi-part tasks, staged run with review)", "/sampling": "Sampling live: /sampling | /sampling temp=0.3 topk=20 top_p=0.95 | /sampling reset (saved to answers.json)",
         "/btw": "Side question (not added to history)", "/history": "Session history", "/model": "Switch model: /model name",
         "/server": "Model server of the agent: /server (found on this PC, a cloud API, or type an address) or /server <ip|url>",
         "/local": "Run a model on this computer the way you start it: the program (LM Studio, Ollama, llama.cpp, Basalt, KoboldCpp, your own engine), then your script or the builtin start with a model and a context; the agent switches to it. /local add <file or folder> adds an engine, /local stop stops the running one",
         "/settings": "All settings in one list with their values now and hints; Enter opens one (alias /config)",
         "/cloud": "Cloud code drafts over any number of keys/providers: /cloud setup | add | list | default <id> [model] | models <id> | test [id] | remove <id> | note <model> <text> | status | disable | tokens <n> | subagents on|off | autosend on|off (on = send without asking; same as Settings -> Cloud in the window)",
-        "/mcp": "MCP: /mcp add name command… | remove name | reload", "/plan": "Plan mode: reading/searching allowed, editing forbidden", "/act": "Manual mode: asks before edits and commands",
+        "/mcp": "MCP: /mcp add name command… | remove name | login name | logout name | reload", "/plan": "Plan mode: reading/searching allowed, editing forbidden", "/act": "Manual mode: asks before edits and commands",
         "/run": "Continue right away: switch to Act and do what you planned (/run what exactly)",
         "/auto": "Auto mode (autoconfirm tools)", "/help": "Help",
     "/undo": "Undo every file change of the last step (checkpoints from edit_file/write_file/patch; shell edits are not tracked)",
@@ -45,7 +40,7 @@ CMDS = {"/new": "New session", "/compact": "Compress history into a summary: /co
     "/commands": "Custom slash commands from .maxedcode/commands", "/agents": "Custom subagent definitions from .maxedcode/agents",
     "/rewind": "Back to an earlier point of the dialog (state + files from checkpoints)",
     "/resume": "Resume a session of this cwd: /resume | /resume <id>", "/save": "Save the session, optionally with a name",
-    "/hooks": "Show hooks from settings.json",
+    "/hooks": "Show hooks from hooks.json",
     "/tools": "Show the tool catalog that is in the prompt prefix"}
 # Modes, cycle: manual → accept-edits → auto → plan → manual (Tab forward, Shift+Tab back)
 MODES = (("auto", "auto mode"), ("manual", "manual mode"), ("plan", "plan mode"),

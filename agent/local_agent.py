@@ -21,14 +21,14 @@ HERE = Path(__file__).resolve().parent
 
 
 def needs_setup():
-    """No model server chosen anywhere yet (a fresh git clone: no config.json, no base_url, no AGENT_BASE_URL)."""
+    """No model server chosen anywhere yet (a fresh git clone: no base_url, no AGENT_BASE_URL)."""
     if os.environ.get("AGENT_BASE_URL") or "--base-url" in sys.argv or "--settings" in sys.argv:
         return False
-    if (HERE / "config.json").exists():
-        return False
-    for f in (Path.home() / ".maxedcode" / "settings.json", Path.cwd() / ".maxedcode" / "settings.json"):
+    from maxedcode import configs, sections
+    sections.prepare()
+    for f in (configs.SERVER, configs.SETTINGS, Path.cwd() / ".maxedcode" / "settings.json"):
         try:
-            if json.loads(f.read_text(encoding="utf-8")).get("base_url"):
+            if json.loads(f.read_text(encoding="utf-8-sig")).get("base_url"):
                 return False
         except (OSError, ValueError, AttributeError):
             pass
@@ -86,7 +86,7 @@ if "--trust" in sys.argv[1:2]:          # maxed --trust: this folder's own .maxe
 if needs_setup():
     if "--app" not in sys.argv and "--print" not in sys.argv and "-p" not in sys.argv and sys.stdin.isatty():
         rc = subprocess.run([sys.executable, str(HERE / "install.py"), "--first-run"]).returncode
-        if rc or not (HERE / "config.json").exists():
+        if rc or needs_setup():
             sys.exit(rc or 1)
     elif "--app" not in sys.argv:
         auto_server()

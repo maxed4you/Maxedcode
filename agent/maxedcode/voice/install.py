@@ -5,16 +5,25 @@ Packages go into a folder of their own (~/.maxedcode/voice/lib): the user's Pyth
 that refuses pip works too, and `remove` leaves nothing behind. Every model is checked by its SHA-256.
 """
 import hashlib
+import os
+import platform
+import re
 import shutil
 import subprocess
 import sys
 import tarfile
 import urllib.request
 from contextlib import suppress
+from pathlib import Path
 
-from . import LIB, MODELS
+from . import LIB, MODELS, WHEELS
 
-PACKAGES = ("sherpa-onnx==2.0.4", "sounddevice==0.5.6", "pywebrtc-audio==0.2.0", "numpy>=1.26")
+# What the voice needs: recognition and speech, the sound devices, and numpy.
+PACKAGES = ("sherpa-onnx==2.0.4", "sounddevice==0.5.6", "numpy>=1.26")
+# What it does better with: WebRTC's echo canceller. PyPI has no build of it for Windows on ARM: there it is built on
+# this computer when a compiler is here (about a minute; kept in WHEELS for the next install), else the voice's own
+# canceller and its suppressor (echo.py) do its work.
+OPTIONAL = ("pywebrtc-audio==0.2.0",)
 BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
 # Recognizers (speech to text): name -> (folder, bytes, sha256). languages.py says which one a language uses; the
 # setting "recognizer" picks another one. The names are what the window shows them as (RECOGNIZER_NAMES).
@@ -81,7 +90,10 @@ def catalog():
 
 
 def packages_ready():
-    return (LIB / ".ready").is_file() and (LIB / ".ready").read_text(encoding="utf-8") == "\n".join(PACKAGES)
+    """The needed packages are installed, these versions (an optional one may be missing: it has no build here)."""
+    with suppress(OSError):
+        return set(PACKAGES) <= set((LIB / ".ready").read_text(encoding="utf-8").splitlines())
+    return False
 
 
 def model_ready(name):
@@ -99,13 +111,63 @@ def need():
 
 
 def install_packages(say):
+    """The packages into a folder of their own (LIB), only ready-made builds: the needed ones, then the optional
+    ones (built here when PyPI has none for this computer and it can). A needed one without a build says which."""
     if packages_ready():
-        return
+        return add_optional(say)
     say("packages", 0)
     fresh = LIB.with_name(LIB.name + ".new")
     shutil.rmtree(fresh, ignore_errors=True)
     fresh.mkdir(parents=True)
-    wanted = ["install", "--only-binary", ":all:", "--target", str(fresh), *PACKAGES]
+    error = pip_install(fresh, PACKAGES)
+    if error:
+        shutil.rmtree(fresh, ignore_errors=True)
+        raise RuntimeError(install_error(error))
+    have = list(PACKAGES)
+    for extra in OPTIONAL:
+        say("packages", 0.5)
+        if install_optional(fresh, extra):
+            have.append(extra)
+    shutil.rmtree(LIB, ignore_errors=True)
+    fresh.rename(LIB)
+    (LIB / ".ready").write_text("\n".join(have), encoding="utf-8")
+
+
+def add_optional(say=lambda what, part: None):
+    """An optional package an install has not got yet (an older install, or one made before this computer had a
+    compiler): tried once into LIB; a try that did not work is not repeated (.tried) until the list changes."""
+    ready, tried = LIB / ".ready", LIB / ".tried"
+    with suppress(OSError):
+        have = ready.read_text(encoding="utf-8").splitlines()
+        done = tried.read_text(encoding="utf-8").splitlines() if tried.is_file() else []
+        for extra in OPTIONAL:
+            if extra in have or extra in done:
+                continue
+            say("packages", 0.5)
+            if install_optional(LIB, extra):
+                have.append(extra)
+                ready.write_text("\n".join(have), encoding="utf-8")
+            else:
+                done.append(extra)
+                tried.write_text("\n".join(done), encoding="utf-8")
+
+
+def install_optional(target, package):
+    """An optional package: its ready-made build (PyPI's, or one built here before), else built here now when a
+    compiler is here. -> True when it is installed; False leaves the voice without it, which it can do."""
+    if not pip_install(target, (package,), "--no-deps"):         # its numpy is there already
+        return True
+    if not can_build() or build_wheel(package):
+        return False
+    return not pip_install(target, (package,), "--no-deps")
+
+
+def pip_install(target, packages, *more):
+    """pip (then uv, when pip cannot) installs ready-made builds of packages into target; one built here before
+    (WHEELS) counts as one. -> "" or what went wrong."""
+    wanted = ["install", "--only-binary", ":all:", "--target", str(target), *more, *packages]
+    if WHEELS.is_dir():
+        wanted[1:1] = ["--find-links", str(WHEELS)]
     tries = [[sys.executable, "-m", "pip", *wanted, "--no-input", "--disable-pip-version-check"]]
     uv = shutil.which("uv")
     if uv:
@@ -115,14 +177,49 @@ def install_packages(say):
         r = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if r.returncode == 0:
-            break
-        error = (r.stderr or r.stdout).decode("utf-8", "replace").strip()[-600:]
-    else:
-        shutil.rmtree(fresh, ignore_errors=True)
-        raise RuntimeError("the voice packages were not installed: " + error)
-    shutil.rmtree(LIB, ignore_errors=True)
-    fresh.rename(LIB)
-    (LIB / ".ready").write_text("\n".join(PACKAGES), encoding="utf-8")
+            return ""
+        error = (r.stderr or r.stdout).decode("utf-8", "replace").strip()
+    return error or "the installer gave no reason"
+
+
+def can_build():
+    """A compiler for this computer's processor is here: Visual Studio's C++ tools on Windows (vswhere knows them),
+    a C++ compiler on Linux and macOS."""
+    if sys.platform != "win32":
+        return bool(shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))
+    vswhere = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio" / "Installer" / "vswhere.exe"
+    if not vswhere.is_file():
+        return False
+    tools = ("Microsoft.VisualStudio.Component.VC.Tools.ARM64" if platform.machine().upper() == "ARM64"
+             else "Microsoft.VisualStudio.Component.VC.Tools.x86.x64")
+    with suppress(OSError, subprocess.SubprocessError):
+        r = subprocess.run([str(vswhere), "-all", "-products", "*", "-requires", tools, "-property", "installationPath"],
+                           capture_output=True, text=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return bool(r.stdout.strip())
+    return False
+
+
+def build_wheel(package):
+    """Builds a package for this computer into WHEELS (its build tools come from PyPI). -> "" or what went wrong."""
+    WHEELS.mkdir(parents=True, exist_ok=True)
+    name = re.split(r"[=<>!~ ]", package, 1)[0]
+    with suppress(subprocess.TimeoutExpired):
+        r = subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-binary", name, "-w", str(WHEELS),
+                            package, "--no-input", "--disable-pip-version-check"], capture_output=True,
+                           stdin=subprocess.DEVNULL, timeout=1800, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return "" if r.returncode == 0 else (r.stderr or r.stdout).decode("utf-8", "replace").strip()[-600:]
+    return "the build took too long"
+
+
+def install_error(output):
+    """What a failed install means, said plainly: a package without a build for this computer, or the rest."""
+    found = re.search(r"([A-Za-z0-9_.-]+)==[\w.]+ has no usable wheels|No matching distribution found for ([A-Za-z0-9_.-]+)",
+                      output)
+    if found:
+        name = found.group(1) or found.group(2)
+        here = f"{platform.system()} {platform.machine()}, Python {platform.python_version()}"
+        return f"the voice cannot be installed on this computer yet: {name} has no ready-made build for {here}"
+    return "the voice packages were not installed (no internet? a proxy?): " + output[-600:]
 
 
 def fetch(url, path, size, sha, tell):

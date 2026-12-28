@@ -11,7 +11,7 @@
               when it is the one installed (a repair) or its install failed before. The window's server then installs
               it itself and starts again in place (webapp.server.restart).
 
-Off: "auto_update": false in ~\\.maxedcode\\settings.json (the app: Settings -> General), MAXEDCODE_NO_UPDATE=1,
+Off: "auto_update": false in configs\\general.json (the app: Settings -> General), MAXEDCODE_NO_UPDATE=1,
 MAXEDCODE_OFFLINE=1. Never for a git working copy or a copy outside an install (<root>\\program). Only npm and GitHub
 are asked, with a generic User-Agent: nothing about the user, the PC or the projects. Stdlib only.
 The same on Linux / macOS: install.py --update runs with the Python of the install's venv (program/.venv), writes
@@ -30,6 +30,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
+from . import sections
 from .version import VERSION
 
 REPO = "maxed4you/Maxedcode"
@@ -78,12 +79,19 @@ def _read(path):
     return {}
 
 
+def _settings():
+    """configs/general.json; settings kept where an earlier version kept them come over first, or a turned-off
+    auto_update would be missed by the first start of this version."""
+    sections.prepare()
+    return sections.get("general")
+
+
 def enabled(manual=False):
     """Updates may run: an install, and (unless asked by hand: maxed --update) automatic updates are not off."""
     if install_root() is None or os.environ.get("MAXEDCODE_OFFLINE"):
         return False
     return manual or (not os.environ.get("MAXEDCODE_NO_UPDATE") and
-                      _read(DATA / "settings.json").get("auto_update", True) is not False)
+                      _settings().get("auto_update", True) is not False)
 
 
 def state():
@@ -397,7 +405,7 @@ def status():
     return {"version": VERSION, "latest": st.get("latest", ""), "checked": st.get("checked", 0),
             "ready": st.get("ready", "") if newer(st.get("ready"), VERSION) else "", "enabled": enabled(),
             "newer": newer(st.get("latest"), VERSION), "installed": install_root() is not None, "error": st.get("error", ""),
-            "auto": _read(DATA / "settings.json").get("auto_update", True) is not False}
+            "auto": _settings().get("auto_update", True) is not False}
 
 
 def main(argv):

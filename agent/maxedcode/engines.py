@@ -8,7 +8,7 @@ and {port} (a free port is picked), and the server runs in the background with i
 it is a start script or a full command line: run as it is in a window of its own.
 
 Nobody has to know an address: a command without a fixed one is started and the new port that answers like a model
-server is taken (new_server). RECIPES are the engines recognised by their file; for any other console program the
+server is taken (new_server). recipes() are the engines recognised by their file (configs/engines.json); for any other console program the
 flags are read from its --help (guess). What "Find programs" saw on the disks (launch.find_programs) shows up by
 itself ("auto:<recipe>"). remember() makes an engine from a server the user started by hand. Standard library only.
 """
@@ -62,11 +62,15 @@ def _basalt_env(exe=None):
     return {"PATH": found[0] + os.pathsep + os.environ.get("PATH", "")} if found else {}
 
 
-# file: how the program's file name starts; exts: the model files it reads; port: its usual one (a free one is used)
-RECIPES = {
+# The engines it knows by their program's file, as data. configs/engines.json holds them (written from these when it
+# is missing; one a newer version adds is added there): a person may change a command or an option, or add an engine.
+# file: a regular expression of the program's file name; exts: the model files it reads; port: its usual one (a free
+# one is used); command: how it starts ({exe} {model} {ctx} {port}); configs: how it starts from a config file;
+# options: its settings in Start models; auto: found on the disks and shown at once; env: a helper below by its name.
+DEFAULT_RECIPES = {
     "basalt": {
-        "label": "Basalt", "file": re.compile(r"basalt(\.exe)?$", re.I), "exts": [".basalt"], "port": 8080,
-        "command": '"{exe}" serve "{model}" --host 127.0.0.1 --port {port} --max-context {ctx}', "env": _basalt_env,
+        "label": "Basalt", "file": r"basalt(\.exe)?$", "exts": [".basalt"], "port": 8080, "auto": True,
+        "command": '"{exe}" serve "{model}" --host 127.0.0.1 --port {port} --max-context {ctx}', "env": "cuda13",
         "configs": '"{exe}" serve --config "{config}"',
         "options": [
             launch._o("kv", "opt.cache_format",
@@ -74,20 +78,68 @@ RECIPES = {
                        ["q4_0", "opt.q4_0_even_less"], ["fp16", "opt.fp16_more_exact"]],
                       "opt.basalt_cache_formats", flag="--kv {}"),
             launch._o("vision", "opt.pictures",
-                      [["", "opt.off_2"], ["dynamic", "opt.on_2"]], flag="--vision {}")]},
+                      [["", "opt.off_2"], ["dynamic", "opt.on_2"]], flag="--vision {}"),
+            # MTP: the pack's own drafter drafts several tokens at once (faster); --spec 0 turns it off
+            launch._o("spec", "opt.mtp", [["", "opt.mtp_pack"], ["0", "opt.mtp_off"]], "opt.mtp_hint", flag="--spec {}")]},
     "koboldcpp": {
-        "label": "KoboldCpp", "file": re.compile(r"koboldcpp[^/\\]*?(\.exe|\.py)?$", re.I), "exts": [".gguf"], "port": 5001,
+        "label": "KoboldCpp", "file": r"koboldcpp[^/\\]*?(\.exe|\.py)?$", "exts": [".gguf"], "port": 5001, "auto": True,
         "command": '"{exe}" --model "{model}" --contextsize {ctx} --port {port} --skiplauncher', "options": []},
-    "llama-server": {
-        "label": "llama-server", "file": re.compile(r"llama-server(\.exe)?$", re.I), "exts": [".gguf"], "port": 8080,
+    "llama-server": {      # not auto: it is the builtin llama.cpp
+        "label": "llama-server", "file": r"llama-server(\.exe)?$", "exts": [".gguf"], "port": 8080,
         "command": '"{exe}" -m "{model}" -c {ctx} --host 127.0.0.1 --port {port} --jinja', "options": []},
 }
-AUTO = ("basalt", "koboldcpp")          # found on the disks -> shown at once (llama-server is the builtin llama.cpp)
+ENV_HELPERS = {"cuda13": _basalt_env}          # what a recipe needs done in code, by the name engines.json gives
+_READ = {"stamp": None, "recipes": {}}
+
+
+def recipes():
+    """Every engine recipe: configs/engines.json (read again when it changes), with the built-in ones it lacks.
+    A recipe whose file pattern does not compile is left out, not a crash of every start."""
+    from . import configs
+    file = configs.ENGINES
+    mine = {}
+    with suppress(OSError, ValueError):
+        mine = json.loads(file.read_text(encoding="utf-8-sig"))
+    if not isinstance(mine, dict):
+        mine = {}
+    missing = {k: v for k, v in DEFAULT_RECIPES.items() if k not in mine}
+    for name, recipe in DEFAULT_RECIPES.items():     # a built-in option the file lacks (a newer version's) is added
+        own = mine.get(name)
+        if isinstance(own, dict) and isinstance(own.get("options"), list):
+            keys = {o.get("key") for o in own["options"] if isinstance(o, dict)}
+            new = [o for o in recipe["options"] if o["key"] not in keys]
+            if new:
+                missing[name] = {**own, "options": own["options"] + new}
+    if missing:                       # the first start, or a version with a new engine: written for the person to see
+        with suppress(OSError):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(json.dumps({"$schema": "./engines.schema.json", **mine, **missing}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        mine = {**mine, **missing}
+    stamp = json.dumps(mine, sort_keys=True)
+    if _READ["stamp"] == stamp:
+        return _READ["recipes"]
+    out = {}
+    for name, r in mine.items():
+        if not isinstance(r, dict) or not r.get("command"):
+            continue
+        try:
+            pattern = re.compile(str(r.get("file") or re.escape(name)), re.I)
+        except re.error:
+            continue
+        out[name] = {**r, "file": pattern, "env": ENV_HELPERS.get(r.get("env")), "label": r.get("label") or name,
+                     "exts": [str(x).lower() for x in r.get("exts") or [".gguf"]], "options": r.get("options") or []}
+    _READ.update(stamp=stamp, recipes=out)
+    return out
+
+
+def auto_recipes():
+    """The engines found on the disks and shown at once (Basalt, KoboldCpp)."""
+    return [name for name, r in recipes().items() if r.get("auto")]
 
 
 def recipe_of(path):
     name = Path(str(path)).name
-    return next((k for k, r in RECIPES.items() if r["file"].match(name)), "")
+    return next((k for k, r in recipes().items() if r["file"].match(name)), "")
 
 
 def version(path):
@@ -117,13 +169,14 @@ def every(st=None):
     out = [dict(e) for e in st.get("engines") or [] if isinstance(e, dict) and is_engine(e.get("id")) and e.get("command")]
     taken = {e["id"] for e in out} | set(st.get("engines_hidden") or [])
     used = {str(e.get("exe") or "").lower() for e in out}
-    for recipe in AUTO:
+    known = recipes()
+    for recipe in auto_recipes():
         paths = [p for p in (st.get("engine_files") or {}).get(recipe) or [] if Path(p).is_file()]
         if not paths or "auto:" + recipe in taken or any(p.lower() in used for p in paths):
             continue
         exe = newest(paths)[0]
-        out.append({"id": "auto:" + recipe, "recipe": recipe, "name": RECIPES[recipe]["label"], "exe": exe,
-                    "command": RECIPES[recipe]["command"], "dirs": [], "exts": RECIPES[recipe]["exts"], "auto": True})
+        out.append({"id": "auto:" + recipe, "recipe": recipe, "name": known[recipe]["label"], "exe": exe,
+                    "command": known[recipe]["command"], "dirs": [], "exts": known[recipe]["exts"], "auto": True})
     return out
 
 
@@ -154,7 +207,7 @@ def options(e, st=None):
         out.append(launch._o("exe", "opt.version",
                              [[p, n if names.count(n) == 1 else f"{n} · {p}"] for p, n in zip(files, names)],
                              default=str(e.get("exe") or files[0])))
-    out += (RECIPES.get(e.get("recipe")) or {}).get("options") or []
+    out += (recipes().get(e.get("recipe")) or {}).get("options") or []
     return out + [launch.TEXT_OPTS["args"], launch.TEXT_OPTS["env"]]
 
 
@@ -166,14 +219,14 @@ def save(data):
     st = launch.load_state()
     old = get(data.get("id"), st) or {}
     exe = str(data.get("exe") or old.get("exe") or "").strip().strip('"')
-    recipe = data.get("recipe") if data.get("recipe") in RECIPES else old.get("recipe") or recipe_of(exe)
+    recipe = data.get("recipe") if data.get("recipe") in recipes() else old.get("recipe") or recipe_of(exe)
     exts = [("." + x.strip().lstrip(".")).lower() for x in
             (data["exts"].replace(",", " ").split() if isinstance(data.get("exts"), str) else data.get("exts") or [])]
     e = {"id": old.get("id") or "eng:" + secrets.token_hex(4), "recipe": recipe,
          "name": " ".join(str(data.get("name") or Path(exe or command.strip('"')).stem or "engine").split())[:40],
          "exe": exe, "command": command, "cwd": str(data.get("cwd") or old.get("cwd") or ""),
          "dirs": [str(d) for d in data.get("dirs") or [] if str(d).strip()],
-         "exts": exts or (RECIPES.get(recipe) or {}).get("exts") or [".gguf"],
+         "exts": exts or (recipes().get(recipe) or {}).get("exts") or [".gguf"],
          "base": launch.norm_base(data.get("base"), launch.OTHER) if data.get("base") else ""}
     st["engines"] = [x for x in st.get("engines") or [] if isinstance(x, dict) and x.get("id") != e["id"]] + [e]
     launch.save_state(st)
@@ -248,7 +301,7 @@ def models(e, st=None, limit=200):
                     if size < MIN_MODEL and not shard:
                         continue
                     out.append({"id": str(p), "name": p.name if p.is_dir() else re.sub(r"-\d{5}-of-\d{5}$", "", p.stem),
-                                "size": size, "max_ctx": launch.gguf_ctx(p) if low.endswith(".gguf") else None,
+                                "size": size, "max_ctx": launch.model_ctx(p),
                                 "path": str(p.parent), "where": launch.gguf_source(p)})
             if len(out) >= limit:
                 return out
@@ -258,7 +311,7 @@ def models(e, st=None, limit=200):
 def configs(e, st=None):
     """Config files the user wrote for the engine (Basalt: {"models": [...], "server": {"port"}}), as ways to start:
     everything they tuned by hand is in there."""
-    recipe = RECIPES.get(e.get("recipe")) or {}
+    recipe = recipes().get(e.get("recipe")) or {}
     if not recipe.get("configs") or not e.get("exe"):
         return []
     out, seen = [], set()
@@ -354,7 +407,7 @@ def inspect(path):
             with suppress(OSError):
                 found += [str(x) for x in p.glob("*/" * n + "*") if recipe_of(x) and x.suffix.lower() in ("", ".exe")
                           and x.is_file() and not {"build", ".venv", "src"} & {y.lower() for y in x.relative_to(p).parts}]
-        picks = [{"path": x, "label": titled(RECIPES[recipe_of(x)]["label"], x)} for x in newest(dict.fromkeys(found))]
+        picks = [{"path": x, "label": titled(recipes()[recipe_of(x)]["label"], x)} for x in newest(dict.fromkeys(found))]
         picks += [{"path": str(x), "label": x.name} for x in start_scripts(p, 1)[:12]]
         if not picks:
             return {"error": "nothing to start was found in this folder: pick the program or its start script"}
@@ -363,7 +416,7 @@ def inspect(path):
         return {"error": f"no such file: {p}"}
     recipe = recipe_of(p) if p.suffix.lower() in ("", ".exe", ".py") else ""
     if recipe:
-        r = RECIPES[recipe]
+        r = recipes()[recipe]
         e = {"recipe": recipe, "name": titled(r["label"], p), "exe": str(p), "command": r["command"], "exts": r["exts"]}
     elif p.suffix.lower() in SCRIPTS or p.suffix.lower() == ".py":
         python = f'"{sys.executable}" ' if p.suffix.lower() == ".py" else ""
@@ -585,7 +638,7 @@ def start(e, model, ctx, say, opts=None):
     exe = opts.get("exe") if opts.get("exe") in exes(e, st) else e.get("exe")
     if "{exe}" in e["command"] and not Path(str(exe)).is_file():
         return launch._fail(f"the program is not there any more: {exe}")
-    recipe = RECIPES.get(e.get("recipe")) or {}
+    recipe = recipes().get(e.get("recipe")) or {}
     port = free_port(launch._port(e.get("base")) or recipe.get("port") or 8080)
     values = {"exe": exe, "model": model, "ctx": int(ctx), "port": port}
     line = fill(e["command"], **values)
@@ -647,7 +700,7 @@ def entry(e, st, running):
     info = next((x for x in running.values() if same(x)), None)
     if not info and now:                # launch.status() keeps one server of a kind: ours beside another Basalt
         info = {**servers.describe(now["base"], timeout=3), "base": now["base"]}
-    if not info and e.get("recipe") in AUTO:        # started by hand: this program's, unless another engine names its address
+    if not info and e.get("recipe") in auto_recipes():        # started by hand: this program's, unless another engine names its address
         info = running.get(e["recipe"])
         if info and any(str(x.get("base") or "-").rstrip("/") == str(info.get("base")).rstrip("/") for x in every(st) if x["id"] != e["id"]):
             info = None

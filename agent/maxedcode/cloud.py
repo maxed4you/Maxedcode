@@ -23,12 +23,13 @@ from contextlib import suppress
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .config import HOME
+from . import configs
+from .config import HOME, load_json
 from .request_compat import adapt_client
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 DEFAULT_MODEL = "gemini-3.8-flash"
-CONFIG_PATH = HOME / "cloud_config.json"
+CONFIG_PATH = configs.CLOUD                       # the providers and accounts, no keys
 KEY_PATH = HOME / "cloud_api_key.dpapi"          # the key of the first ("default") account
 KEYS_DIR = HOME / "cloud_keys"                     # keys of the other accounts: <id>.dpapi
 # Known OpenAI-compatible providers: name -> (base URL, key prefix that identifies a pasted key)
@@ -380,7 +381,7 @@ def configure(base_url: str, model: str, api_key: str = "", allow_subagents: boo
 
 
 def _save_config(config: dict) -> None:
-    config = dict(config)
+    config = {**load_json(CONFIG_PATH), **config}
     acc = [dict(a) for a in config.get("accounts") or []]
     if acc:          # the single-provider fields are the first account's: keep both in step
         acc[0]["base_url"] = config.get("base_url") or acc[0].get("base_url")

@@ -1,0 +1,73 @@
+@use 'controls';
+@use 'motion';
+
+@include controls.buttons;
+@include controls.fields;
+@include motion.pop-in;
+
+// The look of every dialog. The overlay it sits in (centring, the dark backdrop) is in styles/_overlay.scss.
+.card {
+  position: relative;
+  width: min(520px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--panel);
+  border-radius: 20px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.45), inset 0 0 0 0.5px var(--hairline);
+  padding: 22px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: pop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  h2 {
+    margin: 0 28px 0 0;
+    font-size: 16px;
+    line-height: 22px;
+    color: var(--strong);
+  }
+}
+
+.close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  @include controls.icon-button(26px);
+}
+
+.text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-line;       // a path or a second line of the question on its own line
+  overflow-wrap: anywhere;
+}
+
+.field {
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+
+  // more than two: one button per line, as a list of what can be done
+  &.list {
+    flex-direction: column;
+    align-items: stretch;
+
+    .btn {
+      text-align: left;
+      justify-content: flex-start;
+    }
+  }
+}
+
+// a delete or a stop: it stands out, and still reads as a button
+.btn.danger {
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--err) 55%, transparent);
+}

@@ -27,6 +27,7 @@ apart from maxedcode.servers (and appsettings / config when a start is saved).
 """
 import collections
 import concurrent.futures as cf
+import hashlib
 import json
 import os
 import re
@@ -41,9 +42,9 @@ import time
 import urllib.error
 import urllib.parse
 from contextlib import suppress
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
-from . import servers
+from . import efforts, servers
 
 KINDS = ("lmstudio", "ollama", "llamacpp")     # the ones with a builtin start
 OTHER = "other"                                          # any other server: own ways only
@@ -54,7 +55,8 @@ ABOUT = {"lmstudio": "an app with a model catalog: the easiest start",
          "ollama": "a small background service: `ollama pull <model>`",
          "llamacpp": "llama-server and a .gguf file",
          OTHER: "KoboldCpp, vLLM, Jan, text-generation-webui or any server with an OpenAI-compatible API"}
-CTX_STEPS = (16384, 32768, 65536, 131072, 262144)
+CTX_STEPS = (16384, 32768, 65536, 131072, 262144, 524288, 1048576)
+UNKNOWN_MAX = 262144                     # the most offered for a model whose own limit is not known
 DEFAULT_CTX = 32768
 WAIT = {"lmstudio": 900, "ollama": 600, "llamacpp": 600, OTHER: 900}
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -156,7 +158,8 @@ def home():
 
 
 def state_file():
-    return home() / "launch.json"
+    from . import configs
+    return configs.LAUNCH
 
 
 MAPS = ("model", "ctx", "way", "opts", "pid", "paths", "applied", "engine_files", "way_base")     # launch.json fields that are objects
@@ -164,20 +167,123 @@ LISTS = ("ways", "gguf_dirs", "lms_models", "engines", "engines_hidden", "model_
 
 
 def load_state():
-    """launch.json; a field of the wrong type (a hand edit, a cut write) is dropped, not a crash of every start."""
+    """launch.json, with each program's active model and each model's last context from models.json (where a person
+    reads and changes them). A field of the wrong type (a hand edit, a cut write) is dropped, not a crash."""
+    data = {}
     with suppress(Exception):
         data = json.loads(state_file().read_text(encoding="utf-8-sig"))
-        if isinstance(data, dict):
-            for key in MAPS + LISTS + ("ours",):
-                want = list if key in LISTS else dict
-                if key in data and not isinstance(data[key], want):
-                    data.pop(key)
-            return data
-    return {}
+    if not isinstance(data, dict):
+        data = {}
+    for key in MAPS + LISTS + ("ours",):
+        want = list if key in LISTS else dict
+        if key in data and not isinstance(data[key], want):
+            data.pop(key)
+    mine = read_models()
+    if mine:
+        data["model"] = {**(data.get("model") or {}), **{k: v["active"] for k, v in mine.items() if v.get("active")}}
+        data["ctx"] = {**(data.get("ctx") or {}), **{f"{k}|{m['id']}": int(m["ctx"]) for k, v in mine.items()
+                                                       for m in v.get("models") or []
+                                                       if isinstance(m, dict) and m.get("id") and isinstance(m.get("ctx"), int)}}
+    return data
 
 
 def save_state(data):
-    path = state_file()
+    """launch.json; the active models and the contexts go to models.json (store_choices)."""
+    data = dict(data)
+    actives, ctxs = data.pop("model", None) or {}, data.pop("ctx", None) or {}
+    write_json(state_file(), {"$schema": "./launch.schema.json", **data})
+    store_choices(actives, ctxs)
+
+
+# ---------- configs/models.json: every program, the models it runs, its active one ----------
+# {"auto:basalt": {"label": "Basalt", "active": "<a model id>", "models": [{"id", "name", "max_ctx", "size_gb", "ctx",
+# "found"}]}, "ollama": {...}, "lmstudio": {...}, "llamacpp": {...}, "eng:<id>": {...}}. "found": true = found on the
+# disks or in the program (written again at every look); a model without it was written by hand: it stays and shows
+# in Start models. "active": the model the program starts with; "ctx": the last context of a model.
+
+def models_file():
+    from . import configs
+    return configs.MODELS
+
+
+def read_models():
+    with suppress(Exception):
+        data = json.loads(models_file().read_text(encoding="utf-8-sig"))
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if isinstance(v, dict)}
+    return {}
+
+
+def write_models(data):
+    write_json(models_file(), {"$schema": "./models.schema.json", **data})
+
+
+def store_choices(actives, ctxs):
+    """Each program's active model and each model's last context into models.json."""
+    mine = read_models()
+    before = json.dumps(mine, sort_keys=True)
+    for kind, model in actives.items():
+        mine.setdefault(kind, {"label": servers.LABELS.get(kind) or kind, "models": []})["active"] = model or ""
+    for key, ctx in ctxs.items():
+        kind, _, model = str(key).partition("|")
+        rows = mine.setdefault(kind, {"label": servers.LABELS.get(kind) or kind, "models": []}).setdefault("models", [])
+        row = next((m for m in rows if isinstance(m, dict) and m.get("id") == model), None)
+        if row is None:
+            row = {"id": model, "name": short_model(model), "found": True}
+            rows.append(row)
+        with suppress(TypeError, ValueError):
+            row["ctx"] = int(ctx)
+    if json.dumps(mine, sort_keys=True) != before:
+        write_models(mine)
+
+
+def own_models(kind, have, mine):
+    """The models written into models.json by hand for a program (no "found"), as Start models lists them."""
+    ids = {m["id"] for m in have}
+    out = []
+    for m in (mine.get(kind) or {}).get("models") or []:
+        if isinstance(m, dict) and m.get("id") and not m.get("found") and str(m["id"]) not in ids:
+            model_id = str(m["id"])
+            out.append({"id": model_id, "name": str(m.get("name") or short_model(model_id)), "size": None,
+                        "max_ctx": m.get("max_ctx") or model_ctx(model_id), "own": True})
+    return out
+
+
+def write_models_list(entries, st=None):
+    """models.json after a look at the programs: each one's label, the models found ("found": true), the ones written
+    by hand kept, its active model and each model's last context (from launch.json the first time: earlier versions
+    kept them there). Written only when something changed."""
+    st = st or {}
+    old = read_models()
+    new = {k: v for k, v in old.items()}
+    for e in entries:
+        kind = e["kind"]
+        before = old.get(kind) or {}
+        prev = {m.get("id"): m for m in before.get("models") or [] if isinstance(m, dict)}
+        rows = []
+        for m in e.get("models") or []:
+            if m.get("own"):
+                continue
+            row = {"id": m["id"], "name": m.get("name") or m["id"], "found": True}
+            last = (prev.get(m["id"]) or {}).get("ctx") or (st.get("ctx") or {}).get(f"{kind}|{m['id']}")
+            for key, value in (("max_ctx", m.get("max_ctx")), ("size_gb", m.get("size") and round(m["size"] / 1e9, 1)),
+                               ("import", m.get("import")), ("ctx", last)):
+                if value:
+                    row[key] = value
+            for key in ("mtp", "use_mtp", "levels", "think"):    # the MTP file, the switches: a hand edit stays
+                value = (prev.get(m["id"]) or {}).get(key, m.get(key))
+                if value is not None:
+                    row[key] = value
+            rows.append(row)
+        found = {r["id"] for r in rows}
+        rows += [m for m in before.get("models") or [] if isinstance(m, dict) and not m.get("found") and m.get("id") not in found]
+        active = before.get("active") or (st.get("model") or {}).get(kind) or ""
+        new[kind] = {"label": e.get("label") or kind, "active": active, "models": rows}
+    if json.dumps(new, sort_keys=True) != json.dumps(old, sort_keys=True):
+        write_models(new)
+
+
+def write_json(path, data):
     # a temporary file of its own per writer: the window, a start job and the CLI write at the same moment, and
     # one shared launch.tmp was rewritten under another's replace (a write lost, or a cut file)
     tmp = path.with_name(f"{path.stem}.{os.getpid()}.{threading.get_ident()}.tmp")
@@ -393,7 +499,7 @@ def set_path(kind, path):
 def find_programs(seconds=30, roots=None):
     """Looks for the model programs on this PC's disks (the program folders, the home folder, then each drive
     a few levels deep) for at most `seconds`: -> ({kind: path} of the ones found where the usual places did not
-    have them, [files of engines.AUTO: Basalt, KoboldCpp]), kept in launch.json with the folders that hold model
+    have them, [files of engines.auto_recipes(): Basalt, KoboldCpp]), kept in launch.json with the folders that hold model
     files. The engines show up in the launcher by themselves, the models under every engine that reads them."""
     end = time.monotonic() + seconds
     given, roots = roots, []
@@ -408,7 +514,7 @@ def find_programs(seconds=30, roots=None):
     else:
         roots += [(Path.home(), 5), (Path("/opt"), 4), (Path("/usr/local"), 3), (Path("/Applications"), 4)]
     found, own, dirs, seen = {}, {}, {}, set()
-    exts = tuple({x for r in engines.RECIPES.values() for x in r["exts"]})
+    exts = tuple({x for r in engines.recipes().values() for x in r["exts"]})
 
     def walk(root, depth):
         # breadth first: the shallow folders (where programs usually are) before the deep ones
@@ -437,7 +543,7 @@ def find_programs(seconds=30, roots=None):
                                 dirs[str(folder)] = True
                         elif name.endswith((EXE,) if EXE else (".py", "koboldcpp", "basalt")) or not EXE and "koboldcpp" in name:
                             recipe = engines.recipe_of(name)
-                            if recipe in engines.AUTO and len(own.setdefault(recipe, [])) < 12:
+                            if recipe in engines.auto_recipes() and len(own.setdefault(recipe, [])) < 12:
                                 own[recipe].append(entry.path)
     # every root at once: the disks are read in parallel (one slow drive no longer holds the others)
     with cf.ThreadPoolExecutor(len(roots) or 1) as pool:
@@ -469,7 +575,7 @@ def tail(path, lines=6):
 
 def ctx_options(max_ctx=None, *extra):
     """The context sizes offered: the usual steps up to what the model can take, plus its own and the last one."""
-    out = {c for c in CTX_STEPS if not max_ctx or c <= max_ctx}
+    out = {c for c in CTX_STEPS if c <= (max_ctx or UNKNOWN_MAX)}
     out |= {int(x) for x in (max_ctx, *extra) if x}
     return sorted(c for c in out if c >= servers.MIN_WINDOW) or [servers.MIN_WINDOW]
 
@@ -906,6 +1012,12 @@ def ollama_dir():
 
 
 def ollama_models():
+    """Ollama's models, then the GGUF models of the model folders it does not have yet (imported at their start)."""
+    have = ollama_own_models()
+    return have + ollama_importable(have)
+
+
+def ollama_own_models():
     base = servers.default_base("ollama")
     r = servers.root(base)
     models = []
@@ -925,20 +1037,263 @@ def ollama_models():
                     if k.endswith(".context_length") and isinstance(v, int):
                         m["max_ctx"] = v
                 m["vision"] = "vision" in (info.get("capabilities") or [])
+                m["levels"] = efforts.from_entry(info)
                 if "embedding" in (info.get("capabilities") or []) and "completion" not in (info.get("capabilities") or []):
                     m["embed"] = True
         with cf.ThreadPoolExecutor(8) as pool:
             list(pool.map(show, models[:40]))
         return [m for m in models if not m.get("embed")]
-    # the server is off: the downloaded models from the manifests (registry/<namespace>/<name>/<tag>)
-    lib = ollama_dir() / "manifests"
-    with suppress(OSError):
-        for tag in lib.glob("*/*/*/*"):
-            if tag.is_file():
+    # the server is off: the downloaded models from the manifests (<registry>/<namespace>/<name>/<tag>), in
+    # "manifests" or, since Ollama 0.13, "manifests-v2" (there the old folder stays empty: no model was seen)
+    seen = set()
+    for lib in (ollama_dir() / "manifests-v2", ollama_dir() / "manifests"):
+        with suppress(OSError):
+            for tag in sorted(lib.glob("*/*/*/*")):
+                if not tag.is_file():
+                    continue
                 ns, name = tag.parent.parent.name, tag.parent.name
                 full = f"{name}:{tag.name}" if ns == "library" else f"{ns}/{name}:{tag.name}"
-                models.append({"id": full, "name": full, "size": None, "max_ctx": None})
+                if full not in seen:
+                    seen.add(full)
+                    models.append({"id": full, "name": full, "size": ollama_size(tag), "max_ctx": ollama_ctx(tag)})
     return models
+
+
+def ollama_size(manifest):
+    """The size of a downloaded model: its model layers, as its manifest lists them (None when it cannot tell)."""
+    with suppress(OSError, ValueError, TypeError, AttributeError):
+        layers = json.loads(manifest.read_text(encoding="utf-8")).get("layers") or []
+        size = sum(int(x.get("size") or 0) for x in layers if str(x.get("mediaType", "")).endswith(".model"))
+        return size or None
+    return None
+
+
+def ollama_ctx(manifest):
+    """The training context of a downloaded model: the header of its model layer, a GGUF file in blobs/."""
+    with suppress(OSError, ValueError, TypeError, AttributeError):
+        for layer in json.loads(manifest.read_text(encoding="utf-8")).get("layers") or []:
+            if str(layer.get("mediaType", "")).endswith(".model"):
+                return gguf_ctx(ollama_dir() / "blobs" / str(layer.get("digest", "")).replace(":", "-"))
+    return None
+
+
+# ---------- a GGUF model of the model folders, into Ollama ----------
+
+def ollama_name(path):
+    """The name a GGUF file gets in Ollama: its file name without the part number and ".gguf", in Ollama's letters
+    ("Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf" -> "qwen3.8-flash-next-ud-q4_k_xl")."""
+    stem = SHARD.sub("", Path(path).name)
+    stem = stem[:-5] if stem.lower().endswith(".gguf") else stem
+    return re.sub(r"[^a-z0-9._-]+", "-", stem.lower()).strip("-.") or "model"
+
+
+def gguf_parts(path):
+    """Every file of a GGUF model in order: its parts when it is split, else the file itself."""
+    p = Path(path)
+    m = SHARD.search(p.name)
+    return sorted(p.parent.glob(p.name[:m.start()] + "-*-of-*.gguf")) if m else [p]
+
+
+def gguf_projector(path):
+    """The vision projector next to a GGUF model (mmproj*.gguf), or None."""
+    return next(iter(sorted(Path(path).parent.glob("mmproj*.gguf"))), None)
+
+
+BLOB_MIN = 100_000_000      # bytes: a smaller file of Ollama's (a template, a license, a split's header) proves nothing
+
+
+def ollama_importable(have):
+    """GGUF models in the model folders that Ollama does not have yet: shown in its list, imported at their first
+    start (ollama_import). One it has is left out: its first file is one of Ollama's blobs (a hard link, how the
+    import makes it), or every part has the size of one of Ollama's model blobs (a copy imported by hand)."""
+    names = {str(m["id"]).split(":")[0] for m in have}
+    files, sizes = set(), set()
+    with suppress(OSError):
+        for blob in (ollama_dir() / "blobs").iterdir():
+            st = blob.stat()
+            if st.st_size > BLOB_MIN:
+                files.add((st.st_dev, st.st_ino))
+                sizes.add(st.st_size)
+    out = []
+    for path, size in gguf_files():
+        with suppress(OSError):
+            st = path.stat()
+            big = [x.stat().st_size for x in gguf_parts(path) if x.stat().st_size > BLOB_MIN]
+            if (st.st_dev, st.st_ino) in files or (big and all(size_ in sizes for size_ in big)):
+                continue
+            if ollama_name(path) in names or ollama_name(path) + "-mtp" in names:
+                continue
+            out.append({"id": str(path), "name": SHARD.sub("", path.name).removesuffix(".gguf"), "size": size,
+                        "max_ctx": gguf_ctx(path), "vision": gguf_projector(path) is not None, "import": True})
+    return out
+
+
+# MTP heads (mtp-<model>-<quant>.gguf): a small extra file that lets a model draft several tokens at once (faster
+# answers). Ollama takes one at the import (a DRAFT line of the Modelfile); models.json names it per model ("mtp", a
+# path; "" = none) with its switch ("use_mtp", on by default), both changed by hand or in Start models.
+QUANT_TAIL = re.compile(r"-(ud-)?(i?q\d[\w]*|f16|bf16|f32|mxfp4|nvfp4)$", re.I)
+
+
+def mtp_files():
+    """Every MTP head in the model folders."""
+    out = []
+    for root in gguf_dirs():
+        for dirpath, dirnames, files in os.walk(root):
+            if len(Path(dirpath).relative_to(root).parts) >= 5:
+                dirnames[:] = []
+            out += [Path(dirpath, f) for f in files if f.lower().startswith("mtp-") and f.lower().endswith(".gguf")]
+    return sorted(dict.fromkeys(out))
+
+
+def model_family(name):
+    """A model's name without its quantization: "Qwen3.8-Flash-Next-UD-Q4_K_XL" -> "qwen3.8-flash-next"."""
+    stem = SHARD.sub("", Path(str(name)).name)
+    stem = re.sub(r"\.gguf$", "", stem, flags=re.I)
+    return QUANT_TAIL.sub("", re.sub(r"^mtp-", "", stem, flags=re.I)).lower()
+
+
+def mtp_for(name, heads):
+    """The MTP head of a model among `heads`: the one of its family, or None."""
+    family = model_family(name)
+    return next((h for h in heads if family and model_family(h.name) == family), None)
+
+
+def with_mtp(models, mine):
+    """Ollama's models to import that an MTP head can speed up: "mtp" (the file: models.json's, else the one of its
+    family in the model folders) and "use_mtp" (its switch, on unless turned off)."""
+    rows = {r.get("id"): r for r in (mine.get("ollama") or {}).get("models") or [] if isinstance(r, dict)}
+    heads = None
+    for m in models:
+        if not m.get("import"):
+            continue
+        row = rows.get(m["id"]) or {}
+        path = row.get("mtp")
+        if path is None:
+            heads = mtp_files() if heads is None else heads
+            path = mtp_for(m["name"], heads)
+        if path and Path(str(path)).is_file():
+            m["mtp"], m["use_mtp"] = str(path), row.get("use_mtp", True) is not False
+
+
+def set_switch(kind, model, key, on):
+    """A switch of a model in models.json: "use_mtp" (its MTP head) or "think" (reasoning)."""
+    mine = read_models()
+    rows = mine.setdefault(kind, {"label": servers.LABELS.get(kind) or kind, "models": []}).setdefault("models", [])
+    row = next((r for r in rows if isinstance(r, dict) and r.get("id") == model), None)
+    if row is None:
+        row = {"id": model, "name": short_model(model), "found": True}
+        rows.append(row)
+    row[key] = bool(on)
+    write_models(mine)
+
+
+def with_thinking(programs, mine):
+    """The models whose reasoning can be switched off: "reasoning", and "think" (the switch, on unless turned off).
+    Known from the program ("levels": kept in models.json once the model has run) or from the model's name."""
+    for e in programs:
+        kept = {r.get("id"): r for r in (mine.get(e["kind"]) or {}).get("models") or [] if isinstance(r, dict)}
+        for m in e.get("models") or []:
+            row = kept.get(m["id"]) or {}
+            levels = efforts.clean(row.get("levels")) or m.get("levels")
+            if not levels and m.get("loaded") and e.get("running"):
+                levels = _safe(lambda: efforts.detect(e["base"], "", (e.get("loaded") or {}).get("model") or "",
+                                                      e["kind"].rpartition(":")[2]))
+            if levels:
+                m["levels"] = levels
+            levels = levels or efforts.from_name(m.get("name") or m["id"]) or []
+            if "none" in levels and len(levels) > 1:
+                m["reasoning"], m["think"] = True, row.get("think") is not False
+
+
+def thinking_off(base, model, kind):
+    """Whether reasoning is switched off in Start models for the model the agent talks to."""
+    if not is_local(base):
+        return False
+    st = load_state()
+    o = ours(st)
+    if not kind and o and str(o["base"]).rstrip("/") == str(base).rstrip("/"):
+        kind = o.get("server") or o.get("kind") or ""
+    for program, e in read_models().items():
+        if not kind or program != kind and program.rpartition(":")[2] != kind:
+            continue
+        rows = [r for r in e.get("models") or [] if isinstance(r, dict) and r.get("id")]
+        if kind in servers.JIT_KINDS:          # many models at one address: the request names the one
+            row = next((r for r in rows if servers.same_model(r["id"], model)), None)
+        else:                                  # one model at a time: the program's active one
+            row = next((r for r in rows if r["id"] == e.get("active")), None)
+        if row and row.get("think") is False:
+            return True
+    return False
+
+
+def mtp_choice(path):
+    """The MTP head a GGUF model is imported into Ollama with: its file when its switch is on, else None."""
+    m = {"id": str(path), "name": SHARD.sub("", Path(path).name), "import": True}
+    with_mtp([m], read_models())
+    return Path(m["mtp"]) if m.get("use_mtp") else None
+
+
+def _sha256(path, say, done, total):
+    """A file's sha256 hex (Ollama names its blobs by it), with the progress of the whole import."""
+    h = hashlib.sha256()
+    step, shown = 64 << 20, -1
+    with open(path, "rb") as f:
+        while chunk := f.read(step):
+            h.update(chunk)
+            done += len(chunk)
+            pct = int(done * 100 / max(total, 1))
+            if pct != shown:
+                shown = pct
+                say(f"reading {path.name} for Ollama", pct)
+    return h.hexdigest(), done
+
+
+def ollama_import(path, say, mtp=None):
+    """A GGUF model of the model folders into Ollama, under ollama_name(path). Its files become Ollama's blobs by
+    hard links (no copy of a 100 GB model, as the Qwen4 import was made by hand); only on another disk does Ollama
+    copy them, and only when the disk has room. Then `ollama create` writes the model: one FROM line per part (from
+    the first part alone Ollama 0.40 refuses a split model: "has 1 shards, expected 4"), the vision projector next to
+    it and, with mtp, its MTP head as DRAFT
+    (the name then ends in "-mtp"; refused, the model goes in without it). -> (name, error)"""
+    exe = ollama_cli()
+    if not exe:
+        return None, "the ollama program is not found"
+    name = ollama_name(path) + ("-mtp" if mtp else "")
+    projector = gguf_projector(path)
+    files = gguf_parts(path) + ([projector] if projector else []) + ([Path(mtp)] if mtp else [])
+    total = sum(f.stat().st_size for f in files)
+    blobs = ollama_dir() / "blobs"
+    blobs.mkdir(parents=True, exist_ok=True)
+    done, copies = 0, 0
+    for f in files:
+        digest, done = _sha256(f, say, done, total)
+        blob = blobs / f"sha256-{digest}"
+        if blob.exists():
+            continue
+        try:
+            os.link(f, blob)
+        except OSError:
+            copies += f.stat().st_size            # another disk: Ollama copies it
+    if copies and shutil.disk_usage(blobs).free < copies + (2 << 30):
+        return None, f"Ollama's models are on another disk and it has no room for a copy ({copies >> 30} GB): {blobs}"
+    folder = home() / "ollama-import"
+    folder.mkdir(parents=True, exist_ok=True)
+    modelfile = folder / f"{name}.Modelfile"
+    lines = [f"FROM {x}" for x in [*gguf_parts(path), *([projector] if projector else [])]] + ([f"DRAFT {mtp}"] if mtp else [])
+    modelfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    say(f"ollama create {name}")
+    code, out = run([exe, "create", name, "-f", str(modelfile)], timeout=7200)
+    if code != 0 and mtp:                         # an MTP head this Ollama does not take: the model without it
+        say("without its MTP head: " + ((out.strip().splitlines() or [""])[-1])[:200])
+        return ollama_import(path, say)
+    if code != 0 and projector:                   # a projector this Ollama does not take: the model without it
+        say("without its vision projector")
+        modelfile.write_text("".join(f"FROM {x}\n" for x in gguf_parts(path)), encoding="utf-8")
+        code, out = run([exe, "create", name, "-f", str(modelfile)], timeout=7200)
+    if code != 0:
+        return None, (out.strip().splitlines() or ["ollama create failed"])[-1][:300]
+    say(f"{name} is in Ollama now")
+    return name, ""
 
 
 def ollama_kill():
@@ -1003,6 +1358,14 @@ def ollama_start(model, ctx, say, opts=None):
 
     if servers.port_down(base) and not serve():
         return _fail("Ollama did not start: start it from the Start menu (or: ollama serve)")
+    if str(model).lower().endswith(".gguf"):          # a GGUF file of the model folders: into Ollama first
+        off = any(r.get("id") == str(model) and r.get("think") is False
+                  for r in (read_models().get("ollama") or {}).get("models") or [] if isinstance(r, dict))
+        model, err = ollama_import(model, say, mtp_choice(model))
+        if err:
+            return _fail(f"Ollama did not import the model: {err}")
+        if off:                                       # the switch goes along to the name it has in Ollama now
+            set_switch("ollama", model, "think", False)
     err = load()
     # the window is read back; the other variables only take effect at a start of the server
     other = {k: v for k, v in env.items() if k != "OLLAMA_CONTEXT_LENGTH"}
@@ -1052,7 +1415,10 @@ def gguf_dirs():
         lms = json.loads((h / ".lmstudio" / "settings.json").read_text(encoding="utf-8"))
         if lms.get("downloadsFolder"):
             dirs.insert(0, Path(lms["downloadsFolder"]))
-    dirs += [Path(d) for d in load_state().get("gguf_dirs", [])]
+    st = load_state()
+    # the folders added by hand, and the ones with model files the search of the disks found (find_programs): GGUF
+    # files kept in a folder of one's own (C:\LocalModels\models) were listed for an own engine, never for llama.cpp
+    dirs += [Path(d) for d in st.get("gguf_dirs", [])] + [Path(d) for d in st.get("model_dirs") or []]
     seen, out = set(), []
     for d in dirs:
         key = str(d).lower()
@@ -1066,26 +1432,64 @@ SHARD = re.compile(r"-(\d{5})-of-\d{5}\.gguf$", re.I)
 
 
 def gguf_files(limit=200, roots=None):
-    """GGUF models on this PC: no vision projectors (mmproj), only the first part of a split model."""
-    found = []
+    """GGUF models on this PC: no vision projectors (mmproj) and no draft heads (mtp-...: they speed up a model, they
+    run nothing alone); a split model once, by its first part, with the size of all its parts. A folder found inside
+    another one listed too is not counted twice."""
+    found, seen = [], set()
     for root in gguf_dirs() if roots is None else roots:
         for dirpath, dirnames, files in os.walk(root):
             if len(Path(dirpath).relative_to(root).parts) >= 5:
                 dirnames[:] = []
             for f in files:
-                if not f.lower().endswith(".gguf") or "mmproj" in f.lower():
+                low = f.lower()
+                if not low.endswith(".gguf") or "mmproj" in low or low.startswith("mtp-"):
                     continue
                 m = SHARD.search(f)
                 if m and m.group(1) != "00001":
                     continue
                 p = Path(dirpath, f)
+                if str(p).lower() in seen:
+                    continue
                 with suppress(OSError):
                     size = p.stat().st_size
+                    if m:                             # all its parts: the first one alone is often only its header
+                        stem = f[:m.start()]
+                        size = sum(x.stat().st_size for x in Path(dirpath).glob(stem + "-*-of-*.gguf"))
                     if size > 50_000_000 or m:
+                        seen.add(str(p).lower())
                         found.append((p, size))
             if len(found) >= limit:
                 break
     return found
+
+
+def model_ctx(path):
+    """The context a model file was trained for (a GGUF or a Basalt file), or None."""
+    low = str(path).lower()
+    if low.endswith(".gguf"):
+        return gguf_ctx(path)
+    if low.endswith(".basalt"):
+        return basalt_ctx(path)
+    return None
+
+
+def basalt_ctx(path):
+    """The training context of a Basalt model file (<arch>.context_length in its "meta" part), or None.
+    The file starts with "BASALTMF", the format version and the number of parts; from byte 64 a table of 128 bytes
+    per part: its name (64 bytes), offset and size. "meta" is JSON with the GGUF keys of the model."""
+    with suppress(Exception), open(path, "rb") as f:
+        magic, _version, count = struct.unpack("<8sII", f.read(16))
+        if magic != b"BASALTMF":
+            return None
+        f.seek(64)
+        for _ in range(min(count, 64)):
+            part = f.read(128)
+            if part[:64].split(b"\0")[0] == b"meta":
+                offset, size = struct.unpack("<QQ", part[64:80])
+                f.seek(offset)
+                found = re.search(rb'"[\w.]*\.context_length"\s*:\s*(\d+)', f.read(min(size, 1 << 20)))
+                return int(found.group(1)) if found else None
+    return None
 
 
 def gguf_ctx(path):
@@ -1291,6 +1695,7 @@ def catalog():
     """Every program this window can start: installed or not, running or not, its ways, models and settings."""
     st = load_state()
     found = {x["kind"]: x for x in servers.installed()}
+    by_hand = read_models()
     with cf.ThreadPoolExecutor(8) as pool:
         running = pool.submit(status)
         lists = {k: pool.submit(_safe, MODELS[k]) for k in KINDS}
@@ -1300,6 +1705,9 @@ def catalog():
         for kind in KINDS:
             info = running.get(kind)
             models = lists[kind].result() or []
+            models += own_models(kind, models, by_hand)
+            if kind == "ollama":
+                with_mtp(models, by_hand)
             cli = clis[kind].result()
             loaded = {}
             if info:
@@ -1329,6 +1737,11 @@ def catalog():
             result.append(entry)
         entries = [pool.submit(_safe, lambda e=e: engines.entry(e, st, running)) for e in engines.every(st)]
         mine_now = [x.result() for x in entries if x.result()]
+        for e in mine_now:                  # an engine's models written into models.json by hand
+            for m in own_models(e["kind"], e.get("models") or [], by_hand):
+                m["ctxs"] = ctx_options(m.get("max_ctx"), (st.get("ctx") or {}).get(f"{e['kind']}|{m['id']}"))
+                m["pick_ctx"] = default_ctx(e["kind"], m, st)
+                e.setdefault("models", []).append(m)
         result += mine_now
         # any other server: the user's own ways; what runs on the other usual ports
         taken = {str(e["base"]).rstrip("/") for e in mine_now if e["running"]}
@@ -1347,6 +1760,8 @@ def catalog():
         if e["running"]:
             e["by_app"] = bool(o and (e["kind"] == o.get("kind") or str(e.get("base")).rstrip("/") == str(o["base"]).rstrip("/")))
     names = {e["kind"]: e["label"] for e in result}
+    with_thinking(result, by_hand)
+    write_models_list([e for e in result if e["kind"] != OTHER], st)
     return {"servers": result, "last": st.get("kind") or "", "searched": bool(st.get("searched")),
             "recent": [{**r, "label": names[r["kind"]]} for r in st.get("recent") or []
                        if isinstance(r, dict) and names.get(r.get("kind")) and (not r.get("model") or Path(r["model"]).exists()
@@ -1467,12 +1882,89 @@ def stop(kind, say=None, base=None):
     return {"ok": bool(ok), "text": "stopped" if ok else "it still answers"}
 
 
+# ---------- the model server in the settings is not running (the terminal and the window say so alike) ----------
+
+def is_local(url):
+    """The address is on this computer (a model server started here can answer there)."""
+    return servers.host_of(url) in ("127.0.0.1", "localhost", "::1")
+
+
+def is_down(base):
+    """The model server at base is on this computer and takes no connection at all (0.5 s to tell, port_down).
+    Never in offline mode: tests and --print there ask no server."""
+    return not servers.offline() and is_local(base) and servers.port_down(base)
+
+
+def current_server():
+    """The model server the agent uses now, read fresh (a window's server runs for days while its settings change):
+    AGENT_BASE_URL, configs/settings.json, configs/connection.json, as config.py orders them. -> (base_url, kind)"""
+    from . import configs
+
+    def read(file):
+        with suppress(Exception):
+            return json.loads(file.read_text(encoding="utf-8-sig")) or {}
+        return {}
+    user, cfg = read(configs.SETTINGS), read(configs.SERVER)
+    base = os.environ.get("AGENT_BASE_URL") or user.get("base_url") or cfg.get("base_url") or ""
+    kind = os.environ.get("AGENT_SERVER") or user.get("server") or cfg.get("server") or ""
+    return str(base), str(kind).strip().lower()
+
+
+def server_program(programs, base, kind):
+    """The program of the model server in the settings, among catalog()'s: the one of that kind (Basalt is
+    "auto:basalt" there), else one that is here and serves at that address; None when no program here starts it.
+    The kind comes first: llama.cpp and Basalt both serve at 127.0.0.1:8080 by default."""
+    def same(a, b):
+        return str(a or "").rstrip("/").replace("localhost", "127.0.0.1") == str(b or "").rstrip("/").replace("localhost", "127.0.0.1")
+    return next((x for x in programs if kind and (x["kind"] == kind or x["kind"].endswith(":" + kind))), None) or \
+        next((x for x in programs if (x["installed"] or x["ways"]) and same(x.get("base"), base)), None)
+
+
+def restart_offer(base, kind):
+    """What can start the model server in the settings again: its program here and its last start (launch.json).
+    The label names the program that serves the address: a guessed kind (Basalt answers KoboldCpp's requests too)
+    would name another one. -> {"label", "base", "program": catalog entry or None, "again": a recent start or None}"""
+    if not load_state().get("searched"):          # once: the programs and models on the disks
+        find_programs()
+    cat = catalog()
+    x = server_program(cat["servers"], base, kind)
+    again = next((r for r in cat.get("recent") or [] if x and r.get("kind") == x["kind"]), None)
+    return {"label": (x and x["label"]) or servers.LABELS.get(kind) or "", "base": base, "program": x, "again": again}
+
+
+def down_answer():
+    """For the window (launch.py down): whether the agent's model server is off here, and what starts it again."""
+    from . import configs
+    base, kind = current_server()
+    if not is_down(base):
+        return {"down": False, "base": base}
+    offer = restart_offer(base, kind)
+    x, again = offer["program"], offer["again"]
+    return {"down": True, "label": offer["label"], "base": base, "settings": str(configs.SERVER), "configs": str(configs.DIR),
+            "program": x and (x["installed"] or bool(x["ways"])) and {"kind": x["kind"], "label": x["label"]} or None,
+            "again": again and {**{k: again.get(k) for k in ("kind", "label", "way", "model", "name", "ctx")},
+                                "what": short_model(again.get("model") or again.get("name") or again.get("label"))}}
+
+
+def short_model(model):
+    """A model as people name it: "C:\\models\\Mistral-5-Nano.basalt" -> "Mistral-5-Nano"; a name stays as it is."""
+    text = str(model or "")
+    path = PureWindowsPath(text)             # reads / and \\ alike, on every system
+    if "/" in text.replace("\\", "/") and path.suffix:
+        return path.stem
+    return text
+
+
 def main(argv):
     command = argv[1] if len(argv) > 1 else "get"
     body = {}
     if command in ("start", "stop", "set"):
         with suppress(ValueError):
             body = json.loads(sys.stdin.read() or "{}")
+
+    if command == "down":
+        print(json.dumps(down_answer(), ensure_ascii=False))
+        return 0
 
     def say(text, pct=None):
         print(json.dumps({"text": text, **({"pct": pct} if pct is not None else {})}, ensure_ascii=False), flush=True)
@@ -1499,6 +1991,9 @@ def main(argv):
                 return 0
             print(json.dumps({**catalog(), "added": e["id"]}, ensure_ascii=False))
             return 0
+        elif command == "set" and body.get("do") in ("mtp", "think"):         # a switch of a model (models.json)
+            set_switch(str(body.get("kind") or ""), str(body.get("model") or ""),
+                       "use_mtp" if body["do"] == "mtp" else "think", bool(body.get("on")))
         elif command == "set" and body.get("do") == "engine-remove":
             engines.remove(str(body.get("id") or ""))
         elif command == "set" and body.get("do") == "path":

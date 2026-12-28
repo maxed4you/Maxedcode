@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "models.json",
+  "description": "Start models: every program, its models and the active one. A model can be added by hand.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints from it."
+    }
+  },
+  "additionalProperties": {
+    "type": "object",
+    "properties": {
+      "label": {
+        "type": "string"
+      },
+      "active": {
+        "type": "string",
+        "description": "id of the model used now."
+      },
+      "models": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "The model's name in the program, or its file."
+            },
+            "name": {
+              "type": "string",
+              "description": "Name in the list."
+            },
+            "found": {
+              "type": "boolean",
+              "description": "true: found by itself, rewritten at every look. Leave it out in a row of your own."
+            },
+            "ctx": {
+              "type": "integer",
+              "description": "Context of its last start."
+            },
+            "max_ctx": {
+              "type": "integer",
+              "description": "Largest context it takes."
+            },
+            "size_gb": {
+              "type": "number"
+            },
+            "import": {
+              "type": "boolean",
+              "description": "Ollama: a GGUF file, imported at its first start."
+            },
+            "mtp": {
+              "type": "string",
+              "description": "Its MTP head (a file). Empty: none."
+            },
+            "use_mtp": {
+              "type": "boolean",
+              "description": "Load it with its MTP head.",
+              "default": true
+            },
+            "levels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Reasoning levels its server named; none = it can be switched off."
+            },
+            "think": {
+              "type": "boolean",
+              "description": "Reasoning. false: the model answers without thinking.",
+              "default": true
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    }
+  }
+}

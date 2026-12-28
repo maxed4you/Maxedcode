@@ -94,3 +94,24 @@
 .add {
   align-self: flex-start;
 }
+
+// a switch of the chosen model (reasoning, its MTP head) with what it does
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+
+  .switch-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .sub {
+    color: var(--muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+}

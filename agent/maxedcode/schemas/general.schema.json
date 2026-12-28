@@ -1,0 +1,84 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "general.json",
+  "description": "Settings -> General.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "chats_folder": {
+      "description": "Folder of the chats without a project. Empty: .maxedcode/chats in your user folder.",
+      "type": "string",
+      "default": ""
+    },
+    "mode": {
+      "description": "Permission mode of a new chat in the window.",
+      "type": "string",
+      "enum": [
+        "manual",
+        "accept-edits",
+        "auto",
+        "plan"
+      ],
+      "default": "plan"
+    },
+    "web_search": {
+      "description": "Search engine asked first. auto: the usual order.",
+      "type": "string",
+      "enum": [
+        "auto",
+        "yahoo",
+        "bing",
+        "duckduckgo",
+        "google",
+        "brave",
+        "yandex",
+        "mojeek",
+        "wikipedia"
+      ],
+      "default": "auto"
+    },
+    "language": {
+      "description": "Language of the interface: a column of texts.csv (en, ru, or one you add).",
+      "type": "string",
+      "default": "en"
+    },
+    "voice": {
+      "description": "Voice buttons in the window. null: on once the voice is installed.",
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "default": null
+    },
+    "theme": {
+      "description": "Colours of the window. system: as Windows, macOS or Linux is set.",
+      "type": "string",
+      "enum": [
+        "light",
+        "dark",
+        "system"
+      ],
+      "default": "dark"
+    },
+    "font_size": {
+      "description": "Font size of the chat, in pixels.",
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 22,
+      "default": 14
+    },
+    "auto_update": {
+      "description": "Download a new version in the background and install it at the next start.",
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

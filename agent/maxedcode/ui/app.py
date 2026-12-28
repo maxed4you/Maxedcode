@@ -25,7 +25,8 @@ from textual.css.query import NoMatches
 from textual.widgets import Button, Collapsible, Input, OptionList, Static, TextArea
 from textual.widgets.option_list import Option
 from .. import hooks, memory, permissions, skills, subagent, state, cloud
-from .. import batch, compact, config, ultra
+from .. import batch, compact, config, configs, ultra
+from ..launch import is_down as launch_is_down, is_local, server_program  # noqa: F401 (tests patch them here)
 from .. import instruction_state
 from .. import llmretry
 from ..config import LOOP_RETRY_THINK, CACHE_DEBUG, PROMISE_CHECK, TOOL_CHOICE_NONE,API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, COMPACT_KEEP, COMPACT_KEEP_TOKENS, COMPACT_MAX_CHARS, CTX_SIZE_RE, CTX_SRC, CTX_WINDOW, ENV_BLOCK, FINISH_TOOL_ENABLED, HIST_FILE, RUNTIME, HOME, MCP_FILE, MIN_THINK, PERMS_FILE, SESS, SETTINGS, SYSTEM, ANSWER_ROOM, THINK_BUDGET, THINK_CAP, answer_room, cost_text, effort_body, summary_effort, edit_format_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, LENGTH_CONTINUES, length_continue, top_k_for, min_p_for, usage_cost
@@ -214,6 +215,16 @@ def ktok(n):
     return f"{n / 1000:.1f}k" if 1000 <= n < 10000 else f"{n // 1000}k" if n >= 10000 else str(n)
 
 
+def context_k(n):
+    """A context size as people say it: 32768 → "32K", 1048576 → "1M"."""
+    return f"{n // 1024}K" if n < 1048576 else f"{n // 1048576}M"
+
+
+def local_server_down():
+    """The model server in the settings is on this computer and does not take a connection (launch.is_down)."""
+    return launch_is_down(config.BASE_URL)
+
+
 def sampling_text(model):
     """/sampling: every value that actually goes into the request, and where it comes from
     (/sampling override → model_settings in settings.json → environment variable → default)."""
@@ -233,7 +244,7 @@ def sampling_text(model):
     t.append("\n")
     for key, value, env, profile_keys in rows:
         if key in RUNTIME:
-            src, style = "/sampling override (state.json)", "#e5c07b"
+            src, style = "/sampling override (answers.json)", "#e5c07b"
         elif any(k in profile for k in profile_keys):
             src, style = "model_settings in settings.json", "#98c379"
         elif env and os.environ.get(env):
@@ -451,6 +462,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         self.client = adapt_client(AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY, **llmretry.client_options()))
         cloud.set_approval_handler(self._approve_cloud_request)
         self.mcp = MCP()
+        self.mcp.interactive = True          # an OAuth server without tokens opens the browser to sign in
+        self.mcp.say = lambda text: asyncio.get_running_loop().create_task(self.note(text, "cyan"))
         self.sid, self.title_, self.msgs = new_session_id(), None, [{"role": "system", "content": SYSTEM}]
         state.track_open_session(self.sid)
         self._session_tabs_signature = None
@@ -611,15 +624,20 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if self._model_note:
             await self.note(self._model_note, "grey50")
         from .. import launch, servers
-        if not info.get("online") and not servers.offline() and not config.GIVEN_URL:
-            # the server here does not answer but another one runs on this PC: follow it (launch.follow_target)
+        if not info.get("online") and not servers.offline():
+            # the server here does not answer but another one runs on this PC: follow it (launch.follow_target),
+            # unless the address was given on purpose (--base-url)
             hit = None
-            with suppress(Exception):
-                hit = await asyncio.to_thread(launch.follow_target, config.BASE_URL)
+            if not config.GIVEN_URL:
+                with suppress(Exception):
+                    hit = await asyncio.to_thread(launch.follow_target, config.BASE_URL)
             if hit:
                 old = servers.LABELS.get(config.SERVER_KIND) or config.BASE_URL
                 await self.note(f"{old} does not answer and {hit['label']} runs on this computer: switching to it", "grey50")
                 await self.use_server(hit["base"], hit["kind"], hit["model"])
+            elif is_local(config.BASE_URL):
+                # nothing to follow: say it now, with a way to start it, not after a first message and its retries
+                self.run_worker(self.server_down(), exclusive=False)
         self.update_notes()
         await self.refresh_session_tabs(force=True)
         h = await hooks.run("SessionStart", {"session_id": self.sid, "cwd": os.getcwd(), "event": "SessionStart",
@@ -1714,6 +1732,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 self.hist.append(text)
                 await self.note(f"{line}\n→ {f}", "cyan")
             return
+        if not self.busy and await asyncio.to_thread(local_server_down):
+            # the message stays in the input: sent now, it would wait through every retry and fail
+            self.run_worker(self.server_down(sending=True), exclusive=False)
+            return
         original_text = text
         typed = text = self.resolve_drops(text)      # 📎 chips -> full paths; the chat keeps showing the chips
         text = await self.expand_attachments(text)
@@ -2130,7 +2152,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     await self.note(f"not set: {' '.join(bad)} · use temp, top_k, top_p, presence, frequency", "yellow")
             if changed:
                 save_state()
-            await self.note(Text.assemble(("applied now, saved to state.json\n", "#98c379"), sampling_text(S["model"])))
+            await self.note(Text.assemble(("applied now, saved to answers.json\n", "#98c379"), sampling_text(S["model"])))
             self.refresh_status()
         elif cmd == "/context":
             report = Text(self.context_report(), style=NOTE_STYLES["cyan"])
@@ -2298,7 +2320,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                       for k, v in skills.settings_agents().items()]
             await self.note("\n".join(lines) or
                             'no agents. Files: .maxedcode/agents/*.md (the subagent and agent_chat tools pick them). '
-                            'An external program (e.g. the Claude Code CLI) goes in settings.json: '
+                            'An external program (e.g. the Claude Code CLI) goes in configs/tools.json: '
                             '"agents": {"claude": {"command": "claude", "args": ["-p", "{message}"]}}', "cyan")
         elif cmd == "/hooks":
             s = []
@@ -2306,7 +2328,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 for h in hs:
                     for k in h.get("hooks") or []:
                         s.append(f"{e} [{h.get('matcher') or '*'}] {k.get('command')}")
-            await self.note("\n".join(s) or "no hooks in settings.json", "cyan")
+            await self.note("\n".join(s) or "no hooks in hooks.json", "cyan")
         elif cmd == "/ask":
             if arg.strip():
                 permissions.add("ask", arg.strip())
@@ -2811,8 +2833,6 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             r = await asyncio.to_thread(launch.stop, x["kind"], None, x.get("base"))
             return await self.note(f"{name(x)}: {r['text']}", "green" if r["ok"] else "yellow")
 
-        def ctx_k(n):
-            return f"{n // 1024}K" if n < 1048576 else f"{n // 1048576}M"
 
         def state(x):
             if x["kind"] == launch.OTHER:
@@ -2821,7 +2841,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             if x["running"]:
                 lo = x.get("loaded") or {}
                 return "running" + (f": {lo['model']}" if lo.get("model") else ", no model loaded") + \
-                    (f" · {ctx_k(lo['ctx'])}" if lo.get("ctx") else "")
+                    (f" · {context_k(lo['ctx'])}" if lo.get("ctx") else "")
             if not x["installed"] and not x["ways"]:
                 return f"not installed - {x['about']}"
             return f"not running · {len(x['models'])} models" + (f" · {len(x['ways']) - 1} own ways" if len(x["ways"]) > 1 else "")
@@ -2832,10 +2852,14 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                                         wait_for_dismiss=True)
         if not choice:
             return
-        x = progs[labels.index(choice)]
+        await self.local_program(progs[labels.index(choice)])
+
+    async def local_program(self, x):
+        """/local for one program: how to start it (a way), and for its builtin start the model and the context."""
+        name = x["label"] or "Other server"
         ways = x["ways"]
         if not x["installed"] and not ways:
-            return await self.note(f"{name(x)} is not installed: download it from {x['download']}, then /local again",
+            return await self.note(f"{name} is not installed: download it from {x['download']}, then /local again",
                                    "yellow")
         # the way: the one started last, else the user's own, a found script, the builtin start
         add = "+ add your own way (a script or a command line)"
@@ -2850,7 +2874,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         names = [way_label(w) for w in order]
         way = order[0] if len(order) == 1 else None
         if len(order) != 1:
-            pick = await self.push_screen(Pick(f"{name(x)}: how to start it", names + [add], False,
+            pick = await self.push_screen(Pick(f"{name}: how to start it", names + [add], False,
                                                body="A script carries its own model, context and flags; "
                                                      "the builtin start asks for them."), wait_for_dismiss=True)
             if not pick:
@@ -2867,18 +2891,18 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             mopts = []
             for m in models:
                 facts = [m.get("params"), m.get("quant"), f"{m['size'] / 1e9:.1f} GB" if m.get("size") else "",
-                         f"up to {ctx_k(m['max_ctx'])}" if m.get("max_ctx") else "", "loaded" if m.get("loaded") else ""]
+                         f"up to {context_k(m['max_ctx'])}" if m.get("max_ctx") else "", "loaded" if m.get("loaded") else ""]
                 mopts.append(" · ".join([m["name"], *[f for f in facts if f]]))
             if not mopts:
                 hint = f" (in a terminal: {x['hint']})" if x.get("hint") else ""
-                return await self.note(f"{name(x)} has no models yet{hint}", "yellow")
-            choice = await self.push_screen(Pick(f"{name(x)}: which model?", mopts, False), wait_for_dismiss=True)
+                return await self.note(f"{name} has no models yet{hint}", "yellow")
+            choice = await self.push_screen(Pick(f"{name}: which model?", mopts, False), wait_for_dismiss=True)
             if not choice:
                 return
             model = models[mopts.index(choice)]
             best = model["pick_ctx"]
             sizes = [best] + [c for c in model["ctxs"] if c != best]
-            cnames = [f"{ctx_k(c)}  ({c:,} tokens)" + ("  - last used / suggested" if c == best else "") for c in sizes]
+            cnames = [f"{context_k(c)}  ({c:,} tokens)" + ("  - last used / suggested" if c == best else "") for c in sizes]
             pick = await self.push_screen(Pick(f"{model['name']}: context", cnames, True,
                                                body="How much text the model holds at once. More: longer work "
                                                     "without compaction, but more graphics memory. 32K-64K is "
@@ -2893,14 +2917,20 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             else:
                 digits = int(re.sub(r"\D", "", pick) or 0)
                 ctx = digits * 1024 if 0 < digits < 1024 else digits or best
+        what = (model or {}).get("name") or way.get("name") or name
+        await self.local_start(x, way["id"], model and model["id"], ctx, what)
+
+    async def local_start(self, x, way_id, model_id, ctx, what):
+        """Starts program x one of its ways (maxedcode/launch.py), tells how it goes, then the agent uses it."""
+        from .. import launch
+        name = x["label"] or "Other server"
         lines = []
 
         def say(text, pct=None):
             lines.append((text, pct))
-        task = asyncio.ensure_future(asyncio.to_thread(launch.start, x["kind"], model and model["id"], ctx, None, say,
-                                                       way["id"], x.get("opts") or {}))
-        what = (model or {}).get("name") or way.get("name") or name(x)
-        await self.note(f"starting {name(x)}: {what}" + (f" · context {ctx_k(ctx)}" if ctx else "") +
+        task = asyncio.ensure_future(asyncio.to_thread(launch.start, x["kind"], model_id, ctx, None, say, way_id,
+                                                       x.get("opts") or {}))
+        await self.note(f"starting {name}: {what}" + (f" · context {context_k(ctx)}" if ctx else "") +
                         " (it keeps loading in the background; /local stop stops it)", "grey50")
         shown, last, started = 0.0, "", time.monotonic()
         while not task.done():
@@ -2912,9 +2942,63 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                                 "grey50")
         done = task.result()
         if not done.get("ok"):
-            return await self.note(f"{name(x)} did not start: {done.get('error')}", "red")
+            await self.note(f"{name} did not start: {done.get('error')}", "red")
+            return False
         await self.use_server(done["base"], done["kind"],
                               done.get("model") if done["kind"] in ("lmstudio", "ollama") else None)
+        return True
+
+    async def server_down(self, sending=False):
+        """The model server in the settings does not answer (at start, or when a message is sent): say so plainly,
+        where the settings are, and offer what helps - start it again here, another model or server, the file.
+        sending: a message waits in the input; it is sent with Enter once a model answers."""
+        from .. import launch, plat
+        settings_file = configs.SERVER
+        if not launch.load_state().get("searched"):        # restart_offer looks on the disks once
+            await self.note("looking for model servers and models on this computer…", "grey50")
+        offer = await asyncio.to_thread(launch.restart_offer, config.BASE_URL, config.SERVER_KIND)
+        x, again = offer["program"], offer["again"]
+        label = offer["label"] or "The model server"
+        await self.note(f"{label} at {config.BASE_URL} is not running, so the agent has no model."
+                        + (" Your message stays in the input." if sending else "")
+                        + f"\nSettings: {settings_file} (server, model, context) · /server or maxed configure changes them",
+                        "yellow")
+        options = {}
+        if again:
+            what = launch.short_model(again.get("model") or again.get("name") or again["label"])
+            options["again"] = f"Start {again['label']} again: {what}" + \
+                (f" · context {context_k(again['ctx'])}" if again.get("ctx") else "")
+        elif x and (x["installed"] or x["ways"]):
+            options["program"] = f"Start {x['label'] or 'it'} here (choose the model and the context)"
+        options["local"] = "Run another model on this computer (/local)"
+        options["server"] = "Use another model server (/server)"
+        options["file"] = f"Open the settings file ({settings_file.name})"
+        labels = list(options.values())
+        choice = await self.push_screen(Pick(f"{label} is not running", labels, False,
+                                             body=f"The agent sends its requests to {config.BASE_URL}, where nothing "
+                                                  f"answers now. Start a model and the agent uses it; Esc: not now "
+                                                  f"(/local starts one later)."), wait_for_dismiss=True)
+        if not choice:
+            return
+        pick = next(k for k, v in options.items() if v == choice)
+        started = False
+        if pick == "again":
+            started = await self.local_start(x, again.get("way"), again.get("model"), again.get("ctx"), what)
+        elif pick == "program":
+            await self.local_program(x)
+            started = not await asyncio.to_thread(local_server_down)
+        elif pick == "local":
+            await self.local_cmd("")
+            started = not await asyncio.to_thread(local_server_down)
+        elif pick == "server":
+            await self.server_cmd("")
+            started = not await asyncio.to_thread(local_server_down)
+        else:
+            opened = await asyncio.to_thread(plat.open_path, str(settings_file))
+            await self.note(f"{'opened' if opened else 'open it yourself'}: {settings_file} - maxed reads it at its "
+                            "next start", "grey50")
+        if started and sending:
+            await self.note("the model answers now: press Enter to send your message", "green")
 
     async def _local_add_engine(self, path):
         """/local add <file or folder>: an engine of one's own (maxedcode/engines.py), as "+ Engine" in the window."""
@@ -2972,7 +3056,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 ("modes", "/act", "Manual mode", "Asks before every edit and command."),
                 ("modes", "/auto", "Auto mode", "Runs tools without asking."),
                 ("rules", "/permissions", "Permissions", "allow / deny / ask rules for tools (/allow, /deny add one)."),
-                ("rules", "/hooks", "Hooks", "Commands run on agent events, from settings.json."),
+                ("rules", "/hooks", "Hooks", "Commands run on agent events, from hooks.json."),
                 ("tools", "/mcp", "MCP servers", "Extra tools from MCP servers: /mcp add name command."),
                 ("tools", "/skill", "Skills", "Packaged instructions the agent loads when it needs them."),
                 ("tools", "/tools", "Tools", "The tool catalog in the prompt."),
@@ -2998,7 +3082,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
     async def server_cmd(self, arg):
         """/server: the model server of the main agent. No argument: the servers found on this PC (running ones,
         installed ones that are started from here) or a typed address; /server <ip|url> switches at once.
-        Saved where the window and the next start read it (config.json, or settings.json when pinned there)."""
+        Saved where the window and the next start read it (connection.json, or settings.json when pinned there)."""
         from .. import servers
         pick, kind, model, api_key = arg, "", None, ""
         if not pick:
@@ -3108,6 +3192,15 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         elif a[:1] == ["remove"] and len(a) == 2:
             servers.pop(a[1], None); self.mcp.save(servers); self.mcp.stop(a[1])
             await self.note(f'MCP "{a[1]}" removed')
+        elif a[:1] in (["login"], ["logout"]) and len(a) == 2 and isinstance(servers.get(a[1]), dict):
+            from ..tools import mcp_auth
+            mcp_auth.forget(a[1])                # logout; a login signs in from the start (the browser opens)
+            if a[0] == "login":
+                self.mcp.start(a[1], servers[a[1]])
+                await self.note(f'MCP "{a[1]}": sign in in the browser, it connects when that is done', "cyan")
+            else:
+                self.mcp.stop(a[1])
+                await self.note(f'MCP "{a[1]}": signed out', "cyan")
         elif a[:1] == ["reload"]:
             for n in list(self.mcp.srv):
                 self.mcp.stop(n)
@@ -3117,7 +3210,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         else:
             lines = [f"{n:<16} {st['status']}" for n, st in self.mcp.srv.items()] or ["no servers"]
             await self.note("MCP servers:\n" + "\n".join(lines) + f"\n\nFile: {MCP_FILE}\n"
-                            "Add: /mcp add name command [arguments…]  or  /mcp add name https://url", "cyan")
+                            "Add: /mcp add name command [arguments…]  or  /mcp add name https://url\n"
+                            "OAuth (\"auth\": \"oauth\" in the file): /mcp login name, /mcp logout name", "cyan")
 
     # ── sessions ──
     async def reset(self):

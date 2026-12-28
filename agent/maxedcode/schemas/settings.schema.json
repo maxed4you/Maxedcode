@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "settings.json",
+  "description": "Settings that have no place in the window. Only what you add is here; the rest works by its default.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "max_turns": {
+      "description": "Most steps of one turn without a terminal (the window, --print).",
+      "type": "integer",
+      "minimum": 1,
+      "default": 50
+    },
+    "model_settings": {
+      "description": "Profiles by the start of a model's name: {\"qwen\": {temperature, top_p, top_k, min_p, max_turns, edit_format, reasoning_budget_tokens}}.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "permissions": {
+      "description": "More allow / deny / ask rules, next to permissions.json.",
+      "type": "object"
+    },
+    "protected_paths": {
+      "description": "Regular expressions of paths the agent never touches, in place of the built-in ones.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "env": {
+      "description": "Environment variables set for the agent.",
+      "type": "object"
+    },
+    "short_paths": {
+      "description": "Terminal: a dropped file is a short name in the input (/paths).",
+      "type": "boolean",
+      "default": true
+    },
+    "test_command": {
+      "description": "Command that checks the work at the end of a turn.",
+      "type": "string"
+    },
+    "test_timeout": {
+      "description": "Its longest run, in seconds.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600,
+      "default": 120
+    },
+    "think_language": {
+      "description": "Language the model thinks in. off: its own choice.",
+      "type": "string",
+      "default": "English"
+    },
+    "think_limits": {
+      "description": "Limit the length of thinking by effort, for a small model that thinks for minutes.",
+      "type": "boolean",
+      "default": false
+    },
+    "no_vision": {
+      "description": "The model does not read pictures: they are not sent.",
+      "type": "boolean",
+      "default": false
+    },
+    "code_mode": {
+      "description": "The code_mode tool.",
+      "type": "boolean",
+      "default": false
+    },
+    "enable_subagent_tool": {
+      "description": "The subagent tool.",
+      "type": "boolean",
+      "default": true
+    },
+    "enable_remember_tool": {
+      "description": "The remember tool.",
+      "type": "boolean",
+      "default": true
+    },
+    "write_requires_read": {
+      "description": "A file is read before it is changed.",
+      "type": "boolean",
+      "default": true
+    },
+    "todo_strict": {
+      "description": "Strict check of the task list.",
+      "type": "boolean",
+      "default": false
+    },
+    "repo_map_tokens": {
+      "description": "Size of the map of a Python project, in tokens.",
+      "type": "integer"
+    },
+    "exec_policy": {
+      "description": "Rules for commands (permissions.py).",
+      "type": "object"
+    },
+    "cache_debug": {
+      "description": "Write to cache_debug.log where a request differs from the one before.",
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

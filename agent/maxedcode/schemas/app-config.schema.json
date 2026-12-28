@@ -1,0 +1,52 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "app-config.json",
+  "description": "The window's own lists: the projects in the sidebar and their chat folders. The window writes it.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "folders": {
+      "description": "Projects in the sidebar.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "folderNames": {
+      "description": "Your names of projects.",
+      "type": "object"
+    },
+    "hiddenFolders": {
+      "description": "Projects taken off the sidebar.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "chatFolders": {
+      "description": "Chat folders of each project.",
+      "type": "object"
+    },
+    "chatFolderOf": {
+      "description": "Which folder a chat is in.",
+      "type": "object"
+    },
+    "sort": {
+      "description": "Order of the projects.",
+      "type": "string",
+      "enum": [
+        "recent",
+        "name"
+      ],
+      "default": "recent"
+    }
+  }
+}

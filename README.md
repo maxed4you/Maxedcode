@@ -18,11 +18,11 @@ You get three things:
 - **maxedcode CLI**: the same agent in any terminal (`maxed`), plus `maxed --print "..."` for scripts and CI
 - **browser extension**: the agent works in your own Chrome / Edge
 
-![maxedcode app: a chat with the agent's steps, and the chat's changes in the panel on the right](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/app.png)
+![maxedcode app: a chat with the agent's steps, and the chat's changes in the panel on the right](.github/assets/app.png)
 
 | maxedcode CLI | browser extension |
 |---|---|
-| [![maxedcode CLI in a terminal](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/cli.png)](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/cli.png) | [![the maxedcode side panel next to a web page](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/browser.png)](https://raw.githubusercontent.com/maxed4you/Maxedcode/main/.github/assets/browser.png) |
+| [![maxedcode CLI in a terminal](.github/assets/cli.png)](.github/assets/cli.png) | [![the maxedcode side panel next to a web page](.github/assets/browser.png)](.github/assets/browser.png) |
 
 ## Why maxedcode
 
@@ -162,11 +162,23 @@ maxedcode app.bat   the app window
 maxedcode CLI.bat   the agent in a terminal
 README.txt          what is what, how to change the server, the browser extension
 program\            everything else
+configs\            every setting, and nothing else
 ```
 
-Your chats, memory and settings live in `%USERPROFILE%\.maxedcode`. Updating or reinstalling never touches them.
+`configs\` holds every setting you can change. Each section of Settings has its own file with every option in it, the
+ones you never changed too: `general.json`, `chat.json`, `connection.json` (the model server), `answers.json`,
+`cloud.json`, `tools.json` (outside agents), `mcp.json`, `hooks.json`, `permissions.json`, `voice.json`, `browser.json`.
+Next to each file is its schema (`general.schema.json` ...): what every option means, the values it takes and its
+default; VS Code and other editors show it as hints while you type. `null` means "not set". Change the `.json`, not the
+schema: every version writes its schemas again. Also there: `settings.json` (rare options that are not in the window),
+`app-config.json` (the window's list of projects), `models.json` (every program - Basalt, Ollama, LM Studio, llama.cpp, your engines - with its models and its active one; add a model by hand),
+`engines.json` (the engines and how each one starts; add one by hand), `launch.json` (Start models),
+`trusted_folders.json` and `texts.csv` (every text of the interface: add a column for a
+new language). Edit them by hand, in the app (Settings shows a change at once), or ask the agent to. Your chats and
+memory live in `%USERPROFILE%\.maxedcode`. Updating or reinstalling keeps both; an update keeps your own changes to
+`texts.csv`.
 
-On Linux / macOS the folder (`~/.local/share/maxedcode`) holds `README.txt` and `program/` (with
+On Linux / macOS the folder (`~/.local/share/maxedcode`) holds `README.txt`, `configs/` and `program/` (with
 `program/bin/maxed`, the launcher); the data is in `~/.maxedcode`. `maxed shortcuts` makes the menu entries /
 `maxedcode.app` again.
 
@@ -212,8 +224,8 @@ guide shows, with screenshots, which folder to load in `chrome://extensions` (De
 - **Update:** run the install command again (npm: `npm update -g maxedcode`, then `maxedcode`). Your chats and
   settings stay.
 - **Uninstall:** `maxed uninstall` (or `program\bin\uninstall.bat` in the install folder). It removes the program,
-  its shortcuts, its PATH entry and the browser bridge, and keeps your chats and settings in `%USERPROFILE%\.maxedcode`;
-  `maxed uninstall --purge` removes those too.
+  its shortcuts, its PATH entry and the browser bridge, and keeps `configs\` and your chats in
+  `%USERPROFILE%\.maxedcode`; `maxed uninstall --purge` removes those too.
 - **Installed with npm:** `maxedcode uninstall` does the same and then removes the npm package. (`npm uninstall -g
   maxedcode` alone would leave the program behind: npm runs no uninstall scripts.)
 

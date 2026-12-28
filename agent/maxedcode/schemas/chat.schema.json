@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "chat.json",
+  "description": "Settings -> Chat.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "details": {
+      "description": "How much of the agent's steps is shown. full: every step with its result; terse: short lines.",
+      "type": "string",
+      "enum": [
+        "full",
+        "terse"
+      ],
+      "default": "full"
+    },
+    "fold": {
+      "description": "done: the steps fold once the answer is ready; never: they stay open.",
+      "type": "string",
+      "enum": [
+        "done",
+        "never"
+      ],
+      "default": "done"
+    },
+    "replies": {
+      "description": "Which replies stay visible once the steps are folded. all: every one; final: only the last.",
+      "type": "string",
+      "enum": [
+        "all",
+        "final"
+      ],
+      "default": "all"
+    },
+    "busy_send": {
+      "description": "What Enter does while the agent works. steer: it reads the message at its next step; queue: after the turn; interrupt: the turn is stopped.",
+      "type": "string",
+      "enum": [
+        "steer",
+        "queue",
+        "interrupt"
+      ],
+      "default": "steer"
+    },
+    "trace": {
+      "description": "The Chat / Trace switch in a chat's header.",
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

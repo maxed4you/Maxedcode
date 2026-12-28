@@ -5,6 +5,7 @@ import { LanguagePipe } from '../../language/language-pipe';
 import { Icon } from '../../shared/icon/icon';
 import { LaunchServer } from '../interfaces/launch-server';
 import { Launcher } from '../launcher';
+import { ModalService } from '../../shared/modal/modal';
 
 /**
  * The state of the program shown: runs (what is loaded), off, not installed; whether maxedcode or the user started
@@ -19,6 +20,7 @@ import { Launcher } from '../launcher';
 export class ProgramState {
   protected readonly launcher = inject(Launcher);
   private readonly language = inject(Language);
+  private readonly modal = inject(ModalService);
 
   readonly server = input.required<LaunchServer>();
 
@@ -35,11 +37,10 @@ export class ProgramState {
     return t(server.installed ? 'runOff' : 'runNotInstalled');
   });
 
-  protected removeEngine(): void {
+  protected async removeEngine(): Promise<void> {
     const server = this.server();
-    if (confirm(this.language.text('engRemoveAsk').replace('{x}', server.label))) {
-      void this.launcher.change({ do: 'engine-remove', id: server.kind }).then(() => this.launcher.shownKind.set(''));
-    }
+    const ok = await this.modal.confirm({ content: this.language.text('engRemoveAsk', { x: server.label }), confirmLabel: this.language.text('remove'), danger: true });
+    if (ok) await this.launcher.change({ do: 'engine-remove', id: server.kind }).then(() => this.launcher.shownKind.set(''));
   }
 
   protected editEngine(): void {

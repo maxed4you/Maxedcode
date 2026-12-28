@@ -2,6 +2,7 @@
 @use 'controls';
 
 @include controls.fields;
+@include controls.tags;
 
 @include settings.look;
 

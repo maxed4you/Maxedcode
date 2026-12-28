@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import maxedcode.ui.app as appmod  # noqa: E402
 from maxedcode import (appsettings, config, headless, hooks, launch, memory, permissions, shelltool,  # noqa: E402
                        skills, tools)
+from maxedcode import servers  # noqa: E402
 from maxedcode.tools import readonly, runners, undo  # noqa: E402
 from maxedcode.ui.app import AgentApp, S  # noqa: E402
 from maxedcode.ui.screens import Pick  # noqa: E402
@@ -521,6 +522,51 @@ class SmallTests(unittest.TestCase):
     def test_py_run_prints_unicode(self):
         out = asyncio.run(runners.run_py("print('Привет ✓')"))
         self.assertIn("Привет ✓", out)
+
+    def test_a_server_that_is_off_is_said_at_start_with_a_way_to_start_it(self):
+        basalt = {"kind": "auto:basalt", "label": "Basalt", "base": "http://127.0.0.1:8080/v1", "installed": True,
+                  "running": False, "ways": [{"id": "builtin", "type": "builtin"}], "models": []}
+        llama = {**basalt, "kind": "llamacpp", "label": "llama.cpp", "installed": False, "ways": []}
+        catalog = {"servers": [llama, basalt],
+                   "recent": [{"kind": "auto:basalt", "label": "Basalt", "way": "builtin", "model": "mistral-nano",
+                               "ctx": 32768, "name": ""}]}
+
+        async def body(app, pilot):
+            await AppCase.until(pilot, lambda: isinstance(app.screen, Pick))
+            pick = app.screen
+            self.assertEqual(pick.title_, "Basalt is not running")
+            self.assertEqual(pick.opts[0], "Start Basalt again: mistral-nano · context 32K")
+            self.assertTrue(any("connection.json" in o for o in pick.opts))
+            pick.dismiss(pick.opts[0])
+            await AppCase.until(pilot, lambda: start.await_count == 1)
+            self.assertEqual(start.await_args.args, (basalt, "builtin", "mistral-nano", 32768, "mistral-nano"))
+        start = AsyncMock(return_value=True)
+        with patch.object(appmod, "is_local", lambda url: True), \
+                patch.object(servers, "offline", lambda: False), \
+                patch.object(config, "resolve_server", lambda: {"online": False}), \
+                patch.object(config, "BASE_URL", "http://127.0.0.1:8080/v1"), patch.object(config, "SERVER_KIND", "koboldcpp"), \
+                patch.object(launch, "follow_target", lambda base: None), \
+                patch.object(launch, "load_state", lambda: {"searched": True}), \
+                patch.object(launch, "catalog", lambda: catalog), patch.object(AgentApp, "local_start", start):
+            AppCase().drive(body)
+
+    def test_a_message_sent_while_the_server_is_off_stays_in_the_input(self):
+        async def body(app, pilot):
+            await AppCase.send(app, pilot, "fix the test")
+            await AppCase.until(pilot, lambda: down.await_count == 1)
+            self.assertEqual(app.query_one(Prompt).text, "fix the test")
+            self.assertEqual(down.await_args.kwargs, {"sending": True})
+            self.assertFalse(any("fix the test" in str(m.get("content")) for m in app.msgs))   # nothing was sent
+        down = AsyncMock()
+        with patch.object(appmod, "local_server_down", lambda: True), patch.object(AgentApp, "server_down", down):
+            AppCase().drive(body)
+
+    def test_the_program_of_the_settings_is_found_by_its_kind_first(self):
+        basalt = {"kind": "auto:basalt", "base": "http://127.0.0.1:8080/v1", "installed": True, "ways": [1]}
+        llama = {"kind": "llamacpp", "base": "http://127.0.0.1:8080/v1", "installed": False, "ways": []}
+        self.assertIs(appmod.server_program([llama, basalt], "http://127.0.0.1:8080/v1", "basalt"), basalt)
+        self.assertIs(appmod.server_program([llama, basalt], "http://localhost:8080/v1", ""), basalt)
+        self.assertIsNone(appmod.server_program([llama], "http://127.0.0.1:8080/v1", ""))
 
     def test_another_server_is_not_followed_offline(self):
         with patch.object(launch, "follow_target") as follow:

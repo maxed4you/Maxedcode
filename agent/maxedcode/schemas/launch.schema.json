@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "launch.json",
+  "description": "Start models: paths of programs, own engines and ways to start, the last starts. The window writes it.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints from it."
+    },
+    "paths": {
+      "description": "{program: its file}, when it was not found by itself.",
+      "type": "object"
+    },
+    "model_dirs": {
+      "description": "Folders with model files.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "engines": {
+      "description": "Your own engines.",
+      "type": [
+        "array",
+        "object"
+      ]
+    },
+    "engine_files": {
+      "description": "Engines found on the disks.",
+      "type": "object"
+    },
+    "ways": {
+      "description": "Your own ways to start a program.",
+      "type": [
+        "array",
+        "object"
+      ]
+    },
+    "kind": {
+      "description": "Program started last.",
+      "type": "string"
+    },
+    "model": {
+      "description": "Last model of each program.",
+      "type": "object"
+    },
+    "ctx": {
+      "description": "Last context of each model.",
+      "type": "object"
+    },
+    "opts": {
+      "description": "Options of each program.",
+      "type": "object"
+    },
+    "recent": {
+      "description": "The last starts.",
+      "type": "array"
+    }
+  }
+}

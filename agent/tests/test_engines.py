@@ -118,6 +118,15 @@ class Known(Case):
             self.assertEqual(servers.kind_of("http://127.0.0.1:1/v1", health={"loaded": False, "service": "basalt"}), "basalt")
             self.assertEqual(servers.kind_of("http://127.0.0.1:1/v1", health={"max_context": 9}), "strata")
 
+    def test_basalt_loading_is_no_koboldcpp(self):
+        # while it loads, its /health says nothing of Basalt; its answer to KoboldCpp's request names it
+        def answer(version):
+            return lambda url, *a, **k: {"result": "KoboldCpp", "version": version} if url.endswith("/api/extra/version") else None
+        with patch.object(servers, "get", answer("1.122.1-basalt-raw")):
+            self.assertEqual(servers.kind_of("http://127.0.0.1:1/v1", health={}), "basalt")
+        with patch.object(servers, "get", answer("1.80")):
+            self.assertEqual(servers.kind_of("http://127.0.0.1:1/v1", health={}), "koboldcpp")
+
     def test_a_server_started_by_hand_shows_under_one_engine(self):
         exe = self.basalt()
         launch.save_state({"engine_files": {"basalt": [str(exe)]}})
@@ -284,3 +293,47 @@ class Real(Case):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RecipesFile(unittest.TestCase):
+    """configs/engines.json: the engines known by their program's file, as data a person may change or add to."""
+
+    def setUp(self):
+        import tempfile
+        from maxedcode import configs
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.file = Path(self.tmp.name) / "engines.json"
+        p = patch.object(configs, "ENGINES", self.file)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_written_with_the_built_in_ones_then_read_as_changed(self):
+        import json
+        self.assertEqual(engines.recipe_of("C:/x/basalt.exe"), "basalt")
+        data = json.loads(self.file.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(data), ["$schema", "basalt", "koboldcpp", "llama-server"])
+        data["basalt"]["command"] = '"{exe}" serve "{model}" --port {port} --max-context {ctx} --kv int8'
+        data["mine"] = {"label": "My engine", "file": r"my-engine(\.exe)?$", "exts": [".gguf"], "port": 9000,
+                        "command": '"{exe}" --model "{model}" --port {port}', "auto": True}
+        data["broken"] = {"label": "Broken", "file": "(", "command": "x"}
+        self.file.write_text(json.dumps(data), encoding="utf-8")
+        self.assertIn("--kv int8", engines.recipes()["basalt"]["command"])
+        self.assertIs(engines.recipes()["basalt"]["env"], engines.ENV_HELPERS["cuda13"])   # the code it needs stays
+        self.assertEqual(engines.recipe_of("D:/tools/my-engine.exe"), "mine")
+        self.assertIn("mine", engines.auto_recipes())
+        self.assertNotIn("broken", engines.recipes())                                     # a bad pattern: left out
+
+    def test_a_built_in_engine_the_file_lacks_is_added_to_it(self):
+        import json
+        self.file.write_text(json.dumps({"basalt": engines.DEFAULT_RECIPES["basalt"]}), encoding="utf-8")
+        engines.recipes()
+        self.assertEqual(sorted(json.loads(self.file.read_text(encoding="utf-8"))), ["$schema", "basalt", "koboldcpp", "llama-server"])
+
+    def test_a_built_in_option_the_file_lacks_is_added_to_its_engine(self):
+        import json
+        old = {**engines.DEFAULT_RECIPES["basalt"], "options": [o for o in engines.DEFAULT_RECIPES["basalt"]["options"] if o["key"] != "spec"]}
+        self.file.write_text(json.dumps({**engines.DEFAULT_RECIPES, "basalt": old}), encoding="utf-8")
+        keys = [o["key"] for o in engines.recipes()["basalt"]["options"]]
+        self.assertIn("spec", keys)
+        self.assertIn("spec", [o["key"] for o in json.loads(self.file.read_text(encoding="utf-8"))["basalt"]["options"]])

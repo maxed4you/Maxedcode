@@ -159,16 +159,16 @@ class WhenNothingAnswersTests(unittest.TestCase):
 
 
 class SettingTests(unittest.TestCase):
-    """The window's Settings -> General -> Web search writes settings.json "web_search" (appsettings.py)."""
+    """The window's Settings -> General -> Web search writes general.json "web_search" (appsettings.py)."""
 
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         folder = Path(self.dir.name)
-        self.user = folder / "settings.json"
+        self.user, self.file = folder / "settings.json", folder / "general.json"
         self.patches = [patch.object(appsettings, "USER_SETTINGS", self.user),
-                        patch.object(appsettings, "CONFIG_FILE", folder / "config.json"),
+                        patch.object(appsettings, "CONFIG_FILE", folder / "connection.json"),
                         patch.object(appsettings, "RECENT_FILE", folder / "recent_servers.json"),
-                        patch.object(config, "STATE_FILE", folder / "state.json")]
+                        patch.object(appsettings.configs, "DIR", folder)]
         for p in self.patches:
             p.start()
 
@@ -178,22 +178,22 @@ class SettingTests(unittest.TestCase):
         self.dir.cleanup()
 
     def saved(self):
-        return json.loads(self.user.read_text(encoding="utf-8")) if self.user.exists() else {}
+        return json.loads(self.file.read_text(encoding="utf-8")) if self.file.exists() else {}
 
     def test_only_known_engines_are_accepted(self):
         check = appsettings.FIELDS["web_search"][1]
-        self.assertEqual(appsettings.FIELDS["web_search"][0], "user")       # settings.json, as web.py reads it
+        self.assertEqual(appsettings.FIELDS["web_search"][0], "general")
         self.assertEqual(check(" Google "), "google")
         for bad in ("altavista", "auto,bing", "rm -rf /"):
             with self.assertRaises(ValueError):
                 check(bad)
 
     def test_a_choice_is_saved_and_auto_clears_it(self):
-        self.user.write_text(json.dumps({"max_turns": 40}), encoding="utf-8")
+        self.file.write_text(json.dumps({"font_size": 16}), encoding="utf-8")
         appsettings.apply({"web_search": "duckduckgo"})
-        self.assertEqual(self.saved(), {"max_turns": 40, "web_search": "duckduckgo"})     # nothing else touched
+        self.assertEqual((self.saved()["web_search"], self.saved()["font_size"]), ("duckduckgo", 16))     # nothing else touched
         appsettings.apply({"web_search": None})          # the page sends null for Auto
-        self.assertEqual(self.saved(), {"max_turns": 40})
+        self.assertEqual((self.saved()["web_search"], self.saved()["font_size"]), ("auto", 16))      # the default is written
 
     def test_a_bad_choice_writes_nothing(self):
         with self.assertRaises(ValueError):
@@ -204,7 +204,7 @@ class SettingTests(unittest.TestCase):
         with patch.object(appsettings, "server_models", return_value=[]):
             got = appsettings.get()
         self.assertEqual(got["search_engines"], list(config.WEB_SEARCH_ENGINES))
-        self.assertIsNone(got["values"]["web_search"])
+        self.assertEqual(got["values"]["web_search"], "auto")
         self.assertEqual(got["effective"]["web_search"], "auto")
         appsettings.apply({"web_search": "bing"})
         with patch.object(appsettings, "server_models", return_value=[]):

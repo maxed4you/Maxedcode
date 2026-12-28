@@ -106,6 +106,7 @@ export class VoiceSection implements OnInit, OnDestroy {
   protected readonly speechOptions = computed<PickOption[]>(() => (this.info()?.models?.speech ?? []).map((m) => this.modelOption(m)));
   protected readonly speeds = SPEEDS.map(([value, label]) => ({ value: String(value), label }));
   protected readonly modes = computed(() => this.options([['auto', 'voice.modeAuto'], ['manual', 'voice.modeManual'], ['plan', 'voice.modePlan']]));
+  protected readonly listens = computed(() => this.options([['always', 'voice.listenAlways'], ['name', 'voice.listenName']]));
   protected readonly barges = computed(() => this.options([['any', 'voice.bargeAny'], ['word', 'voice.bargeWord'], ['off', 'voice.bargeOff']]));
   protected readonly orbs = computed(() => this.options([['active', 'voice.orbActive'], ['always', 'voice.orbAlways'], ['off', 'voice.orbOff']]));
   protected readonly follows = computed(() => [0, 6, 12, 20, 40].map((n) => ({ value: String(n), label: n + ' ' + this.t('voice.sec') })));

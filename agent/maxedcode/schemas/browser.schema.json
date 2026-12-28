@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "browser.json",
+  "description": "Settings -> Browser.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "This schema: an editor shows the hints and defaults from it."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version of this file's layout, for updates. Leave it as it is.",
+      "default": 1
+    },
+    "browser_tool": {
+      "description": "The agent works in your own Chrome or Edge through the maxedcode extension. Turn it on in the window: it also registers the extension's bridge.",
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

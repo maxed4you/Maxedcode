@@ -26,6 +26,11 @@ export class FolderCli {
     else this.data.set(answer);
   }
 
+  /** The lists of the same folder read again (a file changed, a sign-in finished in the browser). */
+  async reload(): Promise<void> {
+    if (this.folder) await this.load(this.folder, true);
+  }
+
   /** A change: { do: 'rule-add', kind: 'allow', rule: '...' } ... The answer is the lists as they are now. */
   async act(change: Record<string, unknown>): Promise<boolean> {
     const answer = await this.server

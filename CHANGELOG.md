@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.2
+## 2.0.0
 
 - App window: one program for Windows, macOS and Linux, on x64 and ARM64 (Electron). It replaces the Windows-only
   C# / WebView2 window and pywebview on Linux and macOS. Electron is downloaded once for your computer and shared by
@@ -16,7 +16,11 @@
   preview, a real terminal, a browser, the chat's changes with notes for the agent), the voice buttons.
 - Every interface text is in one file, `agent/maxedcode/texts.csv` (key, English, Russian): a language is a column, and a
   changed text shows without a restart. The interface is in your computer's language when there is one, else English.
-- The window's own settings are kept in `~/.maxedcode/app-config.json`, a file you can also edit by hand.
+- configs/: each section of Settings has its own file with every option in it, the ones never changed too
+  (general.json, chat.json, connection.json - config.json before -, answers.json, cloud.json, tools.json, mcp.json,
+  hooks.json, permissions.json, voice.json, browser.json). Every JSON there has a schema next to it
+  (general.schema.json ...) with each option's meaning, allowed values and default: editors show it as hints. Your
+  settings move there by themselves; the files carry a version for later updates.
 - Web search: back to "Auto, then Yahoo, then Bing" when an engine does not answer, and a choice of the engine in
   Settings → General (Auto, Yahoo, Bing, DuckDuckGo, Google, Brave, Yandex, Mojeek, Wikipedia).
 - Voice: a "Voice" switch in Settings → General; when its models are missing, an "Install voice models" button with the
@@ -24,6 +28,74 @@
   they are the ones used before.
 - Basalt finds CUDA 13 on ARM PCs and in a portable copy next to it.
 - Select text in a chat: a button over it puts it into the input as a quote to ask about.
+- MTP heads (mtp-<model>-<quant>.gguf: the model drafts several tokens at once, faster answers with the same text):
+  a model of Ollama's list to import gets the head of its family from the model folders, with a switch in Start
+  models (on by default); models.json names the file ("mtp") and keeps the switch ("use_mtp"), both changeable by
+  hand. Ollama takes it at the import as a DRAFT line (the model is then named "...-mtp"; refused, it goes in
+  without). Basalt: a new option "MTP" (as the pack has it / off: --spec 0) in engines.json.
+- The Ollama import of a model in several parts failed ("has 1 shards, expected 4"): every part is named in the
+  Modelfile now. Qwen3.8-Flash-Next 125B (Q3_K_XL, with vision and MTP) loads in Ollama here: 86 s, 12 tokens/s.
+- configs/models.json lists every program of Start models (Basalt, Ollama, LM Studio, llama.cpp, your own engines),
+  the models each one has and its active one, with each model's last context: rewritten at every look, a model added
+  there by hand is kept and shown, an active model changed there is the one used. configs/engines.json holds the
+  engines known by their program's file (Basalt, KoboldCpp, llama-server): their start command, model files, port
+  and options, to change or add to by hand.
+- Start models -> Ollama lists the GGUF models of your model folders that Ollama does not have yet ("imports at the
+  start"): the first start brings one into Ollama by hard links to the same files (no copy of a 100 GB model; only
+  on another disk does Ollama copy it, when there is room), with its vision projector, then loads it. A model Ollama
+  already has (by link or by a copy of the same files) is not offered twice.
+- Start models: a Reasoning switch for each model that can answer without thinking (kept in configs/models.json). Off,
+  the model answers at once and the effort picker offers only "off"; on, it thinks as deep as the effort level says.
+- Tooltips of models show their name, never the path of their files.
+- The app says when no model is running: a message sent while the model server on this computer is off stays in
+  the input, and a dialog offers what the terminal offers - start the same model again (with its context), run
+  another model here (Start models), use another server (Connection), open the settings folder. The window also
+  looks every 5 seconds whether that server answers, so "connected" goes off when it is stopped and on when it runs
+  again (a cloud is not asked that often).
+- The app's own dialogs and tooltips: every question (delete a chat, rename it, remove a key or an engine, put files
+  back, close while the agent works) is a dialog of the window (the Angular CDK Dialog with one shared body, as in
+  the StreamTelemetry project) instead of the browser's or the system's box, and
+  every tooltip is drawn by the window. A server that cannot start is said on the window's start screen.
+- Settings live in one folder: `configs\` next to `program\` holds every setting you can change, and nothing
+  else: config.json (the model server), settings.json, mcp.json, permissions.json, app-config.json, launch.json,
+  voice.json, cloud.json, trusted_folders.json and texts.csv (every text of the interface; a new language is one more
+  column). Change them by hand, in the app, or ask the agent: it knows the folder. The installer moves the settings
+  of earlier versions there; an update keeps your own changes to texts.csv. The app's Settings read the files again
+  when opened and on every section switch, so a change made by hand shows at once. Chats and memory stay where they
+  were.
+- MCP servers that sign in with OAuth (`"auth": "oauth"`): sign in once in the browser (Settings -> MCP servers ->
+  Sign in, or `/mcp login <name>`); the tokens are kept encrypted and refresh by themselves.
+  A server that names no scopes (Sentry, Grafana) is not asked for every scope its sign-in service knows (the MCP
+  package's old fallback, which such a service may refuse); a failed sign-in shows its reason and writes the details
+  to `~/.maxedcode/mcp-<name>.log`; the sign-in may take 5 minutes; the list shows "signed in" as soon as it is, and
+  again when you come back to the window from the browser.
+- Start models: a model is offered every context it was trained for, up to 1M. The context of Basalt model files
+  (`.basalt`, from their "meta" part) and of Ollama's models while Ollama is off (the model layer's GGUF header) is
+  read now; before, they were offered the usual steps, which stopped at 256K. A model whose limit is unknown still
+  gets up to 256K.
+- Windows: "maxedcode app" no longer disappears from the Start menu. Electron wrote a shortcut of its own,
+  "Electron", whenever it showed a notification; it opened an empty Electron and hid maxedcode's entry. The window
+  now removes it, and its notifications keep one fixed id instead of a new registry entry each time.
+- Voice: the words appear while you speak. A phrase being said is recognized so far every half second, in the
+  background, with the same recognizer: dictated words grow in the input, in a talk they show over the input
+  ("Hearing …") and next to the mark. The final recognition at the phrase's end is as quick as before.
+- Voice: a setting for how it listens (Settings → Voice → Listening): without stopping until the voice is turned off
+  (the default: in a talk it no longer fell asleep while its button still showed the talk on), or waiting for its name
+  after a pause. A microphone with the system's noise suppression, which gives exact silence between phrases, is no
+  longer shown as "No microphone". The mark's and `maxed voice`'s texts are in texts.csv too.
+- Start models / `/local`: Ollama's models are listed while it is off again: since Ollama 0.13 they are in
+  `manifests-v2` (with their size now), and `OLLAMA_MODELS` may put them anywhere. GGUF files in folders the search of
+  the disks found (a folder of one's own, such as `C:\LocalModels\models`) are offered to llama.cpp too, each once,
+  with the size of all its parts and without draft heads (`mtp-…`).
+- Terminal (`maxed`): when the model server in the settings is not running, it says so at once, with where the
+  settings file is, and offers to start it again (the last start: program, model, context), another model on this
+  computer (`/local`), another server (`/server`) or to open the settings file. A message sent meanwhile stays in the
+  input instead of waiting through every retry.
+- Voice: installs on every system, Windows on ARM too; a needed package without a ready-made build is named.
+- Voice: it no longer hears itself (it went quieter for its own words and took them for a new phrase), and talking
+  over it still interrupts it. WebRTC's echo canceller, which PyPI has no build of for Windows on ARM, is built on the
+  computer when a compiler is there (Visual Studio Build Tools; about a minute, once, kept for the next install).
+  Without it the voice's own canceller now also suppresses the echo it leaves where speech is looked for.
 - SECURITY.md says it plainly: maxedcode is provided as is, without warranty or liability; problems are fixed when
   it is needed and possible.
 - Settings files: every part of maxedcode reads and writes the same user settings file (an outside agent added in the

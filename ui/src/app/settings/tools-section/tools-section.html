@@ -50,7 +50,7 @@
       <button type="button" class="btn" (click)="saveLimits()">{{ 'save' | language }}</button>
     </div>
   }
-  <mx-files-note [paths]="['cwd: ' + data.cwd]" />
+  <mx-files-note [paths]="[data.files['tools'], 'cwd: ' + data.cwd]" />
 } @else {
   <p class="muted">{{ 'loading' | language }}</p>
 }

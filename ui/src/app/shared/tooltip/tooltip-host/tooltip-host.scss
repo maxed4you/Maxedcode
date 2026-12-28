@@ -1,0 +1,25 @@
+@use 'motion';
+
+@include motion.fade-in;
+
+.tip {
+  position: fixed;
+  z-index: 1100;               // over everything, the dialogs (CDK overlay: 1000) too
+  max-width: 280px;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--tip);
+  color: #f3f4f6;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+  animation: fade-in 0.12s ease-out;
+
+  &.above {
+    transform: translate(-50%, -100%);
+  }
+}
