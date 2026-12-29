@@ -53,8 +53,8 @@
   looks every 5 seconds whether that server answers, so "connected" goes off when it is stopped and on when it runs
   again (a cloud is not asked that often).
 - The app's own dialogs and tooltips: every question (delete a chat, rename it, remove a key or an engine, put files
-  back, close while the agent works) is a dialog of the window (the Angular CDK Dialog with one shared body, as in
-  the StreamTelemetry project) instead of the browser's or the system's box, and
+  back, close while the agent works) is a dialog of the window (the Angular CDK Dialog with one shared body)
+  instead of the browser's or the system's box, and
   every tooltip is drawn by the window. A server that cannot start is said on the window's start screen.
 - Settings live in one folder: `configs\` next to `program\` holds every setting you can change, and nothing
   else: config.json (the model server), settings.json, mcp.json, permissions.json, app-config.json, launch.json,

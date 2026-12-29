@@ -22,7 +22,9 @@ class Case(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
         self.dir = self.home / "configs"
-        for p in (patch.object(configs, "DIR", self.dir), patch.dict(os.environ, {"AGENT_HOME": str(self.home)})):
+        move_old = configs.move_old         # never the config.json an older version left in this copy's agent/
+        for p in (patch.object(configs, "DIR", self.dir), patch.dict(os.environ, {"AGENT_HOME": str(self.home)}),
+                  patch.object(configs, "move_old", lambda **kw: move_old(**{"program": self.home / "program", **kw}))):
             p.start()
             self.addCleanup(p.stop)
 
