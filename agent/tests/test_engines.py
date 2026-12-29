@@ -269,12 +269,14 @@ class Real(Case):
 
     def test_a_script_needs_no_address_and_a_running_server_is_remembered(self):
         e = engines.save({"name": "Script", "command": f'"{sys.executable}" "{self.fake}"'})
-        procs = []
+        procs, port, ports = [], engines.free_port(18600), servers.listening_ports
 
         def console(command, cwd=None, title=""):
-            procs.append(subprocess.Popen([sys.executable, str(self.fake)], stdout=subprocess.DEVNULL, cwd=cwd,
+            procs.append(subprocess.Popen([sys.executable, str(self.fake), "--port", str(port)], stdout=subprocess.DEVNULL, cwd=cwd,
                                           creationflags=launch.NO_WINDOW))
-        with patch.object(launch, "console", console):
+        # only its own port is seen: a fake server of a suite that runs beside this one was taken for it
+        with patch.object(launch, "console", console), \
+                patch.object(servers, "listening_ports", lambda: [p for p in ports() if p == port]):
             r = launch.start(e["id"], say=quiet)
             self.assertTrue(r["ok"], r)
             again = launch.script_start(e["id"], engines.ways(e)[0], quiet)

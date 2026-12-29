@@ -145,7 +145,7 @@ jobs:
           pgrep -f "$HOME/.maxedcode/electron/" >/dev/null       # the window, not the browser instead of it
           pkill -f "$HOME/.maxedcode/electron/" || true
           "$dir/program/bin/maxed" uninstall --yes
-          test ! -e "$dir"
+          test "$(ls -A "$dir")" = configs        # the settings stay (--purge removes them too), nothing else
           test ! -e "$HOME/.local/bin/maxed"
           if grep -q "added by maxedcode setup" "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" 2>/dev/null; then exit 1; fi
           if [ "$RUNNER_OS" = "macOS" ]; then test ! -e "$HOME/Applications/maxedcode.app"
