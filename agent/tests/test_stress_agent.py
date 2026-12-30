@@ -771,7 +771,7 @@ class ArgumentPipelineFuzz(unittest.TestCase):
     def test_arguments_that_are_not_text(self):
         """Arguments as an object, null or a number (servers send them so): repair_json never raises."""
         from maxedcode.util import repair_json
-        from maxedcode.tool_validation import arguments_text, content_text
+        from maxedcode.tools.tool_validation import arguments_text, content_text
         self.assertEqual(repair_json({"a": 1}), {"a": 1})
         for v in (None, 5, 2.5, True, ["a"]):
             self.assertIsNone(repair_json(v))
@@ -782,7 +782,7 @@ class ArgumentPipelineFuzz(unittest.TestCase):
 
     def test_mutated_arguments_never_raise(self):
         from maxedcode.util import repair_json
-        from maxedcode.tool_validation import canonical_tool_name, normalize_tool_arguments, text_tool_calls, \
+        from maxedcode.tools.tool_validation import canonical_tool_name, normalize_tool_arguments, text_tool_calls, \
             broken_text_call, sanitize_tool_history
         from maxedcode.tools.catalog import session_catalog
         tools = session_catalog(None, include_search=True)

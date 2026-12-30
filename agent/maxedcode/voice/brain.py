@@ -11,7 +11,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-from .. import configs, sections
+from ..settings import configs, sections
 from . import HOME
 
 AGENT_DIR = Path(__file__).resolve().parents[2]

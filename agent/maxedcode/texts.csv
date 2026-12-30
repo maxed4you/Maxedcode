@@ -152,6 +152,7 @@ viewTrace,Trajectory,Траектория
 explorer,File Explorer,Проводник файлов
 openIn,Open in,Открыть в
 moreActions,More actions,Другие действия
+modelConsole,{server} console,Консоль {server}
 apps.explorer,File Explorer (default),Проводник файлов (по умолчанию)
 apps.vscode,VS Code,VS Code
 apps.cursor,Cursor,Cursor
@@ -981,7 +982,7 @@ forkFilesYes,Put the files back too,Вернуть и файлы
 forkFilesNo,Only the chat,Только чат
 modelDown.title,{label} is not running,{label} не запущен
 modelDown.theServer,The model server,Сервер модели
-modelDown.text,"The agent sends its requests to {base}, where nothing answers now. Start a model and the agent uses it. Your message stays in the input.","Агент отправляет запросы на {base}, но там сейчас никто не отвечает. Запустите модель, и агент будет работать с ней. Ваше сообщение осталось в поле ввода."
+modelDown.text,"The agent sends its requests to {base}, where nothing answers now. Start a model and the agent uses it. Your message stays in the input and goes by itself once the model is ready.","Агент отправляет запросы на {base}, но там сейчас никто не отвечает. Запустите модель, и агент будет работать с ней. Ваше сообщение осталось в поле ввода и уйдёт само, когда модель будет готова."
 modelDown.settings,Settings: {file},Настройки: {file}
 modelDown.again,Start {label} again: {what},Запустить {label} снова: {what}
 modelDown.context,context {ctx},контекст {ctx}
@@ -990,7 +991,7 @@ modelDown.local,Run another model on this computer,Запустить другу
 modelDown.server,Use another model server,Подключиться к другому серверу модели
 modelDown.folder,Open the settings folder (configs),Открыть папку настроек (configs)
 modelDown.notNow,Not now,Не сейчас
-modelDown.starting,Starting {label}… Your message waits in the input: press Enter once the model is ready.,"Запускаю {label}… Сообщение ждёт в поле ввода: нажмите Enter, когда модель будет готова."
+modelDown.starting,Starting {label}… Your message goes by itself once the model is ready; a big one loads for a minute or two.,"Запускаю {label}… Сообщение уйдёт само, когда модель будет готова; большая загружается минуту-две."
 runImport,imports at the start,импорт при запуске
 runImportHint,"A GGUF file of your model folders: the first start brings it into Ollama by links to the same files, with no copy (a few minutes to read it once).","GGUF-файл из ваших папок моделей: при первом запуске он попадёт в Ollama ссылками на те же файлы, без копии (один раз прочитать его — несколько минут)."
 runMtp,MTP: faster answers,MTP: быстрее ответы

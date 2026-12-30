@@ -79,7 +79,7 @@ class RunnerResultTests(unittest.IsolatedAsyncioTestCase):
             result = await runners.run_py("raise SystemExit(1)")
         self.assertNotIn("\x1b", result)
         self.assertIn("in <module>\n~~~^^^", result)
-        from maxedcode.ui.widgets import Card
+        from maxedcode.tui.widgets import Card
         card = Card("py_run", {"code": "x"})
         card.finish(False, colored.decode())
         self.assertNotIn("\x1b", card.res)

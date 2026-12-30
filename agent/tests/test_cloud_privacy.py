@@ -9,7 +9,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from maxedcode import cloud
+from maxedcode.models import cloud
 
 
 class CloudPrivacyTests(unittest.TestCase):

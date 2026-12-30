@@ -18,7 +18,9 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-posix-tests-")
 os.environ["AGENT_HOME"] = _HOME.name
 
-from maxedcode import chrome, cloud, filewatch, plat, servers, util       # noqa: E402
+from maxedcode import chrome, plat, util  # noqa: E402
+from maxedcode.models import cloud, servers  # noqa: E402
+from maxedcode.tools import filewatch       # noqa: E402
 from maxedcode.webapp import server                                      # noqa: E402
 
 POSIX = os.name != "nt"

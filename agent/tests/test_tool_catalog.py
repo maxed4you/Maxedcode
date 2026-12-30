@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from maxedcode import config
+from maxedcode.settings import config
 from maxedcode.tools.catalog import compact_tool_catalog, session_catalog
 
 

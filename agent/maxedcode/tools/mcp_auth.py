@@ -18,7 +18,7 @@ from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from ..config import HOME
+from ..settings.config import HOME
 
 PORT = 47813                                    # the sign-in page sends the browser back here
 CALLBACK = f"http://127.0.0.1:{PORT}/callback"
@@ -44,14 +44,14 @@ def _load(name):
     with suppress(Exception):
         data = _file(name).read_bytes()
         if os.name == "nt":
-            from .. import cloud
+            from ..models import cloud
             data = cloud._dpapi_unprotect(data)
         return json.loads(data.decode("utf-8"))
     return {}
 
 
 def _save(name, data):
-    from .. import cloud
+    from ..models import cloud
     raw = json.dumps(data).encode("utf-8")
     if os.name == "nt":
         cloud._atomic_write(_file(name), cloud._dpapi_protect(raw))
@@ -109,7 +109,7 @@ def _storage(name):
 
 def _page_text(key):
     """A line for the browser tab after the sign-in, in the window's language (texts.csv)."""
-    from .. import texts
+    from ..settings import texts
     lang = "en"
     with suppress(Exception):
         from ..voice import language

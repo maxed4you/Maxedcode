@@ -16,7 +16,7 @@ const JOB_EVERY = 1000; // ms between two looks at a running start
 const LOCAL_ADDRESS = /^https?:[/][/](127\.0\.0\.1|localhost|\[::1\])[:/]/i;
 
 /**
- * Running a model on this PC (agent/maxedcode/launch.py and engines.py): the programs found here, the way each
+ * Running a model on this PC (agent/maxedcode/models/launch.py and engines.py): the programs found here, the way each
  * starts, a model and a context, Start and Stop with the start's progress, own ways and own engines. Starting is
  * optional: a server started by hand is used just the same.
  */
@@ -28,6 +28,8 @@ export class Launcher {
   private readonly toasts = inject(Toasts);
   private timer: ReturnType<typeof setInterval> | undefined;
   private followedFrom = '';
+  /** A message that waits for the model: called once when a start has succeeded. */
+  private waiting: (() => void) | null = null;
   private lookedOnDisks = false;
 
   /** null while it looks. */
@@ -73,6 +75,11 @@ export class Launcher {
 
   choose(kind: string, change: LaunchPick): void {
     this.picks.update((all) => ({ ...all, [kind]: { ...all[kind], ...change } }));
+  }
+
+  /** Runs `then` once the next start has succeeded (null: nothing waits any more). */
+  whenStarted(then: (() => void) | null): void {
+    this.waiting = then;
   }
 
   /** Start, stop or cancel: { do: 'start', kind, way, model, ctx, opts } ... Its progress is followed. */
@@ -162,7 +169,12 @@ export class Launcher {
       clearInterval(this.timer);
       this.timer = undefined;
       if (job?.result) this.sayHowItEnded(job);
-      await Promise.all([this.load(), this.agentSettings.load()]);
+      await Promise.allSettled([this.load(), this.agentSettings.load()]);
+      if (job?.do === 'start' && job.result?.ok) {
+        const then = this.waiting;
+        this.waiting = null;
+        then?.();
+      }
     }, JOB_EVERY);
   }
 

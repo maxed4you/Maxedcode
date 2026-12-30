@@ -8,7 +8,9 @@ import unittest
 from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from maxedcode import compact, streaming, tool_validation as v  # noqa: E402
+from maxedcode.models import streaming  # noqa: E402
+from maxedcode.tools import tool_validation as v  # noqa: E402
+from maxedcode.turn import compact  # noqa: E402
 from maxedcode.shelltool import NAME as SHELL  # noqa: E402
 from maxedcode.tools import BUILTIN  # noqa: E402
 from maxedcode.util import repair_json, split_think  # noqa: E402

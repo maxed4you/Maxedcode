@@ -20,7 +20,7 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-from .. import sections
+from ..settings import sections
 
 if os.name == "nt":
     import winreg

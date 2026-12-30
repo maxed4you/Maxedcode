@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from maxedcode import permissions
+from maxedcode.tools import permissions
 from test_loopguard import FakeClient
 from maxedcode.shelltool import NAME as SHELL  # noqa: E402  (powershell on Windows, bash on Linux/macOS)
 
@@ -67,7 +67,7 @@ class DownloadThenRunTests(unittest.TestCase):
 
 class TimingTests(unittest.TestCase):
     def test_stream_json_carries_model_and_tool_times(self):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
             f.write("hello")
         FakeClient.script, FakeClient.calls = [{"tools": [("read_file", {"path": f.name})]}, {"text": "done"}], 0

@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from maxedcode import memory
+from maxedcode.knowledge import memory
 from maxedcode.util import attach_late, normalize_tool_output, tool_content
 from maxedcode.tools import fs
 from maxedcode.tools.fs import tool_glob, tool_read, tool_write, tool_grep

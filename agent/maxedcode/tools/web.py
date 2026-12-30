@@ -23,7 +23,7 @@ try:
 except ImportError:
     DDGS = None
 
-from ..config import FETCH_MAX_CHARS, FETCH_TIMEOUT, NO_FETCH_TIMEOUT, SETTINGS, WEB_SEARCH_ENGINES
+from ..settings.config import FETCH_MAX_CHARS, FETCH_TIMEOUT, NO_FETCH_TIMEOUT, SETTINGS, WEB_SEARCH_ENGINES
 from ..shelltool import POSIX
 from ..util import clip, save_full
 

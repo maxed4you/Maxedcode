@@ -4,7 +4,7 @@ import sys
 import time
 
 from . import client, install, language, owner, save
-from .. import texts
+from ..settings import texts
 
 def words():
     """What it says in a terminal, in the window's language (texts.csv: voiceCli.*)."""

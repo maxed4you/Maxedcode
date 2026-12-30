@@ -2,7 +2,7 @@ import { EFFORT_RANK } from './constants/effort-rank';
 
 /**
  * The level really used for a wanted one: itself when the model has it, else the next deeper level it has, else
- * its deepest (as agent/maxedcode/efforts.py fit()).
+ * its deepest (as agent/maxedcode/models/efforts.py fit()).
  */
 export function fitEffort(wanted: string, levels: string[]): string {
   if (!wanted || levels.includes(wanted) || !EFFORT_RANK.includes(wanted)) return wanted;

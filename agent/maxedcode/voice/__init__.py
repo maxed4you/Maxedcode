@@ -26,7 +26,7 @@ import sys
 from contextlib import suppress
 from pathlib import Path
 
-from .. import configs, sections
+from ..settings import configs, sections
 
 HOME = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode") / "voice"
 LIB = HOME / "lib" / f"py{sys.version_info[0]}{sys.version_info[1]}"      # wheels are per Python version
@@ -53,7 +53,7 @@ DEFAULTS = {
     "steps": 5,                          # Supertonic quality: more is cleaner and slower
     "speak": True,                       # answer aloud
     "side": True,                        # talk while it works: a second request in a free slot of the model server
-    "slots": 0,                          # requests the model server takes at once; 0 = ask the server (maxedcode/slots.py)
+    "slots": 0,                          # requests the model server takes at once; 0 = ask the server (maxedcode/models/slots.py)
     "progress": True,                    # say what it is doing when it works silently
     "barge": "any",                      # what interrupts it: "any" speech, only the "word", or "off"
     "pause": 0.55,                       # seconds of silence that end a finished sentence

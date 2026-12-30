@@ -7,7 +7,6 @@ import { parseMarkdown } from '../markdown';
   selector: 'mx-markdown',
   imports: [MarkdownBlocks],
   templateUrl: './markdown-view.html',
-  styleUrl: './markdown-view.scss',
 })
 export class MarkdownView {
   readonly text = input('');

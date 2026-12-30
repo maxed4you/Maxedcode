@@ -1,4 +1,4 @@
-"""configs/: a file for each section of Settings (maxedcode/sections.py) - every option in it, a schema next to each
+"""configs/: a file for each section of Settings (maxedcode/settings/sections.py) - every option in it, a schema next to each
 file, the options of earlier versions moved there, defaults that change, files broken by hand."""
 import json
 import os
@@ -13,7 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-sections-tests-")
 os.environ.setdefault("AGENT_HOME", _HOME.name)        # never the real ~/.maxedcode
 
-from maxedcode import cloud, configs, sections, subagent, voice  # noqa: E402
+from maxedcode import voice  # noqa: E402
+from maxedcode.models import cloud  # noqa: E402
+from maxedcode.settings import configs, sections  # noqa: E402
+from maxedcode.turn import subagent  # noqa: E402
 
 
 class Case(unittest.TestCase):
@@ -61,7 +64,7 @@ class Schemas(unittest.TestCase):
             self.assertEqual((rules[key]["minimum"], rules[key]["maximum"]), (low, high), key)
         with patch.object(cloud, "CONFIG_PATH", Path(_HOME.name) / "none.json"), patch.dict(os.environ, {"MAXEDCODE_CLOUD": ""}):
             self.assertEqual(sections.defaults("cloud"), cloud.load_config())
-        from maxedcode import config
+        from maxedcode.settings import config
         self.assertEqual(sections.options("general")["web_search"]["enum"], list(config.WEB_SEARCH_ENGINES))
         self.assertIn(str(subagent.EXTERNAL_CHAT_OUT), sections.options("tools")["agent_chat_out"]["description"])
 

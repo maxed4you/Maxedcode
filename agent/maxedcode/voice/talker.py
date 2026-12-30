@@ -17,7 +17,7 @@ import time
 import urllib.request
 from contextlib import suppress
 
-from .. import servers, slots
+from ..models import servers, slots
 from . import HOME
 from .brain import AGENT_DIR, WATCHED
 
@@ -64,7 +64,7 @@ class Talker:
         with suppress(OSError, ValueError, subprocess.SubprocessError, IndexError):
             HOME.mkdir(parents=True, exist_ok=True)
             env = {**os.environ, "PYTHONPATH": str(AGENT_DIR), "PYTHONUTF8": "1"}
-            out = subprocess.run([sys.executable.replace("pythonw.exe", "python.exe"), "-m", "maxedcode.slots", "--key"],
+            out = subprocess.run([sys.executable.replace("pythonw.exe", "python.exe"), "-m", "maxedcode.models.slots", "--key"],
                                  capture_output=True, cwd=HOME, env=env, timeout=30, stdin=subprocess.DEVNULL,
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
             to = json.loads(out.decode("utf-8").strip().splitlines()[-1])

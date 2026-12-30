@@ -14,7 +14,8 @@ _TEST_HOME = tempfile.TemporaryDirectory(prefix="mx-cloud-servers-", ignore_clea
 os.environ["AGENT_HOME"] = _TEST_HOME.name       # its settings changes went into the user's own recent_servers.json
 
 import install
-from maxedcode import appsettings, servers
+from maxedcode.models import servers
+from maxedcode.settings import appsettings
 
 
 class CloudListTests(unittest.TestCase):

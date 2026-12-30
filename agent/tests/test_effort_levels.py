@@ -11,7 +11,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from maxedcode import config, servers  # noqa: E402
+from maxedcode.models import servers  # noqa: E402
+from maxedcode.settings import config  # noqa: E402
 
 
 def _detect_with(advertised):

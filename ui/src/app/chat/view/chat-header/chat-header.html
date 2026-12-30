@@ -34,9 +34,11 @@
       <span class="added">+{{ changes().added }}</span> <span class="removed">−{{ changes().removed }}</span>
     </button>
   }
-  <button #moreButton class="icon-btn more" [title]="'moreActions' | language" (click)="moreMenu(moreButton)">
-    <mx-icon name="dots" />
-  </button>
+  @if (!session().isEmpty() || consoleEntry().length) {
+    <button #moreButton class="icon-btn more" [title]="'moreActions' | language" (click)="moreMenu(moreButton)">
+      <mx-icon name="dots" />
+    </button>
+  }
   <button class="icon-btn" [class.on]="layout.panelOpen()" [title]="'togglePanel' | language" (click)="layout.togglePanel()">
     <mx-icon name="panelRight" />
   </button>

@@ -1,8 +1,9 @@
-"""Run a model on this PC (maxedcode/launch.py): contexts offered, the remembered choice, GGUF files found and
+"""Run a model on this PC (maxedcode/models/launch.py): contexts offered, the remembered choice, GGUF files found and
 read, a busy port never freed by killing an unknown program, and the LM Studio start (one slot, nothing
 reloaded when it already serves the choice). No server is started: commands are faked."""
 import json
 import os
+import sys
 import struct
 import tempfile
 import unittest
@@ -12,7 +13,8 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-launch-tests-")
 os.environ.setdefault("AGENT_HOME", _HOME.name)
 
-from maxedcode import configs, launch, servers  # noqa: E402
+from maxedcode.models import launch, servers  # noqa: E402
+from maxedcode.settings import configs  # noqa: E402
 
 # config may be imported already with another home (several suites in one process): never the real one
 launch.home = lambda: Path(_HOME.name)
@@ -511,6 +513,18 @@ class Start(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertIn("ZeroDivisionError", r["error"])
 
+@unittest.skipUnless(os.name == "nt", "consoles are Windows' own")
+class BackgroundTests(unittest.TestCase):
+    def test_what_a_server_starts_opens_no_window(self):
+        """A server gets a console without a window, which a program it starts shares (detached: a window for each)."""
+        child = "import ctypes; print(ctypes.windll.kernel32.GetConsoleWindow(), flush=True)"
+        server = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}])"
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "log.txt"
+            launch.spawn([sys.executable, "-c", server], log=str(log)).wait(30)
+            window = int(log.read_text().strip())
+        self.assertEqual(window, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -520,7 +534,7 @@ class ServerDown(unittest.TestCase):
     """The model server in the settings is off here: the terminal and the window offer the same ways to start it."""
 
     def test_the_server_in_use_is_read_fresh_from_the_settings(self):
-        from maxedcode import configs
+        from maxedcode.settings import configs
         with tempfile.TemporaryDirectory() as d, patch.object(configs, "SETTINGS", Path(d, "settings.json")), \
                 patch.object(configs, "SERVER", Path(d, "connection.json")), patch.dict(os.environ, {"AGENT_BASE_URL": "", "AGENT_SERVER": ""}):
             Path(d, "connection.json").write_text('{"base_url": "http://127.0.0.1:8080/v1", "server": "basalt"}', encoding="utf-8")
@@ -705,7 +719,7 @@ class ReasoningSwitch(unittest.TestCase):
         self.assertFalse(launch.thinking_off(here, "b", "basalt"))
 
     def test_off_sends_none_whatever_level_is_chosen(self):
-        from maxedcode import config
+        from maxedcode.settings import config
         launch.save_state({"model": {"auto:basalt": "a"}})
         with patch.object(config, "BASE_URL", "http://127.0.0.1:8080/v1"), patch.object(config, "SERVER_KIND", "basalt"), \
                 patch.object(config, "MODEL", "qwen4"), patch.object(config, "_EFFORTS_FOR", None), \

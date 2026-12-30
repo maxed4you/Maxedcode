@@ -15,7 +15,9 @@ from unittest.mock import AsyncMock, patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-browser-tests-")
 os.environ["AGENT_HOME"] = _HOME.name
 
-from maxedcode import chrome, config, subagent
+from maxedcode import chrome
+from maxedcode.settings import config
+from maxedcode.turn import subagent
 from maxedcode.chrome import host
 from maxedcode.tools import browser
 from maxedcode.tools.catalog import session_catalog
@@ -210,7 +212,7 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(all(k.endswith(r"NativeMessagingHosts\com.maxedcode.browser") for k in keys))
 
     def test_window_asks_before_a_browser_task(self):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         why = headless.approval_reason("browser", {"task": "pay the bill"}, None)
         self.assertIn("your own browser", why)
         self.assertEqual(headless.key_of({"task": "pay the bill"}), "pay the bill")

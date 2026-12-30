@@ -4,7 +4,7 @@
 // Values may hold {name} placeholders: texts.get('engKnown', { x: 'Basalt', n: 3 }).
 //
 // The desktop window reads its own few texts with it (dialogs, the start screen), also before the server runs.
-// Everything else gets its texts from the server, which reads the same file with maxedcode/texts.py (the same
+// Everything else gets its texts from the server, which reads the same file with maxedcode/settings/texts.py (the same
 // rules: tests/test_texts.py checks that both agree).
 ;(function (exports) {
   'use strict'

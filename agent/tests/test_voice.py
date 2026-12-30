@@ -11,7 +11,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from maxedcode import slots, texts, voice
+from maxedcode import voice
+from maxedcode.models import slots
+from maxedcode.settings import texts
 from maxedcode.voice import brain, client, engine, install, languages, owner, service, talker, text as tx
 from maxedcode.voice.service import Events, Service
 from maxedcode.voice.talk import SPOKEN_LIMIT, Talk

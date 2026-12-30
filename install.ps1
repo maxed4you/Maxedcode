@@ -83,7 +83,7 @@ function Install-Maxedcode {
         if (Test-Path $zip) { Expand-Archive -LiteralPath $zip -DestinationPath $pkg -Force }
         # the release package has install.py at its top; the source has it in <repo>-<ref>\agent
         $installer = @(Get-ChildItem $pkg, $work -Recurse -Depth 2 -Filter install.py -ErrorAction SilentlyContinue |
-            Where-Object { Test-Path (Join-Path $_.DirectoryName "maxedcode\config.py") }) | Select-Object -First 1
+            Where-Object { (Test-Path (Join-Path $_.DirectoryName "maxedcode\settings\config.py")) -or (Test-Path (Join-Path $_.DirectoryName "maxedcode\config.py")) }) | Select-Object -First 1
         if (-not $installer) { throw "the download has no install.py" }
 
         $installArgs = @()

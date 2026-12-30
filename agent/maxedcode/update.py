@@ -30,7 +30,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-from . import sections
+from .settings import sections
 from .version import VERSION
 
 REPO = "maxed4you/Maxedcode"

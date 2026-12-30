@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- App window, narrow: the chat keeps its place (long names are cut, buttons stay whole), the sidebar folds and opens
+  over the chat, the side panel opens under the chat's header, the settings' sections are icons. A sidebar whose width
+  was dragged folds again.
+- Start a model from a chat: how far it is shows over the input, and your message goes by itself once the model is ready.
+- Windows: starting Ollama no longer opens a row of terminal windows.
+- The chat's menu ("More actions") opens the console of the model server that runs (Strata, Basalt, llama.cpp ...) in the
+  browser; a new chat has it too. A button's tooltip no longer comes back over the menu it opened.
+- For developers: one build for every system, a click on `build.cmd` (Windows) or `build.command` (macOS, Linux); the
+  results are in `build/`.
+- For developers: the agent's modules are in folders by domain (`turn`, `models`, `settings`, `knowledge`, `tools`, `tui`,
+  `webapp`); `python -m maxedcode.launch` is now `python -m maxedcode.models.launch`, and so on.
+
+These changes come from Katana (https://github.com/flashpuller/Katana, Apache-2.0), which is based on maxedcode 2.0.0.
+
 ## 2.0.1
 
 - Windows: `maxed` in a terminal works again after an update started by the app window. That update wrote `pythonw.exe` (Python without a console) into `maxed.bat`, `maxedcode CLI.bat` and the other terminal launchers, so nothing appeared; they now always get `python.exe`. Installing this version repairs them.

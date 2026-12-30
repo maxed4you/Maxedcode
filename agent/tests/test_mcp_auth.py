@@ -133,7 +133,7 @@ class Status(unittest.TestCase):
 
 class WindowList(unittest.TestCase):
     def test_an_oauth_server_shows_whether_it_is_signed_in(self):
-        from maxedcode import appcli
+        from maxedcode.webapp import appcli
         with tempfile.TemporaryDirectory() as d:
             file = Path(d, "mcp.json")
             file.write_text(json.dumps({"mcpServers": {

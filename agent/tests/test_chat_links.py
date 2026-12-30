@@ -11,10 +11,10 @@ from rich.markdown import Markdown  # noqa: E402
 from textual import events  # noqa: E402
 from textual.app import App  # noqa: E402
 
-from maxedcode.ui import links  # noqa: E402
-from maxedcode.ui.links import clean_url, linkify, unlinkify  # noqa: E402
-from maxedcode.ui.screens import LinkScreen  # noqa: E402
-from maxedcode.ui.widgets import SelStatic, _extract_text  # noqa: E402
+from maxedcode.tui import links  # noqa: E402
+from maxedcode.tui.links import clean_url, linkify, unlinkify  # noqa: E402
+from maxedcode.tui.screens import LinkScreen  # noqa: E402
+from maxedcode.tui.widgets import SelStatic, _extract_text  # noqa: E402
 
 ANSWER = ("Docs at [MDN](https://developer.mozilla.org/Web) and https://example.com/x?a=1 or google.com. "
           "Code stays plain: `https://in.code.com` and a path like util.py or bob@gmail.com. "
@@ -42,7 +42,7 @@ class LinkifyTests(unittest.TestCase):
     def test_line_breaks_the_model_wrote_stay_and_copy_drops_them(self):
         import io
         from rich.console import Console
-        from maxedcode.ui.links import chat_md
+        from maxedcode.tui.links import chat_md
         md = ("Run these:\nGet-Process\ncd C:\\x\n\n```powershell\nGet-Date  \nGet-Host\n```\n\n"
               "| a | b |\n|---|---|\n| 1 | 2 |")
         buf = io.StringIO()

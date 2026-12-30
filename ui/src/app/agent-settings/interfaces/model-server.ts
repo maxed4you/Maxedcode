@@ -9,6 +9,8 @@ export interface ModelServer {
   ctx: number;
   /** Which program it is: lmstudio, ollama, llamacpp, openai ... ('' when not known). */
   kind: string;
+  /** On this computer or its network, not a cloud. */
+  local?: boolean;
   has_key?: boolean;
   /** The last characters of the saved key, so the user knows which one it is. */
   key_end?: string;

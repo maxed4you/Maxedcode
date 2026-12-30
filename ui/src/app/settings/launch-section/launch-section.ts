@@ -9,7 +9,6 @@ import { SectionHead } from '../section-head/section-head';
 @Component({
   imports: [ConnectionNow, LanguagePipe, LaunchPanel, SectionHead],
   selector: 'mx-launch-section',
-  styleUrl: './launch-section.scss',
   templateUrl: './launch-section.html',
 })
 export class LaunchSection implements OnInit {

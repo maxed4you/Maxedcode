@@ -12,7 +12,9 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-loaded-model-tests-")
 os.environ.setdefault("AGENT_HOME", _HOME.name)
 
-from maxedcode import config, headless, servers, subagent  # noqa: E402
+from maxedcode.models import servers  # noqa: E402
+from maxedcode.settings import config  # noqa: E402
+from maxedcode.turn import headless, subagent  # noqa: E402
 
 CONFIGURED = "zai-org/glm-4.6v-flash"
 

@@ -12,8 +12,9 @@ from unittest.mock import patch, AsyncMock
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-dispatch-tests-")
 os.environ["AGENT_HOME"] = _HOME.name
 
-from maxedcode import config, subagent
-from maxedcode.cachekey import extra_body, subagent_body
+from maxedcode.settings import config
+from maxedcode.turn import subagent
+from maxedcode.models.cachekey import extra_body, subagent_body
 from maxedcode.util import wire
 from maxedcode.tools.schemas import BUILTIN
 

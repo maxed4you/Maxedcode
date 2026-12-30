@@ -13,7 +13,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from maxedcode import config, efforts, request_compat  # noqa: E402
+from maxedcode.models import efforts, request_compat  # noqa: E402
+from maxedcode.settings import config  # noqa: E402
 
 QWEN4 = """{%- if reasoning_effort is not none and reasoning_effort not in ('xhigh', 'high', 'low', 'off') -%}
 {{- raise_exception('Unexpected reasoning effort') -}}{%- endif -%}{%- if enable_thinking is none -%}{%- endif -%}"""

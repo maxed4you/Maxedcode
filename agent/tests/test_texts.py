@@ -1,7 +1,7 @@
 """The interface texts and the window's settings file.
 
 texts.csv (maxedcode/texts.csv) holds every interface text in every language: key, en, ru (a new language is one
-more column). Python reads it with maxedcode/texts.py, the desktop window with desktop/electron/texts.js: both must
+more column). Python reads it with maxedcode/settings/texts.py, the desktop window with desktop/electron/texts.js: both must
 give the same text for every key. No translation lives in the code itself.
 
 The window's settings (general.json, chat.json, app-config.json ... in configs/) are what the user picks in the window, editable by hand
@@ -24,7 +24,7 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-texts-tests-")
 os.environ["AGENT_HOME"] = _HOME.name
 
-from maxedcode import configs, texts                         # noqa: E402
+from maxedcode.settings import configs, texts                         # noqa: E402
 from maxedcode.webapp import app_config, server          # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -1,6 +1,7 @@
 import { Component, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ChatHit } from '../../chats/interfaces/chat-hit';
 import { ChatSessions } from '../../chat/session/chat-sessions';
+import { OpenChats } from '../../chat/session/open-chats';
 import { Chats } from '../../chats/chats';
 import { Dialogs } from '../../desktop/dialogs';
 import { Language } from '../../language/language';
@@ -30,6 +31,7 @@ const SEARCH_DELAY = 250;
 export class Sidebar {
   private readonly chats = inject(Chats);
   private readonly chatSessions = inject(ChatSessions);
+  private readonly openChats = inject(OpenChats);
   private readonly projects = inject(Projects);
   private readonly settings = inject(WindowSettings);
   private readonly language = inject(Language);
@@ -49,6 +51,11 @@ export class Sidebar {
   protected readonly widest = 420;
 
   constructor() {
+    // a chat was picked: a sidebar that lies over it has done its work
+    effect(() => {
+      this.openChats.current();
+      untracked(() => this.layout.closeSideOver());
+    });
     // /search typed in the input: the search field opens with its words
     effect(() => {
       const request = this.layout.searchRequest();
@@ -62,6 +69,7 @@ export class Sidebar {
   }
 
   protected newChat(): void {
+    this.layout.closeSideOver();
     this.chatSessions.startNew();
   }
 

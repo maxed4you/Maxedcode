@@ -2,7 +2,7 @@
 
 The real server runs in a subprocess on a free port with a temporary home (USERPROFILE, HOME, AGENT_HOME): the
 real ~\\.maxedcode and ~\\.maxedcode-app are never touched. Dialogs, "Open in", Explorer and the Recycle Bin are
-patched away in that process, and a model server start (maxedcode.launch start/stop) runs a stub script instead.
+patched away in that process, and a model server start (maxedcode.models.launch start/stop) runs a stub script instead.
 A turn runs the real headless agent against a tiny stdlib OpenAI-compatible fake model, so no real model is used.
 
 Invariants: no request kills the server or gets a dropped connection, /api answers are valid JSON, 401 without
@@ -126,7 +126,7 @@ class FakeModel:
         self.httpd.server_close()
 
 
-# A stand-in for `python -m maxedcode.launch start|stop`: progress lines tagged with the job's model, then done.
+# A stand-in for `python -m maxedcode.models.launch start|stop`: progress lines tagged with the job's model, then done.
 STUB_LAUNCH = r'''
 import json, os, sys, time
 body = json.loads(sys.stdin.read() or "{}")
@@ -152,7 +152,7 @@ class Popen(_Popen):
     def __init__(self, args, *a, **kw):
         if isinstance(args, (list, tuple)):
             args = [str(x) for x in args]
-            if args[1:3] == ["-m", "maxedcode.launch"] and args[3:4] in (["start"], ["stop"]):
+            if args[1:3] == ["-m", "maxedcode.models.launch"] and args[3:4] in (["start"], ["stop"]):
                 args = [args[0], STUB] + args[3:]
             elif args and os.path.basename(args[0]).lower() == "explorer.exe":
                 args = [sys.executable, "-c", "pass"]

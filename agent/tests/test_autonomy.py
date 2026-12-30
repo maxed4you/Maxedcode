@@ -9,7 +9,8 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-autonomy-tests-")
 os.environ.setdefault("AGENT_HOME", _HOME.name)
 
-from maxedcode import compact, config, subagent  # noqa: E402
+from maxedcode.settings import config  # noqa: E402
+from maxedcode.turn import compact, subagent  # noqa: E402
 from maxedcode.util import LATE_OPEN  # noqa: E402
 from maxedcode.shelltool import NAME as SHELL  # noqa: E402  (powershell on Windows, bash on Linux/macOS)
 
@@ -93,7 +94,7 @@ class ThresholdTests(unittest.TestCase):
 
 class HeadlessChecklistTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         self.h = headless
         self.tools = [{"type": "function", "function": {"name": "read_file", "parameters": {}}}]
         prefix = [{"role": "system", "content": "SYS"}, {"role": "user", "content": "<env>x</env>"}]
@@ -364,7 +365,7 @@ class ChildLoopTests(unittest.IsolatedAsyncioTestCase):
 
 class BrokenCallTests(unittest.TestCase):
     def test_unreadable_markup_is_a_failed_call(self):
-        from maxedcode.tool_validation import broken_text_call, text_tool_calls
+        from maxedcode.tools.tool_validation import broken_text_call, text_tool_calls
         reply = "<tool_call>\n<=powerShell>\n<parameter=command>\n</function>\n</tool_call>"   # real X3 reply
         self.assertEqual(text_tool_calls(reply, "t", [])[0], [])
         self.assertTrue(broken_text_call(reply))
@@ -372,7 +373,7 @@ class BrokenCallTests(unittest.TestCase):
         self.assertEqual(text_tool_calls(reply, "t", subagent.BUILTIN)[0], [])
 
     def test_garbled_names_resolve_only_to_one_fitting_tool(self):
-        from maxedcode.tool_validation import text_tool_calls
+        from maxedcode.tools.tool_validation import text_tool_calls
         shell = "<tool_call>\n<2>\n<parameter=command>\nnode -v\n</parameter>\n</function>\n</tool_call>"
         patch_ = ("<tool_call>\n<=pack>\n<parameter=path>\nC:/t/a.js\n</parameter>\n<parameter=blocks>\n"
                   '[{"old_text": "a", "new_text": "b"}]\n</parameter>\n</function>\n</tool_call>')
@@ -384,7 +385,7 @@ class BrokenCallTests(unittest.TestCase):
         self.assertEqual(text_tool_calls(ambiguous, "t", subagent.BUILTIN)[0], [])
 
     def test_plain_answers_are_not_flagged(self):
-        from maxedcode.tool_validation import broken_text_call
+        from maxedcode.tools.tool_validation import broken_text_call
         for text in ("Готово: все тесты проходят.", "Use `tool_call` ids from the log.", "a < b and c > d"):
             self.assertFalse(broken_text_call(text), text)
 
@@ -462,7 +463,7 @@ class HeadlessStreamTests(unittest.IsolatedAsyncioTestCase):
         return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
 
     async def test_tool_call_is_assembled_from_chunks(self):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         usage = SimpleNamespace(prompt_tokens=100, completion_tokens=20, model_dump=lambda: {})
         tc = lambda **f: [SimpleNamespace(index=0, id=f.pop("id", None), function=SimpleNamespace(**f))]   # noqa: E731
         stream = FakeStream([_chunk(reasoning="Read the file first. "), _chunk(tc=tc(id="c1", name="read_", arguments='{"pa')),
@@ -477,7 +478,7 @@ class HeadlessStreamTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.usage.prompt_tokens, 100)
 
     async def test_looping_reasoning_is_cut_early(self):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         chunks = [_chunk(reasoning="Enough! Let me consider Argan? no. ") for _ in range(400)]
         stream = FakeStream(chunks)
         r, looped = await headless.stream_completion(self.client(stream), model="m", messages=[])
@@ -486,7 +487,7 @@ class HeadlessStreamTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(stream.sent, 100)          # stopped long before the 400 chunks (the budget)
 
     async def test_a_complete_response_is_used_as_is(self):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         done = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="hi", tool_calls=None))], usage=None)
         r, looped = await headless.stream_completion(self.client(done), model="m", messages=[])
         self.assertIs(r, done)
@@ -499,8 +500,8 @@ class LateFeedbackTests(unittest.TestCase):
     def test_app_and_headless_use_attach_late_for_mid_turn_feedback(self):
         from pathlib import Path
         root = Path(__file__).resolve().parents[1] / "maxedcode"
-        app = (root / "ui" / "app.py").read_text(encoding="utf-8")
-        head = (root / "headless.py").read_text(encoding="utf-8")
+        app = (root / "tui" / "app.py").read_text(encoding="utf-8")
+        head = (root / "turn" / "headless.py").read_text(encoding="utf-8")
         for src in (app, head):
             self.assertNotIn('"content":\n                "<tool_validation_feedback>', src)
             self.assertNotIn('{"role": "user", "content": "<finish_tool_feedback>', src)

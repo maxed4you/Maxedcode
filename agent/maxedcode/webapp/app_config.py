@@ -8,7 +8,7 @@ All of it is plain JSON and can be edited by hand. The agent's settings go throu
 import json
 import threading
 
-from .. import configs, sections
+from ..settings import configs, sections
 
 LOCK = threading.Lock()          # two pages saving at once must not lose one another's key
 MAX_BYTES = 1_000_000            # a settings file, not a store: one page cannot fill the disk through it

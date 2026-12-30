@@ -2,7 +2,7 @@ import json
 import os
 import unittest
 
-from maxedcode.tool_validation import (
+from maxedcode.tools.tool_validation import (
     name_did_you_mean, normalize_tool_arguments, normalization_notice,
     semantic_argument_problems, unknown_tool_error, validate_tool_arguments,
 )
@@ -17,7 +17,7 @@ class ArgumentSemanticsTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "the powershell tool exists only on Windows")
     def test_one_letter_typo_runs_the_only_close_tool(self):
-        from maxedcode.tool_validation import canonical_tool_name
+        from maxedcode.tools.tool_validation import canonical_tool_name
         for typo, name in (("powersell", "powershell"), ("ppowershell", "powershell"), ("wirte_file", "write_file")):
             self.assertEqual(canonical_tool_name(typo, BUILTIN), name)
         self.assertEqual(canonical_tool_name("grpe", BUILTIN), "grpe")       # short names are never guessed

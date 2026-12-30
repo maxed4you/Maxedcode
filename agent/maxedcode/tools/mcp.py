@@ -5,7 +5,7 @@ import builtins
 import json
 import os
 import shutil
-from ..config import DEFER_TOOLS, HOME, MCP_DEFER, MCP_FILE, load_json
+from ..settings.config import DEFER_TOOLS, HOME, MCP_DEFER, MCP_FILE, load_json
 
 MCP_CALL_TIMEOUT = float(os.environ.get("AGENT_MCP_TIMEOUT", "120"))   # one tool call at most (DeepSeek Harness: 60)
 MCP_RESTARTS = 3          # reconnects of a dropped server per session

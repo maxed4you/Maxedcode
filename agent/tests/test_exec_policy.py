@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from maxedcode import permissions
+from maxedcode.tools import permissions
 from maxedcode.shelltool import NAME as SHELL  # noqa: E402  (powershell on Windows, bash on Linux/macOS)
 
 

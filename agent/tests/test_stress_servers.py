@@ -22,7 +22,7 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-stress-servers-")
 os.environ.setdefault("AGENT_HOME", _HOME.name)
 
-from maxedcode import launch, servers  # noqa: E402
+from maxedcode.models import launch, servers  # noqa: E402
 
 launch.home = lambda: Path(_HOME.name)
 launch.state_file = lambda: Path(_HOME.name) / "launch.json"      # configs/launch.json of this suite alone
@@ -324,8 +324,8 @@ class GgufHeaders(unittest.TestCase):
 class SettingsValues(unittest.TestCase):
     """The window's settings form with any values: a ValueError naming the field, or saved; the files stay JSON."""
     def setUp(self):
-        from maxedcode import appsettings
-        from maxedcode import sections
+        from maxedcode.settings import appsettings
+        from maxedcode.settings import sections
         self.s = appsettings
         root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, root, True)

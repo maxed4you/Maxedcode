@@ -6,7 +6,7 @@ This module exports the schema registry for existing callers while keeping routi
 import re
 
 from .schemas import BUILTIN, READONLY, PARALLEL_READS, EDIT_TOOLS
-from ..tool import ToolRegistry
+from .tool import ToolRegistry
 from .. import shelltool
 from ..shelltool import NAME as SHELL_TOOL
 

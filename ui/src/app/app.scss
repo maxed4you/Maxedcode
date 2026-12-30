@@ -11,7 +11,21 @@
   min-width: 0;
 }
 
+// a narrow window: the open sidebar lies over the chat, which keeps its place beside the folded one
+.side-over {
+  position: relative;
+  padding-left: 56px;
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  background: rgba(0, 0, 0, 0.45);
+}
+
 #body {
+  position: relative;
   flex: 1;
   display: flex;
   min-height: 0;

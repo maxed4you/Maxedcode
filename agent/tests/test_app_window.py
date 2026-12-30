@@ -21,7 +21,7 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-window-tests-")
 os.environ["AGENT_HOME"] = _HOME.name
 
-from maxedcode import configs  # noqa: E402
+from maxedcode.settings import configs  # noqa: E402
 from maxedcode.webapp import electron, server, window       # noqa: E402
 
 APP_DIR = Path(__file__).resolve().parents[2] / "desktop" / "electron"

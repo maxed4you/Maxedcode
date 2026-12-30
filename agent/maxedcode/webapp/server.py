@@ -32,7 +32,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .. import plat, sections, texts, trust, util
+from .. import plat, util
+from ..settings import sections, texts, trust
 from ..voice import web as voice
 from . import app_config
 from .pty import Pty
@@ -64,7 +65,7 @@ def effort_list():
     Asked in a fresh process: this one keeps the server it was started with, the user may have switched since."""
     now = time.monotonic()
     if now - EFFORTS_CACHE["at"] > 60 or not EFFORTS_CACHE["list"]:
-        got = module("maxedcode.appsettings", "efforts", timeout=20)
+        got = module("maxedcode.settings.appsettings", "efforts", timeout=20)
         levels = [e for e in got.get("efforts") or [] if isinstance(e, str)] or ["off", "low", "medium", "high", "ultra"]
         EFFORTS_CACHE["at"], EFFORTS_CACHE["list"] = now, levels
         EFFORTS.update(levels)               # a level of the model's own goes with the turn as well
@@ -484,7 +485,7 @@ def move_sessions(old, new):
                 db.execute("DELETE FROM session_search WHERE cwd_hash=?", (src.name,))
     with suppress(OSError):
         src.rmdir()                     # only when empty
-    from ..config import MEM_DIR
+    from ..settings.config import MEM_DIR
     old_mem, new_mem = MEM_DIR / util.hash_cwd(old), MEM_DIR / util.hash_cwd(new)
     if old_mem.is_dir() and not new_mem.exists():
         with suppress(OSError):
@@ -724,7 +725,7 @@ def module(name, *args, body=None, cwd=None, timeout=60):
     return {"error": last_error(r.stderr, r.returncode)}
 
 
-# Settings -> Start models: one start or stop of a model server at a time (maxedcode.launch), owned by this server like
+# Settings -> Start models: one start or stop of a model server at a time (maxedcode.models.launch), owned by this server like
 # a turn: loading a big model takes minutes, so the page polls /api/launch?job=1 instead of holding a request.
 LAUNCH = {"job": None}
 LAUNCH_LOCK = threading.Lock()
@@ -756,7 +757,7 @@ def launch_begin(data):
         if what not in ("start", "stop"):
             return {"error": "do: start, stop or cancel"}
         body = {k: data.get(k) for k in ("kind", "model", "ctx", "script", "way", "opts", "base")}
-        proc = subprocess.Popen([sys.executable, "-m", "maxedcode.launch", what], stdin=subprocess.PIPE,
+        proc = subprocess.Popen([sys.executable, "-m", "maxedcode.models.launch", what], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
                                 errors="replace", cwd=str(Path.home()), env=agent_env(), **POPEN_GROUP,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -787,27 +788,27 @@ def launch_begin(data):
 
 
 def settings(body=None):
-    """Settings -> Connection and Answers (maxedcode.appsettings)."""
+    """Settings -> Connection and Answers (maxedcode.settings.appsettings)."""
     if body:
         EFFORTS_CACHE["at"] = 0.0         # maybe another server: its effort levels are asked again
-    return module("maxedcode.appsettings", "set" if body is not None else "get", body=body)
+    return module("maxedcode.settings.appsettings", "set" if body is not None else "get", body=body)
 
 
 def model_state():
     """The agent's model server as the settings name it now, and whether it takes a connection: only one on this PC
     is asked (0.5 s at most, launch.is_down), a cloud's or another PC's is never called every few seconds."""
-    from .. import launch, servers
+    from ..models import launch, servers
     base, kind = launch.current_server()
     local = launch.is_local(base) and not servers.offline()
     return {"base": base, "kind": kind, "local": local, "up": (not servers.port_down(base)) if local else None}
 
 
 def cli(cwd, body=None):
-    """Settings -> Tools, MCP, Hooks, Permissions, Memory (maxedcode.appcli), for the chat's folder: project rules, memory and skills are per folder."""
+    """Settings -> Tools, MCP, Hooks, Permissions, Memory (maxedcode.webapp.appcli), for the chat's folder: project rules, memory and skills are per folder."""
     where = folder(cwd)
     # an MCP sign-in waits for the person in the browser (mcp_auth.WAIT, 5 min): 60 s cut it short
     wait = 360 if isinstance(body, dict) and body.get("do") == "mcp-login" else 60
-    return module("maxedcode.appcli", "set" if body is not None else "get", where, body=body, cwd=where, timeout=wait)
+    return module("maxedcode.webapp.appcli", "set" if body is not None else "get", where, body=body, cwd=where, timeout=wait)
 
 
 # The Explorer-style "Select Folder" dialog (IFileOpenDialog with FOS_PICKFOLDERS: address bar, search, Quick
@@ -1241,7 +1242,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/efforts":        # the effort slider's levels: built-ins + the server's own ones
             return self.send(200, {"efforts": effort_list()})
         if url.path == "/api/cloud":         # Settings -> Cloud: the same accounts and keys as /cloud in the CLI
-            return self.send(200, module("maxedcode.cloud", "get"))
+            return self.send(200, module("maxedcode.models.cloud", "get"))
         if url.path == "/api/update":        # auto-update: this version, a downloaded newer one, a fresh update
             from .. import update
             if time.time() - update.status()["checked"] > 600:     # a page opened on a server that runs for long
@@ -1249,18 +1250,18 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {**update.status(), "notice": update.take_notice(), "boot": BOOT})
         if url.path == "/api/servers":       # model servers running / installed on this PC (first-start picker)
             if query.get("lan"):             # ... or on the other PCs of the own network (5-15 s)
-                return self.send(200, module("maxedcode.servers", "lan", timeout=90))
-            return self.send(200, module("maxedcode.servers", "scan"))
+                return self.send(200, module("maxedcode.models.servers", "lan", timeout=90))
+            return self.send(200, module("maxedcode.models.servers", "scan"))
         if url.path == "/api/launch":        # Settings -> Start models: servers, their models; ?job=1 only the job
             if query.get("job"):
                 return self.send(200, {"job": launch_job()})
             if query.get("find"):            # "Find programs": the disks are looked through (up to 30 s)
-                return self.send(200, {**module("maxedcode.launch", "find", timeout=90), "job": launch_job()})
-            return self.send(200, {**module("maxedcode.launch", "get", timeout=90), "job": launch_job()})
+                return self.send(200, {**module("maxedcode.models.launch", "find", timeout=90), "job": launch_job()})
+            return self.send(200, {**module("maxedcode.models.launch", "get", timeout=90), "job": launch_job()})
         if url.path == "/api/model-state":   # every 5 s: does the agent's model server on this PC take a connection
             return self.send(200, model_state())
         if url.path == "/api/model-down":    # before a message is sent: off here? then what starts it again
-            return self.send(200, module("maxedcode.launch", "down", timeout=90))
+            return self.send(200, module("maxedcode.models.launch", "down", timeout=90))
         if url.path == "/api/cli":
             return self.send(200, cli(query.get("cwd")))
         if url.path == "/api/browser":
@@ -1384,7 +1385,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"error": str(error)})
             return self.send(200, {"ok": True})
         if path == "/api/cloud":            # {"do": add|remove|default|refresh|note|options|test, ...}; a key only on stdin
-            return self.send(200, module("maxedcode.cloud", "set", body=data))
+            return self.send(200, module("maxedcode.models.cloud", "set", body=data))
         if path == "/api/update":           # {"check": true}: look for a newer version now and download it
             from .. import update
             if data.get("install"):         # install it now; {"force": true}: download the latest one again first
@@ -1394,19 +1395,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, update.status())
         if path == "/api/servers":          # start an installed server: {"start": kind} -> {"base": url | null}
             # servers.start waits up to 180 s for a model to load
-            return self.send(200, module("maxedcode.servers", "start", str(data.get("start") or ""), timeout=200))
+            return self.send(200, module("maxedcode.models.servers", "start", str(data.get("start") or ""), timeout=200))
         if path == "/api/launch":           # start / stop / cancel a model server: {"do", "kind", "way", "model", "ctx"}
             if data.get("do") in ("way-save", "way-remove", "path", "gguf-dir", "inspect", "engine-save", "engine-remove", "mtp",
                                   "think", "remember"):       # own ways and engines, files, folders, switches: the catalog after
                 if data["do"] == "think":
                     EFFORTS_CACHE["at"] = 0.0         # the levels to offer changed
-                return self.send(200, {**module("maxedcode.launch", "set", body=data, timeout=90), "job": launch_job()})
+                return self.send(200, {**module("maxedcode.models.launch", "set", body=data, timeout=90), "job": launch_job()})
             return self.send(200, {"job": launch_begin(data)})
         if path == "/api/cli":
             return self.send(200, cli(data.get("cwd"), data))
         if path == "/api/expand":
             where = folder(data.get("cwd"))
-            return self.send(200, module("maxedcode.appcli", "expand", where, body=data, cwd=where))
+            return self.send(200, module("maxedcode.webapp.appcli", "expand", where, body=data, cwd=where))
         if path == "/api/archive":
             if not valid_session(data.get("session")):
                 return self.send(400, {"error": "bad id"})

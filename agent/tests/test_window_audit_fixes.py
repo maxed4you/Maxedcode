@@ -215,7 +215,7 @@ class ArchiveTests(TempCase):
 
     def test_headless_compaction_archives(self):
         import asyncio
-        from maxedcode import headless
+        from maxedcode.turn import headless
         msgs = [{"role": "system", "content": "s"}]
         for i in range(12):
             msgs += [{"role": "user", "content": f"question {i} " + "x" * 400}, {"role": "assistant", "content": "answer " + "y" * 400}]
@@ -234,7 +234,7 @@ class ArchiveTests(TempCase):
 # ── settings files ──
 class SettingsFileTests(TempCase):
     def test_bom_is_read_and_a_broken_file_is_never_replaced(self):
-        from maxedcode import config
+        from maxedcode.settings import config
         f = self.root / "a.json"
         f.write_bytes(b'\xef\xbb\xbf{"a": 1}')
         self.assertEqual(config.load_json(f), {"a": 1})
@@ -247,7 +247,8 @@ class SettingsFileTests(TempCase):
             self.assertIn(str(f), str(e.exception))
 
     def test_window_settings_keep_what_they_cannot_read(self):
-        from maxedcode import appcli, appsettings, config
+        from maxedcode.settings import appsettings, config
+        from maxedcode.webapp import appcli
         user, cfg, perms, mcp, general, answers, tools = (self.root / f"{n}.json" for n in (
             "settings", "connection", "permissions", "mcp", "general", "answers", "tools"))
         broken_files = (user, perms, mcp, general, answers, tools)

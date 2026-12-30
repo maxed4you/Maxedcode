@@ -1,4 +1,6 @@
 import { Component, computed, effect, inject, input, model, signal, untracked } from '@angular/core';
+import { SERVER_KINDS } from '../../../agent-settings/constants/server-kinds';
+import { AgentSettings } from '../../../agent-settings/agent-settings';
 import { Language } from '../../../language/language';
 import { LanguagePipe } from '../../../language/language-pipe';
 import { Layout } from '../../../layout/layout';
@@ -21,7 +23,7 @@ const APP_ICONS: Record<string, string> = { explorer: 'folderColor', gitbash: 't
 
 /**
  * The open chat's head: its title and folder, the chat / trace switch, the "open the folder in" button with its
- * menu of programs, the chat's menu (rename, export, copy the path, archive, delete) and the side panel's button.
+ * menu of programs, the chat's menu (rename, export, copy the path, the model server's console, archive, delete) and the side panel's button.
  */
 @Component({
   selector: 'mx-chat-header',
@@ -37,6 +39,7 @@ export class ChatHeader {
   private readonly toasts = inject(Toasts);
   private readonly chatSessions = inject(ChatSessions);
   private readonly settings = inject(WindowSettings);
+  private readonly agentSettings = inject(AgentSettings);
   protected readonly layout = inject(Layout);
   protected readonly panel = inject(Panel);
 
@@ -99,11 +102,15 @@ export class ChatHeader {
 
   protected moreMenu(anchor: HTMLElement): void {
     const chat = this.chatSessions.summaryOf(this.session());
-    if (!chat) return;
+    if (!chat) {
+      this.menus.show(anchor, this.consoleEntry(), { align: 'right' });
+      return;
+    }
     const entries: MenuEntry[] = [
       { label: this.language.text('rename'), icon: 'pencil', run: () => this.rename() },
       { label: this.language.text('exportChat'), icon: 'download', run: () => this.exportChat() },
       { label: this.language.text('copyPath'), icon: 'copy', run: () => this.copyPath() },
+      ...this.consoleEntry(),
       {
         label: this.language.text(chat.archived ? 'unarchive' : 'archive'),
         icon: 'archive',
@@ -118,6 +125,16 @@ export class ChatHeader {
       },
     ];
     this.menus.show(anchor, entries, { align: 'right' });
+  }
+
+  /** The page of the model server in use (Strata, Basalt, llama.cpp ...) in the browser, while it runs. A cloud has none. */
+  protected consoleEntry(): MenuEntry[] {
+    const server = this.agentSettings.modelServer();
+    if (!server?.online || !server.local) return [];
+    const page = this.agentSettings.address().replace(/\/v1$/, '/');
+    const open = () => window.open(page, '_blank', 'noopener,noreferrer');
+    const name = SERVER_KINDS[server.kind] || this.language.text('localServer');
+    return [{ label: this.language.text('modelConsole', { server: name }), sub: page, icon: 'external', run: open }];
   }
 
   private rename(): void {

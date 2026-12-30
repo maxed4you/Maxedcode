@@ -18,7 +18,7 @@ import time
 from contextlib import suppress
 
 from .. import chrome
-from ..config import HOME, NO_VISION
+from ..settings.config import HOME, NO_VISION
 
 ACTIONS = ("read", "screenshot", "click", "type", "key", "scroll", "open", "tabs", "switch", "back")
 # Change nothing on a site: allowed in Plan mode too (open reads a page, as fetch_url does).
@@ -150,7 +150,7 @@ def save_shot(data_url, text):
 
 async def delegate(a, parent_sid, prefix, tools, model, read_only=False, activity=None):
     """The parent's call: the task goes to a browser helper (child session); its report comes back."""
-    from .. import subagent
+    from ..turn import subagent
     task = str(a.get("task") or "").strip()
     if not task:
         return "Error: give either one step (action=...) or a whole job (task=...)."

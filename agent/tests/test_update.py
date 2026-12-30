@@ -333,7 +333,7 @@ class UpdateTests(unittest.TestCase):
             update.unpack(z, self.root / "out2")
 
     def test_the_release_zip_builder_keeps_scripts_runnable(self):
-        """installer/zip_program.py (release.yml): forward slashes, LF and 755 for *.sh; unpack reads it back."""
+        """installer/zip_program.py (build.py): forward slashes, LF and 755 for *.sh; unpack reads it back."""
         builder = REPO / "installer" / "zip_program.py"
         if not builder.exists():
             self.skipTest("no installer/zip_program.py in this copy")
@@ -353,6 +353,37 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual((src / "bootstrap.sh").read_bytes(), b"#!/bin/sh\necho hi\n")
         if os.name != "nt":
             self.assertTrue(os.access(src / "bootstrap.sh", os.X_OK))
+
+    def test_the_release_zip_is_built_on_any_system_without_personal_data(self):
+        """installer/build.py: the program; no tests or settings; the setup exe only on Windows."""
+        folder = REPO / "installer"
+        if not (folder / "build.py").exists():
+            self.skipTest("no installer/build.py in this copy")
+        sys.path.insert(0, str(folder))
+        self.addCleanup(sys.path.remove, str(folder))
+        import build
+        import install
+        agent = self.root / "agent"
+        for name in ("install.py", "settings.json", "tests/test_x.py", "maxedcode/version.py", "maxedcode/webapp/ui/index.html"):
+            (agent / name).parent.mkdir(parents=True, exist_ok=True)
+            (agent / name).write_text("")
+        out = self.root / "build"
+        with patch.multiple(build, AGENT=agent, BUILD=out), patch("builtins.print"), \
+                patch.object(build, "windows_setup") as setup:
+            with patch.object(install, "window_page", lambda: False), self.assertRaises(SystemExit):
+                build.build()                       # the page did not build: nothing old is packed
+            self.assertFalse(out.exists())
+            with patch.object(install, "window_page", lambda: True):
+                build.build()
+                build.build()                       # again over the last one
+        self.assertEqual(setup.called, os.name == "nt")
+        self.assertTrue((out / "maxedcode" / "install.py").is_file())
+        with zipfile.ZipFile(out / "maxedcode.zip") as f:
+            names = f.namelist()
+        for name in ("install.py", "maxedcode/version.py", "maxedcode/webapp/ui/index.html",
+                     "desktop/electron/main.js", "bootstrap.ps1", "bootstrap.sh"):
+            self.assertIn(name, names)
+        self.assertEqual([n for n in names if "test" in n or n.endswith(("settings.json", "README.md"))], [])
 
     def test_process_check_works_on_this_system(self):
         self.assertTrue(update._alive(os.getpid()))

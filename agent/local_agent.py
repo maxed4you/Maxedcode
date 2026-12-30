@@ -24,7 +24,7 @@ def needs_setup():
     """No model server chosen anywhere yet (a fresh git clone: no base_url, no AGENT_BASE_URL)."""
     if os.environ.get("AGENT_BASE_URL") or "--base-url" in sys.argv or "--settings" in sys.argv:
         return False
-    from maxedcode import configs, sections
+    from maxedcode.settings import configs, sections
     sections.prepare()
     for f in (configs.SERVER, configs.SETTINGS, Path.cwd() / ".maxedcode" / "settings.json"):
         try:
@@ -38,7 +38,7 @@ def needs_setup():
 def auto_server():
     """Non-interactive first start (--print, the window's turns): the default address if it answers, else the
     first server running on this PC. Only for this run; nothing is written (the window asks the user)."""
-    from maxedcode import servers
+    from maxedcode.models import servers
     base = servers.default_base("strata")
     try:
         up = servers.model_ids(base, timeout=2) is not None
@@ -76,11 +76,11 @@ except Exception as e:          # an update must never keep maxedcode from start
     print(f"  maxedcode: update skipped ({type(e).__name__}: {e})", file=sys.stderr)
 
 if sys.argv[1:2] == ["voice"]:
-    from maxedcode.voice.__main__ import main       # maxed voice [stop | status | remove]: talk to it (maxedcode/voice)
+    from maxedcode.voice.__main__ import main       # maxedcode voice [stop | status | remove]: talk to it (maxedcode/voice)
     sys.exit(main(sys.argv[2:]))
 
-if "--trust" in sys.argv[1:2]:          # maxed --trust: this folder's own .maxedcode settings may be used (maxedcode/trust.py)
-    from maxedcode import trust
+if "--trust" in sys.argv[1:2]:          # maxed --trust: this folder's own .maxedcode settings may be used (maxedcode/settings/trust.py)
+    from maxedcode.settings import trust
     sys.exit(trust.main(Path.cwd()))
 
 if needs_setup():
@@ -112,7 +112,7 @@ elif "--print" in sys.argv or "-p" in sys.argv:
             words.append(x)
             i += 1
     if not words:
-        import maxedcode.headless       # noqa: F401  loaded while the text is on its way: the voice starts a turn ahead
+        import maxedcode.turn.headless       # noqa: F401  loaded while the text is on its way: the voice starts a turn ahead
     prompt = " ".join(words) or sys.stdin.read()
     if os.environ.pop("MAXEDCODE_STANDBY", "") and prompt.strip():
         from maxedcode import update
@@ -121,16 +121,16 @@ elif "--print" in sys.argv or "-p" in sys.argv:
         print('Usage: python local_agent.py --print "prompt" [--json] [--output-format text|json|stream-json] '
               '[--max-turns N] [--allowed-tools grep,read_file] [--continue] [--assume] [--yes]', file=sys.stderr)
         sys.exit(1)
-    from maxedcode.headless import run
+    from maxedcode.turn.headless import run
     asyncio.run(run(prompt, "--json" in sys.argv))
 else:
     # Configure ANSI truecolor before Textual/Rich imports choose terminal capabilities.
     os.environ.setdefault("COLORTERM", "truecolor")
     os.environ.setdefault("FORCE_COLOR", "3")
-    from maxedcode import trust
+    from maxedcode.settings import trust
     trust.ask(Path.cwd())               # before config reads the folder's settings
     try:
-        from maxedcode.ui.app import AgentApp
+        from maxedcode.tui.app import AgentApp
     except ImportError as e:
         sys.exit(f"Missing Python package ({e.name}). Install them: python install.py --configure --first-run "
                  f"(or: pip install openai ddgs textual \"mcp>=2\" pillow rich)")

@@ -3,7 +3,7 @@ import { CliHook } from './cli-hook';
 import { CliRule } from './cli-rule';
 import { MemoryFile } from './memory-file';
 
-/** What GET / POST /api/cli answers for a folder (agent/maxedcode/appcli.py): what the terminal's commands edit. */
+/** What GET / POST /api/cli answers for a folder (agent/maxedcode/webapp/appcli.py): what the terminal's commands edit. */
 export interface CliAnswer {
   cwd: string;
   skills: CliEntry[];

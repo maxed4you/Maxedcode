@@ -22,7 +22,7 @@ import time
 from contextlib import suppress
 from pathlib import Path
 
-from ..config import HOME, NO_VISION
+from ..settings.config import HOME, NO_VISION
 
 WINDOWS = os.name == "nt"
 DO = ("windows", "read", "screenshot", "open", "focus", "click", "type", "key", "scroll", "volume")

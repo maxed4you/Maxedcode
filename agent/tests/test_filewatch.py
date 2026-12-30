@@ -1,7 +1,7 @@
 """Every change on disk is shown, and a turn's time survives /history.
 
 Edit tools draw their own diff. Files that powershell, py_run, a subagent or an MCP tool create,
-change or delete get the same diff card from a before/after snapshot (maxedcode.filewatch). The
+change or delete get the same diff card from a before/after snapshot (maxedcode.tools.filewatch). The
 "⏱ total …" line of a turn is saved on its last answer and must never reach the server.
 """
 import os
@@ -14,8 +14,9 @@ _TEST_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-filewatch-tests-")
 os.environ["MAXEDCODE_OFFLINE"] = "1"        # run alone too: a terminal under test follows any server of this PC and saves it
 os.environ["AGENT_HOME"] = _TEST_HOME.name
 
-from maxedcode import filewatch, shelltool
-from maxedcode.filewatch import FileWatch, named_files, watched_files
+from maxedcode import shelltool
+from maxedcode.tools import filewatch
+from maxedcode.tools.filewatch import FileWatch, named_files, watched_files
 from maxedcode.util import wire
 
 
@@ -119,7 +120,7 @@ class ScratchNoteTests(unittest.TestCase):
 
     def test_headless_tells_the_model_about_files_its_script_left(self):
         import asyncio
-        from maxedcode import headless
+        from maxedcode.turn import headless
         cwd = os.getcwd()
         with tempfile.TemporaryDirectory() as work:
             os.chdir(work)
@@ -135,7 +136,7 @@ class ScratchNoteTests(unittest.TestCase):
 
 class ChangeCardTests(unittest.TestCase):
     def test_card_shows_the_same_diff_as_an_edit(self):
-        from maxedcode.ui.widgets import ChangeCard
+        from maxedcode.tui.widgets import ChangeCard
         card = ChangeCard("powershell", "changed", r"C:\w\a.py", "x = 1\n", "x = 2\n")
         self.assertIn("File changed", card._sel_text)
         self.assertIn("+1 −1", card._sel_text)
@@ -151,9 +152,9 @@ class AppTests(unittest.IsolatedAsyncioTestCase):
         import json
         from unittest.mock import AsyncMock, patch
         from rich.text import Text
-        from maxedcode.state import S
-        from maxedcode.ui import app as app_module
-        from maxedcode.ui.widgets import ChangeCard
+        from maxedcode.turn.state import S
+        from maxedcode.tui import app as app_module
+        from maxedcode.tui.widgets import ChangeCard
 
         hook = {"event": "", "decision": None, "input": None, "context": "", "message": "", "stop": False}
         agent = app_module.AgentApp()

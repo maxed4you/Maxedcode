@@ -1,4 +1,4 @@
-/** A model server found on this PC or the local network (GET /api/servers, agent/maxedcode/servers.py). */
+/** A model server found on this PC or the local network (GET /api/servers, agent/maxedcode/models/servers.py). */
 export interface FoundServer {
   /** Its program's name ("LM Studio"), or "OpenAI-compatible server" for one it does not know. */
   label: string;

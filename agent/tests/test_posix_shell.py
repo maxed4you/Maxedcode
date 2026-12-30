@@ -19,7 +19,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from maxedcode import config, permissions, prompt_posix, shelltool  # noqa: E402
+from maxedcode import shelltool  # noqa: E402
+from maxedcode.settings import config, prompt_posix  # noqa: E402
+from maxedcode.tools import permissions  # noqa: E402
 from maxedcode import tools  # noqa: E402
 from maxedcode.tools import catalog, schemas, shell  # noqa: E402
 
@@ -86,7 +88,7 @@ class WindowsUnchangedTests(unittest.TestCase):
         self.assertEqual(shell.LABEL, "persistent PowerShell")
 
     def test_aliases_still_map_to_powershell(self):
-        from maxedcode.tool_validation import canonical_tool_name
+        from maxedcode.tools.tool_validation import canonical_tool_name
         self.assertEqual(canonical_tool_name("bash", schemas.BUILTIN), "powershell")
         self.assertEqual(canonical_tool_name("powershell", schemas.BUILTIN), "powershell")
 
@@ -303,7 +305,7 @@ class RealBashTests(unittest.TestCase):
         self.assertNotIn("PowerShell", config.SYSTEM)
         self.assertIn("shell: bash (tool: bash)", config.ENV_BLOCK)
         self.assertIn("bash", schemas.READONLY)
-        from maxedcode.tool_validation import canonical_tool_name
+        from maxedcode.tools.tool_validation import canonical_tool_name
         self.assertEqual(canonical_tool_name("powershell", catalog.session_catalog()), "bash")
 
     def test_persistent_shell_protocol(self):
@@ -376,7 +378,7 @@ class RealBashTests(unittest.TestCase):
         self.assertEqual(run(self.runners.run_py("print(6 * 7)")).strip(), "42")
 
     def test_hooks_sync_runs_a_command_line(self):
-        from maxedcode import hooks
+        from maxedcode.knowledge import hooks
         with patch.object(hooks, "hooks_for", return_value=[{"hooks": [{"type": "command", "command": "exit 2"}]}]):
             self.assertEqual(hooks.sync("PreToolUse", {"tool_name": "bash"})["decision"], "deny")
 
@@ -390,7 +392,7 @@ class WindowsNamesOnPosixTests(unittest.TestCase):
             self.assertEqual(shelltool.canon("bash"), "bash")
 
     def test_windows_names_map_to_bash_on_posix(self):
-        from maxedcode import hooks
+        from maxedcode.knowledge import hooks
         with patch.object(shelltool, "POSIX", True), patch.object(shelltool, "NAME", "bash"):
             for n in ("powershell", "PowerShell", "pwsh", "sh", "zsh"):
                 self.assertEqual(shelltool.canon(n), "bash")

@@ -17,7 +17,7 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-search-tests-")
 os.environ["AGENT_HOME"] = _HOME.name
 
-from maxedcode import appsettings, config            # noqa: E402
+from maxedcode.settings import appsettings, config            # noqa: E402
 from maxedcode.tools import web                      # noqa: E402
 
 GOOD = [{"title": "Electron", "href": "https://www.electronjs.org/", "body": "Build cross-platform apps"}]
@@ -212,7 +212,7 @@ class SettingTests(unittest.TestCase):
         self.assertEqual((got["values"]["web_search"], got["effective"]["web_search"]), ("bing", "bing"))
 
     def test_every_engine_in_the_list_has_a_name_in_the_window(self):
-        from maxedcode import texts
+        from maxedcode.settings import texts
         for engine in config.WEB_SEARCH_ENGINES:
             for lang in ("en", "ru"):
                 self.assertNotEqual(texts.text(f"searchEngine_{engine}", lang), f"searchEngine_{engine}", (engine, lang))

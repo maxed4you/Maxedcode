@@ -15,8 +15,9 @@ import shutil
 import subprocess
 import time
 from . import undo
-from .. import config, permissions
-from ..config import MAX_FILES, NO_VISION, SETTINGS
+from ..settings import config
+from . import permissions
+from ..settings.config import MAX_FILES, NO_VISION, SETTINGS
 from ..util import IMAGE_EXTS, IMAGE_NOTE, SKIP_DIRS, TEXT_EXT, clip, tool_output_dir
 
 DECODE_WHOLE_MAX = 8_000_000   # read_file decodes files up to this size at once (encoding check); bigger ones stream

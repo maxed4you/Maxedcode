@@ -33,7 +33,6 @@ const CHOICES: ChoiceSetting[] = [
   selector: 'mx-chat-section',
   imports: [LanguagePipe, PickButton, SectionHead, SettingRow, ToggleSwitch],
   templateUrl: './chat-section.html',
-  styleUrl: './chat-section.scss',
 })
 export class ChatSection {
   protected readonly settings = inject(WindowSettings);

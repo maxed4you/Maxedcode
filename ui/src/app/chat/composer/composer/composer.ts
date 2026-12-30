@@ -6,6 +6,8 @@ import { Desktop } from '../../../desktop/desktop';
 import { Dialogs } from '../../../desktop/dialogs';
 import { Language } from '../../../language/language';
 import { LanguagePipe } from '../../../language/language-pipe';
+import { LaunchJob } from '../../../launch/launch-job/launch-job';
+import { Launcher } from '../../../launch/launcher';
 import { Layout } from '../../../layout/layout';
 import { Projects } from '../../../projects/projects';
 import { ServerApi } from '../../../server/server-api';
@@ -67,7 +69,7 @@ interface FoundFile {
  */
 @Component({
   selector: 'mx-composer',
-  imports: [AttachmentCard, Icon, LanguagePipe, ModelMenu, QueueList, QuoteCard, StatusLine, VoiceButtons, VoiceHearing],
+  imports: [AttachmentCard, Icon, LanguagePipe, LaunchJob, ModelMenu, QueueList, QuoteCard, StatusLine, VoiceButtons, VoiceHearing],
   templateUrl: './composer.html',
   styleUrl: './composer.scss',
   host: {
@@ -89,6 +91,7 @@ export class Composer {
   private readonly seats = inject(Seats);
   private readonly agentSettings = inject(AgentSettings);
   private readonly modelServerState = inject(ModelServerState);
+  protected readonly launcher = inject(Launcher);
   private readonly projects = inject(Projects);
   private readonly menus = inject(Menus);
   private readonly lightbox = inject(Lightbox);
@@ -210,9 +213,14 @@ export class Composer {
   }
 
   /** A turn starts only when the model server answers: off here, the message goes back into the input and the
-   * person is asked what to start (ModelServerState), as in the terminal. */
+   * person is asked what to start (ModelServerState), as in the terminal; it goes by itself once the model is ready. */
   private async runWhenTheModelAnswers(session: ChatSession, text: string, draft: Draft): Promise<void> {
-    if (await this.modelServerState.ready()) {
+    const sendWaiting = () => {
+      if (session.running() || this.drafts.of(session)().text !== draft.text) return; // changed or sent meanwhile
+      this.drafts.clear(session);
+      this.turns.run(session, text);
+    };
+    if (await this.modelServerState.ready(sendWaiting)) {
       this.turns.run(session, text);
       return;
     }

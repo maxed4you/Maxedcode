@@ -1,4 +1,4 @@
-"""configs/: every setting a person may change in one folder next to the program (maxedcode/configs.py), the
+"""configs/: every setting a person may change in one folder next to the program (maxedcode/settings/configs.py), the
 settings of earlier versions brought there, and texts.csv kept across updates with the person's own changes."""
 import os
 import sys
@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-configs-tests-")
 os.environ.setdefault("AGENT_HOME", _HOME.name)        # never the real ~/.maxedcode
 
-from maxedcode import configs, texts  # noqa: E402
+from maxedcode.settings import configs, texts  # noqa: E402
 
 
 class Folder(unittest.TestCase):

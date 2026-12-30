@@ -7,8 +7,8 @@ prefix.
 """
 from copy import deepcopy
 import os
-from .. import config
-from ..config import COMPACT_CATALOG
+from ..settings import config
+from ..settings.config import COMPACT_CATALOG
 from .schemas import BUILTIN
 
 _SHORT = {

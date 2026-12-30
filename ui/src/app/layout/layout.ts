@@ -1,18 +1,32 @@
-import { Service, inject, signal } from '@angular/core';
+import { Service, computed, inject, signal } from '@angular/core';
 import { WindowMemory } from '../window-memory/window-memory';
+
+/** Below these widths the chat needs the sidebar's place: always, and while the side panel is open too. */
+const NARROW = '(max-width: 759px)';
+const NARROW_WITH_PANEL = '(max-width: 1099px)';
 
 /** How the window is laid out now: the sidebar folded into a column of buttons, the settings dialog open. */
 @Service()
 export class Layout {
   private readonly memory = inject(WindowMemory);
 
-  /** The sidebar folded into a narrow column of buttons (remembered). */
-  readonly rail = signal(this.memory.get('rail', false));
   readonly settingsOpen = signal(false);
   /** The first-start dialog (no model server set up yet) is open. */
   readonly setupOpen = signal(false);
   /** The side panel on the right (files, terminal, browser) is open (remembered). */
   readonly panelOpen = signal(this.memory.get('panelOpen', false));
+
+  private readonly narrow = this.windowIs(NARROW);
+  private readonly narrowWithPanel = this.windowIs(NARROW_WITH_PANEL);
+  /** No room for the sidebar beside the chat: it stays folded and opens over the chat. */
+  readonly cramped = computed(() => this.narrow() || (this.panelOpen() && this.narrowWithPanel()));
+  /** Folded by the user (remembered); a cramped window folds it without changing this. */
+  private readonly folded = signal(this.memory.get('rail', false));
+  private readonly openedOver = signal(false);
+  /** The sidebar is a narrow column of buttons. */
+  readonly rail = computed(() => (this.cramped() ? !this.openedOver() : this.folded()));
+  /** The sidebar lies over the chat. */
+  readonly sideOver = computed(() => this.cramped() && this.openedOver());
   /** The settings section to show (general, chat, conn, cli ...). */
   readonly settingsSection = signal('general');
 
@@ -47,7 +61,26 @@ export class Layout {
   }
 
   setRail(folded: boolean): void {
-    this.rail.set(folded);
+    if (this.cramped()) {
+      this.openedOver.set(!folded);
+      return;
+    }
+    this.folded.set(folded);
     this.memory.set('rail', folded);
+  }
+
+  /** The sidebar that lies over the chat goes away; one beside the chat stays. */
+  closeSideOver(): void {
+    this.openedOver.set(false);
+  }
+
+  private windowIs(query: string) {
+    const media = matchMedia(query);
+    const matches = signal(media.matches);
+    media.addEventListener('change', (event) => {
+      matches.set(event.matches);
+      this.closeSideOver();
+    });
+    return matches.asReadonly();
   }
 }

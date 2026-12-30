@@ -1,4 +1,4 @@
-/** An own engine being added or edited (agent/maxedcode/engines.py): how its server is started. */
+/** An own engine being added or edited (agent/maxedcode/models/engines.py): how its server is started. */
 export interface EngineDraft {
   id?: string;
   name: string;

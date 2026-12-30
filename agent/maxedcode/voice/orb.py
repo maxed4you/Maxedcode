@@ -14,7 +14,7 @@ import tkinter as tk
 from contextlib import suppress
 
 from . import HOME, language
-from .. import texts
+from ..settings import texts
 from .text import to_speech
 
 PLACE = HOME / "orb.json"

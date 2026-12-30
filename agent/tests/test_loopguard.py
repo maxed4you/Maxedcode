@@ -9,8 +9,8 @@ import unittest
 from types import SimpleNamespace as NS
 from unittest import mock
 
-from maxedcode import permissions
-from maxedcode.loopguard import (LoopGuard, BLOCK_AT, NUDGE_AT, EXPLORE_NUDGE_AT, ERR_BLOCK_AT, ERR_NUDGE_AT,
+from maxedcode.tools import permissions
+from maxedcode.turn.loopguard import (LoopGuard, BLOCK_AT, NUDGE_AT, EXPLORE_NUDGE_AT, ERR_BLOCK_AT, ERR_NUDGE_AT,
                                RUN_STREAK_NUDGE_AT)
 from maxedcode.shelltool import NAME as SHELL  # powershell on Windows, bash on Linux/macOS
 
@@ -46,7 +46,7 @@ class LoopGuardTests(unittest.TestCase):
     def test_large_read_preview_does_not_claim_full_range_was_visible(self):
         g = LoopGuard()
         path = r"C:\proj\large.py"
-        with mock.patch("maxedcode.config.CTX_WINDOW", 32768):      # a bigger window shows a read of this size whole
+        with mock.patch("maxedcode.settings.config.CTX_WINDOW", 32768):      # a bigger window shows a read of this size whole
             g.after("read_file", {"path": path},
                     f"[{path}: lines 1-900 of 900.]\n" + ("x" * 13000))
             self.assertIsNone(g.before("read_file", {"path": path, "start_line": 100, "end_line": 150}))
@@ -100,7 +100,7 @@ class LoopGuardTests(unittest.TestCase):
         self.assertEqual(g.explore, 0)
 
     def test_one_read_per_step_gets_one_reminder_to_batch(self):
-        from maxedcode.loopguard import SERIAL_NUDGE_AT
+        from maxedcode.turn.loopguard import SERIAL_NUDGE_AT
         g = LoopGuard()
         tails = []
         for i in range(SERIAL_NUDGE_AT):
@@ -132,7 +132,7 @@ class LoopGuardTests(unittest.TestCase):
             self.assertIsNone(g.before("read_file", {"path": path}))
 
     def test_endless_checks_after_own_edit_are_stopped(self):
-        from maxedcode.loopguard import VERIFY_BLOCK_AT
+        from maxedcode.turn.loopguard import VERIFY_BLOCK_AT
         g = LoopGuard()
         g.after("edit_file", {"path": "x.py"}, "OK")
         for i in range(VERIFY_BLOCK_AT - 1):
@@ -153,7 +153,7 @@ class LoopGuardTests(unittest.TestCase):
         self.assertEqual(g.missing, "")
 
     def test_web_research_streak_gets_a_hint_and_is_never_refused(self):
-        from maxedcode.loopguard import WEB_NUDGE_AT, WEB_REPEAT
+        from maxedcode.turn.loopguard import WEB_NUDGE_AT, WEB_REPEAT
         g = LoopGuard()
         # The real winapi_const run: searches and pages with one folder read in the middle.
         steps = [("web_search", {"query": "q0"}), ("web_search", {"query": "q1"}), ("fetch_url", {"url": "u2"}),
@@ -226,7 +226,7 @@ class LoopGuardTests(unittest.TestCase):
 
     def test_rechecking_own_unchanged_work_gets_an_early_hint(self):
         # Real LCB run: solution.py was final at step 2, then 12 brute-force checks re-sent in full (430 s).
-        from maxedcode.loopguard import VERIFY_NUDGE_AT
+        from maxedcode.turn.loopguard import VERIFY_NUDGE_AT
         g = LoopGuard()
         g.after("write_file", {"path": "solution.py", "content": "x"}, "OK, wrote 3 lines to solution.py")
         tails = [g.after("py_run", {"code": f"check {i}"}, f"all {i} ok", True) for i in range(VERIFY_NUDGE_AT)]
@@ -277,7 +277,7 @@ class LoopGuardTests(unittest.TestCase):
         self.assertIsNone(g.before(SHELL, test))
 
     def test_collapse_keeps_first_and_last_repeat_and_injected_context(self):
-        from maxedcode.loopguard import collapse, shape
+        from maxedcode.turn.loopguard import collapse, shape
         def step(i, cmd, out):
             call = {"id": f"c{i}", "type": "function",
                     "function": {"name": SHELL, "arguments": json.dumps({"command": cmd})}}
@@ -365,7 +365,7 @@ class DangerousCommandTests(unittest.TestCase):
 
 class StalledPromiseTests(unittest.TestCase):
     def test_announced_action_vs_final_answer(self):
-        from maxedcode.loopguard import stalled_promise
+        from maxedcode.turn.loopguard import stalled_promise
         for text in ("Now let me fix the test:", "I found the bug in parse().\n\nLet me fix it.",
                      "Сейчас исправлю тест:", "Теперь запущу тесты.", "Давайте проверим файл config.py",
                      "Jetzt behebe ich den Test:", "现在我来修复测试："):
@@ -378,7 +378,7 @@ class StalledPromiseTests(unittest.TestCase):
 
 class PromiseJudgeTests(unittest.TestCase):
     def test_verdict_from_answer_or_reasoning(self):
-        from maxedcode.loopguard import judge_said_yes, needs_judge
+        from maxedcode.turn.loopguard import judge_said_yes, needs_judge
         self.assertTrue(judge_said_yes("YES"))
         self.assertFalse(judge_said_yes("NO.", "So YES"))           # the answer wins over the reasoning
         self.assertTrue(judge_said_yes(None, "It announced the fix but did not do it. So YES.\n"))
@@ -390,7 +390,7 @@ class PromiseJudgeTests(unittest.TestCase):
         self.assertFalse(needs_judge("x" * 401))
 
     def test_a_tool_call_instead_of_a_verdict_means_work_remains(self):
-        from maxedcode.loopguard import judge_stalled
+        from maxedcode.turn.loopguard import judge_stalled
         call = NS(id="1", function=NS(name="read_file", arguments="{}"))
         async def create(**kw):
             self.assertIn("<self_check>", kw["messages"][-1]["content"])
@@ -421,7 +421,7 @@ class FakeClient:
 
 class HeadlessTests(unittest.TestCase):
     def run_headless(self, script, argv=(), promise_check=False):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         FakeClient.script, FakeClient.calls = list(script), 0
         headless.T["tool_calls"] = 0
         saved, ran = {}, []
@@ -509,7 +509,7 @@ class HeadlessTests(unittest.TestCase):
         self.assertIn("step limit is reached", [m["content"] for m in msgs if m["role"] == "tool"][-1])
 
     def test_running_background_task_is_announced_once_not_awaited(self):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         headless.BG_WARNED.clear()
         with mock.patch.object(headless.runners, "running_bg", return_value=["77"]):
             out, msgs, _ = self.run_headless([{"text": "server is up"}, {"text": "server is up; it stops on exit"}])
@@ -560,7 +560,7 @@ class HeadlessTests(unittest.TestCase):
         self.assertIn("done", out)
 
     def test_folder_doc_rides_inside_the_tool_result_not_as_a_mid_turn_message(self):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
             f.write("hello")
         with mock.patch.object(headless.memory, "docs_for", lambda path, cwd=None: [("sub/CLAUDE.md", "DOC BODY")]):

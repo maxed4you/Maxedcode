@@ -247,7 +247,7 @@ on every change).
 | `agent\` | the agent: `local_agent.py`, the `maxedcode\` package, `install.py` (setup wizard), `tests\` |
 | `desktop\` | the app window: Electron (JavaScript), the same on Windows, macOS and Linux; Electron itself is downloaded once |
 | `ui\` | the app window's page: Angular 22, built into `agent\maxedcode\webapp\ui` |
-| `installer\` | `build.bat` builds `Maxedcode_setup.zip`; pushing a `v*` tag builds it on GitHub for the release |
+| `installer\` | the setup and `build.py`: a click on `build.cmd` (Windows) or `build.command` (macOS, Linux) puts everything into `build\`; pushing a `v*` tag does the same on GitHub |
 | `bin\` | the npm entry point |
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).

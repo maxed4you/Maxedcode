@@ -16,7 +16,8 @@ HOME.mkdir()
 os.environ.update(AGENT_HOME=str(HOME), USERPROFILE=str(HOME), HOME=str(HOME))
 os.environ.pop("MAXEDCODE_OFFLINE", None)          # the fake engine is a real local server: the starts must reach it
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from maxedcode import appsettings, engines, launch, servers  # noqa: E402
+from maxedcode.models import engines, launch, servers  # noqa: E402
+from maxedcode.settings import appsettings  # noqa: E402
 
 FAKE = '''
 import json, sys, time
@@ -199,7 +200,7 @@ class Terminal(Case):
     def test_local_add_takes_a_file_or_a_folder(self):
         import asyncio
         from types import SimpleNamespace
-        from maxedcode.ui.app import AgentApp
+        from maxedcode.tui.app import AgentApp
         said = []
 
         async def note(text, style=""):
@@ -302,7 +303,7 @@ class RecipesFile(unittest.TestCase):
 
     def setUp(self):
         import tempfile
-        from maxedcode import configs
+        from maxedcode.settings import configs
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.file = Path(self.tmp.name) / "engines.json"

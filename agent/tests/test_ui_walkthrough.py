@@ -9,7 +9,7 @@ import re
 import unittest
 from pathlib import Path
 
-from maxedcode import config
+from maxedcode.settings import config
 
 ROOT = Path(__file__).resolve().parents[1]
 REFUSED = "[Arguments normalized: path: 'hello.txt' -> 'C:\\\\x...']\nError: plan mode is read-only; describe it"

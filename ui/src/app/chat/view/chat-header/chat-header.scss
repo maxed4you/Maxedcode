@@ -1,5 +1,11 @@
 @use 'controls';
 
+:host {
+  display: block;
+  flex: none;
+  container: chat-header / inline-size;
+}
+
 .top {
   display: flex;
   align-items: flex-start;
@@ -9,15 +15,14 @@
   border-bottom: 1px solid var(--line);
   min-height: 76px;
 
-  // a chat with nothing yet: only the panel button stays
+  // a chat with nothing yet: the panel button stays, and the menu when it has the model server's console
   &.empty {
     border-bottom-color: transparent;
 
     .chat-title,
     .chat-folder,
     .views,
-    .split,
-    .more {
+    .split {
       visibility: hidden;
     }
   }
@@ -50,7 +55,7 @@
   align-items: center;
   gap: 5px;
   flex: none;
-  max-width: 260px;
+  max-width: min(260px, 45%);
   height: 24px;
   padding: 0 8px;
   border: 1px solid var(--line);
@@ -98,6 +103,7 @@
   overflow: hidden;
   height: 24px;
   margin-top: 2px;
+  flex: none;
 
   button {
     display: inline-flex;
@@ -123,10 +129,13 @@
 
 .icon-btn {
   @include controls.icon-button;
+  flex: none;
 }
 
 // the chat's changes: +added −removed lines, opens them in the panel
 .changes-btn {
+  flex: none;
+  white-space: nowrap;
   height: 28px;
   padding: 0 10px;
   margin-right: 4px;
@@ -144,5 +153,25 @@
 
   .removed {
     color: var(--err);
+  }
+}
+
+// little room: the folder is its icon alone (its name is in the tooltip), the buttons move closer
+@container chat-header (max-width: 520px) {
+  .top {
+    gap: 6px;
+    padding: 12px 10px 0 16px;
+  }
+
+  .chat-folder {
+    padding: 0 5px;
+
+    span:last-child {
+      display: none;
+    }
+  }
+
+  .views {
+    gap: 20px;
   }
 }

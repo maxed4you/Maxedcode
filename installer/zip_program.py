@@ -1,11 +1,11 @@
-"""Packs the program (installer/app) into maxedcode.zip so that every system unpacks it the same way.
+"""Packs the program (build/maxedcode) into maxedcode.zip so that every system unpacks it the same way.
 
-    python installer/zip_program.py installer/app installer/maxedcode.zip
+    python installer/zip_program.py build/maxedcode build/maxedcode.zip
 
-Used by release.yml instead of Compress-Archive: entry names with forward slashes (some PowerShell versions write
+Used by build.py instead of Compress-Archive: entry names with forward slashes (some PowerShell versions write
 backslashes, which Linux / macOS unpack as one file name), mode bits (755 for *.sh, 644 for the rest) and *.sh with
 LF line ends (a CRLF shebang does not run). install.ps1, install.sh and auto-update unpack it as before; the
-contents are the same as the Compress-Archive of installer/app/* (the folder's files at the top of the zip).
+contents are the same as the Compress-Archive of build/maxedcode/* (the folder's files at the top of the zip).
 """
 import sys
 import zipfile

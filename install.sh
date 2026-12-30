@@ -119,7 +119,7 @@ main() {
     fi
     # the release package has install.py at its top; the source has it in <repo>-<ref>/agent
     installer=$(find "$work" -maxdepth 4 -name install.py 2>/dev/null | while IFS= read -r f; do
-        if [ -f "$(dirname "$f")/maxedcode/config.py" ]; then
+        if [ -f "$(dirname "$f")/maxedcode/settings/config.py" ] || [ -f "$(dirname "$f")/maxedcode/config.py" ]; then
             printf '%s\n' "$f"
             break
         fi

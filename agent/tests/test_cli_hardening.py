@@ -3,7 +3,7 @@ import json
 import unittest
 
 from maxedcode.tools import BUILTIN
-from maxedcode.tool_validation import (
+from maxedcode.tools.tool_validation import (
     normalize_paste_text,
     normalize_tool_arguments,
     sanitize_tool_history,

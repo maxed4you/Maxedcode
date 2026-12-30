@@ -1,1 +1,1 @@
-"""Maxedcode — the agent package. Modules: config, state, util, tools, ui."""
+"""Maxedcode — the agent package. Domains: turn, tools, models, settings, knowledge, tui, webapp, voice, chrome."""

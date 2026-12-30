@@ -11,7 +11,7 @@ interface TrustAnswer {
 }
 
 /**
- * A project's own settings were left out (maxedcode/trust.py): what they ask for, and the button that trusts the
+ * A project's own settings were left out (maxedcode/settings/trust.py): what they ask for, and the button that trusts the
  * folder (POST /api/trust). Its settings file can be looked at first.
  */
 @Component({

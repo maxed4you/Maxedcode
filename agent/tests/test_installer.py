@@ -296,6 +296,25 @@ class UninstallTests(unittest.TestCase):
         links.assert_called_once_with(self.root)
         path.assert_called_once_with(self.root)
 
+    def test_the_program_is_known_in_both_layouts(self):
+        program = self.root / "program"
+        self.assertTrue(install.has_program(program))                    # up to 2.0.1: maxedcode/config.py
+        (program / "maxedcode" / "config.py").unlink()
+        self.assertFalse(install.has_program(program))
+        (program / "maxedcode" / "settings").mkdir()
+        (program / "maxedcode" / "settings" / "config.py").write_text("", encoding="utf-8")
+        self.assertTrue(install.has_program(program))
+
+    def test_an_update_leaves_no_module_of_the_old_layout(self):
+        program = self.root / "program"
+        (program / "maxedcode" / "ui").mkdir()
+        (program / "maxedcode" / "ui" / "app.py").write_text("", encoding="utf-8")
+        with patch.object(install, "write_texts"), redirect_stdout(io.StringIO()):
+            install.copy_files(program)
+        self.assertFalse((program / "maxedcode" / "config.py").exists() or (program / "maxedcode" / "ui").exists())
+        self.assertTrue((program / "maxedcode" / "settings" / "config.py").exists())
+        self.assertTrue((program / "maxedcode" / "tui" / "app.py").exists())
+
     def test_a_folder_without_an_install_is_left_alone(self):
         (self.root / "program" / "maxedcode" / "config.py").unlink()
         with patch.object(install, "remove_files") as files, redirect_stdout(io.StringIO()):
@@ -509,11 +528,11 @@ class PosixInstallTests(unittest.TestCase):
     @staticmethod
     def small_copy(dest):
         """copy_files, the few files these tests look at (the real copy is the same code as on Windows)."""
-        (dest / "maxedcode").mkdir(parents=True, exist_ok=True)
+        (dest / "maxedcode" / "settings").mkdir(parents=True, exist_ok=True)
         (dest / "desktop").mkdir(exist_ok=True)
         for name in ("install.py", "local_agent.py"):
             (dest / name).write_text("", encoding="utf-8")
-        (dest / "maxedcode" / "config.py").write_text("", encoding="utf-8")
+        (dest / "maxedcode" / "settings" / "config.py").write_text("", encoding="utf-8")
         src = Path(install.__file__).resolve().parent
         install.shutil.copy2(src / "maxedcode" / "version.py", dest / "maxedcode" / "version.py")
         install.shutil.copy2(install.SRC_DESKTOP / "maxedcode.png", dest / "desktop" / "maxedcode.png")

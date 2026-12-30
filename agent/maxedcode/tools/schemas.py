@@ -4,7 +4,7 @@ Descriptions in these schemas are intentional natural-language metadata sent to 
 the executable tool handlers are implemented in sibling modules.
 """
 from ..util import T, s
-from ..config import FINISH_TOOL_ENABLED
+from ..settings.config import FINISH_TOOL_ENABLED
 from ..shelltool import POSIX
 from .todo import STATUS
 

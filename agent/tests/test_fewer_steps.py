@@ -10,8 +10,10 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from maxedcode import batch, compact, config, hooks  # noqa: E402
-from maxedcode.loopguard import LoopGuard  # noqa: E402
+from maxedcode.knowledge import hooks  # noqa: E402
+from maxedcode.settings import config  # noqa: E402
+from maxedcode.turn import batch, compact  # noqa: E402
+from maxedcode.turn.loopguard import LoopGuard  # noqa: E402
 from maxedcode.shelltool import NAME as SHELL  # noqa: E402
 from maxedcode.tools import fs, undo  # noqa: E402
 

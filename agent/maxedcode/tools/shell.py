@@ -36,7 +36,7 @@ PROTECTED_MARK = ("protected", "forbidden", "refused", "denied")
 
 def protected(cmd):
     """True when this command must not run inside a live shell that may have escaped cwd."""
-    from .. import permissions
+    from . import permissions
     try:
         return bool(permissions.protected(str(cmd or "")))
     except Exception:

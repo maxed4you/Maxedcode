@@ -10,7 +10,7 @@ from contextlib import suppress
 from pathlib import Path
 from types import SimpleNamespace, MethodType
 
-APP_SOURCE = Path(__file__).resolve().parents[1] / "maxedcode" / "ui" / "app.py"
+APP_SOURCE = Path(__file__).resolve().parents[1] / "maxedcode" / "tui" / "app.py"
 sys.path.insert(0, str(APP_SOURCE.parents[2]))
 from maxedcode.util import close_open_calls, session_title, visible_user_text  # noqa: E402
 

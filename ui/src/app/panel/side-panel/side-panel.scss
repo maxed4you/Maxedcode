@@ -3,9 +3,17 @@
 :host {
   position: relative;
   display: flex;
-  flex: none;
-  min-width: 0;
+  min-width: 320px;
   border-left: 0.5px solid var(--line);
+
+  // a narrow window: over the chat, under its header (whose button closes it again)
+  @media (max-width: 759px) {
+    position: absolute;
+    inset: 76px 0 0;
+    z-index: 4;
+    border-left: 0;
+    background: var(--bg);
+  }
 
   &.closed {
     display: none;
@@ -20,14 +28,24 @@
   width: 6px;
   cursor: col-resize;
   z-index: 2;
+
+  @media (max-width: 759px) {
+    display: none;
+  }
 }
 
 .box {
   display: flex;
   flex-direction: column;
-  width: 46vw;
+  width: var(--dragged-width, 46vw);
   min-width: 320px;
   max-width: 66vw;
+
+  @media (max-width: 759px) {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
 }
 
 .tab-bar {

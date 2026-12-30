@@ -9,7 +9,8 @@ import unittest
 _TEST_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-tests-")
 os.environ["AGENT_HOME"] = _TEST_HOME.name
 
-from maxedcode import compact, config
+from maxedcode.settings import config
+from maxedcode.turn import compact
 
 _KIND = config.SERVER_KIND
 
@@ -69,7 +70,7 @@ class SummaryTemplateTests(unittest.TestCase):
         self.assertIn("headings", why)
 
     def test_template_without_next_move_is_rejected(self):
-        ok, why = compact.usable("# Objective\nsee maxedcode/compact.py\n# Work State\ndone")
+        ok, why = compact.usable("# Objective\nsee maxedcode/turn/compact.py\n# Work State\ndone")
         self.assertFalse(ok)
         self.assertIn("Next Move", why)
 
@@ -79,7 +80,7 @@ class SummaryTemplateTests(unittest.TestCase):
         self.assertIn("path", why)
 
     def test_good_summary_passes(self):
-        ok, why = compact.usable("# Objective\nx\n# Next Move\nedit files\n# Relevant Files\nmaxedcode/compact.py")
+        ok, why = compact.usable("# Objective\nx\n# Next Move\nedit files\n# Relevant Files\nmaxedcode/turn/compact.py")
         self.assertTrue(ok)
         self.assertEqual(why, "")
 
@@ -92,17 +93,17 @@ class SummaryTemplateTests(unittest.TestCase):
 class TranscriptTests(unittest.TestCase):
     def test_path_in_the_middle_survives(self):
         # Old behaviour: [:900] cut threw away a path that sat in the middle of a long message.
-        body = "a" * 400 + "\nagent/maxedcode/compact.py line 137\n" + "b" * 1200
+        body = "a" * 400 + "\nagent/maxedcode/turn/compact.py line 137\n" + "b" * 1200
         m = msgs() + [{"role": "user", "content": body}]
         tr = compact.transcript(m)
-        self.assertIn("agent/maxedcode/compact.py", tr)
+        self.assertIn("agent/maxedcode/turn/compact.py", tr)
 
     def test_tool_call_with_path_is_not_cut_to_200_chars(self):
-        args = '{"path": "agent/maxedcode/compact.py", "old_text": "' + "x" * 300 + '"}'
+        args = '{"path": "agent/maxedcode/turn/compact.py", "old_text": "' + "x" * 300 + '"}'
         m = msgs() + [{"role": "assistant", "content": "", "tool_calls": [
             {"id": "1", "type": "function", "function": {"name": "edit_file", "arguments": args}}]}]
         tr = compact.transcript(m)
-        self.assertIn("agent/maxedcode/compact.py", tr)
+        self.assertIn("agent/maxedcode/turn/compact.py", tr)
         self.assertIn("edit_file(", tr)
 
     def test_transcript_is_capped_by_the_summarizer_room(self):
@@ -216,7 +217,7 @@ class SummaryPrefixTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         from types import SimpleNamespace
         from unittest.mock import patch
-        from maxedcode import headless
+        from maxedcode.turn import headless
         self.h, self.ns = headless, SimpleNamespace
         self.tools = [{"type": "function", "function": {"name": "read_file", "parameters": {}}}]
         prefix = [{"role": "system", "content": "SYS"}, {"role": "system", "content": "# Memory\nm"},

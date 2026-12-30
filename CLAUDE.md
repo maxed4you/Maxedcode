@@ -44,9 +44,9 @@ version.py carry the same number (`release.yml` checks it against the tag; the a
 Installation (default `%LOCALAPPDATA%\Programs\maxedcode`): the root contains only `maxedcode app.bat`, `maxedcode CLI.bat`,
 `README.txt`, `program\` (the whole program + `bin\maxed.bat`/`configure.bat`/`shortcuts.bat`, with `bin` on PATH;
 `maxed app`, `maxed configure`, `maxed shortcuts`) and `configs\`.
-**configs\** (`maxedcode/configs.py`) holds every setting a person may change — by hand, in the window, or by asking
+**configs\** (`maxedcode/settings/configs.py`) holds every setting a person may change — by hand, in the window, or by asking
 the agent (its `<env>` names the folder) — and nothing else. A section of
-Settings is a file with every option in it, defaults too (`maxedcode/sections.py`): `general.json`, `chat.json`,
+Settings is a file with every option in it, defaults too (`maxedcode/settings/sections.py`): `general.json`, `chat.json`,
 `connection.json` (the model server; `config.json` before), `answers.json` (effort, sampling: what /effort and /sampling
 write), `cloud.json`, `tools.json`, `mcp.json`, `hooks.json`, `permissions.json`, `voice.json`, `browser.json`. Next to
 every JSON its `<name>.schema.json`, copied from `maxedcode/schemas/` at every start: meaning, allowed values and
@@ -87,7 +87,7 @@ python local_agent.py --print "prompt" [--json]   # headless, no UI, everything 
 python run_all_tests.py                    # regression tests (see CONTRIBUTING.md)
 python tests/live_eval/runner.py <tag> [scenarios]   # live scenarios on a model server (AGENT_EVAL_URL)
 ```
-Headless flags (maxedcode/headless.py): `--output-format text|json|stream-json`, `--max-turns N`
+Headless flags (maxedcode/turn/headless.py): `--output-format text|json|stream-json`, `--max-turns N`
 (default `AGENT_MAX_TURNS` = 50, or `max_turns` from settings.json), `--allowed-tools grep,read_file`,
 `--continue` (`-c`, resumes the last session for this cwd), `--settings <file>`, `--model`, `--base-url`,
 `--api-key`, `--ctx`, `--home`, `--assume` / `--yes` (do not ask, even when the rule = ask; `--yes` also skips
@@ -153,7 +153,7 @@ old chats from `Documents\maxedcode` are moved at server start, `move_shared_cha
 Window modes Manual / Accept edits / Auto / Plan (default Plan): Manual and Accept edits ask in the chat — the `approval`
 event in stream-json, the answer as a file in `AGENT_APPROVAL_DIR` (`headless.approval_reason`). A window turn =
 `--print --output-format stream-json --session <id>` in the chat folder; Plan/Auto mode → `AGENT_MODE`, effort → `AGENT_EFFORT`;
-"Settings → Connection / Answers" — `maxedcode/appsettings.py`. The tool list is one list for TUI, headless and window
+"Settings → Connection / Answers" — `maxedcode/settings/appsettings.py`. The tool list is one list for TUI, headless and window
 (`tools.catalog.session_catalog`): it is part of the system turn, and a different list used to reset the cache when
 switching CLI ↔ window. The turn belongs to the server (`webapp.server.Run`), not the page: leaving the chat and reloading
 do not stop it; the page comes back via `/api/watch` (turn lines from the start, then live), and `/api/stop` stops it.
@@ -180,12 +180,12 @@ as the TUI's Tab switch.
 it looks for Python 3.10+ (registry, py, python, usual folders), skips the Python from the Microsoft Store (its entry in
 AppData/HKCU goes into a private copy — the program, shortcuts and PATH "disappeared"), and if none is found installs
 Python 3.12 for the user (winget, otherwise the installer from python.org); it passes the path back via a file.
-`installer\build.bat` (`build.ps1`) builds the window page first when it is not built (`npm ci`, `npm run build` in `ui\`),
-then `Maxedcode_setup.zip`: `Maxedcode_setup.exe` (`installer\setup.cs`, csc;
-the program is the resource `app.zip`; signed with a self-signed certificate `CN=maxedcode`; the same steps: %TEMP% →
-`bootstrap.ps1` → `install.py` with the arguments; `install.bat` with the packaged program was removed on 2026-11-06 — it was
-being blocked) + `README.txt`; the build runs from `installer\app\` (the `app` folder is rebuilt from scratch every time;
-tests, reports, `*.db`, keys, sessions and config.json do not get in there — the build fails if it finds personal data).
+A click on `build.cmd` (Windows) or `build.command` (macOS, Linux) runs `installer/build.py`, as release.yml does: it builds
+the window page when it is not built or older than its source, gathers the program in `build/maxedcode/` (made anew every
+time; tests, reports, `*.db`, keys, sessions and config.json do not get in there — the build fails if it finds personal
+data) and packs `build/maxedcode.zip`. On Windows `installer/setup/setup.ps1` then makes `build/Maxedcode_setup.zip`:
+`Maxedcode_setup.exe` (`setup.cs`, csc; the program is the resource `app.zip`; signed with a self-signed certificate
+`CN=maxedcode`; the same steps: %TEMP% → `bootstrap.ps1` → `install.py` with the arguments) + `README.txt`.
 `Maxedcode_setup.exe` on another PC finds or installs Python 3.10+ and runs `app\install.py` (arguments are passed through:
 `Maxedcode_setup.exe --yes --base-url 192.168.0.10:1234 --model qwen3`).
 `install.py` accepts the server address in any form (`192.168.0.10`, `ip:port`, `http://host/v1`, `.../chat/completions`),
@@ -194,7 +194,7 @@ subnet, takes the model list and the context from the server, writes `configs\co
 `program\bin\*.bat` and the user's PATH (`maxed` from any folder; `--no-path`, `--no-shortcut`). It does not touch the data
 (`~\.maxedcode`: sessions, memory); the old `settings.bat` is renamed to `settings.bat.old`.
 Linux / macOS (see "Running"): `install.sh` + `installer/bootstrap.sh` are the setup exe there; the release also carries
-`maxedcode-setup.sh` (a copy of install.sh). `maxedcode.zip` is packed by `installer/zip_program.py` (release.yml), not
+`maxedcode-setup.sh` (a copy of install.sh). `maxedcode.zip` is packed by `installer/zip_program.py` (build.py), not
 Compress-Archive: forward slashes, 755 + LF for `*.sh`, plus `desktop/maxedcode.png` and `bootstrap.sh`;
 `update.unpack` also turns backslash names into folders and chmods `*.sh` on POSIX. Tests: `tests.yml` runs the suites on
 windows/ubuntu/macos and a real `install.sh` install + uninstall on ubuntu/macos (`posix-install`).
@@ -214,87 +214,112 @@ agent/
 ├─ start.bat             launch in Windows Terminal (wt) or cmd
 ├─ system_prompt.md      the agent's system prompt (read by config.py)
 └─ maxedcode/
-   ├─ configs.py         configs/: where every setting a person may change lives (see "Repository and installer")
-   ├─ sections.py        the file of each Settings section, its schema (schemas/), defaults, moves of older versions
-   ├─ config.py          settings: settings.json (user → project → CLI → managed) → env → connection.json → defaults;
-   │                     SYSTEM build (without memory), compaction constants, PROTECTED paths; per-model temperature/top_k/max_turns/edit_format
-   ├─ repo_map.py        AST map of a Python repo with a repo_map_tokens budget, added as a separate user message
-   ├─ state.py           global dict S (mode, effort, tokens, cached), CMDS (slash commands), MODES/CYCLE,
-   │                     EFFORTS, SPIN, VERBS, COMPACT_PROMPT, TITLES
-   ├─ util.py            T()/s() — tool schemas, clip, repair_json, tok, split_think, build_content, dur,
-   │                     clipboard, frontmatter, sessions (per cwd: list/save/load/delete_session, session_title,
-   │                     FTS5 search over sessions_index.db), cache_stats (/metrics), cached_tokens,
-   │                     server_ctx, wire, to_cli, shift_down
-   ├─ compact.py         shared context-compaction rules for TUI and headless (prefix untouched, compaction anchor)
-   ├─ cachekey.py        stable prefix-cache key (session/subagent) and the request extra_body
-   ├─ cachedebug.py      AGENT_CACHE_DEBUG=1: where a request diverged from the previous one → cache_debug.log
-   ├─ request_compat.py  adapt_client(client): every OpenAI client goes through it. Shapes the request per cloud (no local
-   │                     fields, no sampling for models that refuse it, max_completion_tokens, Gemini thought signatures,
-   │                     DeepSeek reasoning_content), drops an optional field only when the server says it does not know
-   │                     it, and remembers that per server + model for 7 days (~\.maxedcode\request_fields.json)
-   ├─ streaming.py       stream_completion: request streaming (headless and subagents), cuts off a looping reasoning
-   ├─ llmretry.py        retries the model request on server failure (connection/5xx/429/stream without finish_reason); the SDK does not retry on its own
-   ├─ events.py          typed event stream for TUI/headless (EventEmitter, EventMetrics)
-   ├─ instruction_state.py  which path-scoped rules / folder docs have already been given to the model (survives /rewind)
-   ├─ tool.py            immutable tool registry: schemas, validation, parallel-safety, kind
-   ├─ cloud.py           /cloud: cloud help; only the `task` goes out (a description of a chunk/file, not project code);
-   │                     any number of keys/providers (accounts, keys in DPAPI; on 429/quota — the next key);
-   │                     the agent picks the model: cloud_code action=list / note (notes "what it is good for" after web_search)
-   ├─ servers.py         which model servers are installed/running (Strata from source, LM Studio, Ollama, llama.cpp, Jan,
-   │                     vLLM…), their real context and loaded model, cache fields for each (cache_fields); stdlib only.
-   │                     LM Studio / Ollama load any model a request names: every request (main turn, subagents, ultra,
-   │                     summaries, --btw) names the loaded one (pick_model; config.follow_loaded before each TUI turn),
-   │                     with its loaded window; the configured one only when it is loaded or nothing is
-   │                     CLOUD — clouds for the main model (OpenAI, Claude, Gemini, DeepSeek, Groq, Mistral, xAI,
-   │                     OpenRouter, Together, Cerebras; all via their OpenAI-compatible endpoint, no separate protocol needed):
-   │                     the installer ("Cloud API" line), /server, the app window (Settings → Cloud: provider + API key).
-   │                     find_base/candidates — an address in any form (IP, ip:port, URL) → the URL that responds;
-   │                     auth_headers — the Anthropic key for /models goes in x-api-key
-   ├─ launch.py          run a model on this PC the way each user starts it (window Settings -> Start models, the model menu
-   │                     under the input; CLI /local, /local stop). Every program has ways to start: builtin (a model
-   │                     + a context + the program's own settings, OPTIONS: GPU, cache format, slots, own flags, env),
-   │                     script (own: any .bat/.sh/
-   │                     .ps1 or command line + its address, for any program incl. "other": KoboldCpp, vLLM, Jan …),
-   │                     run in a console of its own. The last way/model/context/settings per program and own ways:
-   │                     configs/launch.json. A started server becomes the agent's; a dead local server is followed
-   │                     to the only one that runs (follow_target, window + CLI start). Never wakes a program to look
-   │                     (no `lms` while LM Studio is off), never kills an unknown program on a busy port.
-   │                     Window: POST /api/launch {do: start|stop|cancel|way-save|way-remove}, GET /api/launch?job=1
-   ├─ engines.py         own engines of the launcher (launch.json "engines"; kind "eng:<id>", "auto:<recipe>" = found on
-   │                     the disks): RECIPES (Basalt, KoboldCpp, llama-server) by file name, else flags from --help; a
-   │                     command template with {exe} {model} {ctx} {port} runs hidden with a log on a free port, a command
-   │                     without {model} runs as it is in its own window and its address is the new port that answers
-   │                     (new_server); remember(base) = how a running server was started (its process chain). Window:
-   │                     POST /api/launch {do: inspect|engine-save|engine-remove|remember}; CLI /local add <path>
-   ├─ memory.py          memory: MEMORY.md indexes, topic files, @import, path-scoped rules, notes,
-   │                     README.md of folders (docs injected on first touch of a file)
-   ├─ hooks.py           hooks from configs/hooks.json (7 events, stdin/stdout JSON, exit code 2 = block)
-   ├─ skills.py          skills / custom slash commands / subagent definitions (.maxedcode/skills|commands|agents)
-   ├─ bundled_skills/    built-in skills (<name>/SKILL.md); only name+description in context, body loaded by the skill tool
-   ├─ permissions.py     allow/deny/ask rules, protected paths, kind(), dangerous(), dangerous_python()
-   ├─ loopguard.py       anti-loop: duplicate calls, nudge and block when there is nothing new
-   ├─ batch.py           how the calls of one reply run: order kept, neighbouring reads together, no command after a failed edit
-   ├─ text_calls.py      tool calls a server left in the reply text, in each model family's own format; examples in code
-   │                     blocks never run, a value's end is found by what follows it, types come from the schema
-   ├─ efforts.py         which reasoning levels a model has: asks each server its own way, chat template, name table, a
-   │                     refusal's text; fit() = the closest level. config.server_efforts / wire_effort use it
-   ├─ trust.py           a project's own .maxedcode/settings.json: only harmless keys until the folder is trusted
-   │                     (`maxed --trust`, the window's button: `/api/trust`; trusted_folders.json); also !`commands` in its skills
-   ├─ tool_validation.py normalization of tool-call arguments, required check, history cleanup, paste merging
-   ├─ subagent.py        subagent (up to 12 steps), read-only by default; model/tools come from the agent definition
-   ├─ ultra.py           effort `ultra` = high + staged run before the turn's first request: plan (read-only subagent) →
-   │                     each part in its own subagent (write, up to AGENT_ULTRA_STEPS=24 steps) → check command →
-   │                     independent reviewer → up to AGENT_ULTRA_ROUNDS=2 fix rounds; the report goes inside a
-   │                     not-yet-sent user message (cache intact). Small tasks and plan mode — a normal turn on high
-   ├─ headless.py        --print mode: its own loop (up to max_turns) and its own exec_tool
-   ├─ update.py          auto-update: npm (then GitHub) is asked at every start, download + --prepare, install at the next
-   │                     start (install.py --update), running-instance registry; version.py — VERSION
-   ├─ appsettings.py     app window Settings → Connection / Answers: server, model (auto), temperature, effort, shared memory;
-   │                     the last 3 servers before the current one (~\.maxedcode\recent_servers.json, no keys)
-   ├─ appcli.py          app window Settings → Tools / MCP / Hooks / Permissions / Memory: rules, MCP, hooks, memory, skills, commands, subagents, tools
+   ├─ turn/              one turn of the agent: its loops, subagents, compaction, guards
+   │  ├─ headless.py        --print mode: its own loop (up to max_turns) and its own exec_tool
+   │  ├─ subagent.py        subagent (up to 12 steps), read-only by default; model/tools come from the agent definition
+   │  ├─ ultra.py           effort `ultra` = high + staged run before the turn's first request: plan (read-only subagent) →
+   │  │                     each part in its own subagent (write, up to AGENT_ULTRA_STEPS=24 steps) → check command →
+   │  │                     independent reviewer → up to AGENT_ULTRA_ROUNDS=2 fix rounds; the report goes inside a
+   │  │                     not-yet-sent user message (cache intact). Small tasks and plan mode — a normal turn on high
+   │  ├─ compact.py         shared context-compaction rules for TUI and headless (prefix untouched, compaction anchor)
+   │  ├─ loopguard.py       anti-loop: duplicate calls, nudge and block when there is nothing new
+   │  ├─ batch.py           how the calls of one reply run: order kept, neighbouring reads together, no command after a failed edit
+   │  ├─ events.py          typed event stream for TUI/headless (EventEmitter, EventMetrics)
+   │  └─ state.py           global dict S (mode, effort, tokens, cached), CMDS (slash commands), MODES/CYCLE,
+   │                        EFFORTS, SPIN, VERBS, COMPACT_PROMPT, TITLES
+   ├─ models/            model servers and clouds: found, started, asked
+   │  ├─ servers.py         which model servers are installed/running (Strata from source, LM Studio, Ollama, llama.cpp, Jan,
+   │  │                     vLLM…), their real context and loaded model, cache fields for each (cache_fields); stdlib only.
+   │  │                     LM Studio / Ollama load any model a request names: every request (main turn, subagents, ultra,
+   │  │                     summaries, --btw) names the loaded one (pick_model; config.follow_loaded before each TUI turn),
+   │  │                     with its loaded window; the configured one only when it is loaded or nothing is
+   │  │                     CLOUD — clouds for the main model (OpenAI, Claude, Gemini, DeepSeek, Groq, Mistral, xAI,
+   │  │                     OpenRouter, Together, Cerebras; all via their OpenAI-compatible endpoint, no separate protocol needed):
+   │  │                     the installer ("Cloud API" line), /server, the app window (Settings → Cloud: provider + API key).
+   │  │                     find_base/candidates — an address in any form (IP, ip:port, URL) → the URL that responds;
+   │  │                     auth_headers — the Anthropic key for /models goes in x-api-key
+   │  ├─ launch.py          run a model on this PC the way each user starts it (window Settings -> Start models, the model menu
+   │  │                     under the input; CLI /local, /local stop). Every program has ways to start: builtin (a model
+   │  │                     + a context + the program's own settings, OPTIONS: GPU, cache format, slots, own flags, env),
+   │  │                     script (own: any .bat/.sh/
+   │  │                     .ps1 or command line + its address, for any program incl. "other": KoboldCpp, vLLM, Jan …),
+   │  │                     run in a console of its own. The last way/model/context/settings per program and own ways:
+   │  │                     configs/launch.json. A started server becomes the agent's; a dead local server is followed
+   │  │                     to the only one that runs (follow_target, window + CLI start). Never wakes a program to look
+   │  │                     (no `lms` while LM Studio is off), never kills an unknown program on a busy port.
+   │  │                     Window: POST /api/launch {do: start|stop|cancel|way-save|way-remove}, GET /api/launch?job=1
+   │  ├─ engines.py         own engines of the launcher (launch.json "engines"; kind "eng:<id>", "auto:<recipe>" = found on
+   │  │                     the disks): RECIPES (Basalt, KoboldCpp, llama-server) by file name, else flags from --help; a
+   │  │                     command template with {exe} {model} {ctx} {port} runs hidden with a log on a free port, a command
+   │  │                     without {model} runs as it is in its own window and its address is the new port that answers
+   │  │                     (new_server); remember(base) = how a running server was started (its process chain). Window:
+   │  │                     POST /api/launch {do: inspect|engine-save|engine-remove|remember}; CLI /local add <path>
+   │  ├─ cloud.py           /cloud: cloud help; only the `task` goes out (a description of a chunk/file, not project code);
+   │  │                     any number of keys/providers (accounts, keys in DPAPI; on 429/quota — the next key);
+   │  │                     the agent picks the model: cloud_code action=list / note (notes "what it is good for" after web_search)
+   │  ├─ efforts.py         which reasoning levels a model has: asks each server its own way, chat template, name table, a
+   │  │                     refusal's text; fit() = the closest level. config.server_efforts / wire_effort use it
+   │  ├─ request_compat.py  adapt_client(client): every OpenAI client goes through it. Shapes the request per cloud (no local
+   │  │                     fields, no sampling for models that refuse it, max_completion_tokens, Gemini thought signatures,
+   │  │                     DeepSeek reasoning_content), drops an optional field only when the server says it does not know
+   │  │                     it, and remembers that per server + model for 7 days (~\.maxedcode\request_fields.json)
+   │  ├─ streaming.py       stream_completion: request streaming (headless and subagents), cuts off a looping reasoning
+   │  ├─ llmretry.py        retries the model request on server failure (connection/5xx/429/stream without finish_reason); the SDK does not retry on its own
+   │  ├─ slots.py           how many requests the model server takes at once and how many run now (/slots, /props, LM Studio's
+   │  │                     api/v1/models ...); a turn's own slot is never free: between steps it holds the cached prompt
+   │  ├─ cachekey.py        stable prefix-cache key (session/subagent) and the request extra_body
+   │  └─ cachedebug.py      AGENT_CACHE_DEBUG=1: where a request diverged from the previous one → cache_debug.log
+   ├─ settings/          settings: their files, defaults, trust in a folder
+   │  ├─ config.py          settings: settings.json (user → project → CLI → managed) → env → connection.json → defaults;
+   │  │                     SYSTEM build (without memory), compaction constants, PROTECTED paths; per-model temperature/top_k/max_turns/edit_format
+   │  ├─ configs.py         configs/: where every setting a person may change lives (see "Repository and installer")
+   │  ├─ sections.py        the file of each Settings section, its schema (schemas/), defaults, moves of older versions
+   │  ├─ appsettings.py     app window Settings → Connection / Answers: server, model (auto), temperature, effort, shared memory;
+   │  │                     the last 3 servers before the current one (~\.maxedcode\recent_servers.json, no keys)
+   │  └─ trust.py           a project's own .maxedcode/settings.json: only harmless keys until the folder is trusted
+   │                        (`maxed --trust`, the window's button: `/api/trust`; trusted_folders.json); also !`commands` in its skills
+   ├─ knowledge/         what the agent knows besides the chat
+   │  ├─ memory.py          memory: MEMORY.md indexes, topic files, @import, path-scoped rules, notes,
+   │  │                     README.md of folders (docs injected on first touch of a file)
+   │  ├─ skills.py          skills / custom slash commands / subagent definitions (.maxedcode/skills|commands|agents)
+   │  ├─ hooks.py           hooks from configs/hooks.json (7 events, stdin/stdout JSON, exit code 2 = block)
+   │  ├─ repo_map.py        AST map of a Python repo with a repo_map_tokens budget, added as a separate user message
+   │  └─ instruction_state.py  which path-scoped rules / folder docs have already been given to the model (survives /rewind)
+   ├─ tools/
+   │  ├─ __init__.py     BUILTIN (schemas of all tools), READONLY, PARALLEL_READS, EDIT_TOOLS, WRITE_PS/WRITE_PY,
+   │  │                  ps_readonly(), parallel_safe()
+   │  ├─ permissions.py     allow/deny/ask rules, protected paths, kind(), dangerous(), dangerous_python()
+   │  ├─ tool.py            immutable tool registry: schemas, validation, parallel-safety, kind
+   │  ├─ tool_validation.py normalization of tool-call arguments, required check, history cleanup, paste merging
+   │  ├─ text_calls.py      tool calls a server left in the reply text, in each model family's own format; examples in code
+   │  │                     blocks never run, a value's end is found by what follows it, types come from the schema
+   │  ├─ schemas.py      JSON schemas of the built-in tools (what the model sees)
+   │  ├─ catalog.py      fixed catalog order, compact-mode descriptions, session_catalog()
+   │  ├─ shell.py        persistent PowerShell per session, protocol with an exit-code marker
+   │  ├─ winjob.py       Windows job object: children end with the agent even when it is killed
+   │  ├─ psprep.py       preparing a powershell command: auto-fixes ($env.X, "$d:", &&), one base64 line,
+   │  │                  pre-check (syntax, unknown cmdlets/parameters → do not run, hint)
+   │  ├─ readonly.py     which shell pipelines / Python snippets clearly only read (Plan mode runs those, asks the rest)
+   │  ├─ writes.py       which files a shell command / Python snippet writes, moves or deletes (permissions.protected_write)
+   │  ├─ code_mode.py    restricted AST interpreter of Python over the tool registry (no exec)
+   │  ├─ fs.py           read_file (+folder overview, LRU cache), edit_file/patch/apply_diff/write_file, grep, diff; after writing .py — ast.parse + ruff/pyflakes
+   │  ├─ runners.py      powershell (120 s timeout), py_run (60 s), background tasks bg_* with auto-notification on completion
+   │  ├─ web.py          web_search (ddgs), fetch_url
+   │  ├─ computer.py     the user's Windows desktop (`computer_tool`, off by default): windows as numbered text through UI
+   │  │                  Automation (computer_uia.ps1), click/type/key/scroll/open/volume/screenshot; never maxedcode's own
+   │  │                  window, terminals, password fields, Win+R
+   │  ├─ pysrc.py        py_source — source of a library object
+   │  ├─ mcp.py          MCP server client (names mcp__<server>__<tool>), servers from configs/mcp.json
+   │  ├─ mcp_auth.py     OAuth sign-in of an MCP server ("auth": "oauth" / {"type": "oauth", "scopes": [...]}): the browser
+   │  │                  opens its sign-in page (the TUI at start, /mcp login, Settings -> MCP servers -> Sign in:
+   │  │                  /api/cli mcp-login), the code comes back to 127.0.0.1:47813/callback; tokens in
+   │  │                  HOME/mcp-auth, DPAPI on Windows. A window turn without tokens reports how to sign in
+   │  ├─ todo.py         todo_write: MARK, validate, copy_tasks, TaskProgressGuard
+   │  └─ undo.py         checkpoints before edit/write, /undo rollback (up to 50 per session) and rewind(ts)
    ├─ webapp/            app window (--app): server.py (stdlib HTTP, turns via headless), window.py (opens the Electron
    │                     window or the browser), electron.py (downloads Electron), pty.py (terminals), app_config.py
    │                     (/api/app-config: the window's settings, in general.json, chat.json, app-config.json), ui/ (the built page)
+   │  └─ appcli.py          app window Settings → Tools / MCP / Hooks / Permissions / Memory: rules, MCP, hooks, memory, skills, commands, subagents, tools
    ├─ voice/             talk to it ("Jarvis", `maxed voice`, `/voice`, the two buttons by the input, Settings → Voice): a process of
    │                     its own that owns microphone and speakers (service.py: local port + token, hotkey, orb.py). Packages
    │                     (sherpa-onnx, sounddevice, pywebrtc-audio) and models go to ~/.maxedcode/voice, never into install.py's
@@ -321,37 +346,18 @@ agent/
    │                     recording), CAM++ in sherpa-onnx, 28 MB fetched when it learns the voice; checked in Talk.allowed after text.decide; `maxed voice learn | forget`
    │                     Mute is only the microphone (never stops the turn); the window's microphone button mutes during a talk, else dictates.
    │                     Talked over (Talk.make_way): quieter at once, paused after HOLD, then dropped or read on from the same place
-   ├─ slots.py           how many requests the model server takes at once and how many run now (/slots, /props, LM Studio's
-   │                     api/v1/models ...); a turn's own slot is never free: between steps it holds the cached prompt
    ├─ chrome/            the user's own browser: extension/ (MV3, trimmed-down OpenSidekick), host.py (native messaging,
    │                     port for the agent), `python -m maxedcode.chrome on|off|status`; tool — tools/browser.py
-   ├─ tools/
-   │  ├─ __init__.py     BUILTIN (schemas of all tools), READONLY, PARALLEL_READS, EDIT_TOOLS, WRITE_PS/WRITE_PY,
-   │  │                  ps_readonly(), parallel_safe()
-   │  ├─ schemas.py      JSON schemas of the built-in tools (what the model sees)
-   │  ├─ catalog.py      fixed catalog order, compact-mode descriptions, session_catalog()
-   │  ├─ shell.py        persistent PowerShell per session, protocol with an exit-code marker
-   │  ├─ winjob.py       Windows job object: children end with the agent even when it is killed
-   │  ├─ psprep.py       preparing a powershell command: auto-fixes ($env.X, "$d:", &&), one base64 line,
-   │  │                  pre-check (syntax, unknown cmdlets/parameters → do not run, hint)
-   │  ├─ readonly.py     which shell pipelines / Python snippets clearly only read (Plan mode runs those, asks the rest)
-   │  ├─ writes.py       which files a shell command / Python snippet writes, moves or deletes (permissions.protected_write)
-   │  ├─ code_mode.py    restricted AST interpreter of Python over the tool registry (no exec)
-   │  ├─ fs.py           read_file (+folder overview, LRU cache), edit_file/patch/apply_diff/write_file, grep, diff; after writing .py — ast.parse + ruff/pyflakes
-   │  ├─ runners.py      powershell (120 s timeout), py_run (60 s), background tasks bg_* with auto-notification on completion
-   │  ├─ web.py          web_search (ddgs), fetch_url
-   │  ├─ computer.py     the user's Windows desktop (`computer_tool`, off by default): windows as numbered text through UI
-   │  │                  Automation (computer_uia.ps1), click/type/key/scroll/open/volume/screenshot; never maxedcode's own
-   │  │                  window, terminals, password fields, Win+R
-   │  ├─ pysrc.py        py_source — source of a library object
-   │  ├─ mcp.py          MCP server client (names mcp__<server>__<tool>), servers from configs/mcp.json
-   │  ├─ mcp_auth.py     OAuth sign-in of an MCP server ("auth": "oauth" / {"type": "oauth", "scopes": [...]}): the browser
-   │  │                  opens its sign-in page (the TUI at start, /mcp login, Settings -> MCP servers -> Sign in:
-   │  │                  /api/cli mcp-login), the code comes back to 127.0.0.1:47813/callback; tokens in
-   │  │                  HOME/mcp-auth, DPAPI on Windows. A window turn without tokens reports how to sign in
-   │  ├─ todo.py         todo_write: MARK, validate, copy_tasks, TaskProgressGuard
-   │  └─ undo.py         checkpoints before edit/write, /undo rollback (up to 50 per session) and rewind(ts)
-   └─ ui/
+   ├─ bundled_skills/    built-in skills (<name>/SKILL.md); only name+description in context, body loaded by the skill tool
+   ├─ util.py            T()/s() — tool schemas, clip, repair_json, tok, split_think, build_content, dur,
+   │                     clipboard, frontmatter, sessions (per cwd: list/save/load/delete_session, session_title,
+   │                     FTS5 search over sessions_index.db), cache_stats (/metrics), cached_tokens,
+   │                     server_ctx, wire, to_cli, shift_down
+   ├─ update.py          auto-update: npm (then GitHub) is asked at every start, download + --prepare, install at the next
+   │                     start (install.py --update), running-instance registry; version.py — VERSION
+   ├─ shelltool.py       the shell tool of this system (powershell / bash): its name, POSIX paths and environment
+   ├─ plat.py            what differs between Windows, macOS and Linux outside the shell tool
+   └─ tui/                the terminal's screen (textual)
       ├─ app.py          AgentApp: dialog loop, commands, compaction, confirmations, hooks, tool calls (the largest file)
       ├─ widgets.py      Card (tool card), TodoPanel, TaskProgress, Prompt (input field), Chat, text selection
       └─ screens.py      modal screens: Pick, BtwScreen, HistoryScreen (/history, Del — delete),

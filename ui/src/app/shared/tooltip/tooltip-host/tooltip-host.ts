@@ -19,7 +19,7 @@ const HALF_WIDTH = 140; // px: half the widest tooltip, so one near an edge stay
     '(document:focusin)': 'enter($event)',
     '(document:mouseout)': 'leave($event)',
     '(document:focusout)': 'hide()',
-    '(document:mousedown)': 'hide()',
+    '(document:mousedown)': 'press()',
     '(document:keydown)': 'hide()',
     '(window:scroll)': 'hide()',
     '(window:blur)': 'hide()',
@@ -28,11 +28,13 @@ const HALF_WIDTH = 140; // px: half the widest tooltip, so one near an edge stay
 export class TooltipHost {
   protected readonly tip = signal<Tooltip | null>(null);
   private element: HTMLElement | null = null;
+  /** Pressed under the pointer: its tooltip stays away until the pointer leaves, or it covers the menu the press opened. */
+  private pressed: HTMLElement | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   protected enter(event: Event): void {
     const element = (event.target as Element | null)?.closest?.('[title], [data-tip]') as HTMLElement | null;
-    if (!element || element === this.element) return;
+    if (!element || element === this.element || element === this.pressed) return;
     this.hide();
     const title = element.getAttribute('title');
     if (title) {
@@ -46,7 +48,13 @@ export class TooltipHost {
     this.timer = setTimeout(() => this.show(element, text), SHOW_AFTER);
   }
 
+  protected press(): void {
+    this.pressed = this.element ?? this.pressed;
+    this.hide();
+  }
+
   protected leave(event: MouseEvent): void {
+    if (this.pressed && !this.pressed.contains(event.relatedTarget as Node | null)) this.pressed = null;
     if (this.element && !this.element.contains(event.relatedTarget as Node | null)) this.hide();
   }
 

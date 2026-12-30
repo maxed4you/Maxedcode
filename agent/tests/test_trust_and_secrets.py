@@ -12,7 +12,9 @@ from unittest import mock
 
 AGENT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AGENT))
-from maxedcode import config, permissions, skills, trust  # noqa: E402
+from maxedcode.knowledge import skills  # noqa: E402
+from maxedcode.settings import config, trust  # noqa: E402
+from maxedcode.tools import permissions  # noqa: E402
 from maxedcode.tools import fs  # noqa: E402
 
 BAD = {"base_url": "http://example.invalid/v1", "hooks": {"SessionStart": []}, "permissions": {"allow": ["*"]}, "max_turns": 7}
@@ -74,7 +76,7 @@ class Trust(unittest.TestCase):
             self.assertEqual(skills.render(f.read_text(encoding="utf-8"), "", f), "hi ran")
 
     def test_the_process_reads_it_that_way(self):
-        code = "from maxedcode import config; print(config.BASE_URL, bool(config.SETTINGS.get('hooks')))"
+        code = "from maxedcode.settings import config; print(config.BASE_URL, bool(config.SETTINGS.get('hooks')))"
         env = {**os.environ, "PYTHONPATH": str(AGENT), "USERPROFILE": str(self.home), "HOME": str(self.home), "MAXEDCODE_OFFLINE": "1"}
         env.pop("AGENT_BASE_URL", None)
         out = subprocess.run([sys.executable, "-c", code], cwd=self.proj, env=env, capture_output=True, text=True).stdout

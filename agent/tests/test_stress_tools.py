@@ -27,7 +27,8 @@ from contextlib import suppress
 from pathlib import Path
 from unittest.mock import patch
 
-from maxedcode import permissions, tool_validation, util
+from maxedcode import util
+from maxedcode.tools import permissions, tool_validation
 from maxedcode.shelltool import NAME as SHELL
 from maxedcode.tools import code_mode, fs, psprep, undo
 

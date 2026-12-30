@@ -1,4 +1,4 @@
-/** A cloud account of the /cloud helper (agent/maxedcode/cloud.py): its provider, its key, its models. */
+/** A cloud account of the /cloud helper (agent/maxedcode/models/cloud.py): its provider, its key, its models. */
 export interface CloudAccount {
   id: string;
   label: string;

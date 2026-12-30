@@ -1,6 +1,6 @@
 import unittest
 
-from maxedcode.events import AgentContext, EventEmitter, EventMetrics, EVENT_NAMES
+from maxedcode.turn.events import AgentContext, EventEmitter, EventMetrics, EVENT_NAMES
 
 
 class EventTests(unittest.TestCase):

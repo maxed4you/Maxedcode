@@ -1,7 +1,7 @@
 """Regressions for prompt-cache affinity."""
 import unittest
 
-from maxedcode.cachekey import cache_key
+from maxedcode.models.cachekey import cache_key
 
 
 class CacheKeyRegressionTests(unittest.TestCase):

@@ -12,7 +12,8 @@ from unittest import mock
 _TEST_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-tests-")
 os.environ["AGENT_HOME"] = _TEST_HOME.name
 
-from maxedcode import config, state, subagent, ultra
+from maxedcode.settings import config
+from maxedcode.turn import state, subagent, ultra
 
 
 class EffortLevelTests(unittest.TestCase):
@@ -299,7 +300,7 @@ class ChildStreamTests(unittest.IsolatedAsyncioTestCase):
                 return _Stream(["Let me check again. " * 40], "")
             return _Stream(["ok"], "done")
 
-        with mock.patch("maxedcode.streaming.think_loop", side_effect=lambda r: len(sent) == 1):
+        with mock.patch("maxedcode.models.streaming.think_loop", side_effect=lambda r: len(sent) == 1):
             out = await self.run_child(create)
         self.assertEqual(out, "done")
         self.assertEqual(sent[1]["extra_body"]["reasoning_budget_tokens"], config.LOOP_RETRY_THINK)

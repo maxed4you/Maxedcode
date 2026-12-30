@@ -22,7 +22,7 @@ from typing import Any
 from ..shelltool import NAME as SHELL_TOOL
 
 from .catalog import builtin_catalog
-from ..config import CODE_MODE_TIMEOUT, TOOL_OUTPUT_LIMIT, output_limit
+from ..settings.config import CODE_MODE_TIMEOUT, TOOL_OUTPUT_LIMIT, output_limit
 from ..util import normalize_tool_output
 
 MAX_CODE_CHARS = 20_000

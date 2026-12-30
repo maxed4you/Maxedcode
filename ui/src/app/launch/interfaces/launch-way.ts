@@ -1,4 +1,4 @@
-/** A way to start a program (agent/maxedcode/launch.py): its own start with a model, a script, an own command. */
+/** A way to start a program (agent/maxedcode/models/launch.py): its own start with a model, a script, an own command. */
 export interface LaunchWay {
   id: string;
   /** builtin: a model and a context; script: a start script or a command line as it is. */

@@ -6,9 +6,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from maxedcode import config
-from maxedcode.repo_map import build_repo_map
-from maxedcode import hooks
+from maxedcode.settings import config
+from maxedcode.knowledge.repo_map import build_repo_map
+from maxedcode.knowledge import hooks
 from maxedcode.tools import fs, runners
 
 
@@ -94,7 +94,7 @@ class LocalQualityTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Windows default protected paths (AppData)")
     def test_protected_path_denial_says_protected_not_deny_rule(self):
-        from maxedcode import permissions
+        from maxedcode.tools import permissions
         msg = permissions.deny_message("read_file", r"C:\Users\me\AppData\Roaming\app\config.json")
         self.assertIn("protected path (AppData)", msg)
         self.assertNotIn("permissions.json", msg)
@@ -221,7 +221,7 @@ class ServerResolveTests(unittest.TestCase):
         # the user's own /sampling (state.json) would win over the profile: not part of this test
         with patch.dict(config.SETTINGS, profiles), patch.object(config, "MODEL", "qwen3.8-flash-next"),                 patch.dict(config.RUNTIME, {}, clear=True):
             self.assertEqual(config.min_p_for(), 0.0)
-            from maxedcode.ui.app import sampling_text
+            from maxedcode.tui.app import sampling_text
             self.assertRegex(sampling_text("qwen3.8-flash-next").plain, r"min_p +0 +model_settings")     # /sampling says so too
             self.assertEqual(config.sampling_for()["temperature"], 1.0)
         with patch.dict(config.SETTINGS, profiles), patch.object(config, "MODEL", "local"):
@@ -260,7 +260,7 @@ class ServerResolveTests(unittest.TestCase):
     def test_server_kinds_context_and_cache_fields(self):
         """LM Studio / Ollama / llama.cpp report their window and loaded model their own way; each gets only
         the cache fields it understands."""
-        from maxedcode import servers
+        from maxedcode.models import servers
         lms = {"/api/v0/models": {"data": [{"id": "a", "state": "not-loaded", "type": "llm"},
                                            {"id": "b", "state": "loaded", "type": "llm", "loaded_context_length": 24576}]}}
         oll = {"/api/version": {"version": "0.12"}, "/api/ps": {"models": [{"model": "qwen3:8b", "context_length": 8192}]}}
@@ -298,7 +298,7 @@ class SystemPromptPolicyTests(unittest.TestCase):
 
 class BundledSkillsTests(unittest.TestCase):
     def test_bundled_skills_are_listed_but_bodies_stay_out_of_the_listing(self):
-        from maxedcode import skills
+        from maxedcode.knowledge import skills
         with tempfile.TemporaryDirectory() as tmp, \
              patch.object(skills, "HOME", Path(tmp)), patch.object(skills.Path, "cwd", return_value=Path(tmp)):
             names = {s["name"] for s in skills.skills()}
@@ -308,7 +308,7 @@ class BundledSkillsTests(unittest.TestCase):
         self.assertNotIn("Reproduce", text)
 
     def test_project_skill_overrides_bundled_one_with_the_same_name(self):
-        from maxedcode import skills
+        from maxedcode.knowledge import skills
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp) / ".maxedcode" / "skills" / "debug"
             d.mkdir(parents=True)

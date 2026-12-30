@@ -12,8 +12,8 @@ const DOWN = {
   down: true,
   label: 'Basalt',
   base: 'http://127.0.0.1:8080/v1',
-  settings: 'C:/maxed/configs/connection.json',
-  configs: 'C:/maxed/configs',
+  settings: 'C:/maxedcode/configs/connection.json',
+  configs: 'C:/maxedcode/configs',
   program: { kind: 'auto:basalt', label: 'Basalt' },
   again: { kind: 'auto:basalt', label: 'Basalt', way: 'builtin', model: 'C:/models/Mistral.basalt', name: '', ctx: 262144, what: 'Mistral' },
 };
@@ -44,14 +44,14 @@ function setUp(answers: Record<string, unknown>, pick = 'later') {
 
 describe('ModelServerState', () => {
   it('a message goes when the server answers, or is not on this computer', async () => {
-    expect(await setUp({ '/api/model-state': { ...OFF, up: true } }).state.ready()).toBe(true);
+    expect(await setUp({ '/api/model-state': { ...OFF, up: true } }).state.ready(() => undefined)).toBe(true);
     TestBed.resetTestingModule();
-    expect(await setUp({ '/api/model-state': { ...OFF, local: false, up: null } }).state.ready()).toBe(true);
+    expect(await setUp({ '/api/model-state': { ...OFF, local: false, up: null } }).state.ready(() => undefined)).toBe(true);
   });
 
   it('off here: the message waits and the same choices as the terminal are offered', async () => {
     const { state, modal } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN });
-    expect(await state.ready()).toBe(false);
+    expect(await state.ready(() => undefined)).toBe(false);
     await new Promise((done) => setTimeout(done));
     const asked = modal.asked!;
     expect(asked.title).toBe('modelDown.title');
@@ -61,7 +61,7 @@ describe('ModelServerState', () => {
 
   it('"start again" starts the same model with the same context', async () => {
     const { state, server } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN, 'POST /api/launch': { job: null } }, 'again');
-    await state.ready();
+    await state.ready(() => undefined);
     await new Promise((done) => setTimeout(done));
     expect(server.posted.at(-1)).toEqual({
       path: '/api/launch',
@@ -69,9 +69,30 @@ describe('ModelServerState', () => {
     });
   });
 
+  it('the message goes by itself once the started model is ready', async () => {
+    const running = { do: 'start', kind: 'auto:basalt', lines: [], secs: 1, result: null };
+    const { state } = setUp(
+      {
+        '/api/model-state': OFF,
+        '/api/model-down': DOWN,
+        'POST /api/launch': { job: running },
+        '/api/launch?job=1': { job: { ...running, result: { ok: true } } },
+        '/api/launch': { servers: [], recent: [], ours: null, last: '', searched: true, job: null },
+      },
+      'again',
+    );
+    let sent = 0;
+    expect(await state.ready(() => sent++)).toBe(false);
+    await new Promise((done) => setTimeout(done));
+    expect(await state.ready(() => sent++)).toBe(false); // still loading: the last message waits
+    expect(sent).toBe(0);
+    await new Promise((done) => setTimeout(done, 1300));
+    expect(sent).toBe(1);
+  });
+
   it('"another server" opens the connection settings', async () => {
     const { state } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN }, 'conn');
-    await state.ready();
+    await state.ready(() => undefined);
     await new Promise((done) => setTimeout(done));
     const layout = TestBed.inject(Layout);
     expect([layout.settingsOpen(), layout.settingsSection()]).toEqual([true, 'conn']);
@@ -81,7 +102,7 @@ describe('ModelServerState', () => {
     const { state, server } = setUp({ '/api/model-state': OFF, '/api/settings': { effective: {}, server: { online: true, kind: 'basalt', ctx: 0 } }, '/api/efforts': {} });
     await TestBed.inject(AgentSettings).load();
     const before = server.got.filter((p) => p === '/api/settings').length;
-    await state.ready().catch(() => undefined);
+    await state.ready(() => undefined).catch(() => undefined);
     expect(server.got.filter((p) => p === '/api/settings').length).toBe(before + 1);
   });
 });

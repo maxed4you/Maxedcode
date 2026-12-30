@@ -18,7 +18,7 @@ import tempfile
 import time
 from contextlib import suppress
 from pathlib import Path
-from ..config import HOME
+from ..settings.config import HOME
 from ..shelltool import NAME as SHELL_TOOL, POSIX, posix_env
 from ..util import clip, strip_ansi, tool_output_dir
 from . import psprep, shell, winjob

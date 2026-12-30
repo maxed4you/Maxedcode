@@ -7,7 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from maxedcode import instruction_state, llmretry, memory, skills
+from maxedcode.knowledge import instruction_state, memory, skills
+from maxedcode.models import llmretry
 from maxedcode.tools import fs, mcp, runners, undo, web
 
 

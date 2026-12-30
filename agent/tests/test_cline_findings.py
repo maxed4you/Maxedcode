@@ -7,7 +7,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from maxedcode import compact, config, memory, tool_validation
+from maxedcode.knowledge import memory
+from maxedcode.settings import config
+from maxedcode.tools import tool_validation
+from maxedcode.turn import compact
 from maxedcode.tools import fs, mcp, undo
 from maxedcode.shelltool import NAME as SHELL  # noqa: E402  (powershell on Windows, bash on Linux/macOS)
 
@@ -137,7 +140,7 @@ class CutAndCompactTests(unittest.TestCase):
 
 class FileWatchUndoTests(unittest.TestCase):
     def test_a_command_change_keeps_the_exact_old_bytes_for_undo(self):
-        from maxedcode.filewatch import FileWatch
+        from maxedcode.tools.filewatch import FileWatch
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "conf.ini"
             p.write_bytes(b"a=1\r\nb=2\r\n")

@@ -14,18 +14,18 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 os.environ["MAXEDCODE_OFFLINE"] = "1"        # run alone too: a terminal under test follows any server of this PC and saves it
-from maxedcode import config
+from maxedcode.settings import config
 from maxedcode.tools import BUILTIN, last_assistant_has_tool_calls, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, tool_request_policy
-from maxedcode.loopguard import LoopGuard
+from maxedcode.turn.loopguard import LoopGuard
 from maxedcode.tools.todo import TaskProgressGuard
-from maxedcode import permissions
+from maxedcode.tools import permissions
 from maxedcode.shelltool import NAME as SHELL  # noqa: E402  (powershell on Windows, bash on Linux/macOS)
 
 
 def load_headless_with_optional_dependency_stubs():
     """Import headless in minimal/offline test environments without making network calls."""
     try:
-        return importlib.import_module("maxedcode.headless")
+        return importlib.import_module("maxedcode.turn.headless")
     except ImportError as exc:
         if "openai" not in str(exc).lower() and "ddgs" not in str(exc).lower():
             raise
@@ -44,8 +44,8 @@ def load_headless_with_optional_dependency_stubs():
     ddgs_stub.DDGS = DDGS
     sys.modules["openai"] = openai_stub
     sys.modules["ddgs"] = ddgs_stub
-    sys.modules.pop("maxedcode.headless", None)
-    return importlib.import_module("maxedcode.headless")
+    sys.modules.pop("maxedcode.turn.headless", None)
+    return importlib.import_module("maxedcode.turn.headless")
 
 
 headless = load_headless_with_optional_dependency_stubs()
@@ -56,7 +56,7 @@ class AgentAppStartupSourceTests(unittest.TestCase):
         # The UI dependencies are optional in this test container, so check the
         # constructor's state contract via AST; test_fixes.py also has a real
         # Textual run_test smoke test for environments with installed dependencies.
-        app_path = Path(__file__).parents[1] / "maxedcode" / "ui" / "app.py"
+        app_path = Path(__file__).parents[1] / "maxedcode" / "tui" / "app.py"
         module = ast.parse(app_path.read_text(encoding="utf-8"))
         app_class = next(node for node in module.body if isinstance(node, ast.ClassDef) and node.name == "AgentApp")
         init = next(node for node in app_class.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == "__init__")

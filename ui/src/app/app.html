@@ -1,5 +1,8 @@
-<div id="app" [class.rail-mode]="layout.rail()">
+<div id="app" [class.rail-mode]="layout.rail()" [class.side-over]="layout.sideOver()">
   <mx-sidebar />
+  @if (layout.sideOver()) {
+    <button type="button" class="shade" [attr.aria-label]="'toggleSide' | language" (click)="layout.closeSideOver()"></button>
+  }
   <main id="main">
     @if (!status.connected()) {
       <div class="conn">{{ 'connLost' | language }}</div>

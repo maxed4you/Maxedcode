@@ -16,8 +16,8 @@ import tempfile
 import time
 import warnings
 import urllib.request
-from . import config
-from .config import BASE_URL, HOME, MAX_OUT, SESS, SYSTEM_AS_USER, MODEL, model_price, usage_cost, cost_text, NO_VISION
+from .settings import config
+from .settings.config import BASE_URL, HOME, MAX_OUT, SESS, SYSTEM_AS_USER, MODEL, model_price, usage_cost, cost_text, NO_VISION
 
 def T(name, desc, props, req=None):
     return {"type": "function", "function": {"name": name, "description": desc, "parameters": {
@@ -27,7 +27,7 @@ def s(d):
 def server_ctx():
     """Context size the server really allocated (Strata /health, llama.cpp /props, LM Studio, Ollama, vLLM ...).
     None if it does not respond or does not say."""
-    from .servers import context
+    from .models.servers import context
     return context(config.BASE_URL, config.API_KEY, config.SERVER_KIND, None if config.MODEL == "local" else config.MODEL)
 def save_full(x):
     """Write the whole tool output to HOME/outputs and return its path (None if it does not fit)."""
@@ -400,7 +400,7 @@ def wire(msgs, vision=None):
     read it at all.
     """
     # Late import: compact imports util (tok/split_think), so a module-level import here would cycle.
-    from . import compact
+    from .turn import compact
     msgs, _ = compact.bound_images(msgs, 0)
     if vision is None:
         vision = not NO_VISION

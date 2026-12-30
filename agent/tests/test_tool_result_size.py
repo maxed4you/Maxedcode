@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from maxedcode import config
+from maxedcode.settings import config
 from maxedcode.tools import fs, runners, undo
 
 

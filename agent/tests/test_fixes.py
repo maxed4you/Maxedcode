@@ -19,7 +19,7 @@ os.environ["AGENT_HOME"] = _TEST_HOME.name
 
 from textual.app import App, ComposeResult
 from textual.widgets import Static
-from maxedcode.ui.widgets import Chat, Prompt, TaskProgress
+from maxedcode.tui.widgets import Chat, Prompt, TaskProgress
 
 
 class _ProgressHarness(App):
@@ -87,7 +87,7 @@ class AgentStartupPolicyTests(unittest.IsolatedAsyncioTestCase):
     async def test_on_mount_initializes_status_without_a_prior_user_turn(self):
         # Regression for the startup traceback: refresh_status() calls est_tokens(),
         # which calls tools(), before turn() has ever initialized the tool policy.
-        from maxedcode.ui import app as app_module
+        from maxedcode.tui import app as app_module
 
         agent = app_module.AgentApp()
         # The catalog is part of the cached prefix from the first request, so it must already be
@@ -115,7 +115,7 @@ class BottomBarLayoutTests(unittest.IsolatedAsyncioTestCase):
         # Regression: the right-aligned hotkey hint was padded with spaces from App.size, came out a few
         # cells wider than #modes, wrapped, grew the bottom bar and made the whole screen scroll (ghost rows).
         import time
-        from maxedcode.ui import app as app_module
+        from maxedcode.tui import app as app_module
 
         agent = app_module.AgentApp()
         session_start = {"event": "SessionStart", "decision": None, "input": None,
@@ -142,7 +142,7 @@ class _SelectionHarness(App):
     def compose(self) -> ComposeResult:
         from rich.markdown import Markdown
         from textual.containers import VerticalScroll
-        from maxedcode.ui.widgets import SelStatic
+        from maxedcode.tui.widgets import SelStatic
         with VerticalScroll():
             for _ in range(3):
                 yield SelStatic(Markdown("Hello **world** and a second line\n\n```py\nx = 1\n```"), classes="ans")
@@ -152,7 +152,7 @@ class SelectionSpeedTests(unittest.IsolatedAsyncioTestCase):
     async def test_drag_does_not_rerender_markdown(self):
         """A mouse drag changes only the highlight: the Markdown is rendered once, not on every move."""
         from textual.visual import RichVisual
-        from maxedcode.ui.widgets import SelStatic
+        from maxedcode.tui.widgets import SelStatic
 
         calls = []
         real = RichVisual.render_strips
@@ -178,8 +178,8 @@ class SelectionSpeedTests(unittest.IsolatedAsyncioTestCase):
 class EscTakeBackTests(unittest.IsolatedAsyncioTestCase):
     async def test_esc_returns_unanswered_input_and_mouse_up_copies(self):
         from rich.markdown import Markdown
-        from maxedcode.ui import app as app_module
-        from maxedcode.ui.widgets import SelStatic
+        from maxedcode.tui import app as app_module
+        from maxedcode.tui.widgets import SelStatic
 
         agent = app_module.AgentApp()
         session_start = {"event": "SessionStart", "decision": None, "input": None,
@@ -261,9 +261,9 @@ class EscTakeBackTests(unittest.IsolatedAsyncioTestCase):
 class ChatOutputTests(unittest.IsolatedAsyncioTestCase):
     async def test_edit_is_shown_once_and_help_shows_live_values(self):
         import json
-        from maxedcode import state as state_module
-        from maxedcode.ui import app as app_module
-        from maxedcode.ui.widgets import Card, SelStatic
+        from maxedcode.turn import state as state_module
+        from maxedcode.tui import app as app_module
+        from maxedcode.tui.widgets import Card, SelStatic
 
         agent = app_module.AgentApp()
         session_start = {"event": "SessionStart", "decision": None, "input": None,
@@ -296,7 +296,7 @@ class ChatOutputTests(unittest.IsolatedAsyncioTestCase):
 class ModalScreensTests(unittest.IsolatedAsyncioTestCase):
     async def test_every_dialog_opens_and_the_editor_round_trips(self):
         # CloudApprovalScreen used to crash on construction: self.task collides with Textual's MessagePump.task.
-        from maxedcode.ui import app as app_module, screens
+        from maxedcode.tui import app as app_module, screens
 
         agent = app_module.AgentApp()
         session_start = {"event": "SessionStart", "decision": None, "input": None,
@@ -326,7 +326,7 @@ class ModalScreensTests(unittest.IsolatedAsyncioTestCase):
         # Enter twice (keys pile up in a slow terminal) / a double click: the second OptionSelected dismissed
         # History again, dismiss() popped the main screen → ScreenStackError and the TUI died.
         from textual.widgets import OptionList
-        from maxedcode.ui import app as app_module, screens
+        from maxedcode.tui import app as app_module, screens
 
         agent = app_module.AgentApp()
         session_start = {"event": "SessionStart", "decision": None, "input": None,
@@ -360,7 +360,7 @@ class ModalScreensTests(unittest.IsolatedAsyncioTestCase):
 
 class DroppedFilesTests(unittest.TestCase):
     def test_dropped_paths_only_when_every_token_is_an_existing_path(self):
-        from maxedcode.ui.widgets import dropped_paths
+        from maxedcode.tui.widgets import dropped_paths
         with tempfile.TemporaryDirectory() as d:
             plain = Path(d) / "a.py"
             spaced = Path(d) / "my dir" / "b c.png"
@@ -376,7 +376,7 @@ class DroppedFilesTests(unittest.TestCase):
 
 class CommandPaletteKeyboardTests(unittest.IsolatedAsyncioTestCase):
     async def test_arrows_move_list_while_search_keeps_focus(self):
-        from maxedcode.ui import app as app_module
+        from maxedcode.tui import app as app_module
         from textual.widgets import OptionList
 
         agent = app_module.AgentApp()
@@ -427,7 +427,7 @@ class CommandPaletteKeyboardTests(unittest.IsolatedAsyncioTestCase):
 class VSCodeKeysTests(unittest.IsolatedAsyncioTestCase):
     async def test_alt_keys_open_palette_and_editor(self):
         # VS Code's terminal keeps Ctrl+P / Ctrl+G for itself; Alt+P / Alt+G must reach the app.
-        from maxedcode.ui import app as app_module, screens
+        from maxedcode.tui import app as app_module, screens
 
         self.assertEqual(app_module.key_label("alt+p"), "Alt+P")
         self.assertEqual(app_module.key_label("ctrl+shift+c"), "Ctrl+Shift+C")
@@ -454,7 +454,7 @@ class VSCodeKeysTests(unittest.IsolatedAsyncioTestCase):
 class AskUserAutoModeTests(unittest.IsolatedAsyncioTestCase):
     async def test_ask_user_still_opens_question_in_auto_mode(self):
         import json
-        from maxedcode.ui import app as app_module
+        from maxedcode.tui import app as app_module
 
         agent = app_module.AgentApp()
         previous_auto = app_module.S.get("auto")
@@ -484,7 +484,7 @@ class CompactRetryTests(unittest.IsolatedAsyncioTestCase):
     async def test_retry_uses_the_newly_compacted_messages(self):
         # Import lazily so the temporary AGENT_HOME is read before config loads.
         import openai
-        from maxedcode.ui import app as app_module
+        from maxedcode.tui import app as app_module
 
         class FakeBadRequest(Exception):
             pass
@@ -549,7 +549,7 @@ class ThinkLoopTests(unittest.IsolatedAsyncioTestCase):
     """A reasoning stuck on "Hmm, hmm." is stopped early, and the step is redone without thinking."""
 
     def agent_with(self, chunks):
-        from maxedcode.ui import app as app_module
+        from maxedcode.tui import app as app_module
 
         class Stream:
             def __init__(self):
@@ -602,7 +602,7 @@ class ThinkLoopTests(unittest.IsolatedAsyncioTestCase):
         # After a looped reasoning the step gets a short budget. Switching reasoning_effort to none (or
         # enable_thinking off) changed the system turn the template renders it into, and the server
         # re-read the whole conversation.
-        from maxedcode import config
+        from maxedcode.settings import config
         agent = self.agent_with(["Normal reasoning about the header."])
         normal = dict(agent.extra())
         await agent.stream_once(no_think=True)
@@ -627,8 +627,8 @@ class PlainRequestTests(unittest.IsolatedAsyncioTestCase):
         return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="tool_calls")], usage=usage)
 
     async def test_tui_sends_a_plain_request_and_reads_reasoning_calls_and_usage(self):
-        from maxedcode import config
-        from maxedcode.ui import app as app_module
+        from maxedcode.settings import config
+        from maxedcode.tui import app as app_module
         requests, response = [], self.plain_response()
 
         async def create(**kwargs):
@@ -653,8 +653,8 @@ class PlainRequestTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(app_module.S["cached"], 850)
 
     async def test_tui_does_not_run_a_write_from_a_reply_cut_by_the_output_limit(self):
-        from maxedcode import config
-        from maxedcode.ui import app as app_module
+        from maxedcode.settings import config
+        from maxedcode.tui import app as app_module
         response = self.plain_response()
         call = response.choices[0].message.tool_calls[0]
         call.function = SimpleNamespace(name="write_file", arguments='{"path": "C:\\\\s.py", "content": "def f():\\n    re"}')
@@ -676,7 +676,8 @@ class PlainRequestTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("cut off", calls[0].get("args_error", ""))
 
     async def test_subagent_sends_a_plain_request(self):
-        from maxedcode import config, subagent
+        from maxedcode.settings import config
+        from maxedcode.turn import subagent
         requests, response = [], self.plain_response()
 
         async def create(**kwargs):
@@ -695,7 +696,7 @@ class SessionTabTitleTests(unittest.IsolatedAsyncioTestCase):
     async def test_queued_message_survives_a_slow_session_open(self):
         """A message queued in another tab while its session opens slowly: the agent counts as busy (so the 0.5 s
         tick does not start show_tab, which cancelled the start), and a start cancelled anyway keeps the message."""
-        from maxedcode.ui import app as app_module
+        from maxedcode.tui import app as app_module
 
         agent = app_module.AgentApp()
         session_start = {"event": "SessionStart", "decision": None, "input": None,
@@ -726,7 +727,7 @@ class SessionTabTitleTests(unittest.IsolatedAsyncioTestCase):
                 filed.assert_called_with("other-tab", "Add dark mode", add=True)   # back in its session file
 
     async def test_previous_tab_keeps_its_title_after_new_session(self):
-        from maxedcode.ui import app as app_module
+        from maxedcode.tui import app as app_module
 
         agent = app_module.AgentApp()
         session_start = {"event": "SessionStart", "decision": None, "input": None,
@@ -761,8 +762,8 @@ class SessionTabTitleTests(unittest.IsolatedAsyncioTestCase):
     async def test_tabs_while_agent_works(self):
         """While a turn runs: a subagent tab is a read-only chat, a new tab queues its message until
         the running session fully finishes, idle tabs can be deleted, and the counter sees hidden tabs."""
-        from maxedcode import state, subagent
-        from maxedcode.ui import app as app_module
+        from maxedcode.turn import state, subagent
+        from maxedcode.tui import app as app_module
 
         state.OPEN_SESSIONS.clear()   # tabs left by other tests would push these off the strip
         state.CHILD_SESSIONS.clear()

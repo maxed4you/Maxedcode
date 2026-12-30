@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from maxedcode import permissions
+from maxedcode.tools import permissions
 from maxedcode.shelltool import NAME as SHELL  # noqa: E402  (powershell on Windows, bash on Linux/macOS)
 
 
@@ -66,7 +66,7 @@ class DangerousCommandTests(unittest.TestCase):
                 self.assertNotEqual(permissions.check("py_run", c), "deny", c)
 
     def test_an_environment_variable_in_javascript_is_no_env_file(self):
-        from maxedcode import permissions
+        from maxedcode.tools import permissions
         for ok in ("require('fs').writeFileSync(process.env.TMP + '/o.js')", "const k = import.meta.env.VITE_K", "x = process.env['A']"):
             self.assertIsNone(permissions.protected(ok), ok)
         for bad in ("C:/p/.env", "C:/p/.env.local", "writeFileSync('process.env.local')", "cp a prod/.env", "x = process.env.A; cp a prod/.env"):

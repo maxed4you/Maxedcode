@@ -1,7 +1,7 @@
 """Optional API-field fallback must not discard prompt-cache affinity on unrelated errors."""
 import unittest
 
-from maxedcode.request_compat import unsupported_optional_fields
+from maxedcode.models.request_compat import unsupported_optional_fields
 
 
 class RequestCompatibilityTests(unittest.TestCase):

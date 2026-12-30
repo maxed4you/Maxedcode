@@ -1,6 +1,6 @@
 import { ModelServer } from './model-server';
 
-/** What GET / POST /api/settings answers: Settings -> maxedcode (agent/maxedcode/appsettings.py). */
+/** What GET / POST /api/settings answers: Settings -> maxedcode (agent/maxedcode/settings/appsettings.py). */
 export interface AgentSettingsAnswer {
   /** What the user set. */
   values: Record<string, unknown>;

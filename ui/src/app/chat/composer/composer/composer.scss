@@ -1,3 +1,4 @@
+@use 'controls';
 @use 'motion';
 
 @include motion.fade-in;
@@ -7,6 +8,11 @@
   max-width: 749px;
   width: 100%;
   margin: 0 auto;
+}
+
+// a model is being started: how far it is
+.starting {
+  margin: 0 14px 10px;
 }
 
 .composer {
@@ -103,6 +109,7 @@
 }
 
 .round-btn {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -119,6 +126,9 @@
 
 // the mode and the model: quiet buttons that open their choice
 .seat {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -134,10 +144,24 @@
     background: var(--raised);
   }
 
+  // a long model name is cut, the rest of the button stays whole
+  span:first-child {
+    @include controls.one-line;
+  }
+
   .muted {
+    flex: none;
     font-weight: 400;
     color: var(--muted);
   }
+
+  mx-icon {
+    flex: none;
+  }
+}
+
+.mode {
+  flex: none;
 }
 
 // the mode's dot: Plan only reads, Auto does, Accept edits asks for commands, Manual asks for everything
@@ -163,6 +187,7 @@
 }
 
 .send {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;

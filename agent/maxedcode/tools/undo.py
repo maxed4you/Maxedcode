@@ -7,7 +7,7 @@ import time
 import uuid
 from contextlib import suppress
 from pathlib import Path
-from ..config import HOME
+from ..settings.config import HOME
 
 CKPT = HOME / "checkpoints"
 MAX = 50          # how many checkpoints to keep per session; the current turn keeps all of its own ...

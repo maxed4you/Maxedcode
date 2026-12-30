@@ -42,6 +42,17 @@
     margin: 0 12px 14px;
     color: var(--strong);
   }
+
+  // a narrow window: the sections are their icons
+  @media (max-width: 639px) {
+    width: 60px;
+    padding: 22px 8px;
+
+    h2,
+    button span {
+      display: none;
+    }
+  }
 }
 
 .tabs {

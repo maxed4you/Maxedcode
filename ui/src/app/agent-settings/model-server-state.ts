@@ -17,7 +17,8 @@ const LOOK_EVERY = 5000; // ms between two looks at the model server on this com
  * Whether the agent's model server answers: looked at every 5 seconds while the window is open (only a server on
  * this computer, a cloud is never asked that often), so "connected" turns off when it is stopped and on when it
  * runs again. A message sent while it is off stays in the input, and the person is asked what to start, as the
- * terminal does: the same start again, another model here, another server, the settings folder.
+ * terminal does: the same start again, another model here, another server, the settings folder. Once a model started here
+ * is ready, the message goes by itself.
  */
 @Service()
 export class ModelServerState {
@@ -39,17 +40,22 @@ export class ModelServerState {
   }
 
   /** Before a message goes: false when the model server here is off (0.5 s to tell); then, while the message is
-   * back in the input, what can start it is looked up and the person is asked. */
-  async ready(): Promise<boolean> {
+   * back in the input, what can start it is looked up and the person is asked. `send` runs when the model they
+   * started is ready. */
+  async ready(send: () => void): Promise<boolean> {
+    if (this.launcher.busy()) {
+      this.launcher.whenStarted(send); // a model loads now; its server may answer already
+      return false;
+    }
     const state = await this.look();
     if (!state?.local || state.up) return true;
-    void this.askWhatToStart();
+    void this.askWhatToStart(send);
     return false;
   }
 
-  private async askWhatToStart(): Promise<void> {
+  private async askWhatToStart(send: () => void): Promise<void> {
     const offer = await this.server.get<ModelDown>('/api/model-down').catch(() => null);
-    if (offer?.down) await this.offerStart(offer);
+    if (offer?.down) await this.offerStart(offer, send);
   }
 
   private async look(): Promise<ModelState | null> {
@@ -65,7 +71,7 @@ export class ModelServerState {
     return state;
   }
 
-  private async offerStart(offer: ModelDown): Promise<void> {
+  private async offerStart(offer: ModelDown, send: () => void): Promise<void> {
     const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
     const label = offer.label || t('modelDown.theServer');
     const buttons: DialogButtonData[] = [];
@@ -83,6 +89,7 @@ export class ModelServerState {
     );
     const content = t('modelDown.text', { base: offer.base }) + '\n' + t('modelDown.settings', { file: offer.settings ?? '' });
     const pick = await this.modal.openModal<string>({ title: t('modelDown.title', { label }), content, buttons });
+    this.launcher.whenStarted(pick === 'again' || pick === 'launch' ? send : null);
     if (pick === 'again' && offer.again) {
       const again = offer.again;
       this.toasts.show(t('modelDown.starting', { label: again.label }), 6000);

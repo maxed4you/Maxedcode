@@ -3,4 +3,5 @@
 *.ps1 text eol=crlf
 # Files run on Linux/macOS keep LF everywhere (a CRLF shebang breaks them: "env: node")
 *.sh text eol=lf
+*.command text eol=lf
 bin/*.js text eol=lf

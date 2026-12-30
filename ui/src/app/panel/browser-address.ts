@@ -1,5 +1,4 @@
-/** An address typed into a Browser tab: the page to open, or the key of the text that says what is wrong. */
-export type BrowserAddress = { url: string; title: string } | { error: string };
+import { BrowserAddress } from './interfaces/browser-address';
 
 /** Reads what was typed: "example.com" means https://example.com; only http(s), no user names, not this window. */
 export function browserAddress(typed: string, ownOrigin: string): BrowserAddress {

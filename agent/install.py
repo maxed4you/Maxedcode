@@ -56,9 +56,10 @@ MACOS = sys.platform == "darwin"
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from maxedcode import configs, sections, servers, texts  # noqa: E402  (stdlib only: works before the packages are installed)
+from maxedcode.models import servers  # noqa: E402  (stdlib only: works before the packages are installed)
+from maxedcode.settings import configs, sections, texts  # noqa: E402  (stdlib only: works before the packages are installed)
 
-# the program: <root>\program; next to it <root>\configs, every setting a person may change (maxedcode/configs.py);
+# the program: <root>\program; next to it <root>\configs, every setting a person may change (maxedcode/settings/configs.py);
 # root has only the two launchers, README.txt, program\ and configs\. The data (sessions, memory) is in DATA_DIR,
 # as always: an update or another install folder never touches it.
 # Linux / macOS: $XDG_DATA_HOME/maxedcode (~/.local/share/maxedcode)
@@ -805,7 +806,7 @@ def chat_test(base, key, model):
 # ---------- files ----------
 
 def configs_dir(dest):
-    """configs/ next to the program folder dest: every setting a person may change (maxedcode/configs.py). The
+    """configs/ next to the program folder dest: every setting a person may change (maxedcode/settings/configs.py). The
     copy this file runs from (--configure, a git copy) uses its own one, where its program looks."""
     return configs.DIR if dest.resolve() == HERE else dest.parent / "configs"
 
@@ -852,21 +853,28 @@ def choose_dir():
     return root
 
 
+def has_program(folder):
+    """The folder holds maxedcode's program: maxedcode/settings/config.py, maxedcode/config.py up to 2.0.1."""
+    return any((folder / "maxedcode" / f).exists() for f in ("settings/config.py", "config.py"))
+
+
 def window_page():
     """The window's page (ui/ of the repository, Angular), built into maxedcode/webapp/ui. A release and the npm
-    package bring it built; from a git working copy it is built here when Node.js is on this computer."""
+    package bring it built; from a git working copy it is built here when Node.js is on this computer.
+    -> True when it is there and up to date."""
     built, source, npm = HERE / "maxedcode" / "webapp" / "ui" / "index.html", HERE.parent / "ui", shutil.which("npm")
     if built.exists() and not any(f.stat().st_mtime > built.stat().st_mtime for f in (source / "src").rglob("*")):
-        return
+        return True
     if not (source / "package.json").exists() or not npm:
         say("the window's page is not built: install Node.js, then run npm ci and npm run build in the ui folder", "warn")
-        return
+        return False
     say("building the window's page (ui, a minute or two) ...")
     if (not (source / "node_modules" / "@angular" / "build").is_dir() and run_logged([npm, "ci"], cwd=source)) or \
             run_logged([npm, "run", "build"], cwd=source):
         say("the window's page did not build (see above): run npm ci and npm run build in the ui folder", "warn")
-    else:
-        say("the window's page is built", "ok")
+        return False
+    say("the window's page is built", "ok")
+    return True
 
 
 def copy_files(dest):
@@ -882,7 +890,7 @@ def copy_files(dest):
         if (HERE / f).exists():
             shutil.copy2(HERE / f, dest / f)
     pkg = dest / "maxedcode"
-    if (pkg / "config.py").exists():
+    if has_program(dest):
         shutil.rmtree(pkg, ignore_errors=True)   # no stale modules from an older version
     shutil.copytree(HERE / "maxedcode", pkg, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     write_texts(dest, before)
@@ -1681,7 +1689,7 @@ def own_launcher(f):
     with suppress(OSError):
         if f.is_symlink():
             target = Path(os.readlink(f))
-            if target.name == "maxed" and target.parent.name == "bin" and target.parent.parent.name == PROGRAM:
+            if target.name == "maxedcode" and target.parent.name == "bin" and target.parent.parent.name == PROGRAM:
                 return True
         text = f.read_text(encoding="utf-8", errors="replace")
         return "local_agent.py" in text or "maxedcode: the launcher" in text
@@ -2097,7 +2105,7 @@ def run_uninstall():
     """--uninstall: the program, its shortcuts, PATH entry and browser bridge. Chats, memory and settings
     (~\\.maxedcode) stay unless --purge. -> exit code."""
     root = uninstall_root()
-    if is_checkout(root / PROGRAM) or is_checkout(root) or not (root / PROGRAM / "maxedcode" / "config.py").exists():
+    if is_checkout(root / PROGRAM) or is_checkout(root) or not has_program(root / PROGRAM):
         say(f"no maxedcode install in {root} (nothing removed)", "warn")
         return 1 if ARGS.dir else 0
     print(c("\n  maxedcode - uninstall\n  ---------------------", "36;1"))

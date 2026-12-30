@@ -225,7 +225,7 @@ class PersistentShellTests(unittest.TestCase):
             self.assertGreater(int(p.stdout.strip() or 0), 3)
 
     def test_headless_document_loop_does_not_shadow_flags_dictionary(self):
-        path = Path(__file__).parents[1] / "maxedcode" / "headless.py"
+        path = Path(__file__).parents[1] / "maxedcode" / "turn" / "headless.py"
         module = ast.parse(path.read_text(encoding="utf-8"))
         function = next(n for n in module.body if isinstance(n, ast.AsyncFunctionDef) and n.name == "_run_impl")
         shadowing = [

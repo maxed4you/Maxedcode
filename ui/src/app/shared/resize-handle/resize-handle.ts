@@ -3,7 +3,8 @@ import { WindowMemory } from '../../window-memory/window-memory';
 
 /**
  * <div class="resize" mxResizeHandle [panel]="side" widthKey="sideW" [smallest]="220" [largest]="420"></div>:
- * dragging this edge changes the panel's width; the width is remembered under `widthKey`.
+ * dragging this edge changes the panel's width; the width is remembered under `widthKey`. The panel's styles use it as
+ * `width: var(--dragged-width, 280px)`, so a rule for a folded or narrow layout can set another width.
  * `fromRight`: the panel is on the right side of the window, so dragging left makes it wider.
  */
 @Directive({
@@ -49,7 +50,6 @@ export class ResizeHandle {
   }
 
   private setWidth(width: number): void {
-    this.panel().style.width = width + 'px';
-    this.panel().style.maxWidth = 'none';
+    this.panel().style.setProperty('--dragged-width', width + 'px');
   }
 }

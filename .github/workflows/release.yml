@@ -54,21 +54,14 @@ jobs:
           cd agent
           python -m pytest -q tests/test_installer.py
       - name: Build Maxedcode_setup.zip and maxedcode.zip
-        shell: pwsh
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File installer/build.ps1
-          # the program alone (installer/app: no tests, no docs) for install.ps1, install.sh and auto-update, as
-          # opencode ships a built package; with what Linux / macOS need and Maxedcode_setup.exe does not:
-          # bootstrap.sh. Packed with Python's zipfile, not Compress-Archive: forward slashes in the names, 755 for
-          # *.sh (installer/zip_program.py); Windows unpacks it the same way
-          Copy-Item installer/bootstrap.sh installer/app/bootstrap.sh
-          python installer/zip_program.py installer/app installer/maxedcode.zip
+        # maxedcode.zip is the program alone (no tests, no docs) for install.ps1, install.sh and auto-update
+        run: python installer/build.py
       - uses: actions/upload-artifact@v4
         with:
           name: Maxedcode_setup
           path: |
-            installer/Maxedcode_setup.zip
-            installer/maxedcode.zip
+            build/Maxedcode_setup.zip
+            build/maxedcode.zip
 
   npm:
     needs: setup-zip
@@ -118,9 +111,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Maxedcode_setup
-          path: installer
+          path: build
       - name: The Linux / macOS setup script (the same as install.sh)
-        run: cp install.sh installer/maxedcode-setup.sh
+        run: cp install.sh build/maxedcode-setup.sh
       - name: Release notes (this version's part of CHANGELOG.md + how to install)
         shell: pwsh
         run: |
@@ -140,7 +133,7 @@ jobs:
           prerelease: ${{ contains(github.ref_name, '-') }}
           make_latest: ${{ !contains(github.ref_name, '-') }}
           files: |
-            installer/Maxedcode_setup.zip
-            installer/maxedcode.zip
-            installer/maxedcode-setup.sh
+            build/Maxedcode_setup.zip
+            build/maxedcode.zip
+            build/maxedcode-setup.sh
           generate_release_notes: true

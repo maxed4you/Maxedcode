@@ -232,14 +232,14 @@ class ClaudeCodeStyleGuardTests(unittest.TestCase):
 
 class CompactAndPromptHintTests(unittest.TestCase):
     def test_summary_text_reads_only_compact_anchors(self):
-        from maxedcode import compact
+        from maxedcode.turn import compact
         anchor = {"role": "user", "content": '<compact id="s1">\n# Objective\nfix it\n(3 messages compressed)</compact>'}
         self.assertEqual(compact.summary_text(anchor), "# Objective\nfix it\n(3 messages compressed)")
         self.assertEqual(compact.summary_text({"role": "user", "content": "hello"}), "")
         self.assertEqual(compact.summary_text({"role": "assistant", "content": '<compact id="x">a</compact>'}), "")
 
     def test_deep_think_keywords(self):
-        from maxedcode import config
+        from maxedcode.settings import config
         for text in ("ultrathink: fix the parser", "please think hard", "подумай хорошо и почини", "Глубоко подумай"):
             self.assertTrue(config.DEEP_THINK_RE.search(text), text)
         for text in ("fix the parser", "подумай, что ещё добавить", "I think hardware is fine"):
@@ -248,7 +248,7 @@ class CompactAndPromptHintTests(unittest.TestCase):
 
 class EditCardTests(unittest.TestCase):
     def test_card_shows_real_disk_diff_with_file_line_numbers(self):
-        from maxedcode.ui.widgets import Card
+        from maxedcode.tui.widgets import Card
         card = Card("edit_file", {"path": "C:\\x\\a.py", "old_text": "return 1", "new_text": "return 2"})
         self.assertTrue(card.disk_change("a\nreturn 1\nz\n", "a\nreturn 2\nz\n"))
         self.assertIn(" 2 -return 1", str(card.diff))
@@ -259,7 +259,7 @@ class EditCardTests(unittest.TestCase):
     def test_patch_card_is_a_diff_before_and_after_the_edit(self):
         # /history and subagent tabs rebuild the card after the patch is on disk: it used to fall
         # back to raw JSON with escaped newlines.
-        from maxedcode.ui.widgets import Card
+        from maxedcode.tui.widgets import Card
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "chain.ts"
             f.write_text("a\nb\nexport const x = 1;\nz\n", encoding="utf-8")
@@ -279,7 +279,7 @@ class EditCardTests(unittest.TestCase):
             self.assertIsNone(bad.diff)
 
     def test_write_file_card_is_clipped(self):
-        from maxedcode.ui.widgets import Card
+        from maxedcode.tui.widgets import Card
         with tempfile.TemporaryDirectory() as d:
             body = "".join(f"x{i}\n" for i in range(500))
             text = str(Card("write_file", {"path": str(Path(d) / "big.py"), "content": body}).diff)
@@ -299,7 +299,7 @@ class EditProgressTests(unittest.TestCase):
         self.assertEqual(status, "Composing: Writing file → app.py · 3 lines (call 2)…")
 
     def test_step_after_successful_tools_gets_short_think_budget(self):
-        from maxedcode import config
+        from maxedcode.settings import config
         ok = [{"role": "user", "content": "x"}, {"role": "assistant", "content": ""},
               {"role": "tool", "tool_call_id": "1", "content": "OK, edited a.py"}]
         failed = ok[:-1] + [{"role": "tool", "tool_call_id": "1", "content": "Error: old_text found 0 times"}]

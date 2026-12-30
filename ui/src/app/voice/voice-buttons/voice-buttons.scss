@@ -21,6 +21,7 @@
 }
 
 :host {
+  flex: none;
   display: inline-flex;
   gap: 4px;
 }

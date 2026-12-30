@@ -23,14 +23,18 @@ os.environ.update(AGENT_HOME=str(TMP / "home"), USERPROFILE=str(TMP / "profile")
                   AGENT_CTX="32768", AGENT_MODEL="fake")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import maxedcode.ui.app as appmod  # noqa: E402
-from maxedcode import (appsettings, config, headless, hooks, launch, memory, permissions, shelltool,  # noqa: E402
-                       skills, tools)
-from maxedcode import servers  # noqa: E402
+import maxedcode.tui.app as appmod  # noqa: E402
+from maxedcode import shelltool, tools  # noqa: E402
+from maxedcode.knowledge import hooks, memory, skills  # noqa: E402
+from maxedcode.models import launch  # noqa: E402
+from maxedcode.settings import appsettings, config  # noqa: E402
+from maxedcode.tools import permissions  # noqa: E402
+from maxedcode.turn import headless  # noqa: E402
+from maxedcode.models import servers  # noqa: E402
 from maxedcode.tools import readonly, runners, undo  # noqa: E402
-from maxedcode.ui.app import AgentApp, S  # noqa: E402
-from maxedcode.ui.screens import Pick  # noqa: E402
-from maxedcode.ui.widgets import Prompt  # noqa: E402
+from maxedcode.tui.app import AgentApp, S  # noqa: E402
+from maxedcode.tui.screens import Pick  # noqa: E402
+from maxedcode.tui.widgets import Prompt  # noqa: E402
 
 OLD_CWD = os.getcwd()
 
@@ -375,7 +379,7 @@ class WindowApprovalTests(unittest.TestCase):
 
     def asked(self, name, args, mode="plan"):
         """The calls the window was asked about; the answer is no, so nothing runs."""
-        from maxedcode import headless
+        from maxedcode.turn import headless
         got = []
 
         async def ask(tool, a, why):
@@ -404,7 +408,8 @@ class WindowApprovalTests(unittest.TestCase):
         self.assertIn("read-only", out)
 
     def test_always_for_a_click_allows_only_that_click(self):
-        from maxedcode import headless, permissions
+        from maxedcode.tools import permissions
+        from maxedcode.turn import headless
         click = {"action": "click", "ref": 5}
         rules = []
         with patch.object(permissions, "add", side_effect=lambda kind, rule: rules.append(rule)), \

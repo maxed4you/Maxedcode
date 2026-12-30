@@ -1,8 +1,4 @@
-/** A part of a path on the explorer's path bar: its name and the folder it leads to. */
-export interface PathPart {
-  name: string;
-  path: string;
-}
+import { PathPart } from './interfaces/path-part';
 
 /** The parts of a folder's path, from its drive or root on (C:\a\b -> C:\, a, b; /home/me -> /, home, me). */
 export function pathParts(folder: string): PathPart[] {

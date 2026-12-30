@@ -8,7 +8,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from maxedcode import config, permissions
+from maxedcode.settings import config
+from maxedcode.tools import permissions
 from maxedcode.tools import computer as c
 from maxedcode.tools.catalog import session_catalog
 from maxedcode.tools.schemas import BUILTIN
@@ -104,7 +105,7 @@ class Calls(unittest.TestCase):
                 self.assertIsNone(permissions.check_call("computer", {"do": "click", "ref": 2}, "click"))
 
     def test_looking_never_asks_and_acting_does(self):
-        from maxedcode import headless
+        from maxedcode.turn import headless
         with patch.object(headless, "APPROVE_MODE", "manual"):
             self.assertIsNone(headless.approval_reason("computer", {"do": "read"}, None))
             self.assertTrue(headless.approval_reason("computer", {"do": "click", "ref": 1}, None))

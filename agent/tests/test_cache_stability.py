@@ -15,11 +15,13 @@ from unittest.mock import patch
 _TEST_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-cache-tests-")
 os.environ["AGENT_HOME"] = _TEST_HOME.name
 
-from maxedcode import compact, config, memory, state, subagent
-from maxedcode.cachekey import cache_key, extra_body, subagent_body
-from maxedcode.tool_validation import sanitize_tool_history
+from maxedcode.knowledge import memory
+from maxedcode.settings import config
+from maxedcode.turn import compact, state, subagent
+from maxedcode.models.cachekey import cache_key, extra_body, subagent_body
+from maxedcode.tools.tool_validation import sanitize_tool_history
 from maxedcode.tools import tool_request_policy
-from maxedcode.ui import app
+from maxedcode.tui import app
 from maxedcode.util import build_content, squash_loops, wire
 
 _KIND = config.SERVER_KIND
@@ -286,7 +288,7 @@ class ReasoningLoopTests(unittest.TestCase):
 
 class CacheDebugTests(unittest.TestCase):
     def test_reports_append_only_and_first_difference(self):
-        from maxedcode import cachedebug
+        from maxedcode.models import cachedebug
         cachedebug._prev.update({"msgs": None, "tools": None, "tmpl": None, "choice": None})
         base = [{"role": "system", "content": "s"}, {"role": "user", "content": "q"}]
         tools = [spec("t", {})]
@@ -329,7 +331,7 @@ class BtwForkTests(unittest.IsolatedAsyncioTestCase):
         return agent, calls
 
     async def test_mid_turn_btw_forks_from_the_last_request_and_waits_for_the_step(self):
-        from maxedcode.ui.screens import BtwScreen
+        from maxedcode.tui.screens import BtwScreen
         agent, calls = self.agent_with_client()
         sent = [{"role": "system", "content": "s"}, {"role": "user", "content": "<user_input>task</user_input>"},
                 {"role": "assistant", "content": "", "tool_calls": [{"id": "r", "type": "function",

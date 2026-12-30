@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from maxedcode import headless
+from maxedcode.turn import headless
 
 
 def lines(buf):
@@ -63,7 +63,8 @@ class AppSettingsTests(unittest.TestCase):
     def setUp(self):
         import tempfile
         from pathlib import Path
-        from maxedcode import appsettings, servers
+        from maxedcode.models import servers
+        from maxedcode.settings import appsettings
         self.s = appsettings
         root = Path(tempfile.mkdtemp())
         self.user, self.cfg, self.answers = root / "settings.json", root / "connection.json", root / "answers.json"
@@ -122,6 +123,12 @@ class AppSettingsTests(unittest.TestCase):
         # a server set by the installer or the CLI (connection.json) is kept when the window reads its settings
         self.cfg.write_text('{"base_url": "http://cli:8080/v1"}', encoding="utf-8")
         self.assertEqual(self.s.get()["server"]["recent"][0]["base_url"], "http://h2:1/v1")
+
+    def test_only_a_server_of_the_own_network_is_local(self):
+        for url, local in (("http://127.0.0.1:8080/v1", True), ("http://192.168.0.10:1234/v1", True),
+                           ("https://api.openai.com/v1", False), ("https://api.fireworks.ai/inference/v1", False)):
+            with patch.object(self.s.config, "BASE_URL", url):
+                self.assertEqual(self.s.get()["server"]["local"], local, url)
 
     def test_a_bad_value_writes_nothing(self):
         with self.assertRaises(ValueError) as error:
@@ -241,7 +248,7 @@ class AppCliTests(unittest.TestCase):
     def setUp(self):
         import tempfile
         from pathlib import Path
-        from maxedcode import appcli
+        from maxedcode.webapp import appcli
         self.c = appcli
         root = Path(tempfile.mkdtemp())
         self.perms, self.mcp = root / "permissions.json", root / "mcp.json"

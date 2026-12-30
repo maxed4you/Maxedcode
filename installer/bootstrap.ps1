@@ -1,4 +1,4 @@
-# maxedcode setup, step 1 (Maxedcode_setup.exe runs it; build.ps1 puts it into the setup next to install.py).
+# maxedcode setup, step 1 (Maxedcode_setup.exe runs it; build.py puts it into the setup next to install.py).
 # Finds a Python 3.10+ that is not the Microsoft Store one, or installs Python 3.12 (winget, else the python.org
 # installer, for this user, no admin rights), and writes the path of its python.exe to $env:MX_PYFILE.
 # The Microsoft Store Python is skipped on purpose: Windows gives it a private copy of AppData and of the user

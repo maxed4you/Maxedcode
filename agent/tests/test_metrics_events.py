@@ -1,6 +1,6 @@
 import unittest
 
-from maxedcode.events import EventEmitter, EventMetrics
+from maxedcode.turn.events import EventEmitter, EventMetrics
 
 
 class EventMetricTests(unittest.TestCase):

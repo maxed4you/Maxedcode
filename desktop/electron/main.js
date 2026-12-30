@@ -55,7 +55,7 @@ const options = {
   port: parseInt(readOption('port'), 10) || DEFAULT_PORT,
   python: readOption('python') || (process.platform === 'win32' ? 'python' : 'python3'),
   agent: readOption('agent') || findAgent(),
-  configs: readOption('configs'),             // configs/ of the program (maxedcode/configs.py): texts.csv is there
+  configs: readOption('configs'),             // configs/ of the program (maxedcode/settings/configs.py): texts.csv is there
   createShortcuts: process.argv.includes('--create-shortcuts'),
 }
 
@@ -284,7 +284,7 @@ function closeQuestion(running) {
 
 /**
  * A text in the page's language (the one it last told the server, else English): configs/texts.csv, which an
- * installation writes, else the texts.csv the program brings (maxedcode/configs.py texts_file).
+ * installation writes, else the texts.csv the program brings (maxedcode/settings/configs.py texts_file).
  */
 function text(key, values) {
   const lang = pageLanguage() || app.getLocale().slice(0, 2)      // a language without texts: English

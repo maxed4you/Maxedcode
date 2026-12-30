@@ -1,4 +1,4 @@
-"""A model start is "done" only when the model really is in memory, and never sooner (maxedcode/launch.py).
+"""A model start is "done" only when the model really is in memory, and never sooner (maxedcode/models/launch.py).
 
 Each program is played by a small HTTP server on this PC that answers the way the real one does while it loads
 (LM Studio's model list, llama-server's 503, Ollama's /api/ps) and turns "loaded" after a set number of
@@ -18,7 +18,7 @@ from unittest.mock import patch
 _HOME = tempfile.TemporaryDirectory(prefix="maxedcode-loading-tests-")
 os.environ.setdefault("AGENT_HOME", _HOME.name)
 
-from maxedcode import launch, servers  # noqa: E402
+from maxedcode.models import launch, servers  # noqa: E402
 
 launch.home = lambda: Path(_HOME.name)
 launch.state_file = lambda: Path(_HOME.name) / "launch.json"      # configs/launch.json of this suite alone
@@ -389,7 +389,7 @@ class ConnectionAfterStart(unittest.TestCase):
     """A model started on the Start models tab is the agent's server at once: Connection shows its address and
     that it was started there, with nothing to set by hand."""
     def setUp(self):
-        from maxedcode import appsettings
+        from maxedcode.settings import appsettings
         self.s = appsettings
         launch.save_state({})
         root = Path(tempfile.mkdtemp())

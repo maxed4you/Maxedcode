@@ -1,6 +1,6 @@
 import unittest
 
-from maxedcode.tool import ToolRegistry
+from maxedcode.tools.tool import ToolRegistry
 from maxedcode.tools.schemas import BUILTIN
 
 
