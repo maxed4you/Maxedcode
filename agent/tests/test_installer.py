@@ -188,6 +188,22 @@ class StrataDefaultTests(unittest.TestCase):
                              ["configure.bat", "maxed.bat", "shortcuts.bat", "uninstall.bat"])
         self.assertEqual(root, ["README.txt", "maxedcode CLI.bat", "maxedcode app.bat", "program"])
 
+    @WINDOWS_ONLY
+    def test_update_from_the_app_window_keeps_console_python(self):
+        """The window runs on pythonw.exe: the terminal launchers written by its update must not."""
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("python.exe", "pythonw.exe"):
+                (Path(d) / name).touch()
+            dest = Path(d) / "program"
+            (dest / "desktop" / "electron").mkdir(parents=True)
+            with patch.object(install.sys, "executable", str(Path(d) / "pythonw.exe")):
+                install.write_launchers(dest)
+            for path in (Path(d) / "maxedcode CLI.bat", *(dest / "bin").iterdir()):
+                text = path.read_text(encoding="utf-8")
+                self.assertIn(str(Path(d) / "python.exe"), text, path.name)
+                self.assertNotIn("pythonw.exe", text, path.name)
+            self.assertIn("pythonw.exe", (Path(d) / "maxedcode app.bat").read_text(encoding="utf-8"))
+
     def test_path_moves_to_bin(self):
         old = Path(r"C:\Users\you\.maxedcode")
         new = Path(r"C:\Users\you\AppData\Local\Programs\maxedcode\program\bin")

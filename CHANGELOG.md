@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1
+
+- Windows: `maxed` in a terminal works again after an update started by the app window. That update wrote `pythonw.exe` (Python without a console) into `maxed.bat`, `maxedcode CLI.bat` and the other terminal launchers, so nothing appeared; they now always get `python.exe`. Installing this version repairs them.
+
 ## 2.0.0
 
 - App window: one program for Windows, macOS and Linux, on x64 and ARM64 (Electron). It replaces the Windows-only

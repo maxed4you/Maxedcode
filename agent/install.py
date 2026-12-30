@@ -1223,7 +1223,7 @@ def write_launchers(dest):
         files[root / "maxedcode app.bat"] = APP_LAUNCH
     (dest / "bin").mkdir(parents=True, exist_ok=True)
     for path, text in files.items():
-        path.write_text(text.replace("{pyw}", windowless_python()).replace("{py}", sys.executable),
+        path.write_text(text.replace("{pyw}", windowless_python()).replace("{py}", console_python()),
                         encoding="utf-8", newline="\r\n")
     for name in OLD_FILES:
         for folder in (root, dest):
@@ -1232,6 +1232,14 @@ def write_launchers(dest):
     old = root / OLD_LAUNCHER
     if old.exists():
         old.write_text('@echo off\ncall "%~dp0maxedcode CLI.bat"\n', encoding="utf-8", newline="\r\n")
+
+
+def console_python():
+    """python.exe next to this Python: an update started by the app window runs on pythonw.exe, which shows nothing
+    in a terminal."""
+    exe = Path(sys.executable)
+    python = exe.with_name("python.exe")
+    return str(python) if exe.name.lower() == "pythonw.exe" and python.exists() else sys.executable
 
 
 def windowless_python():
