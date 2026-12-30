@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 // npm entry point (npm i -g maxedcode / npx maxedcode).
-// The first run of this package opens the setup window (agent/install.py + install_gui.py, as Maxedcode_setup.exe):
-// the install folder, the model server, the options; a maxedcode installed before (the zip, install.ps1) is offered
-// as the folder to update. After an npm update to a version newer than the installed one, the next run updates that
-// install quietly (install.py --update: the server, chats, settings, shortcuts and PATH stay); an install that
-// updated itself from GitHub (maxedcode/update.py) to something newer is never taken back. Then it runs maxed with
-// the same arguments: maxedcode, maxedcode app, maxedcode --print "..." ...
-// Right after the setup window nothing more starts by itself: the window has its own "Open maxedcode" button.
+// The first run installs the program with nothing asked (agent/install.py --brief: the default folder, the model server that
+// runs on this computer) and goes on to what was typed: maxedcode, maxedcode app, maxedcode --print "..." ...
+// A maxedcode installed before (the zip, install.ps1) is used as it is. A package newer than the installed version
+// updates it quietly (install.py --update: the server, chats, settings, shortcuts and PATH stay); an install that
+// updated itself from GitHub (maxedcode/update.py) to something newer is never taken back.
+// maxedcode setup: the setup window, to choose the folder, the server and the options.
 // Files npm downloads carry no "from the internet" mark, so nothing here needs a paid code signature.
 // One package for every system: on Linux / macOS it finds python3 3.10+ (and says how to get it when there is none),
 // installs to $XDG_DATA_HOME/maxedcode (~/.local/share/maxedcode) and runs program/bin/maxed (a shell script);
@@ -39,7 +38,7 @@ function readStamp () {
 function findPosixPython () {
   const out = path.join(os.tmpdir(), 'maxedcode-npm-python-' + process.pid + '.txt')
   const r = spawnSync('sh', [path.join(ROOT, 'installer', 'bootstrap.sh')],
-    { stdio: 'inherit', env: Object.assign({}, process.env, { MX_PYFILE: out }) })
+    { stdio: ['inherit', 2, 2], env: Object.assign({}, process.env, { MX_PYFILE: out }) })
   let py = ''
   try { py = fs.readFileSync(out, 'utf8').trim() } catch (e) {}
   fs.rmSync(out, { force: true })
@@ -52,7 +51,7 @@ function findPython () {
   if (!WIN) return findPosixPython()
   const out = path.join(os.tmpdir(), 'maxedcode-npm-python-' + process.pid + '.txt')
   const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
-    path.join(ROOT, 'installer', 'bootstrap.ps1')], { stdio: 'inherit', env: Object.assign({}, process.env, { MX_PYFILE: out }) })
+    path.join(ROOT, 'installer', 'bootstrap.ps1')], { stdio: ['inherit', 2, 2], env: Object.assign({}, process.env, { MX_PYFILE: out }) })
   let py = ''
   try { py = fs.readFileSync(out, 'utf8').trim() } catch (e) {}
   fs.rmSync(out, { force: true })
@@ -93,26 +92,34 @@ function installedVersion (dir) {
   return '0'
 }
 
+const SAYS = {
+  first: 'first start, installing (a minute or two, only once) ...',
+  update: 'updating to ' + pkg.version + ' ...',
+  wizard: 'opening the setup window ...'
+}
+
+function remember (dir) {
+  fs.mkdirSync(HOME, { recursive: true })
+  fs.writeFileSync(STAMP, JSON.stringify({ version: pkg.version, dir }, null, 2))
+}
+
+// how: 'first' and 'update' ask nothing, 'wizard' is the setup window (else the console wizard)
 // -> the folder installed to, or '' when the setup window was closed before installing
-function install (dir, wizard) {
-  // --dir: the folder the wizard offers first (it asks anyway); for an update, the one to update
-  const args = [path.join(ROOT, 'agent', 'install.py'), '--dir', dir]
-  // the wizard is the setup window (install.py falls back to the console wizard, and with no console to the defaults);
-  // an update replaces the program files and asks nothing
-  if (!wizard) args.push('--update')
+function install (dir, how, options) {
+  const args = [path.join(ROOT, 'agent', 'install.py'), '--dir', dir].concat(options || [])
   // extra setup options, as for install.ps1: MAXEDCODE_ARGS="--base-url 192.168.0.10:1234 --model qwen3"
   if (process.env.MAXEDCODE_ARGS) args.push.apply(args, process.env.MAXEDCODE_ARGS.split(/\s+/).filter(Boolean))
-  console.log(wizard ? '\n  maxedcode: first start, opening the setup window ...' : '\n  maxedcode: updating to ' + pkg.version + ' ...')
+  console.error('\n  maxedcode: ' + SAYS[how])
   // the setup window may install to another folder: install.py writes the one it used to MX_DIRFILE
   const dirFile = path.join(os.tmpdir(), 'maxedcode-npm-dir-' + process.pid + '.txt')
-  const r = spawnSync(findPython(), args, { stdio: 'inherit', env: Object.assign({}, process.env, { MX_DIRFILE: dirFile }) })
+  // what setup says goes to stderr: the output of maxedcode --print stays the answer alone
+  const r = spawnSync(findPython(), args, { stdio: how === 'wizard' ? 'inherit' : ['inherit', 2, 2], env: Object.assign({}, process.env, { MX_DIRFILE: dirFile }) })
   let used = ''
   try { used = fs.readFileSync(dirFile, 'utf8').trim() } catch (e) {}
   fs.rmSync(dirFile, { force: true })
   if (r.status !== 0) fail('setup stopped (code ' + r.status + '); the log: ' + LOG)
   if (!used) return ''
-  fs.mkdirSync(HOME, { recursive: true })
-  fs.writeFileSync(STAMP, JSON.stringify({ version: pkg.version, dir: used }, null, 2))
+  remember(used)
   return used
 }
 
@@ -158,17 +165,18 @@ function main () {
   if (args[0] === 'uninstall') return uninstall(dir, args.slice(1))
   const setup = args[0] === 'setup'                // maxedcode setup: the setup window again
   if (setup) args = args.slice(1)
-  if (setup || !stamp.version || !fs.existsSync(launcher(dir))) {
-    // the first run of this package (or its install is gone): the setup window, never a silent install
-    const used = install(dir, true)
-    if (used) {
-      dir = used
-      if (!args.length) return installed(dir)
-    } else if (!fs.existsSync(launcher(dir))) {
-      fail('nothing was installed (the setup window was closed); run maxedcode again to install it')
-    }
+  if (setup) {
+    const used = install(dir, 'wizard')
+    if (!used) fail('nothing was installed (the setup window was closed)')
+    dir = used
+    if (!args.length) return installed(dir)
+  } else if (!fs.existsSync(launcher(dir))) {
+    // the app window (Electron, 110 MB) comes with the first maxedcode app; the terminal does not wait for it
+    dir = install(dir, 'first', ['--brief'].concat(args[0] === 'app' ? [] : ['--window-later'])) || dir
   } else if (newer(pkg.version, installedVersion(dir))) {
-    dir = install(dir, false) || dir
+    dir = install(dir, 'update', ['--update', '--brief']) || dir
+  } else if (stamp.dir !== dir) {
+    remember(dir)
   }
   const maxed = launcher(dir)
   if (!fs.existsSync(maxed)) fail('setup did not create ' + maxed + '; the log: ' + LOG)

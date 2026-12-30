@@ -9,6 +9,10 @@
 - Windows: starting Ollama no longer opens a row of terminal windows.
 - The chat's menu ("More actions") opens the console of the model server that runs (Strata, Basalt, llama.cpp ...) in the
   browser; a new chat has it too. A button's tooltip no longer comes back over the menu it opened.
+- npm: `npm install -g maxedcode`, then `maxedcode`: the first start installs by itself, with nothing asked, and goes on to
+  what you typed. It takes the model server that runs on this computer; the setup window is `maxedcode setup` now.
+- The second Windows window (WebView2, C#) is gone: the app window is Electron. Where Electron cannot be had, the app opens
+  in a window of Edge or in your browser.
 - For developers: one build for every system, a click on `build.cmd` (Windows) or `build.command` (macOS, Linux); the
   results are in `build/`.
 - For developers: the agent's modules are in folders by domain (`turn`, `models`, `settings`, `knowledge`, `tools`, `tui`,

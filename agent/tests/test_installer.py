@@ -250,6 +250,17 @@ class StrataDefaultTests(unittest.TestCase):
             cfg = json.loads((Path(d) / "configs" / "connection.json").read_text(encoding="utf-8"))
         self.assertEqual(cfg, {"home": "x", "base_url": install.STRATA_URL, "api_key": "local", "ctx": 8192})
 
+    def test_brief_shows_only_what_takes_long_and_errors(self):
+        out = io.StringIO()
+        with patch.dict(install.UI, {"sink": None, "errors": []}), patch.object(install, "log"), redirect_stdout(out):
+            install.brief()
+            install.section("Model")
+            install.say("copying files ...")
+            install.say("copied", "ok")
+            install.say("no internet", "err")
+            sys.stdout.close()
+        self.assertEqual(out.getvalue(), "  copying files ...\n  no internet\n")
+
     def test_strata_address_is_recognized(self):
         self.assertTrue(install.is_strata(install.candidates("127.0.0.1:8080")[0]))
         self.assertTrue(install.is_strata("http://localhost:8080/v1/"))

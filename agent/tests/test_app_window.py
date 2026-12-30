@@ -70,35 +70,6 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual(calls, [("window", 3077), ("server", 3077), ("edge", self.URL), ("quit", True)])
         self.assertNotIn("edge", [c[0] for c in self.launch("browser", edge=True)])       # the browser was asked for
 
-    def test_without_electron_the_webview2_window_on_windows_only(self):
-        for system, expected in (("nt", ("webview2", 3077)), ("posix", False)):
-            with patch.object(window, "electron_window", lambda port: False), \
-                    patch.object(window, "app_dir", lambda: APP_DIR), \
-                    patch.object(window, "os", type("os", (), {"name": system})), \
-                    patch.object(window, "webview2_window", lambda folder, port: (folder.name, port)):
-                self.assertEqual(window.start_window(3077), expected)
-
-    @unittest.skipUnless(os.name == "nt", "WebView2 is Windows only")
-    def test_the_webview2_window_compiles_and_a_failure_is_told(self):
-        script = APP_DIR.parent / "webview2" / "maxedcode.ps1"
-        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", str(script), "-Check"],
-                           capture_output=True, text=True, errors="replace", timeout=120)
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, "compiled"), r.stderr)
-        with tempfile.TemporaryDirectory() as d, patch.object(window, "APP_HOME", Path(d) / "home"), \
-                patch.object(electron, "processor", lambda: "x64"):
-            self.assertFalse(window.webview2_window(Path(d), 3099))                  # no script: Edge
-            (Path(d) / "maxedcode.ps1").write_text("exit 1", encoding="ascii")
-            self.assertFalse(window.webview2_window(Path(d), 3099))
-
-    def test_both_windows_give_the_page_the_same(self):
-        import re
-        names = r"^  (?:  )?(\w+): "
-        preload = (APP_DIR / "preload.js").read_text(encoding="utf-8")
-        bridge = (APP_DIR.parent / "webview2" / "maxedcode.cs").read_text(encoding="utf-8-sig")
-        bridge = bridge[bridge.index("window.maxedcodeDesktop = "):bridge.index('})()";')]
-        self.assertEqual(sorted(re.findall(names, preload[preload.index("exposeInMainWorld"):], re.M)),
-                         sorted(re.findall(names, bridge, re.M)))
-
     def test_asked_for_the_browser(self):
         self.assertEqual(self.launch("browser")[0], ("server", 3077))
         self.assertEqual(self.launch("browser", opened=False)[-1], ("say", f"open this address in a browser: {self.URL}"))
@@ -123,7 +94,7 @@ class StartWindowTests(unittest.TestCase):
                 patch.object(window.electron, "clean_up", lambda path: None), \
                 patch.object(window, "download", lambda folder: program), \
                 patch.object(window, "say", lambda text: None):
-            result = window.electron_window(3091)
+            result = window.start_window(3091)
         return result, started
 
     def test_the_command_names_the_app_port_python_and_agent(self):

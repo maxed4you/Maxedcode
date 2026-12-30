@@ -49,7 +49,7 @@ What gets installed:
    Deleted a shortcut? Type maxed shortcuts (or double-click program\bin\shortcuts.bat).
    The app window is Electron: setup downloads it once into C:\Users\YOU\.maxedcode\electron
    It also runs with Smart App Control on; if Windows refuses it on your PC, the
-   app uses its WebView2 window, which looks and works the same. No internet during setup? The window is downloaded at the first start.
+   app opens in a window of Microsoft Edge, or in your browser. No internet during setup? The window is downloaded at the first start.
    Each chat without a project works in its own folder under C:\Users\YOU\.maxedcode\chats;
    a project is any folder you pick above the input.
    README.txt in the install folder repeats all of this, and says where the browser extension is.

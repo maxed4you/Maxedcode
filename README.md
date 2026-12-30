@@ -81,7 +81,8 @@ npm install -g maxedcode
 maxedcode
 ```
 
-The first `maxedcode` sets everything up and asks where your model runs. After `npm update -g maxedcode` the next
+The first `maxedcode` installs itself (a minute or two, nothing is asked), takes the model server that runs on this PC
+and starts. No server yet? It says so and helps you start or choose one. After `npm update -g maxedcode` the next
 start updates the program and keeps your settings. `npx maxedcode` works too.
 
 **Setup zip:** download `Maxedcode_setup.zip` from
@@ -106,8 +107,8 @@ macOS (or any system with `curl`):
 curl -fsSL https://raw.githubusercontent.com/maxed4you/Maxedcode/main/install.sh | sh
 ```
 
-or the same npm package: `npm install -g maxedcode`, then `maxedcode` (it detects the system). In a terminal the
-setup wizard asks the install folder (default `~/.local/share/maxedcode`) and the model server; then:
+or the same npm package: `npm install -g maxedcode`, then `maxedcode` (it detects the system and asks nothing). In a terminal
+`install.sh` asks the install folder (default `~/.local/share/maxedcode`) and the model server; then:
 
 - the program goes to `<folder>/program` with its own Python environment `program/.venv` (the system Python is
   never changed; if it cannot make a venv, as on Debian / Ubuntu without `python3-venv`, setup uses uv and its own
@@ -122,8 +123,8 @@ installer options.
 
 > **About Windows warnings.** maxedcode has no paid code-signing certificate. The PowerShell and npm installs don't
 > trigger SmartScreen. The app window is Electron (about 110 MB, downloaded once from its official releases). It also
-> runs with Smart App Control on; if Windows refuses it on your PC, maxedcode uses its WebView2 window, which looks and
-> works the same. Only the `Maxedcode_setup.exe` from the zip may show
+> runs with Smart App Control on; if Windows refuses it on your PC, the app opens in a window of
+> Microsoft Edge, or in your browser. Only the `Maxedcode_setup.exe` from the zip may show
 > "Windows protected your PC": click **More info → Run anyway**. If Smart App Control blocks it, use the PowerShell or
 > npm install instead.
 
@@ -133,7 +134,7 @@ installer options.
 - Wizard through the one-liner: `$env:MAXEDCODE_ASK = "1"` before the command.
 - Another server: `$env:MAXEDCODE_ARGS = "--base-url 192.168.0.10:1234 --model qwen3"` before the command (works for
   `install.ps1` and npm).
-- The npm setup wizard again: `maxedcode setup`.
+- npm, with a choice of the folder, server and options: `maxedcode setup`.
 - Silent install from the zip: `Maxedcode_setup.exe --yes` (add `--dir`, `--base-url`, `--model`, `--ctx`, `--no-path`,
   `--no-shortcut` as needed).
 

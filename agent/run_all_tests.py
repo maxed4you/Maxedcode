@@ -26,6 +26,7 @@ SUITES = [
     ("configs/: every setting in one folder, earlier settings brought there, texts.csv kept across updates", "test_configs.py"),
     ("configs/: a file for each section of Settings, its schema, defaults, older versions", "test_sections.py"),
     ("MCP sign-in with OAuth: tokens kept encrypted, the browser's way back, a turn that is not signed in", "test_mcp_auth.py"),
+    ("npm: the first run installs with nothing asked, updates, the wizard only on request", "test_npm_launcher.py"),
     ("Compact tool catalog and stable inner signatures", "test_tool_catalog.py"),
     ("Schema-guided tool-input repair", "test_tool_input_repair.py"),
     ("Restricted Code Mode interpreter", "test_code_mode.py"),

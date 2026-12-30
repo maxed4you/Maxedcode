@@ -142,6 +142,14 @@ def say(msg, kind=""):
     print(f"  {c(sym, code)} {msg if kind else c(msg, '90')}")
 
 
+def brief():
+    """--brief: only what takes long ("... ..."), a download's percent and errors are shown; all of it is in the log."""
+    shown = sys.stdout
+    UI["sink"] = lambda msg, kind: (kind == "err" or msg.endswith("...") or "%" in msg) and \
+        print(f"  {msg}", file=shown, flush=True)
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+
+
 def section(title):
     print("\n" + c(title, "36;1"))
 
@@ -899,8 +907,9 @@ def copy_files(dest):
         try:
             shutil.copytree(SRC_DESKTOP, dest / "desktop", dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("__pycache__", "node_modules"))
-        except shutil.Error as e:     # an open window holds desktop\webview2\lib\*.dll; everything else is copied
+        except shutil.Error as e:     # a file held open; everything else is copied
             log(f"window files in use: {e.args[0]}")
+        shutil.rmtree(dest / "desktop" / "webview2", ignore_errors=True)      # the second window, up to 2.0.1
     say("program files copied", "ok")
 
 
@@ -2151,6 +2160,9 @@ def parse():
     p.add_argument("--ctx", type=int)
     p.add_argument("--configure", action="store_true", help="only change server/model, no copying and no pip")
     p.add_argument("--yes", "-y", action="store_true", help="ask nothing, take the default answers")
+    p.add_argument("--brief", action="store_true", help="ask nothing (--yes) and say little: npm's first start")
+    p.add_argument("--window-later", action="store_true",
+                   help="download the app window (Electron, 110 MB) at the first start of the app, not now")
     p.add_argument("--no-deps", action="store_true", help="do not install Python packages")
     p.add_argument("--no-shortcut", action="store_true", help="do not create the desktop shortcut")
     p.add_argument("--no-path", action="store_true", help="do not add the install folder to PATH (maxed)")
@@ -2171,6 +2183,7 @@ def parse():
     a = p.parse_args()
     if a.first_run:
         a.configure = True
+    a.yes = a.yes or a.brief
     a.base_url = a.base_url or (os.environ.get("AGENT_BASE_URL") if a.yes else None)
     return a
 
@@ -2183,6 +2196,8 @@ def main():
     if sys.version_info < (3, 10):
         sys.exit(f"Python 3.10 or newer is required, found {sys.version.split()[0]}")
     log(f"--- setup {time.strftime('%Y-%m-%d')}: {sys.executable} {sys.version.split()[0]} {sys.argv[1:]}")
+    if ARGS.brief:
+        brief()
     if ARGS.launchers:
         refresh_launchers(HERE)
         return
@@ -2336,7 +2351,7 @@ def run_install(dest, cur, base, key, models, kind, model, ctx, want):
     if want.get("link"):
         shortcut(dest)
     if not ARGS.configure:
-        app_window(dest, bool(want.get("link")))
+        app_window(dest, bool(want.get("link")), download=not ARGS.window_later)
     if want.get("path"):
         add_to_path(dest, stale)
     if want.get("test"):

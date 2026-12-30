@@ -2,7 +2,7 @@
 // some PCs' antivirus or policy stopped (a .bat that decodes a packed payload looks suspicious).
 //   1. the program (app.zip, an embedded resource) is unpacked into %TEMP%
 //   2. bootstrap.ps1 finds Python 3.10+ (not the Microsoft Store one) or installs Python 3.12 for this user
-//   3. install.py opens the setup window: it installs the program, downloads the Python packages, WebView2...
+//   3. install.py opens the setup window: it installs the program, downloads the Python packages, the app window...
 // Arguments go to install.py as they are: Maxedcode_setup.exe --yes --base-url 192.168.0.10:1234 --model qwen3
 // The log of every run: %TEMP%\maxedcode-setup.log
 using System;

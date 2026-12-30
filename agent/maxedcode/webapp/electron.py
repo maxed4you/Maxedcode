@@ -11,7 +11,7 @@ A developer who ran `npm install` in desktop/electron gets that copy instead (no
 Windows' Smart App Control runs an unsigned program only when Microsoft already knows that very file. The official
 electron.exe of 44.13.3 and of older versions is known, the one of 45.8.2 was refused (2026-12-27). So the file is used
 as it comes (renamed, never signed or changed), and a new version goes into package.json only after it has started on
-a PC with Smart App Control on. Where Windows still refuses it: desktop/webview2 (window.webview2_window).
+a PC with Smart App Control on. Where Windows still refuses it: a window of Edge (window.edge_window), else the browser.
 
 Standard library only: setup uses this before maxedcode's own packages are installed.
 """

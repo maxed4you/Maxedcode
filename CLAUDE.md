@@ -19,12 +19,11 @@ python install.py --launchers              # from <install>\program: launchers/R
 python local_agent.py                      # without a server (git clone) it first asks for the server: install.py --first-run
 start.bat (repository)  |  maxed (after installation, from any folder)   # TUI (program\bin\maxed.bat in the current CMD window)
 irm .../install.ps1 | iex                  # one-line install (repo root): Python + download + install.py --yes
-npm i -g maxedcode; maxedcode              # npm (bin/maxedcode.js): the first run of the package opens the setup window
-                                           # (bootstrap.ps1 + install.py --dir <offered folder>, as Maxedcode_setup.exe; an install
-                                           # made before is offered for update; the folder chosen comes back via MX_DIRFILE);
-                                           # after an npm update to a version above the installed one — install.py --update into
-                                           # that folder (never a downgrade of a self-updated install); then maxed.bat with the
-                                           # same arguments; folder — ~\.maxedcode\npm-install.json; maxedcode setup
+npm i -g maxedcode; maxedcode              # npm (bin/maxedcode.js): the first run installs with nothing asked (bootstrap.ps1 +
+                                           # install.py --brief --window-later: Electron comes with the first `maxedcode app`) and goes on
+                                           # to what was typed; an install made before is used as it is; a package newer than the installed
+                                           # version: install.py --update (never a downgrade of a self-updated install); folder —
+                                           # ~\.maxedcode\npm-install.json; the wizard: maxedcode setup
 maxed --update                             # look for a newer release now and install it (auto-update, see below)
 ```
 **Auto-update** (`maxedcode/update.py`, version in `maxedcode/version.py`): at every start the CLI and the app window
@@ -124,9 +123,8 @@ turns its shortcuts and taskbar pin to the new window, `main.js` copies its Loca
 moves the settings in it into app-config.json. A window that dies at once (a missing library) → the
 browser (`window.runs`). **Smart App Control** runs an unsigned file only when
 Microsoft knows it: the official electron.exe of 44.13.3 starts, 45.8.2 was refused, so it is never signed or changed, and a
-new version is first tried on a PC with it on. Refused or not downloaded: `desktop/webview2` (`window.webview2_window`:
-Windows PowerShell compiles maxedcode.cs in memory, WebView2 draws; its `Bridge` script gives the page the same
-`window.maxedcodeDesktop` as preload.js: change both together), then an `--app` window of Edge (`window.edge_window`).
+new version is first tried on a PC with it on. Refused or not downloaded: an `--app` window of Edge
+(`window.edge_window`), else the browser. Electron is the only window of our own.
 
 **App window:** one program for Windows, macOS and Linux on x64 and ARM64 — `python local_agent.py --app`
 (`webapp/window.py`). Three parts:
