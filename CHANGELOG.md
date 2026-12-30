@@ -3,6 +3,7 @@
 ## 2.0.1
 
 - Windows: `maxed` in a terminal works again after an update started by the app window. That update wrote `pythonw.exe` (Python without a console) into `maxed.bat`, `maxedcode CLI.bat` and the other terminal launchers, so nothing appeared; they now always get `python.exe`. Installing this version repairs them.
+- App window: `/btw` works again. The Enter that sent the question also closed its answer at once. Closed before the answer came, the question now goes on in the chat, and the Enter that closes it no longer stops a running turn.
 
 ## 2.0.0
 

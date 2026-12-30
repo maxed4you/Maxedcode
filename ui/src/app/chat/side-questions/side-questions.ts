@@ -59,7 +59,7 @@ export class SideQuestions {
     const shown = this.popup();
     if (!shown) return;
     this.popup.set(null);
-    if (shown.id && this.waiting.get(shown.id) === shown) {
+    if (shown.answer.phase() === 'running') {
       shown.session.add({ kind: 'side', question: shown.question, answer: shown.answer });
     }
   }
