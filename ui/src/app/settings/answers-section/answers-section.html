@@ -12,7 +12,11 @@
           }
         </div>
         <mx-effort-track [levels]="levels()" [level]="effort()" [label]="'effortDefault' | language" (levelChange)="keepEffort($event)" />
-        <p class="set-hint">{{ 'effortInfo' | language }}</p>
+        @if (alwaysThinks()) {
+          <p class="set-hint">{{ 'effortAlways' | language: { level: ('effort.' + levels()[0] | language) } }}</p>
+        } @else {
+          <p class="set-hint">{{ 'effortInfo' | language }}</p>
+        }
       </div>
     </mx-settings-group>
 

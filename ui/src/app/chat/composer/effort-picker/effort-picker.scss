@@ -28,6 +28,14 @@
   cursor: help;
 }
 
+// this model has no "off"
+p {
+  margin: 8px 4px 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
 .ef-reset {
   font-size: 12px;
   color: var(--muted);

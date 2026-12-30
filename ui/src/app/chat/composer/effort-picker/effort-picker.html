@@ -9,4 +9,7 @@
     }
   </div>
   <mx-effort-track [levels]="levels()" [level]="level()" [usual]="defaultLevel()" [label]="'effort' | language" (levelChange)="moved($event)" />
+  @if (alwaysThinks()) {
+    <p>{{ 'effortAlways' | language: { level: ('effort.' + levels()[0] | language) } }}</p>
+  }
 </div>

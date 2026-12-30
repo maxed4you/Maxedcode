@@ -25,6 +25,8 @@ export class EffortPicker {
   readonly session = input.required<ChatSession>();
 
   protected readonly levels = this.agentSettings.efforts;
+  /** The model has no "off": said under the track, or people look for it. */
+  protected readonly alwaysThinks = computed(() => !this.levels().includes('off'));
   protected readonly defaultLevel = computed(() => fitEffort(this.agentSettings.defaultEffort(), this.levels()));
   /** The level in use: the chat's own, else the default, as the model has it. */
   protected readonly level = computed(() => fitEffort(this.session().effort() || this.agentSettings.defaultEffort(), this.levels()));

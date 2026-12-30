@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AgentSettings } from '../../../agent-settings/agent-settings';
 import { ChatSession } from '../../session/chat-session';
 import { EffortPicker } from './effort-picker';
 
@@ -19,5 +20,13 @@ describe('EffortPicker', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('says that a model without "off" always thinks', async () => {
+    const note = () => fixture.nativeElement.querySelector('p');
+    expect(note()).toBeNull();
+    TestBed.inject(AgentSettings).efforts.set(['low', 'medium', 'high', 'xhigh', 'ultra']);
+    await fixture.whenStable();
+    expect(note()).toBeTruthy();
   });
 });

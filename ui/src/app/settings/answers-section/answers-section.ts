@@ -42,6 +42,8 @@ export class AnswersSection implements OnDestroy {
   });
 
   protected readonly levels = this.agentSettings.efforts;
+  /** The model has no "off". */
+  protected readonly alwaysThinks = computed(() => !this.levels().includes('off'));
   /** A level was chosen here (not the usual one of the program). */
   protected readonly ownEffort = computed(() => this.sliding() ?? this.saved()['effort']);
   protected readonly effort = computed(() => fitEffort(this.ownEffort() || 'medium', this.levels()));
