@@ -1,6 +1,9 @@
 <div class="hero">
-  <div class="hero-brand"><span class="mark">&gt;_</span><span>maxedcode</span></div>
+  <div class="name">
+    <mx-start-scene />
+    <h1><mx-badge [size]="38" />maxedcode</h1>
+  </div>
   <button #folderButton class="hero-folder" [title]="folder()" (click)="folderMenu(folderButton)">
-    <mx-icon name="folderOpen" /><span>{{ projectName() }}</span><mx-icon name="chevron" size="s14" />
+    <mx-icon name="folder" /><span>{{ projectName() }}</span><mx-icon name="chevron" size="s14" />
   </button>
 </div>

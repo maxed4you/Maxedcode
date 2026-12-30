@@ -1,0 +1,20 @@
+@for (column of columns; track $index) {
+  <div>
+    @for (part of column; track part.textKey) {
+      <h2>{{ part.textKey | language }}</h2>
+      <div class="card">
+        @for (section of part.sections; track section.key) {
+          <button type="button" [attr.data-section]="section.key" (click)="layout.openSettings(section.key)">
+            <span class="tile"><mx-icon [name]="section.icon" /></span>
+            <span class="words">
+              <span class="name">{{ section.textKey | language }}</span>
+              <span class="about">{{ section.aboutKey | language }}</span>
+            </span>
+            <span class="now">{{ now()[section.key] }}</span>
+            <mx-icon name="chevronRight" size="s14" />
+          </button>
+        }
+      </div>
+    }
+  </div>
+}

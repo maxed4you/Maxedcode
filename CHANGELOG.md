@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- App window, a new look: black, thin lines, its own fonts (no internet needed), one scale of sizes. The start screen has a
+  drawing behind the name. On Windows the grey title bar is gone: the page goes up to the window's edge.
+- The effort level is a track of twinkling dots: more of them the longer the model thinks.
+- Settings take the whole window: a map of all sections with how each is set now, a search that leads to the very row, tabs
+  in the long sections (Connection, Tools, Voice). Everything is kept at once, there is no Save button; a removed rule or
+  agent can be taken back, removing an MCP server asks first. The voice is turned on in Settings → Voice.
+
 - App window, narrow: the chat keeps its place (long names are cut, buttons stay whole), the sidebar folds and opens
   over the chat, the side panel opens under the chat's header, the settings' sections are icons. A sidebar whose width
   was dragged folds again.

@@ -7,12 +7,13 @@
 @mixin card {
   position: fixed;
   z-index: 30;
+  -webkit-app-region: no-drag;
   background: var(--panel);
-  border-radius: 12px;
+  border-radius: var(--r-l);
   box-shadow:
-    var(--hairline) 0 0 0 0.5px,
+    var(--line2) 0 0 0 1px,
     var(--shadow);
-  padding: 6px;
+  padding: 5px;
   min-width: 150px;
   max-width: 420px;
   max-height: 60vh;
@@ -29,9 +30,9 @@
   gap: 10px;
   width: 100%;
   text-align: left;
-  padding: 7px 10px;
-  border-radius: 8px;
-  font-size: 13.5px;
+  padding: 6px 9px;
+  border-radius: var(--r-s);
+  font-size: 13px;
   @include controls.soft-changes;
 
   &:hover,

@@ -1,0 +1,30 @@
+<svg viewBox="0 0 880 320" aria-hidden="true">
+  <defs>
+    <pattern id="scene-cells" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path class="grid" d="M0 0H40M0 0V40" />
+    </pattern>
+    <radialGradient id="scene-fade">
+      <stop offset="0" stop-color="#fff" />
+      <stop offset=".45" stop-color="#fff" stop-opacity=".75" />
+      <stop offset="1" stop-color="#fff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="scene-hole">
+      <stop offset=".55" stop-color="#000" />
+      <stop offset="1" stop-color="#000" stop-opacity="0" />
+    </radialGradient>
+    <mask id="scene-shape">
+      <ellipse cx="440" cy="160" rx="430" ry="158" fill="url(#scene-fade)" />
+      <ellipse cx="440" cy="160" rx="170" ry="48" fill="url(#scene-hole)" />
+    </mask>
+  </defs>
+  <g mask="url(#scene-shape)">
+    <rect width="880" height="320" fill="url(#scene-cells)" />
+    <path class="cells" d="M240 80h40v40h-40zM600 200h40v40h-40zM320 240h40v40h-40zM560 40h40v40h-40z" />
+    <path class="line" d="M80 200H200V120H280V160M800 120H680V200H600V160M440 40V80H400V112M440 280V240H480V208" />
+    <path class="spark" d="M80 200H200V120H280V160" />
+    <path class="spark late" d="M800 120H680V200H600V160" />
+    <g class="ends">
+      <circle cx="280" cy="160" r="3" /><circle cx="600" cy="160" r="3" /><circle cx="400" cy="112" r="3" /><circle cx="480" cy="208" r="3" />
+    </g>
+  </g>
+</svg>

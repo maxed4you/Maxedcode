@@ -13,19 +13,23 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 8px 0 31px;
-  border-radius: 8px;
+  height: 30px;
+  padding: 0 8px 0 34px;
+  border-radius: var(--r-s);
   cursor: pointer;
   @include controls.soft-changes;
 
-  &:hover,
-  &.active {
+  &:hover {
     background: var(--hover);
   }
 
+  &.active {
+    background: var(--raised);
+    color: var(--strong);
+  }
+
   &.nested {
-    padding-left: 48px;
+    padding-left: 50px;
   }
 
   &.dragging {
@@ -43,7 +47,7 @@
   }
 
   .when {
-    font-size: 10px;
+    font-size: 11px;
     color: var(--muted);
     flex: none;
   }

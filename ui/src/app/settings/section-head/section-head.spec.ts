@@ -12,6 +12,7 @@ describe('SectionHead', () => {
 
     fixture = TestBed.createComponent(SectionHead);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('icon', 'chat');
     fixture.componentRef.setInput('title', 'Title');
     await fixture.whenStable();
   });

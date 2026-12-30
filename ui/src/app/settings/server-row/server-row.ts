@@ -6,7 +6,7 @@ import { LanguagePipe } from '../../language/language-pipe';
 
 /**
  * A model server in a list: a light, its name and models, and Connect (or "connected"). One that is installed but
- * does not run only says so; its address can be put into the address field.
+ * does not run says so and leads to where it is started.
  */
 @Component({
   imports: [LanguagePipe],
@@ -21,10 +21,9 @@ export class ServerRow {
   /** The agent uses this server now. */
   readonly current = input(false);
   readonly connect = output<void>();
-  /** Put its address into the address field. */
-  readonly fill = output<string>();
+  /** It does not run: the user wants to start it. */
+  readonly start = output<void>();
 
-  protected readonly shortAddress = shortAddress;
   protected readonly name = computed(() => {
     const server = this.server();
     const label = server.label === 'OpenAI-compatible server' ? this.language.text('ownServer') : server.label;

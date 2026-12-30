@@ -1,23 +1,31 @@
-<mx-section-head [title]="'secMemory' | language" [intro]="'memoryIntro' | language" />
+<mx-section-head icon="book" [title]="'secMemory' | language" [intro]="'memoryIntro' | language" />
 @if (folderCli.error()) {
   <div class="error-box">{{ folderCli.error() }}</div>
 }
-<mx-settings-group [title]="'memory' | language" [hint]="'memorySub' | language" />
-<textarea class="field mem-text" spellcheck="false" [formField]="textsForm.memory"></textarea>
-<div class="save-row">
-  <button type="button" class="btn big" [disabled]="!changed()" (click)="save()">{{ 'save' | language }}</button>
-  <span class="muted">{{ status() }}</span>
-</div>
+<mx-settings-group [title]="'memory' | language" [hint]="'memorySub' | language">
+  <div class="set-free">
+    <textarea
+      class="field mem-text"
+      spellcheck="false"
+      [attr.aria-label]="'memory' | language"
+      [value]="saved()"
+      (change)="keep($any($event.target).value)"
+    ></textarea>
+    <p class="set-hint">{{ 'setKeptOnLeave' | language }}</p>
+  </div>
+</mx-settings-group>
 @if (folderCli.data(); as data) {
   <mx-settings-group [title]="'memHead' | language" [hint]="'memSub' | language">
     @for (file of data.memory; track file.path) {
-      <mx-settings-item [name]="file.path" [sub]="file.label + ' · ' + file.lines + ' ' + ('linesWord' | language)" [link]="true" (opened)="open(file.path)" />
+      <mx-settings-item [name]="file.path" [sub]="file.label + ' · ' + file.lines + ' ' + ('linesWord' | language)" [link]="true" (opened)="open(file.path)">
+        <mx-icon name="chevronRight" size="s14" />
+      </mx-settings-item>
     } @empty {
       <mx-settings-item [name]="'none' | language" [empty]="true" />
     }
+    <div class="set-add">
+      <input class="field" spellcheck="false" [placeholder]="'notePh' | language" [formField]="noteForm.note" (keydown.enter)="saveNote()" />
+      <button type="button" class="btn small outline" [disabled]="!newNote().note.trim()" (click)="saveNote()">{{ 'saveNote' | language }}</button>
+    </div>
   </mx-settings-group>
-  <div class="set-add">
-    <input class="field" spellcheck="false" [placeholder]="'notePh' | language" [formField]="textsForm.note" />
-    <button type="button" class="btn" (click)="saveNote()">{{ 'saveNote' | language }}</button>
-  </div>
 }

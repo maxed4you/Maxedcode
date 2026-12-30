@@ -23,7 +23,7 @@
 :host {
   flex: none;
   display: inline-flex;
-  gap: 4px;
+  gap: 2px;
 }
 
 .round-btn {
@@ -31,28 +31,29 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--raised);
-  color: var(--seat);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-s);
+  color: var(--muted);
   cursor: pointer;
 
   &:hover {
-    filter: brightness(1.15);
+    background: var(--raised);
+    color: var(--strong);
   }
 
   // connected: filled, with a ring that pulses while it listens, dictates or speaks
-  &.on {
-    background: var(--accent-hi);
+  &.on,
+  &.on:hover {
+    background: var(--accent);
     color: var(--accent-ink);
 
     &::after {
       content: '';
       position: absolute;
       inset: -3px;
-      border-radius: 50%;
-      border: 2px solid var(--accent-hi);
+      border-radius: 9px;
+      border: 2px solid var(--accent);
       opacity: 0;
     }
   }

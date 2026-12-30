@@ -7,8 +7,6 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 288px;
-  overflow-y: auto;
   margin: 0 -6px;
   padding: 0 6px;
 }
@@ -20,7 +18,7 @@
   gap: 12px;
   width: 100%;
   padding: 9px 12px;
-  border-radius: 12px;
+  border-radius: var(--r-s);
   text-align: left;
 
   &:hover {
@@ -62,11 +60,11 @@
   }
 
   .tag {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 16px;
     padding: 1px 6px;
     border-radius: 4px;
-    border: 0.5px solid var(--hairline);
+    border: 1px solid var(--line2);
     color: var(--muted);
 
     &.ok {
@@ -80,14 +78,14 @@
 @mixin label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--muted);
-  margin-top: 4px;
+  color: var(--strong);
+  margin-top: 6px;
 }
 
 /// A quiet box that says the list is empty.
 @mixin none {
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--r-l);
   background: var(--panel);
   color: var(--muted);
   display: flex;

@@ -7,7 +7,7 @@
   gap: 8px;
   padding: 8px 10px;
   border: 1px dashed var(--warn);
-  border-radius: 10px;
+  border-radius: var(--r-s);
 }
 
 .muted {

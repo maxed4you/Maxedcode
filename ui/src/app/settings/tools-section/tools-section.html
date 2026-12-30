@@ -1,54 +1,52 @@
-<mx-section-head [title]="'secTools' | language" [intro]="'toolsIntro' | language" />
+<mx-section-head icon="blocks" [title]="'secTools' | language" [intro]="'toolsIntro' | language" />
 @if (folderCli.error()) {
   <div class="error-box">{{ folderCli.error() }}</div>
 }
 @if (folderCli.data(); as data) {
-  <div class="set-tabs">
-    @for (one of tabs(); track one.key) {
-      <button type="button" [class.on]="one.key === shown()" (click)="shown.set(one.key)">
-        {{ one.name }}
-        @if (one.entries.length) {
-          <span class="count">{{ one.entries.length }}</span>
-        }
-      </button>
-    }
-  </div>
-  <mx-settings-group [hint]="tab().hintKey | language">
-    @for (entry of tab().entries; track entry.name) {
+  <mx-settings-tabs [tabs]="tabs()" [(shown)]="shown" />
+  <mx-settings-group [hint]="list().hintKey | language">
+    @for (entry of list().entries; track entry.name) {
       <mx-settings-item
-        [name]="rowName(entry, tab().slash)"
+        [name]="rowName(entry, list().slash)"
         [sub]="rowLine(entry)"
         [title]="entry.path || ''"
         [link]="!!entry.path"
         (opened)="open(entry)"
       >
         @if (entry.command) {
-          <button type="button" class="icon-btn" [title]="'remove' | language" (click)="removeAgent(entry.name)"><mx-icon name="x" /></button>
+          <button type="button" class="icon-btn" [title]="'remove' | language" (click)="removeAgent(entry)"><mx-icon name="x" size="s14" /></button>
+        } @else if (entry.path) {
+          <mx-icon name="chevronRight" size="s14" />
         }
       </mx-settings-item>
     } @empty {
       <mx-settings-item [name]="'none' | language" [empty]="true" />
     }
-  </mx-settings-group>
-  @if (shown() === 'agents') {
-    <p class="set-hint">{{ 'extAgentsSub' | language }}</p>
-    <div class="set-add">
-      <input class="field short" spellcheck="false" [placeholder]="'extAgentName' | language" [formField]="agentForm.name" />
-      <input class="field" spellcheck="false" [placeholder]="'extAgentCmd' | language" [formField]="agentForm.command" />
-      <button type="button" class="btn" (click)="addAgent()">{{ 'add' | language }}</button>
-    </div>
-    <p class="set-hint">{{ 'presetsHead' | language }}</p>
-    <div class="set-add">
-      @for (preset of presets; track preset.name) {
-        <button type="button" class="btn outline" (click)="addAgent(preset.name, preset.command)">{{ preset.label }}</button>
+    @if (shown() === 'outside') {
+      <div class="set-add">
+        <input class="field short" spellcheck="false" [placeholder]="'extAgentName' | language" [formField]="agentForm.name" />
+        <input class="field" spellcheck="false" [placeholder]="'extAgentCmd' | language" [formField]="agentForm.command" (keydown.enter)="addAgent()" />
+        <button type="button" class="btn small" [disabled]="!newAgent().name.trim() || !newAgent().command.trim()" (click)="addAgent()">{{ 'add' | language }}</button>
+      </div>
+      @if (presets().length) {
+        <div class="set-free set-buttons">
+          <span class="set-hint">{{ 'presetsHead' | language }}</span>
+          @for (preset of presets(); track preset.name) {
+            <button type="button" class="btn small outline" (click)="addAgent(preset.name, preset.command)">{{ preset.label }}</button>
+          }
+        </div>
       }
-    </div>
-    <p class="set-hint">{{ 'agentLimits' | language }}</p>
-    <div class="set-add">
-      <input class="field short" spellcheck="false" [placeholder]="'agentTimeoutPh' | language" [formField]="limitsForm.timeout" />
-      <input class="field short" spellcheck="false" [placeholder]="'agentOutPh' | language" [formField]="limitsForm.longest" />
-      <button type="button" class="btn" (click)="saveLimits()">{{ 'save' | language }}</button>
-    </div>
+    }
+  </mx-settings-group>
+  @if (shown() === 'outside') {
+    <mx-settings-group [title]="'setLimits' | language">
+      <mx-setting-row [label]="'agentTimeout' | language" [sub]="'agentTimeoutSub' | language">
+        <input class="field num" inputmode="numeric" placeholder="300" [attr.aria-label]="'agentTimeout' | language" [value]="data.agent_timeout ?? ''" (change)="keepLimits({ timeout: $any($event.target).value })" />
+      </mx-setting-row>
+      <mx-setting-row [label]="'agentOut' | language" [sub]="'agentOutSub' | language">
+        <input class="field num" inputmode="numeric" placeholder="8000" [attr.aria-label]="'agentOut' | language" [value]="data.agent_out ?? ''" (change)="keepLimits({ out: $any($event.target).value })" />
+      </mx-setting-row>
+    </mx-settings-group>
   }
   <mx-files-note [paths]="[data.files['tools'], 'cwd: ' + data.cwd]" />
 } @else {

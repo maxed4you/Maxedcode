@@ -1,0 +1,43 @@
+// The two themes' own colours, whichever is on now.
+.dark {
+  --page: #000000;
+  --side: #121212;
+  --ink: #444444;
+}
+
+.light {
+  --page: #ffffff;
+  --side: #efefef;
+  --ink: #bdbdbd;
+}
+
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 7px;
+}
+
+.page {
+  fill: var(--page);
+}
+
+.side {
+  fill: var(--side);
+}
+
+.ink {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.field {
+  fill: var(--side);
+  stroke: var(--ink);
+}
+
+.send {
+  fill: #d97757;
+}

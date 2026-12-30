@@ -6,27 +6,23 @@ import { Dialogs } from '../../desktop/dialogs';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Projects } from '../../projects/projects';
-import { Icon } from '../../shared/icon/icon';
 import { PickButton } from '../../shared/pick-button/pick-button';
 import { Toasts } from '../../shared/toast/toasts';
 import { ToggleSwitch } from '../../shared/toggle-switch/toggle-switch';
 import { Updates } from '../../update/updates';
-import { Voice } from '../../voice/voice';
 import { WindowSettings } from '../../window-settings/window-settings';
 import { SectionHead } from '../section-head/section-head';
 import { SettingRow } from '../setting-row/setting-row';
+import { SettingsGroup } from '../settings-group/settings-group';
+import { ThemePreview } from '../theme-preview/theme-preview';
 
 const MODES = ['manual', 'accept-edits', 'auto', 'plan'];
-const THEMES: { theme: Theme; icon: string }[] = [
-  { theme: 'light', icon: 'sun' },
-  { theme: 'dark', icon: 'moon' },
-  { theme: 'system', icon: 'monitor' },
-];
+const THEMES: Theme[] = ['dark', 'light', 'system'];
 
-/** Settings -> General: the chats folder, the default mode, web search, language, theme, font size, updates. */
+/** Settings -> General: how the window looks, what a new chat starts with, the updates. */
 @Component({
   selector: 'mx-general-section',
-  imports: [Icon, LanguagePipe, PickButton, SectionHead, SettingRow, ToggleSwitch],
+  imports: [LanguagePipe, PickButton, SectionHead, SettingRow, SettingsGroup, ThemePreview, ToggleSwitch],
   templateUrl: './general-section.html',
   styleUrl: './general-section.scss',
 })
@@ -35,7 +31,6 @@ export class GeneralSection {
   protected readonly appearance = inject(Appearance);
   protected readonly language = inject(Language);
   protected readonly updates = inject(Updates);
-  protected readonly voice = inject(Voice);
   private readonly settings = inject(WindowSettings);
   private readonly agentSettings = inject(AgentSettings);
   private readonly dialogs = inject(Dialogs);
@@ -68,10 +63,6 @@ export class GeneralSection {
 
   protected setEngine(engine: string): void {
     this.agentSettings.save({ web_search: engine === 'auto' ? null : engine }).catch(() => undefined);
-  }
-
-  protected setFontSize(value: string): void {
-    this.appearance.setFontSize(Number(value));
   }
 
   protected async changeWorkspace(): Promise<void> {

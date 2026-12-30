@@ -1,27 +1,18 @@
-<header class="top" [class.empty]="session().isEmpty()">
-  <div class="top-left">
-    <div class="title-row">
-      <div class="chat-title">{{ session().title() }}</div>
-      <button
-        #folderButton
-        class="chat-folder"
-        [title]="('chatWorksIn' | language) + ': ' + folder()"
-        (click)="folderMenu(folderButton)"
-      >
-        <mx-icon name="folder" size="s14" /><span>{{ folderName() }}</span>
-      </button>
-    </div>
-    @if (showViews()) {
-      <nav class="views">
-        <button [class.on]="view() === 'chat'" (click)="view.set('chat')">{{ 'viewChat' | language }}</button>
-        <button [class.on]="view() === 'trace'" (click)="view.set('trace')">{{ 'viewTrace' | language }}</button>
-      </nav>
-    }
-  </div>
+<header class="top" [class.empty]="session().isEmpty()" [class.beside-panel]="layout.panelOpen()">
+  <div class="chat-title">{{ session().title() }}</div>
+  <button #folderButton class="chat-folder" [title]="('chatWorksIn' | language) + ': ' + folder()" (click)="folderMenu(folderButton)">
+    <mx-icon name="folder" size="s14" /><span>{{ folderName() }}</span>
+  </button>
   <span class="grow"></span>
+  @if (showViews()) {
+    <nav class="views">
+      <button [class.on]="view() === 'chat'" (click)="view.set('chat')">{{ 'viewChat' | language }}</button>
+      <button [class.on]="view() === 'trace'" (click)="view.set('trace')">{{ 'viewTrace' | language }}</button>
+    </nav>
+  }
   <div class="split">
     <button class="split-main" [title]="('explorer' | language) + ' — ' + folder()" (click)="openFolder()">
-      <mx-icon name="folderColor" />
+      <mx-icon name="folderOpen" />
     </button>
     <button #openInButton class="split-more" (click)="openInMenu(openInButton)"><mx-icon name="chevron" size="s14" /></button>
   </div>

@@ -5,13 +5,15 @@ import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Icon } from '../../shared/icon/icon';
 import { PickButton } from '../../shared/pick-button/pick-button';
+import { Toasts } from '../../shared/toast/toasts';
 import { FilesNote } from '../files-note/files-note';
 import { SectionHead } from '../section-head/section-head';
 import { SettingsGroup } from '../settings-group/settings-group';
 import { SettingsItem } from '../settings-item/settings-item';
 
-const KINDS = ['allow', 'deny', 'ask'] as const;
+const KINDS = ['allow', 'ask', 'deny'] as const;
 const LONGEST_RULE = 140;
+const UNDO_TIME = 7000; // ms
 
 /**
  * Settings -> Permissions: the rules that let a tool run without asking, forbid it, or always ask (the terminal's
@@ -25,10 +27,10 @@ const LONGEST_RULE = 140;
 })
 export class PermsSection {
   private readonly language = inject(Language);
+  private readonly toasts = inject(Toasts);
   protected readonly folderCli = inject(FolderCli);
 
-  protected readonly kinds = KINDS;
-  protected readonly kindOptions = KINDS.map((kind) => ({ value: kind, label: kind }));
+  protected readonly kindOptions = computed(() => KINDS.map((kind) => ({ value: kind, label: this.language.text('rule_' + kind) })));
   /** The rule being added. */
   protected readonly newRule = signal({ kind: 'allow', rule: '' });
   protected readonly ruleForm = form(this.newRule);
@@ -42,8 +44,13 @@ export class PermsSection {
     return rule.replace(/\\(.)/g, '$1').slice(0, LONGEST_RULE);
   }
 
-  protected remove(kind: string, rule: string): void {
-    void this.folderCli.act({ do: 'rule-remove', kind, rule });
+  /** Gone at once; the toast can put it back. */
+  protected async remove(kind: string, rule: string): Promise<void> {
+    if (!(await this.folderCli.act({ do: 'rule-remove', kind, rule }))) return;
+    this.toasts.show(this.language.text('setRemoved') + ': ' + this.shown(rule), UNDO_TIME, {
+      label: this.language.text('takeBack'),
+      run: () => void this.folderCli.act({ do: 'rule-add', kind, rule }),
+    });
   }
 
   protected async add(): Promise<void> {

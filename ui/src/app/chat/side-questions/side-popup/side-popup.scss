@@ -5,6 +5,7 @@
 
 .side-modal {
   position: fixed;
+  -webkit-app-region: no-drag;
   inset: 0;
   z-index: 30;
   display: flex;
@@ -19,10 +20,10 @@
   max-height: 82vh;
   overflow-y: auto;
   background: var(--panel);
-  border-radius: 16px;
+  border-radius: var(--r-l);
   padding: 16px 20px 12px;
   box-shadow:
-    var(--hairline) 0 0 0 0.5px,
+    var(--line2) 0 0 0 1px,
     var(--shadow);
   animation: pop-in 0.16s ease-out;
 }

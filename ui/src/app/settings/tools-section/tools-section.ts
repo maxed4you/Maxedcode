@@ -6,20 +6,24 @@ import { LanguagePipe } from '../../language/language-pipe';
 import { Layout } from '../../layout/layout';
 import { Panel } from '../../panel/panel';
 import { Icon } from '../../shared/icon/icon';
+import { Toasts } from '../../shared/toast/toasts';
 import { FilesNote } from '../files-note/files-note';
 import { SectionHead } from '../section-head/section-head';
+import { SettingRow } from '../setting-row/setting-row';
 import { SettingsGroup } from '../settings-group/settings-group';
 import { SettingsItem } from '../settings-item/settings-item';
+import { SettingsTabs } from '../settings-tabs/settings-tabs';
 import { splitCommand } from '../split-command';
 import { Language } from '../../language/language';
 
-/** The four lists of this section: which list of /api/cli, the texts.csv keys of its tab and hint. */
+/** The lists of this section: their tab, the texts.csv keys of its name and hint, whether "/" calls a row. */
 const LISTS = [
   { key: 'skills', headKey: 'skillsHead', hintKey: 'skillsSub', slash: true },
   { key: 'commands', headKey: 'commandsHead', hintKey: 'commandsSub', slash: true },
   { key: 'agents', headKey: 'agentsHead', hintKey: 'agentsSub', slash: false },
+  { key: 'outside', headKey: 'outsideAgents', hintKey: 'extAgentsSub', slash: false },
   { key: 'tools', headKey: 'toolsHead', hintKey: 'toolsSub', slash: false },
-] as const;
+];
 
 /** Ready-made outside agents: the message goes in through {message}. */
 const PRESETS = [
@@ -29,13 +33,14 @@ const PRESETS = [
 ];
 
 const LONGEST_LINE = 160;
+const UNDO_TIME = 7000; // ms
 
 /**
- * Settings -> Tools: the folder's skills, custom commands, subagents and the built-in tools, a tab each. A row
- * with a file opens it; an outside subagent (a program such as Claude Code) can be added and removed here.
+ * Settings -> Tools: the folder's skills, custom commands, subagents, outside agents and the built-in tools, a tab
+ * each. A row with a file opens it; outside agents (programs such as Claude Code) are added and removed here.
  */
 @Component({
-  imports: [FilesNote, FormField, Icon, LanguagePipe, SectionHead, SettingsGroup, SettingsItem],
+  imports: [FilesNote, FormField, Icon, LanguagePipe, SectionHead, SettingRow, SettingsGroup, SettingsItem, SettingsTabs],
   selector: 'mx-tools-section',
   styleUrl: './tools-section.scss',
   templateUrl: './tools-section.html',
@@ -44,29 +49,35 @@ export class ToolsSection {
   private readonly language = inject(Language);
   private readonly layout = inject(Layout);
   private readonly panel = inject(Panel);
+  private readonly toasts = inject(Toasts);
   protected readonly folderCli = inject(FolderCli);
 
-  protected readonly presets = PRESETS;
-  protected readonly shown = signal<(typeof LISTS)[number]['key']>('skills');
-  protected readonly tabs = computed(() => {
+  protected readonly lists = computed(() => {
     const data = this.folderCli.data();
-    return LISTS.map((list) => ({
-      ...list,
-      name: splitCommand(this.language.text(list.headKey)).name,
-      entries: data ? data[list.key] : [],
-    }));
+    const entries: Record<string, CliEntry[]> = {
+      skills: data?.skills ?? [],
+      commands: data?.commands ?? [],
+      agents: (data?.agents ?? []).filter((agent) => !agent.command),
+      outside: (data?.agents ?? []).filter((agent) => !!agent.command),
+      tools: data?.tools ?? [],
+    };
+    return LISTS.map((list) => ({ ...list, entries: entries[list.key] }));
   });
-  protected readonly tab = computed(() => this.tabs().find((tab) => tab.key === this.shown())!);
+  protected readonly tabs = computed(() =>
+    this.lists().map(({ key, headKey, entries }) => ({ key, label: splitCommand(this.language.text(headKey)).name, count: entries.length })),
+  );
+  /** The tab shown: the one asked for, else the first. */
+  protected readonly shown = linkedSignal(() => this.layout.settingsTab() || LISTS[0].key);
+  protected readonly list = computed(() => this.lists().find((list) => list.key === this.shown()) ?? this.lists()[0]);
+  /** The ready-made ones that are not in the list yet. */
+  protected readonly presets = computed(() => {
+    const names = new Set(this.folderCli.data()?.agents.map((agent) => agent.name));
+    return PRESETS.filter((preset) => !names.has(preset.name));
+  });
 
   /** The outside agent being added. */
   protected readonly newAgent = signal({ name: '', command: '' });
   protected readonly agentForm = form(this.newAgent);
-  /** The outside agents' limits, as saved until changed here. */
-  protected readonly limits = linkedSignal(() => {
-    const data = this.folderCli.data();
-    return { timeout: String(data?.agent_timeout ?? ''), longest: String(data?.agent_out ?? '') };
-  });
-  protected readonly limitsForm = form(this.limits);
 
   protected rowName(entry: CliEntry, slash: boolean): string {
     return (slash ? '/' : '') + entry.name;
@@ -82,8 +93,13 @@ export class ToolsSection {
     void this.panel.openPath(entry.path);
   }
 
-  protected removeAgent(name: string): void {
-    void this.folderCli.act({ do: 'agent-remove', name });
+  /** Gone at once; the toast can put it back. */
+  protected async removeAgent(agent: CliEntry): Promise<void> {
+    if (!(await this.folderCli.act({ do: 'agent-remove', name: agent.name }))) return;
+    this.toasts.show(this.language.text('setRemoved') + ': ' + agent.name, UNDO_TIME, {
+      label: this.language.text('takeBack'),
+      run: () => void this.addAgent(agent.name, agent.command),
+    });
   }
 
   protected async addAgent(name = this.newAgent().name.trim(), command = this.newAgent().command.trim()): Promise<void> {
@@ -92,7 +108,10 @@ export class ToolsSection {
     }
   }
 
-  protected saveLimits(): void {
-    void this.folderCli.act({ do: 'agent-limits', timeout: this.limits().timeout.trim(), out: this.limits().longest.trim() });
+  /** The outside agents' limits: each is kept when its field is left (empty: the usual one). */
+  protected async keepLimits(change: { timeout?: string; out?: string }): Promise<void> {
+    const data = this.folderCli.data();
+    const now = { timeout: String(data?.agent_timeout ?? ''), out: String(data?.agent_out ?? ''), ...change };
+    if (await this.folderCli.act({ do: 'agent-limits', timeout: now.timeout.trim(), out: now.out.trim() })) this.toasts.show(this.language.text('saved'));
   }
 }

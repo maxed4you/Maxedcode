@@ -147,6 +147,55 @@ toggleSide,Collapse the sidebar,Свернуть боковую панель
 togglePanel,Right sidebar (Ctrl + Shift + B),Правая боковая панель (Ctrl + Shift + B)
 settings,Settings,Настройки
 general,General,Общие
+setBack,Back to the chat,Назад в чат
+setAll,All settings,Все настройки
+setFind,Find a setting,Найти настройку
+setFoundNone,Nothing found. Try another word.,Ничего не нашлось. Попробуйте другое слово.
+setOn,on,включён
+setOff,off,выключен
+setPartApp,Application,Приложение
+setPartModel,Model,Модель
+setPartAgent,Agent,Агент
+setPartMore,More,Ещё
+about.general,"Appearance, language, new sessions, updates","Внешний вид, язык, новые сеансы, обновления"
+about.chat,"How answers are shown, keyboard shortcuts","Как показывать ответы, сочетания клавиш"
+about.conn,Which model the agent works with,С какой моделью работает агент
+about.launch,Start a model on this computer,Запустить модель на этом компьютере
+about.answers,"How long the model thinks, temperature","Сколько модель думает, температура"
+about.cloud,Keys of cloud models that help the agent,Ключи облачных моделей в помощь агенту
+about.cli,"Skills, commands, subagents, outside agents","Навыки, команды, подагенты, внешние агенты"
+about.mcp,Outside tools for the agent,Внешние инструменты для агента
+about.hooks,Your commands on the agent's events,Ваши команды на события агента
+about.perms,"What to allow, ask about and forbid","Что разрешить, о чём спросить, что запретить"
+about.memory,What the agent knows about you,Что агент знает о вас
+about.voice,"Jarvis, the microphone, speech","Джарвис, микрофон, речь"
+about.browser,Work in your own Chrome or Edge,Работа в вашем Chrome или Edge
+setNewChats,New sessions,Новые сеансы
+setUpdates,Updates,Обновления
+setWork,The agent's work,Ход работы
+setSending,Sending,Отправка
+fontSmaller,Smaller,Мельче
+fontBigger,Bigger,Крупнее
+setSampling,Word choice,Выбор слов
+setSamplingSub,Rarely needed. An empty field: as tuned for the model.,Нужно редко. Пустое поле: как настроено для модели.
+setKeptOnLeave,Saved by itself when you leave the field.,"Сохраняется само, когда вы выходите из поля."
+setNewRule,New rule,Новое правило
+setRemoved,Removed,Удалено
+mcpRemoveAsk,"Remove the MCP server ""{name}""? Its settings in mcp.json go with it.",Убрать MCP-сервер «{name}»? Его настройки в mcp.json тоже удалятся.
+outsideAgents,Outside agents,Внешние агенты
+setLimits,Limits of an answer,Ограничения ответа
+agentTimeout,Wait for an answer,Ждать ответ
+agentTimeoutSub,"Seconds, 10–3600","Секунд, 10–3600"
+agentOut,Length of an answer,Длина ответа
+agentOutSub,"Characters, 500–200000","Символов, 500–200000"
+addrTab,Another address,Другой адрес
+setHowTo,How to connect,Как подключить
+setOnce,One download,Нужно скачать один раз
+voice.tabJarvis,Jarvis,Джарвис
+voice.tabHear,How it hears,Как слышит
+voice.tabSpeak,How it speaks,Как говорит
+voice.tabWork,While the agent works,Пока агент работает
+voice.tabRights,What it may do,Что ему можно
 viewChat,Chat,Чат
 viewTrace,Trajectory,Траектория
 explorer,File Explorer,Проводник файлов
@@ -340,8 +389,8 @@ newTerm,New terminal,Новый терминал
 newTermSub,Run commands in the session's workspace,Запуск команд в рабочей области сеанса
 binary,Binary file,Двоичный файл
 cut,… the file is cut,… файл обрезан
-permission,Permission,Разрешение
-permissionSub,The default mode for new sessions,Режим по умолчанию для новых сеансов
+permission,Mode,Режим
+permissionSub,Every new session starts in it; change it any time under the input,С него начинается каждый новый сеанс; меняется в любой момент под полем ввода
 webSearch,Web search,Поиск в интернете
 webSearchSub,"Which engine is asked first. If it does not answer or finds nothing, the search goes on: Auto, Yahoo, Bing.","Какой поисковик спрашивать первым. Если он не ответил или ничего не нашёл, поиск идёт дальше: Авто, Yahoo, Bing."
 searchEngine_auto,"Auto (any engine, then Yahoo and Bing)","Авто (любой поисковик, затем Yahoo и Bing)"
@@ -430,7 +479,7 @@ ctx,Context,Контекст
 ctxSub,Read from the server,Берётся с сервера сам
 temperature,Temperature,Температура
 temperatureSub,0–2; empty = as tuned for the model,0–2; пусто — как настроено для модели
-effortDefault,Default effort,Effort по умолчанию
+effortDefault,Default effort,Усилие по умолчанию
 effortSub,For new chats and the CLI (/effort); per chat: next to the input,Для новых чатов и CLI (/effort); в чате — у поля ввода
 memory,About you and how to answer,О тебе и как отвечать
 memorySub,"Every session sees it, in the terminal and in the window. E.g. ""I am not a programmer: explain in plain words.""","Видит каждая сессия, в терминале и в окне. Например: «Я не программист — объясняй простыми словами»."
@@ -483,7 +532,7 @@ cliTab,CLI commands,Команды CLI
 cliIntro,"The same as the terminal's slash commands, on the same files: a change here is a change in the CLI too. The window applies it from the next turn. /new, /btw, /plan, /auto, /effort, /model, history, copy and export are buttons in the window already.","То же, что slash-команды терминала, на тех же файлах: поменяли здесь — поменялось и в CLI. Окно берёт изменения со следующего хода. /new, /btw, /plan, /auto, /effort, /model, история, копирование и экспорт — уже кнопки в окне."
 cliFolder,"The chat's folder (project rules, memory, skills)","Папка чата (правила проекта, память, навыки)"
 rulesHead,"Permissions: /permissions, /allow, /deny","Разрешения — /permissions, /allow, /deny"
-rulesSub,"How often the agent asks is the mode under the input: Manual and Accept edits ask right in the chat, Plan changes nothing. In Auto there is no one to ask: a command with an ask rule, an MCP tool without an allow rule and a dangerous command (deleting outside the project, formatting a disk…) do not run. allow: no question in any mode; deny: never.","Как часто спрашивать, задаёт режим под полем ввода: Manual и Accept edits спрашивают прямо в чате, Plan ничего не меняет. В Auto спросить некого: команда с правилом ask, инструмент MCP без правила allow и опасная команда (удаление вне проекта, форматирование диска…) не выполнятся. allow — без вопроса в любом режиме, deny — запрещено всегда."
+rulesSub,"The mode under the input decides how often the agent asks; a rule is stronger. Allowed runs without a question in any mode, forbidden never runs. In Auto there is no one to ask, so a command that has to be asked about does not run there, and neither do dangerous ones (deleting outside the project, formatting a disk…).","Как часто спрашивать, решает режим под полем ввода, но правило сильнее. Разрешённое выполняется без вопроса в любом режиме, запрещённое не выполняется никогда. В Auto спросить некого: то, о чём нужно спросить, там не выполнится, как и опасное (удаление вне проекта, форматирование диска…)."
 rulePh,"e.g. powershell(git *), py_run or mcp__server__tool","например powershell(git *), py_run или mcp__сервер__инструмент"
 fromSettings,from settings.json: edit it there,из settings.json — меняется там
 add,Add,Добавить
@@ -493,7 +542,7 @@ mcpHead,MCP servers: /mcp,MCP-серверы — /mcp
 mcpSub,External tools. A server changes the tool list: the first turn after it re-reads the whole prompt.,Внешние инструменты. Сервер меняет список инструментов: первый ход после этого перечитает промт целиком.
 mcpName,name,имя
 mcpCmd,a command with arguments or an https:// address,команда с аргументами или https://адрес
-memHead,Memory: /memory,Память — /memory
+memHead,Memory files: /memory,Файлы памяти — /memory
 memSub,The files every session in this folder gets at the start. Click to open.,"Файлы, которые каждая сессия в этой папке получает в начале. Нажмите, чтобы открыть."
 notePh,A note for this project (every session in this folder sees it),Заметка для этого проекта (её увидит каждая сессия в этой папке)
 saveNote,Save the note,Сохранить заметку
@@ -512,7 +561,7 @@ agentTimeoutPh,"time, seconds 10–3600","время, сек 10–3600"
 agentOutPh,"answer, chars 500–200000","ответ, символов 500–200000"
 hooksHead,Hooks: /hooks,Хуки — /hooks
 hooksSub,Commands from configs\hooks.json run on agent events (view only).,"Команды из configs\hooks.json, которые запускаются на события агента (только просмотр)."
-toolsHead,Tools: /tools,Инструменты — /tools
+toolsHead,Built-in tools: /tools,Встроенные инструменты — /tools
 toolsSub,What the agent can call (part of the prompt prefix).,Что агент умеет вызывать (входит в начало промта).
 cmdSkill,Skill,Навык
 cmdCustom,Custom command,Своя команда
@@ -579,7 +628,7 @@ connHead,Connection,Подключение
 connSub,"The server the agent talks to: this computer, another one on the network, or a cloud API with a key.","Адрес сервера, который использует агент: этот компьютер, другой компьютер в сети или облачный API по ключу."
 connTab,Connection,Подключение
 addrFrom,The model comes from,Модель берётся с
-startedHere,started on the Start models tab,запущен во вкладке «Запуск моделей»
+startedHere,started in Start models,запущен в разделе «Запуск моделей»
 runNotSaved,"The server runs, but the agent did not switch to it: pick it on the Connection tab","Сервер запущен, но агент не переключился на него: выберите его во вкладке «Подключение»"
 ggufDir,Models folder…,Папка с моделями…
 notRunning,"installed, not running","установлен, не запущен"

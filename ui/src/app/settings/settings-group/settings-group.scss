@@ -1,47 +1,41 @@
-@use 'settings';
 @use 'controls';
 
 @include controls.tags;
 
-@include settings.look;
-
-.set-group {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin: 24px 0 8px;
-}
-
-.set-hint {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--muted);
-  margin: -2px 0 8px;
-}
-
-.set-card {
-  border: 0.5px solid var(--hairline);
-  border-radius: 16px;
-  padding: 4px;
-  display: flex;
-  flex-direction: column;
-
-  // a group that is only a heading (its rows follow it)
-  &:empty {
-    display: none;
+@keyframes found {
+  from {
+    border-color: var(--accent);
   }
 }
 
-.tag.cmd {
-  margin-left: 10px;
-  font-size: 11px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  border: 0.5px solid var(--hairline);
-  font-family: 'Cascadia Mono', Consolas, monospace;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
+:host {
+  display: block;
+  margin-top: 26px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--strong);
+}
+
+p {
+  margin: -4px 0 8px;
+  max-width: 76ch;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
+.card {
+  border: 1px solid var(--line2);
+  border-radius: var(--r-l);
+  background: var(--panel);
+  overflow: hidden;
+
+  :host(.found) & {
+    animation: found 1.8s ease-out;
+  }
 }

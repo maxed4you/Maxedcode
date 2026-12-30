@@ -27,8 +27,11 @@ export class Layout {
   readonly rail = computed(() => (this.cramped() ? !this.openedOver() : this.folded()));
   /** The sidebar lies over the chat. */
   readonly sideOver = computed(() => this.cramped() && this.openedOver());
-  /** The settings section to show (general, chat, conn, cli ...). */
-  readonly settingsSection = signal('general');
+  /** The settings section to show: 'home' is the map of all of them, then general, chat, conn, cli ... */
+  readonly settingsSection = signal('home');
+  /** The tab asked for in that section ('' = its first one), and the row to point at there (its text). */
+  readonly settingsTab = signal('');
+  readonly settingsRow = signal('');
 
   /** Words to look for in the chats, asked from outside the sidebar (/search): the sidebar shows its search. */
   readonly searchRequest = signal<{ words: string } | null>(null);
@@ -45,8 +48,10 @@ export class Layout {
     this.inputFocusRequests.update((n) => n + 1);
   }
 
-  /** Opens the settings at a section. */
-  openSettings(section = 'general'): void {
+  /** Opens the settings: at the map of all sections, or at a section, one of its tabs, one of its rows. */
+  openSettings(section = 'home', tab = '', row = ''): void {
+    this.settingsTab.set(tab);
+    this.settingsRow.set(row);
     this.settingsSection.set(section);
     this.settingsOpen.set(true);
   }

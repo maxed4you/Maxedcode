@@ -1,10 +1,5 @@
-<div class="conn-now" [class.ok]="online()">
-  <span class="state-dot" [class.ok]="online()" [class.err]="!online()"></span>
-  <div class="info">
-    <div class="main">{{ what() }}</div>
-    <div class="sub">{{ where() }}</div>
-  </div>
+<mx-link-line [on]="online()" [icon]="local() ? 'server' : 'cloud'" [name]="what()" [sub]="where()">
   @if (withChange()) {
     <button type="button" class="btn small outline" (click)="layout.openSettings('conn')">{{ 'nowChange' | language }}</button>
   }
-</div>
+</mx-link-line>

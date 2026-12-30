@@ -8,7 +8,7 @@
   min-width: 0;
   background: var(--panel);
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--r-s);
   padding: 1px 6px;
   outline: 0;
 }

@@ -4,10 +4,11 @@ import { Launcher } from '../../launch/launcher';
 import { LanguagePipe } from '../../language/language-pipe';
 import { ConnectionNow } from '../connection-now/connection-now';
 import { SectionHead } from '../section-head/section-head';
+import { SettingsGroup } from '../settings-group/settings-group';
 
 /** Settings -> Start models: what the agent uses now, and starting a model on this PC (looked up fresh when opened). */
 @Component({
-  imports: [ConnectionNow, LanguagePipe, LaunchPanel, SectionHead],
+  imports: [ConnectionNow, LanguagePipe, LaunchPanel, SectionHead, SettingsGroup],
   selector: 'mx-launch-section',
   templateUrl: './launch-section.html',
 })

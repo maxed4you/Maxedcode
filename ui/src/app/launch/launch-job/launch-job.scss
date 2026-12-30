@@ -43,7 +43,7 @@
 }
 
 .raw {
-  font: 11.5px/1.4 'Cascadia Mono', Consolas, monospace;
+  font: 11.5px/1.4 var(--mono);
   color: var(--muted);
   @include controls.one-line;
 }

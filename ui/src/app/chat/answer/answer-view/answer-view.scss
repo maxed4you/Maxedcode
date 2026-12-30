@@ -77,7 +77,7 @@
 }
 
 .notice {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--warn);
   padding: 3px 6px 3px 30px;
 }
@@ -85,7 +85,7 @@
 .error-box {
   border: 1px solid var(--err);
   color: var(--err);
-  border-radius: 10px;
+  border-radius: var(--r-s);
   padding: 8px 12px;
   white-space: pre-wrap;
   font-size: 13px;
@@ -98,7 +98,7 @@
   gap: 14px;
   margin-top: 16px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 
   .icon-btn {
     @include controls.icon-button(22px);

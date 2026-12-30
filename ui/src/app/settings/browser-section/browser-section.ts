@@ -3,8 +3,10 @@ import { LanguagePipe } from '../../language/language-pipe';
 import { ServerApi } from '../../server/server-api';
 import { copyText } from '../../shared/clipboard';
 import { ToggleSwitch } from '../../shared/toggle-switch/toggle-switch';
+import { LinkLine } from '../link-line/link-line';
 import { SectionHead } from '../section-head/section-head';
 import { SettingRow } from '../setting-row/setting-row';
+import { SettingsGroup } from '../settings-group/settings-group';
 
 /** What GET / POST /api/browser answers (python -m maxedcode.chrome status). */
 interface BrowserState {
@@ -21,7 +23,7 @@ interface BrowserState {
  * (agent/maxedcode/chrome). On: the steps to load the extension until it is connected.
  */
 @Component({
-  imports: [LanguagePipe, SectionHead, SettingRow, ToggleSwitch],
+  imports: [LanguagePipe, LinkLine, SectionHead, SettingRow, SettingsGroup, ToggleSwitch],
   selector: 'mx-browser-section',
   styleUrl: './browser-section.scss',
   templateUrl: './browser-section.html',

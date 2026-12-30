@@ -1,4 +1,4 @@
-<mx-section-head [title]="'mcpHead' | language" [intro]="'mcpSub' | language" />
+<mx-section-head icon="nodes" [title]="'mcpHead' | language" [intro]="'mcpSub' | language" />
 @if (folderCli.error()) {
   <div class="error-box">{{ folderCli.error() }}</div>
 }
@@ -9,24 +9,24 @@
         @if (server.oauth) {
           @if (server.signedIn) {
             <span class="tag ok">{{ 'mcp.signedInTag' | language }}</span>
-            <button type="button" class="btn small" (click)="signOut(server.name)">{{ 'mcp.signOut' | language }}</button>
+            <button type="button" class="btn small outline" (click)="signOut(server.name)">{{ 'mcp.signOut' | language }}</button>
           } @else {
             <button type="button" class="btn small" [disabled]="signingIn() === server.name" (click)="signIn(server.name)">
               {{ (signingIn() === server.name ? 'mcp.signingIn' : 'mcp.signIn') | language }}
             </button>
           }
         }
-        <button type="button" class="icon-btn" [title]="'remove' | language" (click)="remove(server.name)"><mx-icon name="x" /></button>
+        <button type="button" class="icon-btn" [title]="'remove' | language" (click)="remove(server.name)"><mx-icon name="x" size="s14" /></button>
       </mx-settings-item>
     } @empty {
       <mx-settings-item [name]="'none' | language" [empty]="true" />
     }
+    <div class="set-add">
+      <input class="field short" spellcheck="false" [placeholder]="'mcpName' | language" [formField]="serverForm.name" />
+      <input class="field" spellcheck="false" [placeholder]="'mcpCmd' | language" [formField]="serverForm.command" (keydown.enter)="add()" />
+      <button type="button" class="btn small" [disabled]="!newServer().name.trim() || !newServer().command.trim()" (click)="add()">{{ 'add' | language }}</button>
+    </div>
   </mx-settings-group>
-  <div class="set-add">
-    <input class="field short" spellcheck="false" [placeholder]="'mcpName' | language" [formField]="serverForm.name" />
-    <input class="field" spellcheck="false" [placeholder]="'mcpCmd' | language" [formField]="serverForm.command" />
-    <button type="button" class="btn" (click)="add()">{{ 'add' | language }}</button>
-  </div>
   <mx-files-note [paths]="[data.files['mcp']]" />
 } @else {
   <p class="muted">{{ 'loading' | language }}</p>

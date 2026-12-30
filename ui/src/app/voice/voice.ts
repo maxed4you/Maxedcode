@@ -48,7 +48,7 @@ export class Voice {
   /** The voice loads (~4 s): a click meanwhile takes it back. */
   readonly starting = signal(false);
 
-  /** The voice is on (Settings -> General): its buttons show by the input. Not set: on when its models are there. */
+  /** The voice is on (Settings -> Voice): its buttons show by the input. Not set: on when its models are there. */
   readonly enabled = computed(() => this.settings.get<boolean>('voice', this.info()?.ready ?? false));
   /** Its packages and models download now; how far, 0 to 100. */
   readonly installing = computed(() => !!this.info()?.job?.busy);

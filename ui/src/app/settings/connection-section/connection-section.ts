@@ -7,11 +7,15 @@ import { ModelServers } from '../../agent-settings/model-servers';
 import { shortAddress } from '../../agent-settings/model-names';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
+import { Launcher } from '../../launch/launcher';
+import { Layout } from '../../layout/layout';
 import { PickButton } from '../../shared/pick-button/pick-button';
 import { ConnectionNow } from '../connection-now/connection-now';
 import { SectionHead } from '../section-head/section-head';
 import { ServerRow } from '../server-row/server-row';
 import { SettingRow } from '../setting-row/setting-row';
+import { SettingsGroup } from '../settings-group/settings-group';
+import { SettingsTabs } from '../settings-tabs/settings-tabs';
 
 /** An address without its scheme, trailing slashes and "/v1", lower case: two spellings of one server match. */
 function sameServer(a: string, b: string): boolean {
@@ -20,12 +24,12 @@ function sameServer(a: string, b: string): boolean {
 }
 
 /**
- * Settings -> Connection: which model server the agent talks to. The servers of this PC (and, when asked, of the
- * network) connect with one click; any address can be typed; the last ones are one click back; a cloud API takes
- * a provider, a key and a model.
+ * Settings -> Connection: which model server the agent talks to. A tab for each place a
+ * model can be: this PC (and, when asked, the network), one click each; an address typed by hand, with the last ones;
+ * a cloud API with its provider, key and model.
  */
 @Component({
-  imports: [ConnectionNow, FormField, LanguagePipe, PickButton, SectionHead, ServerRow, SettingRow],
+  imports: [ConnectionNow, FormField, LanguagePipe, PickButton, SectionHead, ServerRow, SettingRow, SettingsGroup, SettingsTabs],
   selector: 'mx-connection-section',
   styleUrl: './connection-section.scss',
   templateUrl: './connection-section.html',
@@ -33,6 +37,8 @@ function sameServer(a: string, b: string): boolean {
 export class ConnectionSection implements OnInit {
   private readonly agentSettings = inject(AgentSettings);
   private readonly language = inject(Language);
+  private readonly launcher = inject(Launcher);
+  private readonly layout = inject(Layout);
   protected readonly servers = inject(ModelServers);
 
   protected readonly answer = this.agentSettings.answer;
@@ -90,6 +96,15 @@ export class ConnectionSection implements OnInit {
     return now.base_url !== saved.base_url || now.model !== saved.model || !!now.api_key;
   });
 
+  /** Where a model can be: a tab each. The one asked for is shown, else the one that is used now. */
+  protected readonly tabs = computed(() => [
+    { key: 'here', label: this.language.text('foundHead') },
+    { key: 'address', label: this.language.text('addrTab') },
+    { key: 'cloud', label: this.language.text('cloudHead') },
+  ]);
+  private readonly cloudInUse = computed(() => this.clouds().some(([, url]) => sameServer(url, this.address())));
+  protected readonly shown = linkedSignal(() => this.layout.settingsTab() || (this.cloudInUse() ? 'cloud' : 'here'));
+
   ngOnInit(): void {
     if (!this.servers.found()) void this.servers.scan();
   }
@@ -98,8 +113,14 @@ export class ConnectionSection implements OnInit {
     return sameServer(server.base, this.address());
   }
 
-  protected fill(address: string): void {
-    this.typed.set({ address: shortAddress(address) });
+  /** Not running: Start models, at that program. */
+  protected startIt(server: FoundServer): void {
+    this.launcher.shownKind.set(server.kind ?? '');
+    this.layout.openSettings('launch');
+  }
+
+  protected recentName(recent: RecentServer): string {
+    return recent.label && recent.label !== 'OpenAI-compatible server' ? recent.label : this.language.text('ownServer');
   }
 
   protected async connectTyped(): Promise<void> {
@@ -114,6 +135,7 @@ export class ConnectionSection implements OnInit {
   protected useRecent(recent: RecentServer): void {
     if (recent.cloud) {
       this.cloud.update((now) => ({ ...now, base_url: recent.base_url, model: recent.model ?? now.model }));
+      this.shown.set('cloud');
       return;
     }
     this.agentSettings.save({ base_url: recent.base_url, server: recent.server ?? null, model: recent.model ?? null }).catch(() => undefined);

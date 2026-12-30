@@ -1,40 +1,46 @@
-<mx-section-head [title]="'brHead' | language" [intro]="'brIntro' | language" />
+<mx-section-head icon="globe" [title]="'brHead' | language" [intro]="'brIntro' | language" />
 @if (state(); as state) {
   @if (state.error) {
     <div class="error-box">{{ state.error }}</div>
   } @else {
-    <mx-setting-row [label]="'brToggle' | language" [sub]="'brToggleSub' | language">
-      <mx-toggle-switch [checked]="state.on" (checkedChange)="ask($event ? 'on' : 'off')" />
-    </mx-setting-row>
-    @if (state.on) {
-      @if (state.connected?.length) {
-        <div class="br-state ok">{{ 'brConnected' | language }}: {{ state.connected!.join(', ') }}</div>
-      } @else {
-        <div class="br-state">{{ 'brWaiting' | language }}</div>
-        <div class="pick-row">
-          <button type="button" class="btn small outline" (click)="tell('guide')">{{ 'brGuide' | language }}</button>
-          <span class="muted small">{{ 'brGuideSub' | language }}</span>
-        </div>
-        <ol class="steps">
+    <mx-settings-group>
+      <mx-setting-row [label]="'brToggle' | language" [sub]="'brToggleSub' | language">
+        <mx-toggle-switch [label]="'brToggle' | language" [checked]="state.on" (checkedChange)="ask($event ? 'on' : 'off')" />
+      </mx-setting-row>
+      @if (state.on) {
+        <mx-link-line
+          icon="globe"
+          [on]="!!state.connected?.length"
+          [name]="state.connected?.length ? state.connected!.join(', ') : ('brHead' | language)"
+          [sub]="(state.connected?.length ? 'brConnected' : 'brWaiting') | language"
+        >
+          @if (!state.connected?.length) {
+            <button type="button" class="btn small outline" (click)="ask()">{{ 'brCheck' | language }}</button>
+          }
+        </mx-link-line>
+      }
+    </mx-settings-group>
+    @if (state.on && !state.connected?.length) {
+      <mx-settings-group [title]="'setHowTo' | language">
+        <ol class="set-free">
           <li>{{ 'brStep1' | language }} <code>chrome://extensions</code> {{ 'brStep1b' | language }}</li>
           <li>{{ 'brStep2' | language }}</li>
           <li>
             {{ 'brStep3' | language }}
-            <button type="button" class="btn small outline" (click)="tell('reveal')">{{ 'brReveal' | language }}</button>
-            <div class="or">{{ 'brStep3b' | language }}</div>
-            <div class="pick-row">
-              <span class="path-val">{{ state.extension }}</span>
-              <button type="button" class="btn small outline" (click)="copyFolder(state.extension ?? '')">
-                {{ copied() ? '✓ ' : '' }}{{ 'brCopy' | language }}
-              </button>
+            <div class="set-buttons">
+              <button type="button" class="btn small" (click)="tell('reveal')">{{ 'brReveal' | language }}</button>
+              <button type="button" class="btn small outline" (click)="copyFolder(state.extension ?? '')">{{ copied() ? '✓ ' : '' }}{{ 'brCopy' | language }}</button>
             </div>
+            <div class="set-hint">{{ 'brStep3b' | language }}</div>
+            <div class="path">{{ state.extension }}</div>
           </li>
-          <li>
-            {{ 'brStep4' | language }}
-            <button type="button" class="btn small outline" (click)="ask()">{{ 'brCheck' | language }}</button>
-          </li>
+          <li>{{ 'brStep4' | language }}</li>
         </ol>
-      }
+        <div class="set-free set-buttons">
+          <button type="button" class="btn small outline" (click)="tell('guide')">{{ 'brGuide' | language }}</button>
+          <span class="set-hint">{{ 'brGuideSub' | language }}</span>
+        </div>
+      </mx-settings-group>
     }
   }
 } @else {

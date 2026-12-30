@@ -6,19 +6,17 @@
   margin: 0;
   background: var(--code);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-s);
   padding: 8px 10px;
-  font: 12px/18px 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  font: 12px/18px var(--mono);
   white-space: pre-wrap;
   word-break: break-word;
   max-height: $max-height;
   overflow-y: auto;
 }
 
-/// A small heading above such a box ("RESULT", "CHANGES · a.py").
+/// A small heading above such a box ("Result", "Changes · a.py").
 @mixin small-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }

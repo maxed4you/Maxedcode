@@ -2,124 +2,139 @@
 @use 'motion';
 
 @include motion.fade-in;
-@include motion.pop-in;
 
-.modal {
+// The settings take the whole window: the list of sections where the sidebar is, the section beside it.
+.settings {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  background: var(--bg);
+  -webkit-app-region: no-drag;
+  animation: fade-in 0.14s ease-out;
+}
+
+.side {
+  width: 264px;
+  flex: none;
+  padding: 0 8px 16px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+.strip {
+  @include controls.window-bar;
   display: flex;
   align-items: center;
-  justify-content: center;
-  animation: fade-in 0.16s ease-out;
 }
 
-.dialog {
-  width: min(800px, 94vw);
-  height: min(800px, 90vh);
-  background: var(--panel);
-  border-radius: 24px;
+.row {
   display: flex;
-  overflow: hidden;
-  box-shadow:
-    var(--hairline) 0 0 0 0.5px,
-    var(--shadow);
-  animation: pop-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-s);
+  text-align: left;
+  white-space: nowrap;
 
-// the sections
-.dialog-side {
-  width: 188px;
-  flex: none;
-  padding: 22px 12px;
-  overflow-y: auto;
+  &:hover {
+    background: var(--hover);
+  }
 
-  h2 {
-    font-size: 16px;
-    line-height: 24px;
-    font-weight: 500;
-    margin: 0 12px 14px;
+  &.on {
+    background: var(--raised);
     color: var(--strong);
   }
+}
 
-  // a narrow window: the sections are their icons
-  @media (max-width: 639px) {
-    width: 60px;
-    padding: 22px 8px;
+.find {
+  height: 32px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line2);
+  color: var(--muted);
+  cursor: text;
 
-    h2,
-    button span {
-      display: none;
+  &:focus-within {
+    border-color: var(--muted);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--strong);
+
+    &::placeholder {
+      color: var(--muted);
+      opacity: 1;
     }
   }
 }
 
-.tabs {
+.part {
+  margin: 14px 0 4px;
+  padding-left: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 
-  button {
-    display: flex;
-    align-items: center;
+  .strip {
     gap: 8px;
-    text-align: left;
-    height: 36px;
-    padding: 0 12px;
-    border-radius: 12px;
-    font-size: 14px;
-    color: var(--text);
+    padding: 0 calc(16px + var(--bar-right)) 0 20px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
 
-    &:hover {
-      background: var(--hover);
-    }
-
-    &.active {
-      background: var(--raised);
+    button:hover {
       color: var(--strong);
     }
   }
 }
 
-.tabs-sep {
-  height: 1px;
-  background: var(--line);
-  margin: 8px 12px;
+.here {
+  color: var(--strong);
 }
 
-// the section picked
-.dialog-main {
-  flex: 1;
-  position: relative;
-  min-width: 0;
-  display: flex;
-
-  // the content scrolls under a strip that keeps the close button clear
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 10px;
-    height: 54px;
-    background: var(--panel);
-    z-index: 1;
-    pointer-events: none;
-  }
-}
-
-.close {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  z-index: 2;
-  @include controls.icon-button;
-}
-
-.tab {
+.body {
   flex: 1;
   overflow-y: auto;
-  padding: 54px 24px 28px 12px;
-  animation: fade-in 0.15s ease-out;
+  padding: 4px 40px 72px;
+}
+
+section {
+  max-width: 720px;
+  margin: 0 auto;
+  padding-top: 8px;
+}
+
+// a narrow window: the sections are their icons, the search gives its place to them
+@media (max-width: 759px) {
+  .side {
+    width: 48px;
+
+    .row {
+      padding: 0 8px;
+    }
+
+    .row span,
+    .part,
+    .find {
+      display: none;
+    }
+  }
+
+  .body {
+    padding: 4px 16px 48px;
+  }
 }

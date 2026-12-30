@@ -1,0 +1,13 @@
+@if (found().length) {
+  <div class="card">
+    @for (row of found(); track $index) {
+      <button type="button" (click)="open(row)">
+        <mx-icon [name]="row.icon" />
+        <span class="name">{{ row.name }}</span>
+        <span class="place">{{ row.place }}</span>
+      </button>
+    }
+  </div>
+} @else {
+  <p>{{ 'setFoundNone' | language }}</p>
+}

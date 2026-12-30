@@ -1,8 +1,9 @@
 .toggle {
-  width: 36px;
+  display: block;
+  width: 34px;
   height: 20px;
-  border-radius: 999px;
-  background: var(--raised);
+  border-radius: 10px;
+  background: var(--line2);
   position: relative;
   flex: none;
 
@@ -16,15 +17,15 @@
     height: 14px;
     border-radius: 50%;
     background: var(--muted);
-    transition: left 0.15s;
+    transition: transform 0.14s;
   }
 
   &.on {
-    background: var(--strong);
+    background: var(--accent);
 
     &::after {
-      left: 19px;
-      background: var(--bg);
+      transform: translateX(14px);
+      background: var(--accent-ink);
     }
   }
 }

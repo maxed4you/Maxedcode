@@ -4,8 +4,8 @@
   display: flex;
   margin: 0 12px 12px;
   padding: 8px 4px 4px 10px;
-  border: 0.5px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
   background: #121418;
   overflow: hidden;
 

@@ -8,6 +8,7 @@ import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Layout } from '../../layout/layout';
 import { Projects } from '../../projects/projects';
+import { Badge } from '../../shared/badge/badge';
 import { Icon } from '../../shared/icon/icon';
 import { SEPARATOR } from '../../shared/menu/constants/separator';
 import { Menus } from '../../shared/menu/menus';
@@ -24,7 +25,7 @@ const SEARCH_DELAY = 250;
  */
 @Component({
   selector: 'mx-sidebar',
-  imports: [Icon, LanguagePipe, ProjectList, ResizeHandle],
+  imports: [Badge, Icon, LanguagePipe, ProjectList, ResizeHandle],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
 })
@@ -44,7 +45,6 @@ export class Sidebar {
   private readonly projectList = viewChild.required(ProjectList);
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  protected readonly searching = signal(false);
   protected readonly filter = signal('');
   protected readonly hits = signal<ChatHit[]>([]);
   protected readonly showArchived = signal(false);
@@ -61,7 +61,6 @@ export class Sidebar {
       const request = this.layout.searchRequest();
       if (!request) return;
       untracked(() => {
-        this.searching.set(true);
         this.searchFor(request.words);
         setTimeout(() => this.searchField()?.nativeElement.focus());
       });
@@ -73,15 +72,9 @@ export class Sidebar {
     this.chatSessions.startNew();
   }
 
-  /** Shows the search field (or hides it, when it is shown and has the focus). */
-  toggleSearch(): void {
+  /** The search field takes the focus (the folded sidebar opens for it). */
+  protected openSearch(): void {
     this.layout.setRail(false);
-    const field = this.searchField()?.nativeElement;
-    if (this.searching() && field && document.activeElement === field) {
-      this.clearSearch();
-      return;
-    }
-    this.searching.set(true);
     setTimeout(() => this.searchField()?.nativeElement.focus());
   }
 
@@ -102,7 +95,6 @@ export class Sidebar {
   protected clearSearch(): void {
     this.filter.set('');
     this.hits.set([]);
-    this.searching.set(false);
   }
 
   protected showSortMenu(button: HTMLElement): void {

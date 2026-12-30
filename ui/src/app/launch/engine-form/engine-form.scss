@@ -12,7 +12,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px 16px;
-  border-radius: 16px;
+  border-radius: var(--r-l);
   background: var(--panel);
 }
 
@@ -84,14 +84,14 @@
 }
 
 .mono {
-  font-family: 'Cascadia Mono', Consolas, monospace;
-  font-size: 12.5px;
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 .error-box {
   border: 1px solid var(--err);
   color: var(--err);
-  border-radius: 10px;
+  border-radius: var(--r-s);
   padding: 8px 12px;
   font-size: 13px;
 }

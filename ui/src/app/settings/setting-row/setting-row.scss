@@ -1,56 +1,65 @@
+@use 'settings';
+
+@keyframes found {
+  from {
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+}
+
 :host {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 0;
-  border-bottom: 0.5px solid var(--hairline);
-
-  &:last-child {
-    border-bottom: 0;
-  }
+  gap: 8px 24px;
+  min-height: 54px;
+  padding: 10px 16px;
+  @include settings.divider;
 
   &.wide {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
 
-    .lbl {
-      padding-right: 0;
+    .control {
+      max-width: none;
+      justify-content: flex-start;
     }
+  }
+
+  // the search led here: it lights up once
+  &.found {
+    animation: found 1.8s ease-out;
+  }
+
+  @media (max-width: 639px) {
+    flex-wrap: wrap;
   }
 }
 
 .lbl {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   flex: 1;
-  min-width: 0;
-  padding-right: 24px;
+  min-width: 140px;
+}
 
-  > div:first-child {
-    font-size: 14px;
-    line-height: 22px;
-    color: var(--strong);
-  }
+.name {
+  color: var(--strong);
 }
 
 .sub {
+  max-width: 62ch;
   font-size: 12px;
   line-height: 18px;
   color: var(--muted);
 }
 
-.has-hint {
-  cursor: help;
-  text-decoration: underline dotted color-mix(in srgb, var(--muted) 55%, transparent);
-  text-underline-offset: 4px;
-}
+.control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 62%;
+  min-width: 0;
 
-// a name with more about it in its tooltip
-.lbl .has-hint {
-  cursor: help;
-  text-decoration: underline dotted color-mix(in srgb, var(--muted) 55%, transparent);
-  text-underline-offset: 4px;
+  &:empty {
+    display: none;
+  }
 }

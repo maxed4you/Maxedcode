@@ -5,11 +5,12 @@ import { contextLabel, shortAddress, shortModelName } from '../../agent-settings
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Layout } from '../../layout/layout';
+import { LinkLine } from '../link-line/link-line';
 
-/** "The agent works with: LM Studio · qwen3 · 32K": the first thing on the model settings, with a light. */
+/** "The agent works with: LM Studio · qwen3 · 32K": the first thing on the model settings. */
 @Component({
   selector: 'mx-connection-now',
-  imports: [LanguagePipe],
+  imports: [LanguagePipe, LinkLine],
   templateUrl: './connection-now.html',
   styleUrl: './connection-now.scss',
 })
@@ -22,6 +23,7 @@ export class ConnectionNow {
   readonly withChange = input(false);
 
   protected readonly online = computed(() => !!this.agentSettings.modelServer()?.online);
+  protected readonly local = computed(() => this.agentSettings.modelServer()?.local !== false);
   protected readonly what = computed(() => {
     const server = this.agentSettings.modelServer();
     const model = this.agentSettings.model();

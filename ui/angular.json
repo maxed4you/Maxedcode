@@ -29,7 +29,12 @@
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.scss", "@xterm/xterm/css/xterm.css"],
+            "styles": [
+              "@fontsource-variable/inter/wght.css",
+              "@fontsource-variable/jetbrains-mono/wght.css",
+              "src/styles.scss",
+              "@xterm/xterm/css/xterm.css"
+            ],
             "outputPath": {
               "base": "../agent/maxedcode/webapp/ui",
               "browser": ""

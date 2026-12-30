@@ -1,91 +1,86 @@
-<mx-section-head [title]="'connTab' | language" />
+<mx-section-head icon="plug" [title]="'connTab' | language" [intro]="'about.conn' | language" />
 @if (answer(); as answer) {
   @if (answer.error) {
     <div class="error-box">{{ answer.error }}</div>
   } @else {
-    <mx-connection-now />
+    <mx-settings-group><mx-connection-now /></mx-settings-group>
+    <mx-settings-tabs [tabs]="tabs()" [(shown)]="shown" />
 
-    <div class="group-row">
-      <div class="set-group">{{ 'foundHead' | language }}</div>
-      <span class="acts">
-        <button type="button" class="btn link" (click)="servers.scan()">{{ 'foundAgain' | language }}</button>
-        <button type="button" class="btn link" [title]="'lanSub' | language" [disabled]="servers.onNetwork() === 'busy'" (click)="servers.scanNetwork()">
-          {{ (servers.onNetwork() === 'busy' ? 'lanBusy' : 'lanFind') | language }}
-        </button>
-      </span>
-    </div>
-    <div class="set-card">
-      @if (servers.found() === null) {
-        <div class="scanning"><span class="spin"></span><span class="muted">{{ 'foundScan' | language }}</span></div>
-      } @else {
-        @for (server of running(); track server.base + (server.host ?? '')) {
-          <mx-server-row [server]="server" [current]="isCurrent(server)" (connect)="servers.connect(server)" (fill)="fill($event)" />
-        } @empty {
-          <div class="found-note">{{ 'foundNone' | language }}</div>
-        }
-        @for (server of stopped(); track server.label) {
-          <mx-server-row [server]="server" (fill)="fill($event)" />
-        }
-        @if (networkEmpty()) {
-          <div class="found-note">{{ 'lanNone' | language }}@if (servers.networks().length) { ({{ servers.networks().join(', ') }})}</div>
-        }
-      }
-    </div>
-
-    <div class="set-group">{{ 'addrHead' | language }}</div>
-    <div class="set-add">
-      <input
-        class="field"
-        spellcheck="false"
-        [placeholder]="address() ? shortAddress(address()) : ('addrPh' | language)"
-        [title]="'addrSub' | language"
-        [formField]="typedForm.address"
-        (keydown.enter)="connectTyped()"
-      />
-      <button type="button" class="btn" (click)="connectTyped()">{{ 'connect' | language }}</button>
-    </div>
-    <div class="found-note">{{ addressNote() || (answer.server.online ? '' : ('addrDown' | language)) }}</div>
-
-    @if (answer.server.recent?.length) {
-      <div class="set-group">{{ 'recentServers' | language }}</div>
-      <div class="set-card">
-        @for (recent of answer.server.recent; track recent.base_url) {
-          <div class="recent-row">
-            <div class="info">
-              <div class="name">{{ recent.label && recent.label !== 'OpenAI-compatible server' ? recent.label : ('ownServer' | language) }}</div>
-              <div class="sub">{{ shortAddress(recent.base_url) }}@if (recent.model) { · {{ recent.model }}}</div>
-            </div>
-            <button type="button" class="btn link" [title]="shortAddress(recent.base_url)" (click)="fill(recent.base_url)">{{ 'addrCopy' | language }}</button>
-            <button type="button" class="btn outline" (click)="useRecent(recent)">
-              {{ recent.cloud ? ('apiKey' | language) + '…' : ('connect' | language) }}
+    @switch (shown()) {
+      @case ('here') {
+        <mx-settings-group>
+          @if (servers.found() === null) {
+            <div class="set-free scanning"><span class="spin"></span><span class="muted">{{ 'foundScan' | language }}</span></div>
+          } @else {
+            @for (server of running(); track server.base + (server.host ?? '')) {
+              <mx-server-row [server]="server" [current]="isCurrent(server)" (connect)="servers.connect(server)" />
+            } @empty {
+              <div class="set-free muted">{{ 'foundNone' | language }}</div>
+            }
+            @for (server of stopped(); track server.label) {
+              <mx-server-row [server]="server" (start)="startIt(server)" />
+            }
+          }
+          <div class="set-free set-buttons">
+            <button type="button" class="btn small outline" (click)="servers.scan()">{{ 'foundAgain' | language }}</button>
+            <button type="button" class="btn small outline" [title]="'lanSub' | language" [disabled]="servers.onNetwork() === 'busy'" (click)="servers.scanNetwork()">
+              {{ (servers.onNetwork() === 'busy' ? 'lanBusy' : 'lanFind') | language }}
             </button>
+            @if (networkEmpty()) {
+              <span class="set-hint">{{ 'lanNone' | language }}@if (servers.networks().length) { ({{ servers.networks().join(', ') }})}</span>
+            }
           </div>
-        }
-      </div>
-    }
-
-    <div class="set-group">{{ 'cloudHead' | language }}</div>
-    <p class="set-hint">{{ 'cloudHeadSub' | language }}</p>
-    <mx-setting-row [label]="'cloudProvider' | language">
-      <mx-pick-button [options]="providerOptions()" [value]="provider()" (valueChange)="pickProvider($event)" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'apiKey' | language" [hint]="'apiKeySub' | language">
-      <input class="field" type="password" autocomplete="off" [placeholder]="keyPlaceholder()" [formField]="cloudForm.api_key" />
-    </mx-setting-row>
-    @if (providerInUse()) {
-      <mx-setting-row [label]="'model' | language" [hint]="'modelCloud' | language">
-        <mx-pick-button [options]="modelOptions()" [formField]="cloudForm.model" />
-      </mx-setting-row>
-      @if (!cloud().model) {
-        <div class="found-note">{{ (answer.server.online ? 'modelCloud' : 'cloudNoAnswer') | language }}</div>
+        </mx-settings-group>
       }
-    } @else if (provider()) {
-      <mx-setting-row [label]="'model' | language" [sub]="'modelAfter' | language" />
+      @case ('address') {
+        <mx-settings-group>
+          <div class="set-add">
+            <input
+              class="field"
+              spellcheck="false"
+              [placeholder]="address() ? shortAddress(address()) : ('addrPh' | language)"
+              [attr.aria-label]="'addrTab' | language"
+              [formField]="typedForm.address"
+              (keydown.enter)="connectTyped()"
+            />
+            <button type="button" class="btn small" [disabled]="!typed().address.trim()" (click)="connectTyped()">{{ 'connect' | language }}</button>
+          </div>
+          <p class="set-hint under">{{ addressNote() || ('addrSub' | language) }}</p>
+        </mx-settings-group>
+        @if (answer.server.recent?.length) {
+          <mx-settings-group [title]="'recentServers' | language">
+            @for (recent of answer.server.recent; track recent.base_url) {
+              <mx-setting-row [label]="recentName(recent)" [sub]="shortAddress(recent.base_url) + (recent.model ? ' · ' + recent.model : '')">
+                <button type="button" class="btn small outline" (click)="useRecent(recent)">
+                  {{ recent.cloud ? ('apiKey' | language) + '…' : ('connect' | language) }}
+                </button>
+              </mx-setting-row>
+            }
+          </mx-settings-group>
+        }
+      }
+      @case ('cloud') {
+        <mx-settings-group [hint]="'cloudHeadSub' | language">
+          <mx-setting-row [label]="'cloudProvider' | language">
+            <mx-pick-button [options]="providerOptions()" [value]="provider()" (valueChange)="pickProvider($event)" />
+          </mx-setting-row>
+          @if (provider()) {
+            <mx-setting-row [label]="'apiKey' | language" [sub]="'apiKeySub' | language">
+              <input class="field" type="password" autocomplete="off" [attr.aria-label]="'apiKey' | language" [placeholder]="keyPlaceholder()" [formField]="cloudForm.api_key" />
+            </mx-setting-row>
+            <mx-setting-row [label]="'model' | language" [sub]="(!providerInUse() ? 'modelAfter' : cloud().model ? '' : answer.server.online ? 'modelCloud' : 'cloudNoAnswer') | language">
+              @if (providerInUse()) {
+                <mx-pick-button [options]="modelOptions()" [formField]="cloudForm.model" />
+              }
+            </mx-setting-row>
+            <div class="set-free set-buttons">
+              <button type="button" class="btn small" [disabled]="!cloudChanged()" (click)="saveCloud()">{{ (providerInUse() ? 'save' : 'connect') | language }}</button>
+              <span class="set-hint">{{ cloudStatus() }}</span>
+            </div>
+          }
+        </mx-settings-group>
+      }
     }
-    <div class="save-row">
-      <button type="button" class="btn big" [disabled]="!cloudChanged()" (click)="saveCloud()">{{ 'save' | language }}</button>
-      <span class="muted">{{ cloudStatus() }}</span>
-    </div>
   }
 } @else {
   <p class="muted">{{ 'loading' | language }}</p>

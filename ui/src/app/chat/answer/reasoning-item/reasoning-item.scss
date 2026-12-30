@@ -6,7 +6,7 @@
   gap: 8px;
   width: 100%;
   padding: 3px 6px;
-  border-radius: 8px;
+  border-radius: var(--r-s);
   text-align: left;
   color: var(--muted);
   @include controls.soft-changes;

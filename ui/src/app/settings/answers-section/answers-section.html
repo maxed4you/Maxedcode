@@ -1,25 +1,37 @@
-<mx-section-head [title]="'answers' | language" />
+<mx-section-head icon="gauge" [title]="'answers' | language" [intro]="'about.answers' | language" />
 @if (answer(); as answer) {
   @if (answer.error) {
     <div class="error-box">{{ answer.error }}</div>
   } @else {
-    <mx-setting-row [label]="'effortDefault' | language" [hint]="'effortSub' | language">
-      <mx-pick-button [options]="effortOptions()" [formField]="valuesForm.effort" />
-    </mx-setting-row>
-    @for (field of sampling; track field.key) {
-      <mx-setting-row [label]="field.key === 'temperature' ? ('temperature' | language) : field.key" [hint]="field.hintKey | language">
-        <input class="field" spellcheck="false" [placeholder]="placeholder(field.key)" [formField]="valuesForm[field.key]" />
-      </mx-setting-row>
-    }
-    @if (noSampling()) {
-      <p class="set-hint">{{ 'noSampling' | language }}</p>
-    }
-    <div class="save-row">
-      <button type="button" class="btn" [disabled]="!changed().length || saving()" (click)="save()">
-        {{ (saving() ? 'saving' : 'save') | language }}
-      </button>
-      <span class="muted">{{ status() }}</span>
-    </div>
+    <mx-settings-group [title]="'effortDefault' | language" [hint]="'effortSub' | language">
+      <div class="set-free effort">
+        <div class="level">
+          <span>{{ 'effort.' + effort() | language }}</span>
+          @if (ownEffort()) {
+            <button type="button" class="btn link" (click)="keepEffort('')">{{ 'byDefault' | language }}</button>
+          }
+        </div>
+        <mx-effort-track [levels]="levels()" [level]="effort()" [label]="'effortDefault' | language" (levelChange)="keepEffort($event)" />
+        <p class="set-hint">{{ 'effortInfo' | language }}</p>
+      </div>
+    </mx-settings-group>
+
+    <mx-settings-group [title]="'setSampling' | language" [hint]="(noSampling() ? 'noSampling' : 'setSamplingSub') | language">
+      @for (field of sampling; track field.key) {
+        <mx-setting-row [label]="field.key === 'temperature' ? ('temperature' | language) : field.key" [sub]="field.hintKey | language">
+          <input
+            class="field num"
+            inputmode="decimal"
+            spellcheck="false"
+            [attr.aria-label]="field.key"
+            [disabled]="noSampling()"
+            [placeholder]="placeholder(field.key)"
+            [value]="saved()[field.key]"
+            (change)="keep(field.key, $any($event.target).value)"
+          />
+        </mx-setting-row>
+      }
+    </mx-settings-group>
   }
 } @else {
   <p class="muted">{{ 'loading' | language }}</p>

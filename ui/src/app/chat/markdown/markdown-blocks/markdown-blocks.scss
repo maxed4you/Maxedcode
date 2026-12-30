@@ -99,7 +99,7 @@ hr {
 .table-wrap {
   margin: 4px 0 16px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-l);
   overflow-x: auto;
   background: var(--side);
 }
@@ -146,7 +146,7 @@ tbody tr:hover td {
 .callout {
   margin: 4px 0 16px;
   padding: 10px 14px;
-  border-radius: 12px;
+  border-radius: var(--r-l);
   border: 1px solid;
 
   > :last-child {

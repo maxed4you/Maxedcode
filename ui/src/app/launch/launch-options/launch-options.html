@@ -9,7 +9,7 @@
   @if (open()) {
     <div class="opts">
       @for (option of server().options; track option.key) {
-        <mx-setting-row [label]="option.label | language" [hint]="option.hint ? (option.hint | language) : ''">
+        <mx-setting-row [label]="option.label | language" [sub]="option.hint ? (option.hint | language) : ''">
           @if (option.type === 'text') {
             <input class="field" spellcheck="false" [value]="chosen().opts[option.key] ?? ''" (input)="set(option.key, $any($event.target).value)" />
           } @else {

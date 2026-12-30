@@ -11,7 +11,7 @@
 .att {
   position: relative;
   height: 64px;
-  border-radius: 14px;
+  border-radius: var(--r-l);
   animation: pop-in 0.16s ease-out;
 
   &.img {
@@ -57,7 +57,7 @@
   height: 100%;
   max-width: 230px;
   padding: 0 14px 0 10px;
-  border-radius: 14px;
+  border-radius: var(--r-l);
   overflow: hidden;
   background: var(--raised);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -106,7 +106,7 @@
   width: 38px;
   height: 38px;
   flex: none;
-  border-radius: 10px;
+  border-radius: var(--r-s);
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--accent-hi);
 }

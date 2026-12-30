@@ -1,4 +1,4 @@
-<mx-section-head [title]="'hooksHead' | language" [intro]="'hooksSub' | language" />
+<mx-section-head icon="bolt" [title]="'hooksHead' | language" [intro]="'hooksSub' | language" />
 @if (folderCli.data(); as data) {
   <mx-settings-group>
     @for (hook of data.hooks; track $index) {

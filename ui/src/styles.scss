@@ -4,20 +4,30 @@
 
 @use 'overlay';     // the CDK overlay the dialogs sit in (shared/modal)
 
-// The colours of the dark and the light theme (the window's look, in the maxedcode terminal's palette).
+// The colours of the dark and the light theme: black as a terminal is, thin lines instead of filled boxes, and the
+// one accent only where something can be done or is chosen.
 :root, [data-theme="dark"] {
-  --bg: #0a0a0a; --side: #0a0a0a; --panel: #1a1d22; --raised: #2c3138; --hover: #1a1d22; --line: #2c3138;
-  --hairline: rgba(255, 255, 255, 0.12); --text: #d4d4d4; --strong: #e8e8e8; --muted: #9aa0a8; --faint: #8a8f98;
-  --seat: #c9d1d9; --accent: #d97757; --accent-hi: #e08c6f; --accent-ink: #ffffff; --ok: #98c379; --err: #e06c75;
-  --warn: #e5c07b; --code: #121418; --btn: #33383f; --btn-line: rgba(255, 255, 255, 0.16); --tip: #2c3138;
-  --shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
+  --bg: #000000; --side: #000000; --panel: #0d0d0d; --raised: #1c1c1c; --hover: #131313; --line: #1c1c1c;
+  --line2: #2c2c2c; --hairline: rgba(255, 255, 255, 0.16); --text: #c8c8c8; --strong: #f2f2f2; --muted: #969696;
+  --faint: #868686; --seat: #c8c8c8; --accent: #d97757; --accent-hi: #e08c6f; --accent-ink: #160a05; --ok: #98c379;
+  --err: #e06c75; --warn: #e5c07b; --code: #080808; --tip: #242424; --thumb: #f2f2f2; --dots: 215, 215, 215;
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
 }
 [data-theme="light"] {
-  --bg: #ffffff; --side: #ffffff; --panel: #f3f4f6; --raised: #e7e9ec; --hover: #f1f2f4; --line: #e5e7eb;
-  --hairline: rgba(0, 0, 0, 0.12); --text: #1f2328; --strong: #0d1117; --muted: #6b7280; --faint: #8a8f98;
-  --seat: #374151; --accent: #d97757; --accent-hi: #c8623f; --accent-ink: #ffffff; --ok: #4f8a2c; --err: #c4414b;
-  --warn: #a77b16; --code: #f6f8fa; --btn: #ffffff; --btn-line: rgba(0, 0, 0, 0.14); --tip: #1f2328;
-  --shadow: 0 10px 32px rgba(0, 0, 0, 0.14);
+  --bg: #ffffff; --side: #ffffff; --panel: #fafafa; --raised: #ebebeb; --hover: #f4f4f4; --line: #e8e8e8;
+  --line2: #d4d4d4; --hairline: rgba(0, 0, 0, 0.14); --text: #333333; --strong: #0d0d0d; --muted: #666666;
+  --faint: #707070; --seat: #333333; --accent: #bd5735; --accent-hi: #a8482a; --accent-ink: #ffffff; --ok: #437a22;
+  --err: #c4414b; --warn: #8f6400; --code: #f7f7f7; --tip: #1f2328; --thumb: #222222; --dots: 70, 70, 70;
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+}
+
+// The scale every part uses: the fonts (they come with the page: no internet is needed), the two roundings, and the
+// room the window's own buttons take at the top right (Windows; 0 where the system draws a title bar of its own).
+:root {
+  --sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: "JetBrains Mono Variable", "Cascadia Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+  --r-l: 10px; --r-s: 6px; --bar: 48px;
+  --bar-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
 }
 
 // Code colours in answers and files: keyword, string, number, comment, function, value.
@@ -29,13 +39,14 @@ html, body { height: 100%; margin: 0; }
 body {
   background: var(--bg);
   color: var(--text);
-  font: 14px/22px -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font: 13px/20px var(--sans);
   overflow: hidden;
 }
 button, select, textarea, input { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
+:focus-visible { outline: 2px solid var(--muted); outline-offset: 1px; }
 [hidden] { display: none !important; }
-code, pre, .mono { font-family: "Cascadia Mono", Consolas, ui-monospace, SFMono-Regular, Menlo, monospace; }
+code, pre, .mono { font-family: var(--mono); }
 
 // Helpers: quieter text, smaller text, the rest of a row.
 .muted { color: var(--muted); }
@@ -43,7 +54,7 @@ code, pre, .mono { font-family: "Cascadia Mono", Consolas, ui-monospace, SFMono-
 .grow { flex: 1; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--raised); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 6px; border: 3px solid transparent; background-clip: padding-box; }
 
 // While a panel's edge is dragged (ResizeHandle): the cursor everywhere, and a web page does not catch the mouse.
 body.resizing { cursor: col-resize; user-select: none; }

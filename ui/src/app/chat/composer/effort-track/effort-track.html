@@ -1,0 +1,16 @@
+<div class="track">
+  <canvas #canvas></canvas>
+  <i #thumb class="thumb"></i>
+  <input
+    #slider
+    type="range"
+    min="0"
+    step="1"
+    [max]="levels().length - 1"
+    [value]="position()"
+    [disabled]="levels().length < 2"
+    [attr.aria-label]="label()"
+    [attr.aria-valuetext]="'effort.' + level() | language"
+    (input)="moved(slider.value)"
+  />
+</div>

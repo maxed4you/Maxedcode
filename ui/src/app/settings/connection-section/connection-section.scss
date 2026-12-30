@@ -1,60 +1,17 @@
 @use 'settings';
-@use 'controls';
 @use 'motion';
 
 @include motion.spin;
-
-@include controls.fields;
-
 @include settings.look;
 
-.set-group {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin: 24px 0 8px;
-}
-
-.set-hint {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--muted);
-  margin: -2px 0 8px;
-}
-
-// a group's heading with its buttons on the right
-.group-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-
-  .set-group {
-    margin-bottom: 8px;
-  }
-
-  .acts {
-    display: inline-flex;
-    gap: 4px;
-    margin-top: 16px;
-  }
-}
-
-.set-card {
-  border: 0.5px solid var(--hairline);
-  border-radius: 16px;
-  padding: 4px;
-  display: flex;
-  flex-direction: column;
+.set-free {
+  @include settings.divider;
 }
 
 .scanning {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 18px;
 }
 
 .spin {
@@ -66,100 +23,8 @@
   animation: spin 0.8s linear infinite;
 }
 
-.found-note {
-  font-size: 12px;
-  color: var(--muted);
-  padding: 6px 12px 8px;
-
-  &:empty {
-    display: none;
-  }
-}
-
-.recent-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-
-  &:hover {
-    background: var(--hover);
-  }
-
-  .info {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .name {
-    color: var(--strong);
-  }
-
-  .sub {
-    font-size: 12px;
-    line-height: 18px;
-    color: var(--muted);
-    @include controls.one-line;
-  }
-}
-
-.set-add {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 4px;
-
-  .field {
-    flex: 1;
-    min-width: 0;
-    width: auto;
-  }
-}
-
-.btn {
-  @include controls.primary-button;
-  @include controls.small-button;
-  flex: none;
-
-  &.big {
-    @include controls.primary-button;
-  }
-
-  &.outline {
-    @include controls.outline-button;
-  }
-
-  &.link {
-    background: transparent;
-    color: var(--muted);
-    padding: 0 6px;
-
-    &:hover {
-      color: var(--text);
-    }
-  }
-}
-
-.save-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.muted {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.error-box {
-  border: 1px solid var(--err);
-  color: var(--err);
-  border-radius: 10px;
-  padding: 8px 12px;
-  white-space: pre-wrap;
-  font-size: 13px;
+// a line about the field above it
+.under {
+  margin-top: -6px;
+  padding: 0 16px 14px;
 }

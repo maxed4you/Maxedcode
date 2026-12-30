@@ -2,7 +2,7 @@
   margin-top: 14px;
   border: 1px solid var(--line);
   background: var(--side);
-  border-radius: 14px;
+  border-radius: var(--r-l);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
@@ -35,7 +35,7 @@
   align-items: center;
   gap: 12px;
   padding: 7px 6px;
-  border-radius: 9px;
+  border-radius: var(--r-s);
   font-size: 0.98em;
   text-align: left;
 

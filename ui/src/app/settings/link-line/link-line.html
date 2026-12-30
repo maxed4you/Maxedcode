@@ -1,0 +1,10 @@
+<mx-badge [size]="36" />
+<svg class="wire" aria-hidden="true"><line x1="0" y1="6" x2="100%" y2="6" /></svg>
+<span class="tile"><mx-icon [name]="icon()" /></span>
+<div class="words">
+  <div class="main">{{ name() }}</div>
+  @if (sub()) {
+    <div class="sub">{{ sub() }}</div>
+  }
+</div>
+<ng-content />

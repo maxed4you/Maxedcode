@@ -27,9 +27,10 @@ const DESKTOP_DIR = path.dirname(__dirname)                      // desktop/: th
 const ICON_PNG = path.join(DESKTOP_DIR, 'maxedcode.png')
 const ICON = process.platform === 'win32' ? path.join(DESKTOP_DIR, 'maxedcode.ico') : ICON_PNG
 const BOUNDS_FILE = path.join(HOME, 'window.json')
-const DARK_BACKGROUND = '#0a0a0a'                                // --bg of app.css
+const DARK_BACKGROUND = '#000000'                                // --bg of the page (ui/src/styles.scss)
 const LIGHT_BACKGROUND = '#ffffff'
 const DEFAULT_PORT = 3077
+const TITLE_BAR_HEIGHT = 48                                     // --bar of the page: the strip its buttons share with the window's
 
 // ---------- command line ----------
 
@@ -111,6 +112,7 @@ async function openWindow() {
     icon: ICON,
     show: false,
     backgroundColor: DARK_BACKGROUND,
+    ...titleBar(true),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -145,6 +147,19 @@ async function openWindow() {
   pageOrigin = new URL(pageUrl).origin
   allowPagePermissions(mainWindow.webContents.session)
   mainWindow.loadURL(pageUrl)
+}
+
+/**
+ * Windows: no title bar of its own. The page goes up to the window's edge, and the system's three buttons lie over its
+ * top right corner (the page keeps that place free: --bar-right in ui/src/styles.scss) and can be moved by its top
+ * strip. macOS and Linux keep the title bar of their system.
+ */
+function titleBar(isDark) {
+  if (process.platform !== 'win32') return {}
+  return {
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#00000000', symbolColor: isDark ? '#c8c8c8' : '#333333', height: TITLE_BAR_HEIGHT },
+  }
 }
 
 /** Every event of the main window and its page in one place. */
@@ -218,6 +233,7 @@ ipcMain.on('set-theme', (event, preference, isDark) => {
   // "system" keeps following the system theme, so the page's own "system" setting still sees its changes
   nativeTheme.themeSource = ['dark', 'light'].includes(preference) ? preference : 'system'
   mainWindow.setBackgroundColor(isDark ? DARK_BACKGROUND : LIGHT_BACKGROUND)
+  if (process.platform === 'win32') mainWindow.setTitleBarOverlay(titleBar(isDark).titleBarOverlay)
 })
 
 ipcMain.on('browser-tab', (event, message) => {
@@ -307,7 +323,7 @@ function text(key, values) {
 function startScreen(message) {
   const escaped = message.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
   const page = '<!DOCTYPE html><meta charset="utf-8"><title>maxedcode</title>' +
-    '<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#0a0a0a;' +
+    '<body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#000;-webkit-app-region:drag;' +
     'color:#a0a0a0;font:15px system-ui,-apple-system,Segoe UI,sans-serif;white-space:pre-line;text-align:center;padding:0 40px">' + escaped + '</body>'
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(page)
 }

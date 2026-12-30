@@ -1,9 +1,12 @@
-<h2 class="set-title">
-  {{ parts().name }}
-  @if (parts().command) {
-    <span class="tag cmd">{{ parts().command }}</span>
+<span class="tile"><mx-icon [name]="icon()" size="s22" /></span>
+<div class="words">
+  <h1>
+    {{ parts().name }}
+    @if (parts().command) {
+      <span class="tag cmd">{{ parts().command }}</span>
+    }
+  </h1>
+  @if (intro()) {
+    <p>{{ intro() }}</p>
   }
-</h2>
-@if (intro()) {
-  <p class="set-intro">{{ intro() }}</p>
-}
+</div>

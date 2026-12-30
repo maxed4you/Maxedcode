@@ -1,58 +1,49 @@
-<mx-section-head [title]="'general' | language" />
-<mx-setting-row [label]="'sharedFolder' | language" [sub]="'sharedFolderSub' | language" [wide]="true">
-  <div class="pick-row">
-    <span class="path-val">{{ projects.workspace() }}</span>
-    <button type="button" class="btn small outline" (click)="changeWorkspace()">{{ 'change' | language }}</button>
-    <button type="button" class="btn small outline" (click)="openWorkspace()">{{ 'openFolder' | language }}</button>
-  </div>
-</mx-setting-row>
-<mx-setting-row [label]="'permission' | language" [sub]="'permissionSub' | language">
-  <mx-pick-button [options]="modeOptions()" [value]="mode()" (valueChange)="setMode($event)" />
-</mx-setting-row>
-@if (engineOptions().length) {
-  <mx-setting-row [label]="'webSearch' | language" [sub]="'webSearchSub' | language">
-    <mx-pick-button [options]="engineOptions()" [value]="engine()" (valueChange)="setEngine($event)" />
-  </mx-setting-row>
-}
-<mx-setting-row [label]="'language' | language">
-  <mx-pick-button [options]="languageOptions()" [value]="language.code()" (valueChange)="language.choose($event)" />
-</mx-setting-row>
-<mx-setting-row [label]="'voiceEnable' | language" [sub]="'voiceEnableSub' | language">
-  <mx-toggle-switch [checked]="voice.enabled()" (checkedChange)="voice.setEnabled($event)" />
-</mx-setting-row>
-@if (voice.enabled() && voice.info() && !voice.info()!.ready) {
-  <div class="voice-install">
-    @if (voice.installing()) {
-      <span class="muted">{{ 'voiceInstalling' | language }} {{ voice.installed() }}%</span>
-      <div class="bar"><i [style.width.%]="voice.installed()"></i></div>
-    } @else {
-      <span class="muted">{{ 'voiceNotInstalled' | language: { mb: voice.info()!.need_mb ?? '?' } }}</span>
-      <button type="button" class="btn small" (click)="voice.install()">{{ 'voiceInstall' | language }}</button>
-    }
-  </div>
-}
-<mx-setting-row [label]="'theme' | language" [wide]="true">
-  <div class="themes">
-    @for (one of themes; track one.theme) {
-      <button type="button" [class.on]="appearance.theme() === one.theme" (click)="appearance.setTheme(one.theme)">
-        <mx-icon [name]="one.icon" /><span>{{ one.theme | language }}</span>
+<mx-section-head icon="window" [title]="'general' | language" [intro]="'about.general' | language" />
+
+<mx-settings-group [title]="'theme' | language">
+  <div class="set-free themes">
+    @for (theme of themes; track theme) {
+      <button type="button" [class.on]="appearance.theme() === theme" [attr.aria-pressed]="appearance.theme() === theme" (click)="appearance.setTheme(theme)">
+        <mx-theme-preview [theme]="theme" />{{ theme | language }}
       </button>
     }
   </div>
-</mx-setting-row>
-<mx-setting-row [label]="'fontSize' | language" [sub]="'fontSizeSub' | language">
-  <div class="pick-row">
-    <input class="field num" type="number" min="10" max="22" [value]="appearance.fontSize()" (change)="setFontSize($any($event.target).value)" />
-    <span class="muted">{{ 'px' | language }}</span>
-  </div>
-</mx-setting-row>
+  <mx-setting-row [label]="'fontSize' | language" [sub]="'fontSizeSub' | language">
+    <div class="stepper">
+      <button type="button" class="icon-btn" [title]="'fontSmaller' | language" (click)="appearance.stepFontSize(-1)">−</button>
+      <span>{{ appearance.fontSize() }}</span>
+      <button type="button" class="icon-btn" [title]="'fontBigger' | language" (click)="appearance.stepFontSize(1)">+</button>
+    </div>
+  </mx-setting-row>
+  <mx-setting-row [label]="'language' | language">
+    <mx-pick-button [options]="languageOptions()" [value]="language.code()" (valueChange)="language.choose($event)" />
+  </mx-setting-row>
+</mx-settings-group>
+
+<mx-settings-group [title]="'setNewChats' | language">
+  <mx-setting-row [label]="'permission' | language" [sub]="'permissionSub' | language">
+    <mx-pick-button [options]="modeOptions()" [value]="mode()" (valueChange)="setMode($event)" />
+  </mx-setting-row>
+  @if (engineOptions().length) {
+    <mx-setting-row [label]="'webSearch' | language" [sub]="'webSearchSub' | language">
+      <mx-pick-button [options]="engineOptions()" [value]="engine()" (valueChange)="setEngine($event)" />
+    </mx-setting-row>
+  }
+  <mx-setting-row [label]="'sharedFolder' | language" [sub]="'sharedFolderSub' | language" [wide]="true">
+    <span class="path">{{ projects.workspace() }}</span>
+    <button type="button" class="btn small outline" (click)="changeWorkspace()">{{ 'change' | language }}</button>
+    <button type="button" class="btn small outline" (click)="openWorkspace()">{{ 'openFolder' | language }}</button>
+  </mx-setting-row>
+</mx-settings-group>
+
 @if (updates.info(); as info) {
-  <mx-setting-row [label]="('updVersion' | language) + ' ' + info.version" [sub]="updateNote()">
-    <div class="pick-row">
+  <mx-settings-group [title]="'setUpdates' | language">
+    <mx-setting-row [label]="('updVersion' | language) + ' ' + info.version" [sub]="updateNote()">
       <button type="button" class="btn small outline" [disabled]="!info.installed" (click)="updates.check()">{{ 'updCheck' | language }}</button>
       <button
         type="button"
-        class="btn small outline"
+        class="btn small"
+        [class.outline]="!info.ready"
         [disabled]="!info.installed"
         [title]="(info.ready ? 'updInstallTip' : 'updForceTip') | language"
         (click)="updates.installNow(!info.ready)"
@@ -63,11 +54,11 @@
           {{ 'updForce' | language }}
         }
       </button>
-    </div>
-  </mx-setting-row>
-  @if (info.installed) {
-    <mx-setting-row [label]="'updAuto' | language" [sub]="'updAutoSub' | language">
-      <mx-toggle-switch [checked]="info.auto" (checkedChange)="setAutoUpdate($event)" />
     </mx-setting-row>
-  }
+    @if (info.installed) {
+      <mx-setting-row [label]="'updAuto' | language" [sub]="'updAutoSub' | language">
+        <mx-toggle-switch [label]="'updAuto' | language" [checked]="info.auto" (checkedChange)="setAutoUpdate($event)" />
+      </mx-setting-row>
+    }
+  </mx-settings-group>
 }

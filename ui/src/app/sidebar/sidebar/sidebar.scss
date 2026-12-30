@@ -9,11 +9,11 @@
 
 $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 
-// The left column, 280px; folded it is a 56px column of icons. Folding slides its width and clips its content
+// The left column, 264px; folded it is a 56px column of icons. Folding slides its width and clips its content
 // (it is not squeezed), which fades in again after.
 #side {
   position: relative;
-  width: var(--dragged-width, 280px);
+  width: var(--dragged-width, 264px);
   flex: none;
   background: var(--side);
   border-right: 1px solid var(--line);
@@ -31,50 +31,43 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .brand {
+  @include controls.window-bar;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 72px;
-  padding: 0 4px 0 8px;
+  gap: 10px;
+  padding: 0 0 0 8px;
   min-width: 204px;
 }
 
 .brand-name {
   font-weight: 600;
-  font-size: 15px;
   color: var(--strong);
   white-space: nowrap;
 }
 
 .mark {
-  @include controls.mark;
-
-  img {
-    width: 100%;
-    height: 100%;
-  }
+  display: inline-flex;
 }
 
 .icon-btn {
   @include controls.icon-button;
 }
 
-.new-btn {
+// what the column does: a row each, as its chats are
+.side-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  margin: 0 4px;
+  gap: 10px;
+  flex: none;
+  height: 32px;
   min-width: 204px;
-  border-radius: 12px;
-  background: var(--btn);
-  border: 1px solid var(--btn-line);
-  font-weight: 500;
-  color: var(--text);
+  padding: 0 8px;
+  border-radius: var(--r-s);
+  text-align: left;
+  color: var(--strong);
 
   &:hover {
-    filter: brightness(1.12);
+    background: var(--hover);
   }
 
   .label {
@@ -82,33 +75,49 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
+.side-search {
+  color: var(--muted);
+  cursor: text;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--strong);
+
+    &::placeholder {
+      color: var(--muted);
+      opacity: 1;
+    }
+  }
+
+  &:focus-within {
+    background: var(--hover);
+    box-shadow: inset 0 0 0 1px var(--line2);
+  }
+}
+
 .side-head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin: 18px 0 6px;
-  padding: 0 4px 0 11px;
+  flex: none;
+  margin: 14px 0 4px;
+  padding-left: 8px;
   min-width: 204px;
+
+  .icon-btn {
+    @include controls.icon-button(24px);
+  }
 }
 
 .side-head-title {
   flex: 1;
+  font-size: 12px;
   color: var(--muted);
   @include controls.one-line;
-}
-
-.side-search {
-  margin: 0 4px 8px;
-  min-width: 204px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  outline: 0;
-
-  &:focus {
-    border-color: var(--accent);
-  }
 }
 
 #chats {
@@ -123,8 +132,8 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   display: none;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
-  padding-top: 18px;
+  gap: 6px;
+  padding-top: 2px;
   flex: 1;
 }
 
@@ -136,10 +145,11 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 .side-foot {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 42px;
-  padding: 0 9px;
-  border-radius: 12px;
+  gap: 10px;
+  flex: none;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--r-l);
   text-align: left;
 
   &:hover {
@@ -171,7 +181,7 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 // open: the content fades in once the width has slid
 :host-context(#app:not(.rail-mode)) {
   .brand-name,
-  .new-btn,
+  .side-row,
   .side-head,
   #chats,
   .side-foot .label,
@@ -216,9 +226,8 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   .brand-name,
   .brand .grow,
   .brand .icon-btn,
-  .new-btn,
+  .side-row,
   .side-head,
-  .side-search,
   #chats,
   .side-foot .label {
     display: none;
@@ -229,7 +238,7 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   .side-foot {
-    width: 40px;
+    width: 32px;
     justify-content: center;
     padding: 0;
   }

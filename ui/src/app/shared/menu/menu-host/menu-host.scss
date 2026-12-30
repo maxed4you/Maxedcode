@@ -53,7 +53,7 @@
 
 .menu-detail {
   flex: none;
-  border-top: 0.5px solid var(--hairline);
+  border-top: 1px solid var(--line2);
   margin: 4px -6px -6px;
   padding: 9px 16px 10px;
   font-size: 12px;
@@ -90,7 +90,7 @@
 
   .mi .val {
     flex: none;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--faint);
   }
 }

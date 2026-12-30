@@ -1,13 +1,16 @@
 import { Component, computed, input } from '@angular/core';
+import { Icon } from '../../shared/icon/icon';
 import { splitCommand } from '../split-command';
 
-/** A settings section's title (with the terminal command that does the same, when there is one) and its intro. */
+/** The head of a settings section: its icon, its title (with the terminal command that does the same) and its intro. */
 @Component({
+  imports: [Icon],
   selector: 'mx-section-head',
   templateUrl: './section-head.html',
   styleUrl: './section-head.scss',
 })
 export class SectionHead {
+  readonly icon = input.required<string>();
   /** Texts already in the user's language. */
   readonly title = input.required<string>();
   readonly intro = input('');

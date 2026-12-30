@@ -43,7 +43,7 @@
 .path-val {
   flex: 1;
   min-width: 0;
-  font: 12px Consolas, monospace;
+  font: 12px var(--mono);
   color: var(--strong);
 }
 
@@ -63,30 +63,24 @@
 .chips {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--panel);
+  gap: 2px;
 
   button {
-    min-width: 52px;
-    height: 28px;
+    min-width: 48px;
+    height: 30px;
     padding: 0 10px;
-    border-radius: 9px;
+    border-radius: var(--r-s);
     font-size: 13px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
 
     &:hover {
-      color: var(--text);
+      color: var(--strong);
     }
 
     &.on {
-      background: var(--bg);
+      background: var(--raised);
       color: var(--strong);
-      box-shadow:
-        0 0 0 0.5px var(--hairline),
-        0 1px 3px rgba(0, 0, 0, 0.18);
     }
   }
 }

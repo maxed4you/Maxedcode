@@ -1,0 +1,10 @@
+<div class="tabs" role="tablist">
+  @for (tab of tabs(); track tab.key) {
+    <button type="button" role="tab" [class.on]="tab.key === shown()" [attr.aria-selected]="tab.key === shown()" (click)="shown.set(tab.key)">
+      {{ tab.label }}
+      @if (tab.count) {
+        <span class="count">{{ tab.count }}</span>
+      }
+    </button>
+  }
+</div>

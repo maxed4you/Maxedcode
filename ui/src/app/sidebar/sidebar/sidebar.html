@@ -1,44 +1,44 @@
 <aside id="side" #side>
   <div class="brand">
-    <span class="mark" role="button" tabindex="0" (click)="layout.rail() && layout.setRail(false)" (keydown.enter)="layout.rail() && layout.setRail(false)">&gt;_</span>
+    <span class="mark" role="button" tabindex="0" (click)="layout.rail() && layout.setRail(false)" (keydown.enter)="layout.rail() && layout.setRail(false)"><mx-badge /></span>
     <span class="brand-name">maxedcode</span>
     <span class="grow"></span>
     <button class="icon-btn" [title]="'toggleSide' | language" (click)="layout.setRail(true)">
       <mx-icon name="panelLeft" />
     </button>
   </div>
-  <button class="new-btn" [title]="'newChatKey' | language" (click)="newChat()">
-    <mx-icon name="plusCircle" /><span class="label">{{ 'newChat' | language }}</span>
+  <button class="side-row" [title]="'newChatKey' | language" (click)="newChat()">
+    <mx-icon name="plus" /><span class="label">{{ 'newChat' | language }}</span>
   </button>
-  <div class="side-head">
-    <span class="side-head-title">{{ 'workspaces' | language }}</span>
-    <button class="icon-btn" [title]="'search' | language" (click)="toggleSearch()"><mx-icon name="search" /></button>
-    <button #sortButton class="icon-btn" [title]="'sort' | language" (click)="showSortMenu(sortButton)">
-      <mx-icon name="sliders" />
-    </button>
-    <button #addButton class="icon-btn" [title]="'addFolder' | language" (click)="showAddProjectMenu(addButton)">
-      <mx-icon name="folderPlus" />
-    </button>
-  </div>
-  @if (searching()) {
+  <label class="side-row side-search">
+    <mx-icon name="search" />
     <input
       #search
-      class="side-search"
       spellcheck="false"
+      [placeholder]="'search' | language"
       [value]="filter()"
-      (input)="searchFor($any($event.target).value)"
-      (keydown.escape)="clearSearch()"
+      (input)="searchFor(search.value)"
+      (keydown.escape)="clearSearch(); search.blur()"
     />
-  }
+  </label>
+  <div class="side-head">
+    <span class="side-head-title">{{ 'workspaces' | language }}</span>
+    <button #sortButton class="icon-btn" [title]="'sort' | language" (click)="showSortMenu(sortButton)">
+      <mx-icon name="sliders" size="s14" />
+    </button>
+    <button #addButton class="icon-btn" [title]="'addFolder' | language" (click)="showAddProjectMenu(addButton)">
+      <mx-icon name="plus" size="s14" />
+    </button>
+  </div>
   <div id="chats">
     <mx-project-list [filter]="filter()" [hits]="hits()" [showArchived]="showArchived()" />
   </div>
   <div class="rail">
-    <button class="icon-btn" [title]="'newChat' | language" (click)="newChat()"><mx-icon name="plusCircle" /></button>
+    <button class="icon-btn" [title]="'newChat' | language" (click)="newChat()"><mx-icon name="plus" /></button>
     <button #railAdd class="icon-btn" [title]="'addFolder' | language" (click)="showAddProjectMenu(railAdd)">
       <mx-icon name="folderPlus" />
     </button>
-    <button class="icon-btn" [title]="'search' | language" (click)="toggleSearch()"><mx-icon name="search" /></button>
+    <button class="icon-btn" [title]="'search' | language" (click)="openSearch()"><mx-icon name="search" /></button>
   </div>
   <div
     class="resize"

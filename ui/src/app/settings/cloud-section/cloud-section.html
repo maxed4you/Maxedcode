@@ -1,29 +1,28 @@
-<mx-section-head [title]="'cloudTab' | language" [intro]="'cloudIntro' | language" />
+<mx-section-head icon="cloud" [title]="'cloudTab' | language" [intro]="'cloudIntro' | language" />
 @if (cloud.data(); as data) {
   @if (cloud.note(); as note) {
     <div [class]="note.ok ? 'ok-box' : 'error-box'">{{ note.text }}</div>
   }
-  <div class="providers">
-    @for (account of data.accounts; track account.id; let first = $first) {
-      <mx-cloud-account-card [account]="account" [isDefault]="first" />
-    }
-  </div>
+  @for (account of data.accounts; track account.id; let first = $first) {
+    <mx-settings-group><mx-cloud-account-card [account]="account" [isDefault]="first" /></mx-settings-group>
+  }
   @if (adding()) {
-    <mx-cloud-add-form (closed)="adding.set(false)" />
+    <mx-settings-group [title]="'addProvider' | language"><mx-cloud-add-form (closed)="adding.set(false)" /></mx-settings-group>
   } @else {
-    <button type="button" class="add-dashed" (click)="adding.set(true)">+ {{ 'addProvider' | language }}</button>
+    <button type="button" class="btn small add" [class.outline]="data.accounts.length" (click)="adding.set(true)">{{ 'addProvider' | language }}</button>
   }
 
-  <mx-settings-group [title]="'cloudOptions' | language" />
-  <mx-setting-row [label]="'cloudSub' | language" [sub]="'cloudSubSub' | language">
-    <mx-toggle-switch [checked]="data.allow_subagents" (checkedChange)="cloud.act({ do: 'options', allow_subagents: $event })" />
-  </mx-setting-row>
-  <mx-setting-row [label]="'cloudAutoSend' | language" [sub]="'cloudAutoSendSub' | language">
-    <mx-toggle-switch [checked]="data.auto_approve" (checkedChange)="cloud.act({ do: 'options', auto_approve: $event })" />
-  </mx-setting-row>
-  <mx-setting-row [label]="'cloudTokens' | language" [sub]="'cloudTokensSub' | language">
-    <input class="field num" [value]="data.max_tokens ?? ''" (change)="cloud.act({ do: 'options', max_tokens: $any($event.target).value })" />
-  </mx-setting-row>
+  <mx-settings-group [title]="'cloudOptions' | language">
+    <mx-setting-row [label]="'cloudSub' | language" [sub]="'cloudSubSub' | language">
+      <mx-toggle-switch [label]="'cloudSub' | language" [checked]="data.allow_subagents" (checkedChange)="cloud.act({ do: 'options', allow_subagents: $event })" />
+    </mx-setting-row>
+    <mx-setting-row [label]="'cloudAutoSend' | language" [sub]="'cloudAutoSendSub' | language">
+      <mx-toggle-switch [label]="'cloudAutoSend' | language" [checked]="data.auto_approve" (checkedChange)="cloud.act({ do: 'options', auto_approve: $event })" />
+    </mx-setting-row>
+    <mx-setting-row [label]="'cloudTokens' | language" [sub]="'cloudTokensSub' | language">
+      <input class="field num" inputmode="numeric" [attr.aria-label]="'cloudTokens' | language" [value]="data.max_tokens ?? ''" (change)="cloud.act({ do: 'options', max_tokens: $any($event.target).value })" />
+    </mx-setting-row>
+  </mx-settings-group>
 
   @if (noteModels().all) {
     <mx-settings-group [title]="'cloudNotes' | language" [hint]="'cloudNotesSub' | language">
@@ -31,6 +30,7 @@
         <mx-settings-item [name]="model" [title]="model">
           <input
             class="field note"
+            [attr.aria-label]="model"
             [placeholder]="'cloudNotePh' | language"
             [value]="data.notes[model] ?? ''"
             [title]="data.notes[model] ?? ''"

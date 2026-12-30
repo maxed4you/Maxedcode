@@ -8,7 +8,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--r-l);
 
   &:hover {
     background: var(--hover);

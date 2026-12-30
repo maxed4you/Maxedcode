@@ -10,7 +10,7 @@
   justify-content: center;
   width: $size;
   height: $size;
-  border-radius: 8px;
+  border-radius: var(--r-s);
   color: var(--muted);
   flex: none;
 
@@ -21,18 +21,29 @@
   }
 }
 
-/// maxedcode's ">_" badge.
-@mixin mark($size: 24px, $font-size: 12px, $radius: 22%) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/// A strip at the top of the window: it moves the window (there is no title bar over it on Windows), its buttons and
+/// fields stay clickable.
+@mixin window-bar {
+  height: var(--bar);
+  flex: none;
+  -webkit-app-region: drag;
+
+  :is(button, input, a, [role='button']) {
+    -webkit-app-region: no-drag;
+  }
+}
+
+/// An icon in a thin square frame, beside a name.
+@mixin tile($size: 36px) {
+  display: grid;
+  place-items: center;
   width: $size;
   height: $size;
-  border-radius: $radius;
-  background: var(--accent);
-  color: #0a0a0a;
-  font: 600 #{$font-size}/1 'Cascadia Mono', Consolas, monospace;
   flex: none;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--strong);
 }
 
 /// A row of the sidebar's lists: hover and colour change softly.
@@ -54,11 +65,20 @@
 
 /// The main action button, filled with the accent colour. Variants: outline-button, danger-button.
 @mixin primary-button {
-  padding: 8px 20px;
-  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: var(--r-s);
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 500;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hi);
+  }
 
   &:disabled {
     opacity: 0.4;
@@ -69,10 +89,11 @@
 /// A button that is only a thin outline (a second choice next to the main one).
 @mixin outline-button {
   background: transparent;
-  color: var(--text);
-  box-shadow: inset 0 0 0 0.5px var(--hairline);
+  color: var(--strong);
+  font-weight: 400;
+  box-shadow: inset 0 0 0 1px var(--line2);
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: var(--hover);
   }
 }
@@ -82,39 +103,39 @@
   background: transparent;
   color: var(--err);
 
-  &:hover {
+  &:hover:not(:disabled) {
     background: color-mix(in srgb, var(--err) 12%, transparent);
   }
 }
 
 /// The small size of a button, in cards and rows.
 @mixin small-button {
-  height: 28px;
+  height: 30px;
   padding: 0 12px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
 }
 
 /// A quiet raised button that opens a choice or does a side action.
 @mixin pick-button {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding: 0 12px 0 14px;
-  border-radius: 12px;
-  background: var(--raised);
+  gap: 8px;
+  height: 30px;
+  max-width: 280px;
+  padding: 0 8px 0 11px;
+  border-radius: var(--r-s);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  color: var(--strong);
   flex: none;
+
+  span {
+    @include one-line;
+  }
 }
 
 /// The small size of a pick button.
 @mixin small-pick {
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--r-s);
   padding: 0 10px;
   gap: 6px;
   font-size: 12px;
@@ -143,8 +164,9 @@
       color: var(--muted);
       padding: 0 6px;
 
-      &:hover {
-        color: var(--text);
+      &:hover:not(:disabled) {
+        background: transparent;
+        color: var(--strong);
       }
     }
   }
@@ -154,19 +176,24 @@
 //   @include controls.fields;  (before the component's own .field rules, so they win)
 @mixin fields {
   .field {
-    width: 280px;
+    width: 260px;
     flex: none;
-    height: 36px;
-    padding: 8px 12px;
-    border: 0;
-    border-radius: 12px;
-    background: var(--raised);
-    color: inherit;
-    font-size: 13.5px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--line2);
+    border-radius: var(--r-s);
+    background: var(--bg);
+    color: var(--strong);
+    font-size: 13px;
     outline: 0;
 
+    &::placeholder {
+      color: var(--faint);
+      opacity: 1;
+    }
+
     &:focus {
-      box-shadow: 0 0 0 1px var(--accent);
+      border-color: var(--muted);
     }
 
     &.num {
@@ -179,6 +206,7 @@
     width: 100%;
     height: auto;
     min-height: 130px;
+    padding: 8px 10px;
     line-height: 20px;
     resize: vertical;
   }
@@ -187,11 +215,11 @@
 // Small labels beside a name: `.tag` ("running"), `.tag.ok`, `.tag.quiet`, `.tag.cmd` (a command's name).
 @mixin tags {
   .tag {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 16px;
     padding: 1px 6px;
     border-radius: 4px;
-    border: 0.5px solid var(--hairline);
+    border: 1px solid var(--line2);
     color: var(--muted);
 
     &.ok {
@@ -206,7 +234,7 @@
     &.cmd {
       margin-left: 10px;
       vertical-align: 2px;
-      font-family: 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+      font-family: var(--mono);
       text-transform: none;
       letter-spacing: 0;
       font-weight: 400;
@@ -227,7 +255,7 @@
   .path-val {
     flex: 1 1 200px;
     min-width: 0;
-    font-family: Consolas, 'SF Mono', Menlo, monospace;
+    font-family: var(--mono);
     font-size: 12px;
     color: var(--muted);
     word-break: break-all;

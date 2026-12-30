@@ -1,0 +1,53 @@
+@use 'controls';
+@use 'settings';
+
+:host {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  @include settings.divider;
+}
+
+.wire {
+  flex: 1 1 40px;
+  min-width: 24px;
+  max-width: 160px;
+  height: 12px;
+  color: var(--faint);
+
+  line {
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-dasharray: 3 5;
+  }
+
+  :host(.on) & {
+    color: var(--ok);
+
+    line {
+      stroke-dasharray: none;
+    }
+  }
+}
+
+.tile {
+  @include controls.tile;
+}
+
+.words {
+  flex: 3 1 160px;
+  min-width: 0;
+}
+
+.main {
+  color: var(--strong);
+  font-weight: 500;
+  @include controls.one-line;
+}
+
+.sub {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}

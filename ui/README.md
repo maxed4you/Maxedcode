@@ -39,7 +39,7 @@ domain's `interfaces/`, exported constants in its `constants/`, exported helper 
 - `language/` — the `language` pipe and the texts of texts.csv
 - `server/` — every request to the Python server
 - `panel/` — the right panel: files, file preview, terminal (xterm.js), browser, the chat's changes
-- `settings/` — the settings dialog and its sections; `agent-settings/`, `cli/`, `cloud/`, `launch/` (Start models),
+- `settings/` — the settings page: its map, its search and its sections; `agent-settings/`, `cli/`, `cloud/`, `launch/` (Start models),
   `voice/`, `update/`, `setup/` (the first start) — what those sections show and change
 - `desktop/` — what the Electron window adds (dialogs, dropped files' paths, browser tabs); nothing in a browser tab
 - `layout/`, `appearance/`, `window-memory/`, `window-settings/`, `notifications/` — the window as a whole

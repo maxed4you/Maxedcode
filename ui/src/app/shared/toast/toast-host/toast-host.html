@@ -1,3 +1,8 @@
 @if (toasts.message(); as text) {
-  <div class="toast" role="status">{{ text }}</div>
+  <div class="toast" role="status">
+    <span>{{ text }}</span>
+    @if (toasts.action(); as action) {
+      <button type="button" (click)="toasts.act()">{{ action.label }}</button>
+    }
+  </div>
 }

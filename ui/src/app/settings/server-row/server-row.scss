@@ -1,22 +1,17 @@
 @use 'controls';
+@use 'settings';
 @use 'status';
 
+@include controls.buttons;
 @include controls.tags;
 
-.found-row {
+:host {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-
-  &:hover {
-    background: var(--hover);
-  }
-
-  &.off .name {
-    color: var(--text);
-  }
+  gap: 14px;
+  min-height: 58px;
+  padding: 10px 16px;
+  @include settings.divider;
 }
 
 .state-dot {
@@ -26,8 +21,6 @@
 .info {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .name {
@@ -39,30 +32,4 @@
   line-height: 18px;
   color: var(--muted);
   @include controls.one-line;
-}
-
-.btn {
-  @include controls.primary-button;
-  @include controls.small-button;
-  flex: none;
-
-  // a quiet text button
-  &.link {
-    background: transparent;
-    color: var(--muted);
-    padding: 0 6px;
-
-    &:hover {
-      color: var(--text);
-    }
-  }
-}
-
-.tag.ok {
-  font-size: 11px;
-  line-height: 16px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  color: var(--ok);
-  border: 0.5px solid color-mix(in srgb, var(--ok) 45%, transparent);
 }

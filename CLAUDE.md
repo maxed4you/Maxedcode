@@ -129,7 +129,7 @@ new version is first tried on a PC with it on. Refused or not downloaded: an `--
 **App window:** one program for Windows, macOS and Linux on x64 and ARM64 — `python local_agent.py --app`
 (`webapp/window.py`). Three parts:
 * `desktop/electron/` — the Electron shell (plain JavaScript, no build): `main.js` (the window, its menu, title bar
-  theme, shortcuts on Windows; Electron writes a Start menu "Electron.lnk" to its bare program for every notification:
+  theme, shortcuts on Windows; on Windows the title bar is hidden and the system's three buttons lie over the page, `titleBar`; Electron writes a Start menu "Electron.lnk" to its bare program for every notification:
   `removeElectronShortcut` takes it away, `TOAST_ID` keeps one notification id), `preload.js` (`window.maxedcodeDesktop`: folder / file dialogs, real paths of dropped
   files, notifications, theme, browser tabs), `server.js` (reuses the server of its port or starts one), `browser-tabs.js`
   (a Browser tab of the right panel is a real browser view laid over the tab's area), `texts.js` (texts.csv for the
@@ -321,7 +321,7 @@ agent/
    ├─ voice/             talk to it ("Jarvis", `maxed voice`, `/voice`, the two buttons by the input, Settings → Voice): a process of
    │                     its own that owns microphone and speakers (service.py: local port + token, hotkey, orb.py). Packages
    │                     (sherpa-onnx, sounddevice, pywebrtc-audio) and models go to ~/.maxedcode/voice, never into install.py's
-   │                     DEPS: Settings → General → Voice (on/off; "Install voice models" with progress when they are missing),
+   │                     DEPS: Settings → Voice (on/off; the one download with progress when the models are missing),
    │                     Settings → Voice, or `maxed voice install`. The models come from catalogs in install.py and can be
    │                     replaced: recognizers ASR (GigaAM v4 / Parakeet v3 / SenseVoice / Qwen3-ASR; setting `recognizer`, "" =
    │                     the spoken language's, languages.py) and voices that speak SPEECH (Supertonic 3; setting `speech`);
@@ -386,6 +386,15 @@ home in `.dev/`) are in `ui/README.md`.
   (`ask-close` / `page-heard` / `page-answer` in main.js and preload.js, the system box only when the page does not
   answer). Every `title` is shown by `TooltipHost` (`shared/tooltip`): it moves to `data-tip`, an icon-only element
   keeps it as its aria-label.
+- The look: black (`#000`), thin lines instead of filled boxes, the accent only on what is chosen or can be done. Every
+  colour, the two roundings (`--r-l`, `--r-s`), the fonts (`--sans`, `--mono`, bundled: `@fontsource-variable`) and the
+  height of the top strip (`--bar`, `--bar-right`: the room of the window's buttons) are variables of `styles.scss`; no
+  component writes its own. The top strips use `controls.window-bar`; what lies over them needs `-webkit-app-region: no-drag`.
+- The settings (`settings-dialog`) take the whole window: the map of all sections (`settings-home`, section `home`), a
+  search over `SETTINGS_PLACES` that opens the row it found (`FoundHere`), long sections in tabs (`settings-tabs`,
+  `Layout.openSettings(section, tab, row)`). A row is `mx-setting-row` in a `mx-settings-group`; a new row is added to
+  `SETTINGS_PLACES` as well. A change is kept at once (a text field when it is left): no Save button. What is removed can
+  be taken back from the toast (`Toasts.show(text, ms, action)`), or is asked about when it could not be put back.
 - `ModelServerState` (`agent-settings`) asks `/api/model-state` every 5 s (only a server on this PC: `launch.is_down`,
   0.5 s) and reloads the settings when it changes; a message sent while it is off stays in the input and
   `/api/model-down` (`launch.down_answer`, shared with the TUI's `server_down` through `launch.restart_offer`) gives

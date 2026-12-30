@@ -7,18 +7,23 @@
 }
 
 .top {
+  @include controls.window-bar;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 16px 0 28px;
-  flex: none;
-  border-bottom: 1px solid var(--line);
-  min-height: 76px;
+  align-items: center;
+  gap: 8px;
+  // the window's own buttons are at the right edge, unless the side panel is there
+  padding: 0 calc(8px + var(--bar-right)) 0 20px;
+
+  &.beside-panel {
+    padding-right: 8px;
+
+    @media (max-width: 759px) {
+      padding-right: calc(8px + var(--bar-right));
+    }
+  }
 
   // a chat with nothing yet: the panel button stays, and the menu when it has the model server's console
   &.empty {
-    border-bottom-color: transparent;
-
     .chat-title,
     .chat-folder,
     .views,
@@ -28,25 +33,10 @@
   }
 }
 
-.top-left {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
 .chat-title {
-  font-weight: 600;
+  min-width: 60px;
+  font-weight: 500;
   color: var(--strong);
-  height: 26px;
-  line-height: 26px;
   @include controls.one-line;
 }
 
@@ -56,10 +46,9 @@
   gap: 5px;
   flex: none;
   max-width: min(260px, 45%);
-  height: 24px;
+  height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-s);
   color: var(--muted);
   font-size: 12px;
 
@@ -75,18 +64,22 @@
 
 .views {
   display: flex;
-  gap: 32px;
+  flex: none;
+  gap: 2px;
 
   button {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: var(--r-s);
     color: var(--muted);
-    font-weight: 500;
-    font-size: 13px;
-    padding-bottom: 7px;
-    border-bottom: 2px solid transparent;
+
+    &:hover {
+      color: var(--strong);
+    }
 
     &.on {
-      color: var(--accent-hi);
-      border-bottom-color: var(--accent-hi);
+      background: var(--raised);
+      color: var(--strong);
     }
   }
 }
@@ -98,11 +91,10 @@
 // "open the folder" and its menu of programs, one button in two parts
 .split {
   display: inline-flex;
-  border: 1px solid var(--btn-line);
-  border-radius: 8px;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-s);
   overflow: hidden;
-  height: 24px;
-  margin-top: 2px;
+  height: 28px;
   flex: none;
 
   button {
@@ -119,12 +111,12 @@
 }
 
 .split-main {
-  width: 26px;
+  width: 30px;
 }
 
 .split-more {
   width: 18px;
-  border-left: 1px solid var(--btn-line);
+  border-left: 1px solid var(--line2);
 }
 
 .icon-btn {
@@ -134,14 +126,16 @@
 
 // the chat's changes: +added −removed lines, opens them in the panel
 .changes-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   flex: none;
   white-space: nowrap;
   height: 28px;
   padding: 0 10px;
-  margin-right: 4px;
-  border: 0.5px solid var(--line);
-  border-radius: 8px;
-  font: 600 12px/1 'Cascadia Mono', Consolas, 'SF Mono', Menlo, monospace;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-s);
+  font: 600 12px/1 var(--mono);
 
   &:hover {
     background: var(--hover);
@@ -160,7 +154,7 @@
 @container chat-header (max-width: 520px) {
   .top {
     gap: 6px;
-    padding: 12px 10px 0 16px;
+    padding-left: 14px;
   }
 
   .chat-folder {
@@ -171,7 +165,7 @@
     }
   }
 
-  .views {
-    gap: 20px;
+  .split {
+    display: none;
   }
 }

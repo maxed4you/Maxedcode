@@ -1,71 +1,99 @@
 @if (layout.settingsOpen()) {
-  <div class="modal" (mousedown)="clickOutside($event)">
-    <div class="dialog" role="dialog" aria-modal="true" [attr.aria-label]="'settings' | language">
-      <nav class="dialog-side">
-        <h2>{{ 'settings' | language }}</h2>
-        <div class="tabs">
-          @for (section of sections; track $index) {
-            @if (section === '-') {
-              <div class="tabs-sep"></div>
-            } @else {
-              <button
-                type="button"
-                [class.active]="layout.settingsSection() === section.key"
-                (click)="layout.settingsSection.set(section.key)"
-              >
-                <mx-icon [name]="section.icon" /><span>{{ section.textKey | language }}</span>
-              </button>
+  <div class="settings" role="dialog" aria-modal="true" [attr.aria-label]="'settings' | language">
+    <nav class="side">
+      <div class="strip">
+        <button type="button" class="row" (click)="close()"><mx-icon name="chevronLeft" /><span>{{ 'setBack' | language }}</span></button>
+      </div>
+      <label class="row find">
+        <mx-icon name="search" />
+        <input
+          #find
+          spellcheck="false"
+          [placeholder]="'setFind' | language"
+          [value]="words()"
+          (input)="words.set(find.value)"
+          (keydown.enter)="found()?.openFirst()"
+        />
+      </label>
+      <button type="button" class="row" [class.on]="!words() && layout.settingsSection() === 'home'" [title]="'setAll' | language" (click)="show('home')">
+        <mx-icon name="home" /><span>{{ 'setAll' | language }}</span>
+      </button>
+      @for (part of parts; track part.textKey) {
+        <div class="part">{{ part.textKey | language }}</div>
+        @for (section of part.sections; track section.key) {
+          <button
+            type="button"
+            class="row"
+            [class.on]="!words() && layout.settingsSection() === section.key"
+            [title]="section.aboutKey | language"
+            (click)="show(section.key)"
+          >
+            <mx-icon [name]="section.icon" /><span>{{ section.textKey | language }}</span>
+          </button>
+        }
+      }
+    </nav>
+    <div class="main">
+      <header class="strip">
+        @if (words()) {
+          <span class="here">{{ 'setFind' | language }}</span>
+        } @else if (here(); as here) {
+          <button type="button" (click)="show('home')">{{ 'settings' | language }}</button>
+          <span>/</span><span>{{ here.part | language }}</span><span>/</span><span class="here">{{ here.section | language }}</span>
+        } @else {
+          <span class="here">{{ 'settings' | language }}</span>
+        }
+      </header>
+      <div class="body" #body>
+        @if (words()) {
+          <mx-settings-found [words]="words()" (opened)="words.set('')" />
+        } @else if (layout.settingsSection() === 'home') {
+          <mx-settings-home />
+        } @else {
+          <section>
+            @switch (layout.settingsSection()) {
+              @case ('general') {
+                <mx-general-section />
+              }
+              @case ('chat') {
+                <mx-chat-section />
+              }
+              @case ('conn') {
+                <mx-connection-section />
+              }
+              @case ('launch') {
+                <mx-launch-section />
+              }
+              @case ('answers') {
+                <mx-answers-section />
+              }
+              @case ('cloud') {
+                <mx-cloud-section />
+              }
+              @case ('cli') {
+                <mx-tools-section />
+              }
+              @case ('mcp') {
+                <mx-mcp-section />
+              }
+              @case ('hooks') {
+                <mx-hooks-section />
+              }
+              @case ('perms') {
+                <mx-perms-section />
+              }
+              @case ('voice') {
+                <mx-voice-section />
+              }
+              @case ('browser') {
+                <mx-browser-section />
+              }
+              @case ('memory') {
+                <mx-memory-section />
+              }
             }
-          }
-        </div>
-      </nav>
-      <div class="dialog-main">
-        <button type="button" class="close" [attr.aria-label]="'lbClose' | language" (click)="layout.settingsOpen.set(false)">
-          <mx-icon name="x" />
-        </button>
-        <section class="tab">
-          @switch (layout.settingsSection()) {
-            @case ('general') {
-              <mx-general-section />
-            }
-            @case ('chat') {
-              <mx-chat-section />
-            }
-            @case ('conn') {
-              <mx-connection-section />
-            }
-            @case ('launch') {
-              <mx-launch-section />
-            }
-            @case ('answers') {
-              <mx-answers-section />
-            }
-            @case ('cloud') {
-              <mx-cloud-section />
-            }
-            @case ('cli') {
-              <mx-tools-section />
-            }
-            @case ('mcp') {
-              <mx-mcp-section />
-            }
-            @case ('hooks') {
-              <mx-hooks-section />
-            }
-            @case ('perms') {
-              <mx-perms-section />
-            }
-            @case ('voice') {
-              <mx-voice-section />
-            }
-            @case ('browser') {
-              <mx-browser-section />
-            }
-            @case ('memory') {
-              <mx-memory-section />
-            }
-          }
-        </section>
+          </section>
+        }
       </div>
     </div>
   </div>

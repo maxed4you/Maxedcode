@@ -3,6 +3,8 @@ import { FormField, form } from '@angular/forms/signals';
 import { AgentSettings } from '../../agent-settings/agent-settings';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
+import { Layout } from '../../layout/layout';
+import { ChoiceBar } from '../../shared/choice-bar/choice-bar';
 import { PickOption } from '../../shared/pick-button/interfaces/pick-option';
 import { PickButton } from '../../shared/pick-button/pick-button';
 import { Toasts } from '../../shared/toast/toasts';
@@ -11,6 +13,8 @@ import { Voice } from '../../voice/voice';
 import { WindowSettings } from '../../window-settings/window-settings';
 import { SectionHead } from '../section-head/section-head';
 import { SettingRow } from '../setting-row/setting-row';
+import { SettingsGroup } from '../settings-group/settings-group';
+import { SettingsTabs } from '../settings-tabs/settings-tabs';
 
 /** How many requests the model takes at once, as the voice found out. */
 interface Slots {
@@ -23,18 +27,26 @@ interface Slots {
 const LOOK_AGAIN = 700; // ms while a download or a lesson goes on
 const SPEEDS: [number, string][] = [[0.9, '0.9×'], [1.05, '1×'], [1.2, '1.15×'], [1.35, '1.3×'], [1.5, '1.5×']];
 
+const TABS: [string, string][] = [['jarvis', 'voice.tabJarvis'], ['hear', 'voice.tabHear'], ['speak', 'voice.tabSpeak'], ['work', 'voice.tabWork'], ['rights', 'voice.tabRights']];
+/** The bars of the drawn wave (a picture: it does not follow the real voice). */
+const WAVE = Array.from({ length: 64 }, (_, n) => {
+  const height = 4 + 36 * Math.abs(Math.sin(n * 0.55) * Math.sin(n * 0.17 + 0.6));
+  return { x: n * 10 + 3, y: 22 - height / 2, height, delay: `-${((n * 37) % 160) / 100}s` };
+});
+
 /**
- * Settings -> Voice: the spoken language, the one download, and how the voice behaves: its name, the owner's
- * voice, the hotkey, what it may do, how it sounds, when it may be interrupted, the microphone and speakers.
+ * Settings -> Voice: on or off, the one download, then a tab each: Jarvis itself (its name, the hotkey), how it hears
+ * (the language, the owner's voice, the microphone), how it speaks, what it says while the agent works, what it may do.
  */
 @Component({
-  imports: [FormField, LanguagePipe, PickButton, SectionHead, SettingRow, ToggleSwitch],
+  imports: [ChoiceBar, FormField, LanguagePipe, PickButton, SectionHead, SettingRow, SettingsGroup, SettingsTabs, ToggleSwitch],
   selector: 'mx-voice-section',
   styleUrl: './voice-section.scss',
   templateUrl: './voice-section.html',
 })
 export class VoiceSection implements OnInit, OnDestroy {
   protected readonly voice = inject(Voice);
+  private readonly layout = inject(Layout);
   private readonly agentSettings = inject(AgentSettings);
   private readonly windowSettings = inject(WindowSettings);
   private readonly language = inject(Language);
@@ -43,6 +55,10 @@ export class VoiceSection implements OnInit, OnDestroy {
   private quietLooks = 0;
 
   protected readonly info = this.voice.info;
+  protected readonly wave = WAVE;
+  protected readonly tabs = computed(() => TABS.map(([key, textKey]) => ({ key, label: this.t(textKey) })));
+  /** The tab shown: the one asked for, else the first. */
+  protected readonly shown = linkedSignal(() => this.layout.settingsTab() || TABS[0][0]);
   protected readonly devices = signal<{ in: string[]; out: string[] } | null>(null);
   protected readonly slots = signal<Slots | null>(null);
   /** The owner's voice is being learned: the lines to read come from the voice. */

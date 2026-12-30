@@ -2,31 +2,34 @@
 
 @include controls.tags;
 
-.set-title {
-  font-size: 18px;
+:host {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.tile {
+  @include controls.tile(44px);
+  border-radius: var(--r-l);
+  color: var(--accent);
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
   line-height: 26px;
   font-weight: 600;
-  margin: 0 0 4px;
+  letter-spacing: -0.01em;
   color: var(--strong);
 }
 
-.set-intro {
-  font-size: 13px;
-  line-height: 20px;
+p {
+  margin: 0;
   color: var(--muted);
-  margin: 0 0 16px;
-  max-width: 620px;
-}
-
-.tag.cmd {
-  margin-left: 10px;
-  vertical-align: 2px;
-  font-size: 11px;
-  line-height: 16px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  border: 0.5px solid var(--hairline);
-  color: var(--muted);
-  font-family: 'Cascadia Mono', Consolas, monospace;
-  font-weight: 400;
+  text-wrap: pretty;
 }

@@ -1,0 +1,14 @@
+<svg viewBox="0 0 150 84" aria-hidden="true">
+  <defs>
+    <g id="theme-window">
+      <rect class="page" width="150" height="84" /><rect class="side" width="40" height="84" />
+      <path class="ink" d="M9 12h20M9 21h14M9 29h18M9 37h12M58 19h52M58 29h68M58 36h40" />
+      <rect class="field" x="54.5" y="56.5" width="84" height="17" rx="4" /><rect class="send" x="127" y="61" width="8" height="8" rx="2" />
+    </g>
+    <clipPath [attr.id]="'theme-half-' + theme()"><path d="M96 0H150V84H54z" /></clipPath>
+  </defs>
+  <use href="#theme-window" [attr.class]="theme() === 'light' ? 'light' : 'dark'" />
+  @if (theme() === 'system') {
+    <g clip-path="url(#theme-half-system)"><use href="#theme-window" class="light" /></g>
+  }
+</svg>

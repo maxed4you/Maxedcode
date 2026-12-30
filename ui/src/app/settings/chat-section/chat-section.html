@@ -1,10 +1,27 @@
-<mx-section-head [title]="'secChat' | language" />
-@for (row of rows(); track row.key) {
-  <mx-setting-row [label]="row.textKey | language" [sub]="row.textKey + 'Sub' | language">
-    <mx-pick-button [options]="row.options" [value]="row.value" (valueChange)="settings.set(row.key, $event)" />
+<mx-section-head icon="chat" [title]="'secChat' | language" [intro]="'about.chat' | language" />
+
+<mx-settings-group [title]="'setWork' | language">
+  @for (row of rows(); track row.key) {
+    <mx-setting-row [label]="row.textKey | language" [sub]="row.textKey + 'Sub' | language">
+      <mx-choice-bar [label]="row.textKey | language" [options]="row.options" [value]="row.value" (valueChange)="settings.set(row.key, $event)" />
+    </mx-setting-row>
+  }
+  <mx-setting-row [label]="'traceToggle' | language" [sub]="'traceToggleSub' | language">
+    <mx-toggle-switch [label]="'traceToggle' | language" [checked]="trace()" (checkedChange)="settings.set('trace', $event)" />
   </mx-setting-row>
-}
-<mx-setting-row [label]="'traceToggle' | language" [sub]="'traceToggleSub' | language">
-  <mx-toggle-switch [checked]="trace()" (checkedChange)="settings.set('trace', $event)" />
-</mx-setting-row>
-<mx-setting-row [label]="'shortcuts' | language" [sub]="'shortcutsSub' | language" />
+</mx-settings-group>
+
+<mx-settings-group [title]="'setSending' | language">
+  <mx-setting-row [label]="'busySend' | language" [sub]="'busySendSub' | language">
+    <mx-pick-button [options]="busyOptions()" [value]="busy()" (valueChange)="settings.set('busySend', $event)" />
+  </mx-setting-row>
+</mx-settings-group>
+
+<mx-settings-group [title]="'shortcuts' | language">
+  <dl class="set-free">
+    @for (shortcut of shortcuts(); track shortcut.keys) {
+      <dt>{{ shortcut.what }}</dt>
+      <dd>{{ shortcut.keys }}</dd>
+    }
+  </dl>
+</mx-settings-group>

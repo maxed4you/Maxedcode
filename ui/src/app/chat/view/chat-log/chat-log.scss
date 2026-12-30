@@ -15,7 +15,7 @@
 }
 
 .log {
-  max-width: 749px;
+  max-width: 792px;
   margin: 0 auto;
   padding: 16px 16px 40px;
   display: flex;
@@ -40,6 +40,6 @@
   animation: pop-in 0.14s ease-out;
 
   &:hover {
-    background: var(--btn);
+    background: var(--line2);
   }
 }

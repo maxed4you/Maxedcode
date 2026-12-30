@@ -32,9 +32,9 @@
 }
 
 .bubble {
-  background: var(--panel);
-  border-radius: 18px;
-  padding: 9px 16px;
+  background: var(--raised);
+  border-radius: var(--r-l);
+  padding: 9px 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--strong);
@@ -47,7 +47,7 @@
   gap: 14px;
   margin-top: 10px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
   padding-right: 8px;
   min-height: 22px;
 

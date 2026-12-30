@@ -19,8 +19,9 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 3px 6px;
-  border-radius: 8px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border-radius: var(--r-s);
   text-align: left;
   color: var(--muted);
   @include controls.soft-changes;
@@ -36,14 +37,15 @@
   }
 
   .tname {
-    color: var(--text);
+    color: var(--muted);
     flex: none;
   }
 
   .targ {
     flex: 1;
     min-width: 0;
-    font-size: 13px;
+    font: 12px/20px var(--mono);
+    color: var(--strong);
     @include controls.one-line;
   }
 
@@ -64,17 +66,17 @@
 
   .dur {
     flex: none;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--faint);
     font-variant-numeric: tabular-nums;
   }
 
   .exit {
     flex: none;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--err);
     border: 1px solid currentColor;
-    border-radius: 6px;
+    border-radius: var(--r-s);
     padding: 0 5px;
   }
 
@@ -82,7 +84,7 @@
     display: inline-flex;
 
     &.ok {
-      color: var(--ok);
+      color: var(--faint);
     }
 
     &.err {

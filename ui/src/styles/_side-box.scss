@@ -1,7 +1,7 @@
 // A box beside the chat's flow (/help, a side question): a dashed outline and a small coloured label.
 @mixin side-box {
   border: 1px dashed var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-l);
   padding: 10px 14px;
   margin-bottom: 22px;
 

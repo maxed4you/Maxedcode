@@ -5,7 +5,7 @@
 
 :host {
   display: block;
-  max-width: 749px;
+  max-width: 760px;
   width: 100%;
   margin: 0 auto;
 }
@@ -18,18 +18,13 @@
 .composer {
   position: relative;
   background: var(--panel);
-  border-radius: 28px;
-  padding: 8px 0 0;
+  border-radius: var(--r-l);
+  padding: 6px 0 0;
   cursor: text;
-  box-shadow:
-    var(--hairline) 0 0 0 0.5px,
-    rgba(0, 0, 0, 0.03) 0 4px 16px,
-    rgba(0, 0, 0, 0.03) 0 0 24px;
+  border: 1px solid var(--line2);
 
   &:focus-within {
-    box-shadow:
-      color-mix(in srgb, var(--accent) 45%, transparent) 0 0 0 1px,
-      rgba(0, 0, 0, 0.05) 0 4px 18px;
+    border-color: color-mix(in srgb, var(--muted) 60%, var(--line2));
   }
 
   // files dragged over the window
@@ -69,8 +64,8 @@
   border: 0;
   outline: 0;
   background: none;
-  padding: 4px 8px 0 14px;
-  min-height: 52px;
+  padding: 6px 16px 0;
+  min-height: 54px;
   max-height: 280px;
   line-height: 24px;
   color: var(--text);
@@ -100,8 +95,8 @@
 .bar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px;
+  gap: 2px;
+  padding: 4px 6px 6px;
 }
 
 .grow {
@@ -113,14 +108,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--raised);
-  color: var(--seat);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-s);
+  color: var(--muted);
 
   &:hover {
-    filter: brightness(1.15);
+    background: var(--raised);
+    color: var(--strong);
   }
 }
 
@@ -131,10 +126,10 @@
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 4px 0 8px;
-  border-radius: 8px;
+  gap: 6px;
+  height: 30px;
+  padding: 0 7px 0 9px;
+  border-radius: var(--r-s);
   font-size: 13px;
   font-weight: 500;
   color: var(--seat);
@@ -164,46 +159,24 @@
   flex: none;
 }
 
-// the mode's dot: Plan only reads, Auto does, Accept edits asks for commands, Manual asks for everything
-.mode::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  margin-right: 3px;
-  border-radius: 50%;
-  background: var(--muted);
-}
-
-.mode[data-mode='plan']::before {
-  background: var(--accent);
-}
-
-.mode[data-mode='auto']::before {
-  background: var(--ok);
-}
-
-.mode[data-mode='accept-edits']::before {
-  background: var(--warn);
-}
-
 .send {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: var(--accent-hi);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-s);
+  background: var(--accent);
   color: var(--accent-ink);
-  margin-left: 6px;
+  margin-left: 4px;
   transition:
     background-color 0.14s ease,
     transform 0.12s ease,
     opacity 0.14s ease;
 
   &:hover:not(:disabled) {
-    filter: brightness(1.08);
+    background: var(--accent-hi);
   }
 
   &:active:not(:disabled) {
@@ -216,8 +189,9 @@
     cursor: default;
   }
 
-  &.stop {
+  &.stop,
+  &.stop:hover {
     background: var(--raised);
-    color: var(--text);
+    color: var(--strong);
   }
 }

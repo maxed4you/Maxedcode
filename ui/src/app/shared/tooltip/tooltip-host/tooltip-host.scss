@@ -8,7 +8,7 @@
   max-width: 280px;
   transform: translateX(-50%);
   padding: 5px 9px;
-  border-radius: 7px;
+  border-radius: var(--r-s);
   background: var(--tip);
   color: #f3f4f6;
   font-size: 12px;

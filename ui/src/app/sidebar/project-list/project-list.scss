@@ -7,10 +7,10 @@
 @mixin list-row($height, $padding-left) {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   height: $height;
   padding: 0 6px 0 $padding-left;
-  border-radius: 8px;
+  border-radius: var(--r-s);
   cursor: pointer;
   @include controls.soft-changes;
 
@@ -53,16 +53,17 @@
 }
 
 .folder-row {
-  @include list-row(34px, 11px);
+  @include list-row(30px, 8px);
+  color: var(--strong);
 }
 
 .group-row {
-  @include list-row(30px, 28px);
+  @include list-row(30px, 34px);
   color: var(--text);
   font-size: 13px;
 
   .count {
-    font-size: 10px;
+    font-size: 11px;
     color: var(--muted);
   }
 
@@ -79,12 +80,12 @@
 .chat.more {
   display: flex;
   align-items: center;
-  height: 34px;
-  padding: 0 8px 0 31px;
-  border-radius: 8px;
+  height: 30px;
+  padding: 0 8px 0 34px;
+  border-radius: var(--r-s);
   cursor: pointer;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 12px;
 
   &:hover {
     background: var(--hover);
@@ -93,17 +94,15 @@
 
 // chats found by the text they hold
 .side-sub {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   padding: 12px 8px 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .snippet {
   font-size: 12px;
   color: var(--muted);
-  padding: 0 8px 6px 31px;
+  padding: 0 8px 6px 34px;
   cursor: pointer;
   overflow: hidden;
   display: -webkit-box;

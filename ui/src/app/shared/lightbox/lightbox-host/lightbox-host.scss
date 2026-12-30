@@ -5,6 +5,7 @@
 
 .lightbox {
   position: fixed;
+  -webkit-app-region: no-drag;
   inset: 0;
   z-index: 200;
   display: flex;
@@ -39,7 +40,7 @@
 
 .lb-info {
   color: #a6abb3;
-  font-size: 12.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -60,7 +61,7 @@
   min-width: 56px;
   height: 34px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--r-s);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 

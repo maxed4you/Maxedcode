@@ -1,9 +1,10 @@
 import { Component, computed, input } from '@angular/core';
+import { FoundHere } from '../found-here';
 import { splitCommand } from '../split-command';
 
 /** A group of a settings section: its heading (with the terminal command), a hint, and a card of rows (projected). */
 @Component({
-  imports: [],
+  hostDirectives: [{ directive: FoundHere, inputs: ['mxFoundHere: title'] }],
   selector: 'mx-settings-group',
   styleUrl: './settings-group.scss',
   templateUrl: './settings-group.html',

@@ -1,30 +1,34 @@
 @use 'controls';
+@use 'settings';
+
+:host {
+  display: block;
+  @include settings.divider;
+}
 
 .set-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 38px;
-  padding: 6px 10px;
-  border-radius: 12px;
-  font-size: 13px;
+  gap: 16px;
+  min-height: 46px;
+  padding: 7px 16px;
   min-width: 0;
-
-  &:hover {
-    background: var(--hover);
-  }
 
   &.link {
     cursor: pointer;
+
+    &:hover {
+      background: var(--hover);
+    }
   }
 }
 
 .set-item-name {
-  flex: none;
-  max-width: 45%;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
   color: var(--strong);
-  font-family: 'Cascadia Mono', Consolas, monospace;
-  font-size: 12.5px;
+  font: 12px/20px var(--mono);
   @include controls.one-line;
 }
 

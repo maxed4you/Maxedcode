@@ -4,12 +4,12 @@
   position: relative;
   display: flex;
   min-width: 320px;
-  border-left: 0.5px solid var(--line);
+  border-left: 1px solid var(--line);
 
   // a narrow window: over the chat, under its header (whose button closes it again)
   @media (max-width: 759px) {
     position: absolute;
-    inset: 76px 0 0;
+    inset: var(--bar) 0 0;
     z-index: 4;
     border-left: 0;
     background: var(--bg);
@@ -52,11 +52,14 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 48px;
-  padding: 0 12px;
-  flex: none;
+  @include controls.window-bar;
+  padding: 0 calc(8px + var(--bar-right)) 0 10px;
   overflow-x: auto;
   scrollbar-width: none;
+
+  @media (max-width: 759px) {
+    padding-right: 8px;
+  }
 
   button {
     display: inline-flex;
@@ -65,7 +68,7 @@
     height: 28px;
     max-width: 220px;
     padding: 0 8px 0 10px;
-    border-radius: 8px;
+    border-radius: var(--r-s);
     color: var(--muted);
     font-size: 13px;
     flex: none;
@@ -75,8 +78,8 @@
     }
 
     &.on {
-      background: var(--hover);
-      color: var(--text);
+      background: var(--raised);
+      color: var(--strong);
     }
   }
 

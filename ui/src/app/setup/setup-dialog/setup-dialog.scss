@@ -9,6 +9,7 @@
 
 .modal {
   position: fixed;
+  -webkit-app-region: no-drag;
   inset: 0;
   z-index: 25;
   background: rgba(0, 0, 0, 0.55);
@@ -24,7 +25,7 @@
   max-height: 88vh;
   overflow-y: auto;
   background: var(--panel);
-  border-radius: 24px;
+  border-radius: var(--r-l);
   padding: 26px 28px;
   display: flex;
   flex-direction: column;
@@ -56,9 +57,7 @@
   margin-top: 10px;
   font-size: 12px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
+  color: var(--strong);
 }
 
 .list {
@@ -72,8 +71,8 @@
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 14px;
-  border: 0.5px solid var(--hairline);
+  border-radius: var(--r-l);
+  border: 1px solid var(--line2);
 }
 
 .info {
@@ -97,7 +96,7 @@
 }
 
 .path {
-  font: 11.5px Consolas, monospace;
+  font: 12px var(--mono);
   color: var(--faint);
   @include controls.one-line;
 }

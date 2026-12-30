@@ -1,0 +1,59 @@
+@keyframes run {
+  to {
+    stroke-dashoffset: -400;
+  }
+}
+
+:host {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 880px;
+  height: 320px;
+  margin: -160px 0 0 -440px;
+  color: var(--strong);
+}
+
+.grid {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.17;
+}
+
+.cells {
+  fill: currentColor;
+  fill-opacity: 0.055;
+}
+
+.line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.2;
+  opacity: 0.55;
+}
+
+// a light that runs along a line to the badge
+.spark {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 16 400;
+  stroke-dashoffset: 16;
+  animation: run 5s linear infinite;
+
+  &.late {
+    animation-delay: -2.5s;
+  }
+}
+
+.ends {
+  fill: var(--accent);
+}

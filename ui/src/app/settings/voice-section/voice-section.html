@@ -1,129 +1,185 @@
-<mx-section-head [title]="'voiceTab' | language" [intro]="'voice.intro' | language" />
+<mx-section-head icon="mic" [title]="'voiceTab' | language" [intro]="'voice.intro' | language" />
+<mx-settings-group>
+  <mx-setting-row [label]="'voiceEnable' | language" [sub]="'voiceEnableSub' | language">
+    <mx-toggle-switch [label]="'voiceEnable' | language" [checked]="voice.enabled()" (checkedChange)="voice.setEnabled($event)" />
+  </mx-setting-row>
+</mx-settings-group>
 @if (info(); as info) {
   @if (info.job?.error) {
     <div class="error-box">{{ info.job?.error }}</div>
   }
-  <mx-setting-row [label]="'voice.lang' | language" [sub]="('voice.langSub' | language) + (info.chosen === 'zh' ? '. ' + ('voice.zhVoice' | language) : '')">
-    <mx-pick-button [options]="languageOptions()" [value]="value('language')" (valueChange)="setLanguage($event)" />
-  </mx-setting-row>
-  @if (info.models) {
-    <mx-setting-row [label]="'voice.recognizer' | language" [sub]="'voice.recognizerSub' | language">
-      <mx-pick-button [options]="recognizerOptions()" [value]="value('recognizer')" (valueChange)="setModel('recognizer', $event)" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.speech' | language" [sub]="'voice.speechSub' | language">
-      <mx-pick-button [options]="speechOptions()" [value]="value('speech')" (valueChange)="setModel('speech', $event)" />
-    </mx-setting-row>
-  }
-  @if (!info.ready) {
-    @if (info.running) {
-      <p class="muted">{{ 'voice.langNeed' | language }}</p>
-    }
-    @if (info.job?.busy) {
-      <div>{{ stage() }}</div>
-      <div class="bar"><i [style.width.%]="(info.job?.part ?? 0) * 100"></i></div>
-    } @else {
-      <p class="muted">{{ 'voice.needs' | language }}: ~{{ info.need_mb }} {{ 'voice.mb' | language }}</p>
-      <button type="button" class="btn" (click)="install()">{{ 'voice.install' | language }}</button>
-    }
-  } @else {
-    <mx-setting-row [label]="'voice.service' | language" [sub]="(info.running ? 'voice.serviceOn' : 'voice.serviceOff') | language">
-      <mx-toggle-switch [checked]="info.running" (checkedChange)="switchService($event)" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.auto' | language">
-      <mx-toggle-switch [checked]="auto()" (checkedChange)="setAuto($event)" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.wake' | language" [sub]="'voice.wakeSub' | language">
-      <mx-toggle-switch [checked]="!!setting('wake')" (checkedChange)="set({ wake: $event })" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.word' | language" [sub]="'voice.wordSub' | language">
-      <input class="field" spellcheck="false" [placeholder]="info.names ?? ''" [formField]="fieldsForm.word" (change)="set({ word: fields().word })" />
-    </mx-setting-row>
-    @if (learning()) {
-      <mx-setting-row [label]="'voice.owner' | language" [wide]="true">
-        <div class="lesson">
-          @if (info.lesson; as lesson) {
-            <div class="muted">{{ lessonCount(lesson.n, lesson.of) }}</div>
-            <div class="line">{{ lesson.line }}</div>
-            @if (lesson.why) {
-              <div class="why">{{ whyText(lesson.why) }}</div>
-            }
-            <button type="button" class="btn small outline" (click)="cancelLesson()">{{ 'voice.cancel' | language }}</button>
-          } @else {
-            <div class="muted">{{ stage() || ('voice.starting' | language) }}</div>
-          }
-        </div>
-      </mx-setting-row>
-    } @else {
-      <mx-setting-row [label]="'voice.owner' | language" [sub]="ownerSub()">
-        <div class="pick-row">
-          @if (info.known) {
-            <button type="button" class="btn small outline" (click)="learn()">{{ 'voice.again' | language }}</button>
-            <button type="button" class="btn small outline" (click)="forget()">{{ 'voice.forget' | language }}</button>
-          }
-          <mx-toggle-switch [checked]="!!setting('owner') && !!info.known" (checkedChange)="setOwner($event)" />
-        </div>
-      </mx-setting-row>
-    }
-    <mx-setting-row [label]="'voice.hotkey' | language" [sub]="'voice.hotkeySub' | language">
-      <input class="field" spellcheck="false" [formField]="fieldsForm.hotkey" (change)="set({ hotkey: fields().hotkey })" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.computer' | language" [sub]="'voice.computerSub' | language">
-      <mx-toggle-switch [checked]="computer()" (checkedChange)="setComputer($event)" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.mode' | language" [sub]="'voice.modeSub' | language">
-      <mx-pick-button [options]="modes()" [value]="value('mode')" (valueChange)="set({ mode: $event })" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.voice' | language">
-      <div class="pick-row">
-        <mx-pick-button [options]="voices()" [value]="value('voice')" (valueChange)="setNumber('voice', $event)" />
-        @if (info.running) {
-          <button type="button" class="btn small outline" (click)="sample()">{{ 'voice.sample' | language }}</button>
+  @if (voice.enabled()) {
+    @if (!info.ready) {
+      <mx-settings-group [title]="'setOnce' | language">
+        <mx-setting-row [label]="'voice.lang' | language" [sub]="('voice.langSub' | language) + (info.chosen === 'zh' ? '. ' + ('voice.zhVoice' | language) : '')">
+          <mx-pick-button [options]="languageOptions()" [value]="value('language')" (valueChange)="setLanguage($event)" />
+        </mx-setting-row>
+        @if (info.models) {
+          <mx-setting-row [label]="'voice.recognizer' | language" [sub]="'voice.recognizerSub' | language">
+            <mx-pick-button [options]="recognizerOptions()" [value]="value('recognizer')" (valueChange)="setModel('recognizer', $event)" />
+          </mx-setting-row>
         }
-      </div>
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.speed' | language">
-      <mx-pick-button [options]="speeds" [value]="value('speed')" (valueChange)="setNumber('speed', $event)" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.speak' | language">
-      <mx-toggle-switch [checked]="!!setting('speak')" (checkedChange)="set({ speak: $event })" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.barge' | language" [sub]="'voice.bargeSub' | language">
-      <mx-pick-button [options]="barges()" [value]="value('barge')" (valueChange)="set({ barge: $event })" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.side' | language" [sub]="sideSub()">
-      <mx-toggle-switch [checked]="!!setting('side')" (checkedChange)="set({ side: $event })" />
-    </mx-setting-row>
-    @if (setting('side')) {
-      <mx-setting-row [label]="'voice.slotsHow' | language" [sub]="'voice.slotsHowSub' | language">
-        <mx-pick-button [options]="slotCounts()" [value]="value('slots')" (valueChange)="setNumber('slots', $event)" />
-      </mx-setting-row>
+        @if (info.models) {
+          <mx-setting-row [label]="'voice.speech' | language" [sub]="'voice.speechSub' | language">
+            <mx-pick-button [options]="speechOptions()" [value]="value('speech')" (valueChange)="setModel('speech', $event)" />
+          </mx-setting-row>
+        }
+        <div class="set-free download">
+          @if (info.running) {
+            <p class="set-hint">{{ 'voice.langNeed' | language }}</p>
+          }
+          @if (info.job?.busy) {
+            <div>{{ stage() }}</div>
+            <div class="bar"><i [style.transform]="'scaleX(' + (info.job?.part ?? 0) + ')'"></i></div>
+          } @else {
+            <div class="set-buttons">
+              <button type="button" class="btn small" (click)="install()">{{ 'voice.install' | language }}</button>
+              <span class="set-hint">{{ 'voice.needs' | language }}: ~{{ info.need_mb }} {{ 'voice.mb' | language }}</span>
+            </div>
+          }
+        </div>
+      </mx-settings-group>
+    } @else {
+      <mx-settings-tabs [tabs]="tabs()" [(shown)]="shown" />
+      @switch (shown()) {
+        @case ('jarvis') {
+          <mx-settings-group>
+            <div class="set-free wave" [class.off]="!info.running">
+              <svg viewBox="0 0 640 44" preserveAspectRatio="none" aria-hidden="true">
+                @for (bar of wave; track $index) {
+                  <rect [attr.x]="bar.x" [attr.y]="bar.y" width="3" [attr.height]="bar.height" rx="1.5" [style.animation-delay]="bar.delay" />
+                }
+              </svg>
+            </div>
+            <mx-setting-row [label]="'voice.service' | language" [sub]="(info.running ? 'voice.serviceOn' : 'voice.serviceOff') | language">
+              <mx-toggle-switch [label]="'voice.service' | language" [checked]="info.running" (checkedChange)="switchService($event)" />
+            </mx-setting-row>
+            <mx-setting-row [label]="'voice.auto' | language">
+              <mx-toggle-switch [label]="'voice.auto' | language" [checked]="auto()" (checkedChange)="setAuto($event)" />
+            </mx-setting-row>
+            <mx-setting-row [label]="'voice.wake' | language" [sub]="'voice.wakeSub' | language">
+              <mx-toggle-switch [label]="'voice.wake' | language" [checked]="!!setting('wake')" (checkedChange)="set({ wake: $event })" />
+            </mx-setting-row>
+            <mx-setting-row [label]="'voice.word' | language" [sub]="'voice.wordSub' | language">
+              <input class="field" spellcheck="false" [attr.aria-label]="'voice.word' | language" [placeholder]="info.names ?? ''" [formField]="fieldsForm.word" (change)="set({ word: fields().word })" />
+            </mx-setting-row>
+            <mx-setting-row [label]="'voice.hotkey' | language" [sub]="'voice.hotkeySub' | language">
+              <input class="field" spellcheck="false" [attr.aria-label]="'voice.hotkey' | language" [formField]="fieldsForm.hotkey" (change)="set({ hotkey: fields().hotkey })" />
+            </mx-setting-row>
+            <mx-setting-row [label]="'voice.orb' | language" [sub]="'voice.orbSub' | language">
+              <mx-pick-button [options]="orbs()" [value]="value('orb')" (valueChange)="set({ orb: $event })" />
+            </mx-setting-row>
+          </mx-settings-group>
+        }
+        @case ('hear') {
+          <mx-settings-group>
+            <mx-setting-row [label]="'voice.lang' | language" [sub]="('voice.langSub' | language) + (info.chosen === 'zh' ? '. ' + ('voice.zhVoice' | language) : '')">
+              <mx-pick-button [options]="languageOptions()" [value]="value('language')" (valueChange)="setLanguage($event)" />
+            </mx-setting-row>
+            @if (info.models) {
+              <mx-setting-row [label]="'voice.recognizer' | language" [sub]="'voice.recognizerSub' | language">
+                <mx-pick-button [options]="recognizerOptions()" [value]="value('recognizer')" (valueChange)="setModel('recognizer', $event)" />
+              </mx-setting-row>
+            }
+            <mx-setting-row [label]="'voice.listen' | language" [sub]="'voice.listenSub' | language">
+              <mx-pick-button [options]="listens()" [value]="value('listen')" (valueChange)="set({ listen: $event })" />
+            </mx-setting-row>
+            @if (value('listen') === 'name') {
+              <mx-setting-row [label]="'voice.follow' | language" [sub]="'voice.followSub' | language">
+                <mx-choice-bar [label]="'voice.follow' | language" [options]="follows()" [value]="value('follow')" (valueChange)="setNumber('follow', $event)" />
+              </mx-setting-row>
+            }
+            @if (learning()) {
+              <mx-setting-row [label]="'voice.owner' | language" [wide]="true">
+                <div class="lesson">
+                  @if (info.lesson; as lesson) {
+                    <div class="muted">{{ lessonCount(lesson.n, lesson.of) }}</div>
+                    <div class="line">{{ lesson.line }}</div>
+                    @if (lesson.why) {
+                      <div class="why">{{ whyText(lesson.why) }}</div>
+                    }
+                    <button type="button" class="btn small outline" (click)="cancelLesson()">{{ 'voice.cancel' | language }}</button>
+                  } @else {
+                    <div class="muted">{{ stage() || ('voice.starting' | language) }}</div>
+                  }
+                </div>
+              </mx-setting-row>
+            } @else {
+              <mx-setting-row [label]="'voice.owner' | language" [sub]="ownerSub()">
+                @if (info.known) {
+                  <button type="button" class="btn small outline" (click)="learn()">{{ 'voice.again' | language }}</button>
+                  <button type="button" class="btn small outline" (click)="forget()">{{ 'voice.forget' | language }}</button>
+                }
+                <mx-toggle-switch [label]="'voice.owner' | language" [checked]="!!setting('owner') && !!info.known" (checkedChange)="setOwner($event)" />
+              </mx-setting-row>
+            }
+            @if (devices()) {
+              <mx-setting-row [label]="'voice.mic' | language">
+                <mx-pick-button [options]="micOptions()" [value]="value('mic')" (valueChange)="set({ mic: $event })" />
+              </mx-setting-row>
+            }
+          </mx-settings-group>
+        }
+        @case ('speak') {
+          <mx-settings-group>
+            <mx-setting-row [label]="'voice.speak' | language">
+              <mx-toggle-switch [label]="'voice.speak' | language" [checked]="!!setting('speak')" (checkedChange)="set({ speak: $event })" />
+            </mx-setting-row>
+            @if (info.models) {
+              <mx-setting-row [label]="'voice.speech' | language" [sub]="'voice.speechSub' | language">
+                <mx-pick-button [options]="speechOptions()" [value]="value('speech')" (valueChange)="setModel('speech', $event)" />
+              </mx-setting-row>
+            }
+            <mx-setting-row [label]="'voice.voice' | language">
+              <mx-pick-button [options]="voices()" [value]="value('voice')" (valueChange)="setNumber('voice', $event)" />
+              @if (info.running) {
+                <button type="button" class="btn small outline" (click)="sample()">{{ 'voice.sample' | language }}</button>
+              }
+            </mx-setting-row>
+            <mx-setting-row [label]="'voice.speed' | language">
+              <mx-choice-bar [label]="'voice.speed' | language" [options]="speeds" [value]="value('speed')" (valueChange)="setNumber('speed', $event)" />
+            </mx-setting-row>
+            <mx-setting-row [label]="'voice.barge' | language" [sub]="'voice.bargeSub' | language">
+              <mx-choice-bar [label]="'voice.barge' | language" [options]="barges()" [value]="value('barge')" (valueChange)="set({ barge: $event })" />
+            </mx-setting-row>
+            @if (devices()) {
+              <mx-setting-row [label]="'voice.speaker' | language">
+                <mx-pick-button [options]="speakerOptions()" [value]="value('speaker')" (valueChange)="set({ speaker: $event })" />
+              </mx-setting-row>
+            }
+            <mx-setting-row [label]="'voice.sounds' | language">
+              <mx-toggle-switch [label]="'voice.sounds' | language" [checked]="!!setting('sounds')" (checkedChange)="set({ sounds: $event })" />
+            </mx-setting-row>
+          </mx-settings-group>
+        }
+        @case ('work') {
+          <mx-settings-group>
+            <mx-setting-row [label]="'voice.side' | language" [sub]="sideSub()">
+              <mx-toggle-switch [label]="'voice.side' | language" [checked]="!!setting('side')" (checkedChange)="set({ side: $event })" />
+            </mx-setting-row>
+            @if (setting('side')) {
+              <mx-setting-row [label]="'voice.slotsHow' | language" [sub]="'voice.slotsHowSub' | language">
+                <mx-pick-button [options]="slotCounts()" [value]="value('slots')" (valueChange)="setNumber('slots', $event)" />
+              </mx-setting-row>
+            }
+            <mx-setting-row [label]="'voice.progress' | language" [sub]="'voice.progressSub' | language">
+              <mx-toggle-switch [label]="'voice.progress' | language" [checked]="!!setting('progress')" (checkedChange)="set({ progress: $event })" />
+            </mx-setting-row>
+          </mx-settings-group>
+        }
+        @case ('rights') {
+          <mx-settings-group>
+            <mx-setting-row [label]="'voice.mode' | language" [sub]="'voice.modeSub' | language">
+              <mx-pick-button [options]="modes()" [value]="value('mode')" (valueChange)="set({ mode: $event })" />
+            </mx-setting-row>
+            <mx-setting-row [label]="'voice.computer' | language" [sub]="'voice.computerSub' | language">
+              <mx-toggle-switch [label]="'voice.computer' | language" [checked]="computer()" (checkedChange)="setComputer($event)" />
+            </mx-setting-row>
+          </mx-settings-group>
+        }
+      }
     }
-    <mx-setting-row [label]="'voice.progress' | language" [sub]="'voice.progressSub' | language">
-      <mx-toggle-switch [checked]="!!setting('progress')" (checkedChange)="set({ progress: $event })" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.listen' | language" [sub]="'voice.listenSub' | language">
-      <mx-pick-button [options]="listens()" [value]="value('listen')" (valueChange)="set({ listen: $event })" />
-    </mx-setting-row>
-    @if (value('listen') === 'name') {
-      <mx-setting-row [label]="'voice.follow' | language" [sub]="'voice.followSub' | language">
-        <mx-pick-button [options]="follows()" [value]="value('follow')" (valueChange)="setNumber('follow', $event)" />
-      </mx-setting-row>
-    }
-    @if (devices()) {
-      <mx-setting-row [label]="'voice.mic' | language">
-        <mx-pick-button [options]="micOptions()" [value]="value('mic')" (valueChange)="set({ mic: $event })" />
-      </mx-setting-row>
-      <mx-setting-row [label]="'voice.speaker' | language">
-        <mx-pick-button [options]="speakerOptions()" [value]="value('speaker')" (valueChange)="set({ speaker: $event })" />
-      </mx-setting-row>
-    }
-    <mx-setting-row [label]="'voice.sounds' | language">
-      <mx-toggle-switch [checked]="!!setting('sounds')" (checkedChange)="set({ sounds: $event })" />
-    </mx-setting-row>
-    <mx-setting-row [label]="'voice.orb' | language" [sub]="'voice.orbSub' | language">
-      <mx-pick-button [options]="orbs()" [value]="value('orb')" (valueChange)="set({ orb: $event })" />
-    </mx-setting-row>
   }
 } @else {
-  <p class="muted">…</p>
+  <p class="muted">{{ 'loading' | language }}</p>
 }

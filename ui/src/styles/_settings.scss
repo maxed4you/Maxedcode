@@ -1,31 +1,31 @@
-// The pieces of the settings sections: a group's heading (.set-group), a card of rows (.set-card) and the line to
-// add one more (.set-add: a field and a button).
+@use 'controls';
+
+// The pieces of the settings sections: a line of the card that is not a setting row (.set-free: a list of buttons, a
+// text box), the line to add one more (.set-add: fields and a button), a quiet line of text (.set-hint) and what went
+// wrong (.error-box).
 //   @use 'settings';
 //   @include settings.look;
 @mixin look {
-  .set-group {
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    margin: 24px 0 8px;
+  @include controls.buttons;
+  @include controls.fields;
+
+  .btn {
+    flex: none;
   }
 
-  .set-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0;
-    padding: 4px;
-    border: 0.5px solid var(--hairline);
-    border-radius: 16px;
+  .icon-btn {
+    @include controls.icon-button;
+  }
+
+  .set-free,
+  .set-add {
+    padding: 14px 16px;
   }
 
   .set-add {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 10px 0 4px;
 
     .field {
       flex: 1;
@@ -37,5 +37,39 @@
       flex: none;
       width: 140px;
     }
+  }
+
+  .set-buttons {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .set-hint {
+    margin: 0;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--muted);
+  }
+
+  .muted {
+    color: var(--muted);
+  }
+
+  .error-box {
+    margin-top: 20px;
+    padding: 10px 14px;
+    border: 1px solid var(--err);
+    border-radius: var(--r-l);
+    color: var(--err);
+    white-space: pre-wrap;
+  }
+}
+
+/// The thin line between two things in a card, whichever they are.
+@mixin divider {
+  &:not(:first-child) {
+    border-top: 1px solid var(--line);
   }
 }

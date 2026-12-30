@@ -1,0 +1,34 @@
+:host {
+  display: block;
+  margin: 22px 0 -10px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  border-bottom: 1px solid var(--line2);
+
+  button {
+    height: 36px;
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    white-space: nowrap;
+
+    &:hover {
+      color: var(--strong);
+    }
+
+    &.on {
+      color: var(--strong);
+      border-color: var(--accent);
+    }
+  }
+}
+
+.count {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--faint);
+}

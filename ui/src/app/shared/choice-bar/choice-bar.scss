@@ -1,0 +1,21 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+
+  button {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: var(--r-s);
+    color: var(--muted);
+
+    &:hover {
+      color: var(--strong);
+    }
+
+    &.on {
+      background: var(--raised);
+      color: var(--strong);
+    }
+  }
+}

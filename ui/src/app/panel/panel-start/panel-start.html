@@ -1,25 +1,24 @@
-<div class="compass"><mx-icon name="compass" size="s46" /></div>
-<button type="button" class="card" (click)="panel.openFiles()">
-  <mx-icon name="folderColor" size="s20" />
+<button type="button" class="open" (click)="panel.openFiles()">
+  <span class="tile"><mx-icon name="folder" /></span>
   <span class="words">
     <span class="title">{{ 'wsFiles' | language }}</span>
     <span class="sub">{{ 'wsFilesSub' | language }}</span>
   </span>
-  <span class="key">Ctrl + Alt + P</span>
+  <kbd>Ctrl Alt P</kbd>
 </button>
-<button type="button" class="card" (click)="panel.openTerminal()">
-  <mx-icon name="terminal" size="s20" class="terminal" />
+<button type="button" class="open" (click)="panel.openTerminal()">
+  <span class="tile"><mx-icon name="terminal" /></span>
   <span class="words">
     <span class="title">{{ 'newTerm' | language }}</span>
     <span class="sub">{{ 'newTermSub' | language }}</span>
   </span>
-  <span class="key">Ctrl + `</span>
+  <kbd>Ctrl `</kbd>
 </button>
-<button type="button" class="card" (click)="panel.openBrowser()">
-  <mx-icon name="globe" size="s20" class="browser" />
+<button type="button" class="open" (click)="panel.openBrowser()">
+  <span class="tile"><mx-icon name="globe" /></span>
   <span class="words">
     <span class="title">{{ 'browser' | language }}</span>
     <span class="sub">{{ 'browserSub' | language }}</span>
   </span>
-  <span class="key">Ctrl + Alt + T</span>
+  <kbd>Ctrl Alt T</kbd>
 </button>

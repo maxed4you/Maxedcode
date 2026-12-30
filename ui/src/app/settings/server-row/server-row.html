@@ -1,15 +1,12 @@
-<div class="found-row" [class.off]="!server().running" [title]="server().running ? '' : ('notRunningSub' | language)">
-  <span class="state-dot" [class.ok]="server().running" [class.off]="!server().running"></span>
-  <div class="info">
-    <div class="name">{{ name() }}</div>
-    <div class="sub">{{ about() }}</div>
-  </div>
-  @if (current()) {
-    <span class="tag ok">✓ {{ 'connected' | language }}</span>
-  } @else if (server().running) {
-    <button type="button" class="btn small link" [title]="shortAddress(server().base)" (click)="fill.emit(server().base)">{{ 'addrCopy' | language }}</button>
-    <button type="button" class="btn small" (click)="connect.emit()">{{ 'connect' | language }}</button>
-  } @else if (server().base) {
-    <button type="button" class="btn small link" [title]="'addrFill' | language" (click)="fill.emit(server().base)">{{ shortAddress(server().base) }}</button>
-  }
+<span class="state-dot" [class.ok]="server().running" [class.off]="!server().running"></span>
+<div class="info">
+  <div class="name">{{ name() }}</div>
+  <div class="sub">{{ about() }}</div>
 </div>
+@if (current()) {
+  <span class="tag ok">{{ 'connected' | language }}</span>
+} @else if (server().running) {
+  <button type="button" class="btn small" (click)="connect.emit()">{{ 'connect' | language }}</button>
+} @else {
+  <button type="button" class="btn small outline" (click)="start.emit()">{{ 'setupStart' | language }}…</button>
+}

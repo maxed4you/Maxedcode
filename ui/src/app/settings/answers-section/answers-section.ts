@@ -1,12 +1,13 @@
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
-import { FormField, form } from '@angular/forms/signals';
+import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { AgentSettings } from '../../agent-settings/agent-settings';
+import { EffortTrack } from '../../chat/composer/effort-track/effort-track';
 import { fitEffort } from '../../chat/composer/fit-effort';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
-import { PickButton } from '../../shared/pick-button/pick-button';
+import { Toasts } from '../../shared/toast/toasts';
 import { SectionHead } from '../section-head/section-head';
 import { SettingRow } from '../setting-row/setting-row';
+import { SettingsGroup } from '../settings-group/settings-group';
 
 /** The sampling fields of the terminal's /sampling: empty is what the model's settings or the defaults give. */
 const SAMPLING = [
@@ -15,45 +16,36 @@ const SAMPLING = [
   { key: 'top_k', hintKey: 'topKSub' },
   { key: 'min_p', hintKey: 'minPSub' },
 ] as const;
+const SLIDE_WAIT = 350; // ms: the level is kept once the slider has stopped
 
-/** Settings -> Answers: the default effort level and the sampling of the model (Save writes answers.json). */
+/** Settings -> Answers: the default effort level and the sampling of the model; each change goes to answers.json at once. */
 @Component({
-  imports: [FormField, LanguagePipe, PickButton, SectionHead, SettingRow],
+  imports: [EffortTrack, LanguagePipe, SectionHead, SettingRow, SettingsGroup],
   selector: 'mx-answers-section',
   styleUrl: './answers-section.scss',
   templateUrl: './answers-section.html',
 })
-export class AnswersSection {
+export class AnswersSection implements OnDestroy {
   private readonly agentSettings = inject(AgentSettings);
   private readonly language = inject(Language);
+  private readonly toasts = inject(Toasts);
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The level the slider stands at and that is not kept yet, or null. */
+  private readonly sliding = signal<string | null>(null);
 
   protected readonly sampling = SAMPLING;
   protected readonly answer = this.agentSettings.answer;
   /** The values as saved in answers.json ('' = not set: the model's settings or the defaults decide). */
-  private readonly saved = computed(() => {
+  protected readonly saved = computed<Record<string, string>>(() => {
     const values = this.answer()?.values ?? {};
-    const text = (key: string) => (values[key] === null || values[key] === undefined ? '' : String(values[key]));
-    return { effort: text('effort'), temperature: text('temperature'), top_p: text('top_p'), top_k: text('top_k'), min_p: text('min_p') };
+    return Object.fromEntries(['effort', ...SAMPLING.map((field) => field.key)].map((key) => [key, String(values[key] ?? '')]));
   });
-  /** The values as typed; they start as saved, and again after each save. */
-  protected readonly values = linkedSignal(() => this.saved());
-  protected readonly valuesForm = form(this.values);
-  /** The keys changed and not saved yet. */
-  protected readonly changed = computed(() => {
-    const saved = this.saved() as Record<string, string>;
-    return Object.entries(this.values()).filter(([key, value]) => value !== saved[key]);
-  });
-  protected readonly saving = signal(false);
-  protected readonly status = signal('');
 
-  protected readonly effortOptions = computed(() => {
-    const levels = this.agentSettings.efforts();
-    const name = (level: string) => this.language.text('effort.' + level);
-    return [
-      { value: '', label: `${this.language.text('byDefault')} (${name(fitEffort('medium', levels))})` },
-      ...levels.map((level) => ({ value: level, label: name(level) })),
-    ];
-  });
+  protected readonly levels = this.agentSettings.efforts;
+  /** A level was chosen here (not the usual one of the program). */
+  protected readonly ownEffort = computed(() => this.sliding() ?? this.saved()['effort']);
+  protected readonly effort = computed(() => fitEffort(this.ownEffort() || 'medium', this.levels()));
+
   /** Clouds that refuse sampling settings: Claude, and OpenAI's reasoning models. */
   protected readonly noSampling = computed(() => {
     const kind = this.answer()?.server.kind;
@@ -61,18 +53,36 @@ export class AnswersSection {
     return kind === 'anthropic' || (kind === 'openai' && /^(o\d|gpt-([5-9]|\d\d))/i.test(model));
   });
 
-  /** The value in use, shown in an empty field. */
-  protected placeholder(key: string): string {
-    const used = this.answer()?.effective[key];
-    return used === null || used === undefined ? '' : String(used);
+  ngOnDestroy(): void {
+    if (this.sliding() !== null) void this.saveEffort();
   }
 
-  protected async save(): Promise<void> {
-    const body: Record<string, string | null> = {};
-    for (const [key, value] of this.changed()) body[key] = value.trim() === '' ? null : value.trim();
-    this.saving.set(true);
-    const answer = await this.agentSettings.save(body).catch((error) => ({ error: String(error.message ?? error) }));
-    this.saving.set(false);
-    this.status.set(answer.error || this.language.text('saved'));
+  /** The value in use, shown in an empty field. */
+  protected placeholder(key: string): string {
+    return String(this.answer()?.effective[key] ?? this.language.text('auto'));
+  }
+
+  protected keepEffort(level: string): void {
+    this.sliding.set(level);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.saveEffort(), SLIDE_WAIT);
+  }
+
+  protected async keep(key: string, value: string): Promise<void> {
+    if (await this.save(key, value.trim().replace(',', '.'))) this.toasts.show(this.language.text('saved'));
+  }
+
+  private async saveEffort(): Promise<void> {
+    clearTimeout(this.timer);
+    const level = this.sliding();
+    if (level === null) return;
+    await this.save('effort', level);
+    if (this.sliding() === level) this.sliding.set(null);
+  }
+
+  private async save(key: string, value: string): Promise<boolean> {
+    const answer = await this.agentSettings.save({ [key]: value || null }).catch((error) => ({ error: String(error.message ?? error) }));
+    if (answer.error) this.toasts.show(answer.error, 5000);
+    return !answer.error;
   }
 }
