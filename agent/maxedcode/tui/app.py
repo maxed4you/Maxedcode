@@ -22,6 +22,7 @@ from textual.binding import Binding
 from textual.containers import Horizontal, HorizontalScroll, Vertical
 from textual.content import Content
 from textual.css.query import NoMatches
+from textual.events import Key
 from textual.widgets import Button, Collapsible, Input, OptionList, Static, TextArea
 from textual.widgets.option_list import Option
 from ..knowledge import hooks, memory, skills
@@ -46,9 +47,10 @@ from ..tools.tool_validation import (text_tool_calls, canonical_tool_name, norma
 from ..tools.mcp import MCP
 from ..tools.pysrc import tool_pysrc
 from ..shelltool import NAME as SHELL_TOOL
-from .screens import BtwScreen, CloudApprovalScreen, CloudSetupScreen, CommandPalette, EditorScreen, EffortScreen, HistoryScreen, LinkScreen, Pick
+from .aside import SideAnswer
+from .screens import CloudApprovalScreen, CloudSetupScreen, CommandPalette, EditorScreen, EffortScreen, HistoryScreen, LinkScreen, Pick
 from .widgets import PATH_HINT_MAX, IMAGE_EXT, Card, ChangeCard, Chat, Chrome, Prompt, SelStatic, TaskProgress, TodoPanel
-from . import look
+from . import keys, look
 from .look import markdown
 from .links import open_url
 from ..tools.filewatch import KEEP_TEXT, FileWatch, saved_changes, scratch_note, watched_files
@@ -401,6 +403,14 @@ class AgentApp(App):
     .user.sub { background: #151318; border-left: thick #8a6bb0; }
     #peek > .sub-tag { height: 1; margin-bottom: 0; }
     #busy { height: 1; padding: 0 2; color: #d97757; }
+    /* a side question (/btw): between the chat and the input, never over them; the newest one is shown */
+    #aside { display: none; height: auto; margin: 0 2; }
+    Screen.-home #aside { width: 78; max-width: 100%; margin: 0; }
+    .side-answer { display: none; height: auto; padding: 0 1; border: round #2c2c2c; border-title-align: left;
+                   border-subtitle-align: right; }
+    .side-answer:last-child { display: block; }
+    .side-scroll { height: auto; max-height: 40vh; scrollbar-size-vertical: 1; }
+    .side-status { height: 1; }
     /* Keep this row in the layout even when empty: copying must not move the chat
        under an active mouse selection. Keep it to one line so it cannot reflow. */
     #copied { height: 1; max-height: 1; margin: 0 2; background: transparent; color: #98c379; }
@@ -482,8 +492,14 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 Binding("alt+p", "command_palette", show=False),   # Ctrl+P never reaches us in VS Code
                 Binding("ctrl+g", "open_editor", show=False),      # and Ctrl+G: Alt+G works everywhere, too
                 Binding("alt+g", "open_editor", show=False),
-                # not priority: modal screens (Pick, /btw, /history) keep their own Escape
+                # not priority: modal screens (Pick, /history) keep their own Escape
                 Binding("escape", "back", "Back / interrupt", show=False)]
+
+    async def on_event(self, event):
+        """Every key press comes here first, before the shortcuts of any screen or field."""
+        if isinstance(event, Key) and not event.is_forwarded:
+            keys.normalize(event)
+        await super().on_event(event)
 
     def __init__(self):
         super().__init__()
@@ -534,7 +550,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         self.saved_tok = 0     # tokens freed since the last real usage from the server (nothing frees them now)
         self._disabled_extra_fields_by_model = {}  # retain compatibility fallbacks across turns without dropping cache keys
         self._last_kw = None   # the last model request as sent: a /btw during a turn forks from exactly this prefix
-        self._btw_jobs, self._btw_task, self._btw_scr = [], None, None   # side questions: queued, running, its screen
+        self._btw_jobs, self._btw_task = [], None   # side questions: queued (question, its panel), the one answered now
         self._btw_ready = True  # the server is free (between model steps or turns): a /btw may start now
         self.session_cost = 0.0
         self.todos, self.todo_w = [], None
@@ -604,6 +620,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         with Vertical(id="peek-wrap"):
             yield Chrome("", id="peek-head")
             yield Chat(id="peek")
+        yield Vertical(id="aside")
         yield Chrome("", id="copied")
         yield OptionList(id="slash")
         yield Static("", id="path-hint")
@@ -771,7 +788,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
     def center_home(self):
         """Centers the input on the home screen. Screen align centers the block of all widgets as a whole,
         and the tabs there span the full width, so we set the left padding of narrow rows ourselves."""
-        ids = ("#inrow", "#modes", "#home-hint", "#slash", "#path-hint")
+        ids = ("#inrow", "#modes", "#home-hint", "#slash", "#path-hint", "#aside")
         # width of the screen with the input, not App.size: the terminal doesn't report its size right away at start
         # (Windows Terminal maximizes the window after launch) — hence also once a second from refresh_status
         width = 0
@@ -1183,7 +1200,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         await self.refresh_session_tabs(force=True)
 
     def action_back(self):
-        """Esc: leave a shown tab first; only then does Esc interrupt the agent."""
+        """Esc: close a side answer, then leave a shown tab; only then does Esc interrupt the agent."""
+        if len(self.screen_stack) == 1 and self.close_aside():
+            return
         if self.view_sid and len(self.screen_stack) == 1:
             self.run_worker(self.leave_peek(), group="peek")
             return
@@ -1700,10 +1719,14 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         hint.display = True
 
     async def slash_accept(self, submit):
+        """Tab or Enter in the menu puts the command into the input, to add its arguments; only Enter on
+        a command already typed in full sends it."""
         sl, p = self.query_one("#slash", OptionList), self.query_one(Prompt)
         if sl.highlighted is None:
             return
-        p.text = sl.get_option_at_index(sl.highlighted).id + ("" if submit else " ")
+        command = sl.get_option_at_index(sl.highlighted).id
+        submit = submit and p.text == command
+        p.text = command + ("" if submit else " ")
         p.move_cursor(p.document.end)
         sl.display = False
         if submit:
@@ -1728,6 +1751,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         """Enter in the input. queued — a message typed earlier in another tab, sent now that its
         session became the live one (the input itself is left alone)."""
         p = self.query_one(Prompt)
+        if queued is None and not p.text.strip() and self.close_aside():
+            return
         if queued is None and self.view_sid and (state.CHILD_SESSIONS.get(self.view_sid) or {}).get("parent_sid"):
             text = p.text.strip()
             q = text[len("/btw"):].strip() if re.match(r"/btw(\s|$)", text) else None
@@ -2752,17 +2777,48 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         return True
 
     async def btw(self, q):
-        scr = BtwScreen(q)
+        """/btw: the question's panel opens above the input, the answer is written into it; the turn goes on."""
+        scr = await self.open_aside(q)
         job = (q, scr)
         self._btw_jobs.append(job)
         self.btw_kick()
         if job in self._btw_jobs:
             scr.status = "Waiting for the model to finish its current step…"
-        await self.push_screen(scr, wait_for_dismiss=True)
-        if job in self._btw_jobs:
-            self._btw_jobs.remove(job)
-        elif self._btw_scr is scr and self._btw_task:
-            self._btw_task.cancel()   # closed while answering: stop generation on the server too
+            scr.show()
+
+    def side_answers(self):
+        """The side questions on the screen, the shown (newest) one last."""
+        with suppress(NoMatches):
+            return [w for w in self.screen_stack[0].query_one("#aside").children if isinstance(w, SideAnswer) and not w.closed]
+        return []
+
+    async def open_aside(self, q):
+        """A panel for a new side question. Answered ones make room for it; ones still waiting stay behind it."""
+        box = self.screen_stack[0].query_one("#aside")
+        await box.remove_children([w for w in self.side_answers() if w.done])
+        scr = SideAnswer(q)
+        await box.mount(scr)
+        box.display = True
+        return scr
+
+    def close_aside(self):
+        """Esc: the shown side answer goes, one not finished is stopped (on the server too). False: there is none."""
+        shown = self.side_answers()
+        if not shown:
+            return False
+        scr = shown[-1]
+        self._btw_jobs[:] = [job for job in self._btw_jobs if job[1] is not scr]
+        if scr.request and not scr.request.done():
+            scr.request.cancel()
+        scr.closed = True             # it leaves the screen a moment later: another Esc is for the next one
+        scr.parent.display = len(shown) > 1
+        scr.remove()
+        return True
+
+    def close_asides(self):
+        """Another chat is opened: side questions belong to the one they were asked in."""
+        while self.close_aside():
+            pass
 
     async def child_btw(self, sid, q):
         """/btw in a subagent tab: a side question to that subagent. It forks from the child's last request
@@ -2772,12 +2828,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             self.notify("This subagent has not sent a request yet — ask again in a moment.", severity="warning")
             return
         base = {**base, "messages": [dict(m) for m in base["messages"]]}
-        scr = BtwScreen(q)
+        scr = await self.open_aside(q)
         scr.status = "Waiting for the subagent to finish its current step…"
-        task = asyncio.create_task(self.btw_answer(q, scr, base))
-        await self.push_screen(scr, wait_for_dismiss=True)
-        if not task.done():
-            task.cancel()   # closed early: stop generation on the server too
+        scr.show()
+        scr.request = asyncio.create_task(self.btw_answer(q, scr, base))
 
     def btw_kick(self):
         """Start the next queued side question if the server is free: between model steps or turns.
@@ -2794,8 +2848,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         base = self._last_kw if self.busy else None
         if base:
             base = {**base, "messages": [dict(m) for m in base["messages"]]}
-        self._btw_scr = scr
-        self._btw_task = asyncio.create_task(self.btw_answer(q, scr, base))
+        self._btw_task = scr.request = asyncio.create_task(self.btw_answer(q, scr, base))
         self._btw_task.add_done_callback(lambda _t: self.btw_kick())
 
     async def btw_settle(self):
@@ -2805,7 +2858,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         self._btw_ready = False
 
     async def btw_answer(self, q, scr, base=None):
-        """Stream one side answer into its screen; nothing goes into the history.
+        """Stream one side answer into its panel; nothing goes into the history.
 
         The question goes after a prefix the server already holds, so it reads only its own tail, and the
         fork point is pinned like a subagent's: the btw tail must not push out the checkpoint the
@@ -2835,25 +2888,31 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 scr.status = "Thinking…"
                 scr.show()
                 st = await self.client.chat.completions.create(**kw)
+                reasoning, content, drawn = "", "", 0.0
                 try:
                     async for ch in st:
                         if ch.choices:
                             d = ch.choices[0].delta
-                            scr.think += (d.model_extra or {}).get("reasoning_content") or ""
-                            scr.text += d.content or ""
-                            scr.show()
+                            x = d.model_extra or {}
+                            reasoning += x.get("reasoning_content") or x.get("reasoning") or ""
+                            content += content_text(d.content) if d.content else ""
+                            inside, scr.text = split_think(content)
+                            scr.think = reasoning + inside
+                            if time.monotonic() - drawn >= 0.08:      # as the chat: the input stays quick
+                                drawn = time.monotonic()
+                                scr.show()
                 finally:
                     with suppress(Exception):
                         await st.aclose()   # closed early: stop generation on the server, the turn waits for it
             if not scr.text.strip():
                 # tools are in the request only to keep the prefix identical; a call is never run here
                 scr.text = "(no answer: the model tried to call a tool — ask again, or ask in the main chat)"
-                scr.show()
         except asyncio.CancelledError:
             raise
         except Exception as e:
             scr.text = f"Error: {type(e).__name__}: {e}"
-            scr.show()
+        scr.done = True
+        scr.show()
 
     async def local_cmd(self, arg):
         """/local: run a model on this PC the way this user starts it - the program (LM Studio, Ollama,
@@ -3038,7 +3097,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             with suppress(Exception):
                 base, task = config.BASE_URL, getattr(self, "_local_task", None)
                 if (task and not task.done()) or not servers.is_local(servers.host_of(base)) \
-                        or (config.CTX_KNOWN and not is_local(base)):     # another PC: only until it has told
+                        or (config.server_read() and not is_local(base)):     # another PC: only until it has told
                     continue
                 if await asyncio.to_thread(servers.port_down, base):
                     config.CTX_KNOWN, asked, off = False, 0, off + 1
@@ -3047,9 +3106,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                             await self.note("press Enter to send your message", "green")
                     continue
                 answered = True
-                if config.CTX_KNOWN and not getattr(self, "_down_pick", None):
+                if config.server_read() and not getattr(self, "_down_pick", None):
                     continue
-                if not config.CTX_KNOWN and asked < SERVER_ASKS:
+                if not config.server_read() and asked < SERVER_ASKS:
                     asked += 1
                     before = CTX_WINDOW, S["model"]
                     await self.read_server(base)
@@ -3060,7 +3119,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 if told or waits is not None:
                     label = servers.LABELS.get(config.SERVER_KIND) or "the model server"
                     await self.note(f"{label} answers now"
-                                    + (f": model {S['model']} · context {CTX_WINDOW:,}" if config.CTX_KNOWN else "")
+                                    + (f": model {S['model']} · context {CTX_WINDOW:,}" if config.server_read()
+                                       else f": context {CTX_WINDOW:,}" if config.CTX_KNOWN else "")
                                     + (" · press Enter to send your message" if waits else ""), "green")
 
     async def read_server(self, base):
@@ -3070,9 +3130,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if not hasattr(self, "_server_lock"):
             self._server_lock = asyncio.Lock()
         async with self._server_lock:
-            if config.CTX_KNOWN:
+            if config.server_read():
                 return
-            own = S["model"] != config.MODEL        # /model: the user's explicit choice stays
+            own = S["model"] not in ("local", config.MODEL)     # /model: the user's explicit choice stays
             info = await asyncio.to_thread(config.resolve_server)
             if config.BASE_URL != base:             # /server meanwhile: this answer is the old server's
                 config.CTX_KNOWN = False
@@ -3381,6 +3441,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         self.todos, self.todo_w = [], None
         if self.progress_w:
             self.progress_w.reset()
+        self.close_asides()
         await self.chat.remove_children()
         await self.banner()
         self.save_session()  # persist a pristine session so its tab can always be reopened
@@ -3470,6 +3531,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         S["ptok"], S["ctx"] = 0, self.est_tokens()   # the fill bar must match the restored session at once
         self.queue.clear()
         self.steer_queue.clear()
+        self.close_asides()
         await self.chat.remove_children()
         widgets = self._transcript(self.archive + d["msgs"], archived=len(self.archive), live=True)
         if widgets:
@@ -3522,10 +3584,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         so a request never makes the server load another one. One local request; nothing on other servers, unless
         the window was never read (the server came up a moment ago, before watch_server looked)."""
         global CTX_WINDOW, CTX_SRC
-        if config.window_unread():
+        if config.window_unread() or (S["model"] == "local" and not config.MODEL_KNOWN):
             with suppress(Exception):
                 await self.read_server(config.BASE_URL)
-        if S["model"] != config.MODEL:      # /model or a command's own model: the user's explicit choice
+        if S["model"] not in ("local", config.MODEL):      # /model or a command's own model: the user's explicit choice
             return
         with suppress(Exception):
             info = await asyncio.to_thread(config.follow_loaded)

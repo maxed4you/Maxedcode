@@ -652,6 +652,14 @@ class Talk:
             self.ear.reset()
             self.mic.open()
 
+    def unmute(self):
+        """The microphone is on again and listens; an answer that is written or read meanwhile goes on."""
+        self.mute(False)
+        if self.speaking or self.brain.busy or self.approval:
+            self.awake_until = time.monotonic() + CALLED
+        else:
+            self.called()
+
     def close(self):
         self.running = False
         with self.cond:

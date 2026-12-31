@@ -39,6 +39,8 @@ export class ModelServerState {
 
   /** The context window the server told last: the settings are read again when it tells another one. */
   private told = 0;
+  /** The same for the model it named last. */
+  private named = '';
 
   /** The model server on this computer takes a connection; null: it is elsewhere, or not looked at yet. */
   readonly up = signal<boolean | null>(null);
@@ -97,8 +99,12 @@ export class ModelServerState {
     const shown = this.agentSettings.modelServer();
     if (!shown) return state;
     const told = state.ctx ?? 0;
-    const news = !!told && told !== this.told && (told !== shown.ctx || !shown.online || !this.agentSettings.model());
+    const named = state.model ?? '';
+    const news =
+      (!!told && told !== this.told && (told !== shown.ctx || !shown.online || !this.agentSettings.model())) ||
+      (!!named && named !== this.named && named !== this.agentSettings.model());
     this.told = told;
+    this.named = named;
     if (news || (state.local && state.up !== shown.online)) {
       // stopped or started outside the window, or its model is loaded now: the settings and Start models show it
       await this.agentSettings.load().catch(() => undefined);

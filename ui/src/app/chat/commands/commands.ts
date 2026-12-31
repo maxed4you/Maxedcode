@@ -22,7 +22,7 @@ import { WINDOW_COMMANDS } from './constants/window-commands';
 const MODE_COMMANDS: Record<string, ChatMode> = { plan: 'plan', auto: 'auto', manual: 'manual', act: 'manual' };
 
 /** Commands of the terminal that need nothing in the window (the input grows by itself, the window closes). */
-const NOT_NEEDED = ['editor', 'quit'];
+const NOT_NEEDED = ['editor', 'quit', 'exit'];
 
 /**
  * What a "/" typed in the input does. Most commands are done right here (a mode, the effort, a side question, a
@@ -63,6 +63,7 @@ export class Commands {
         downloadChat(session, this.language.text('you'));
         return true;
       case 'new':
+      case 'clear':
         this.chatSessions.startNew();
         return true;
       case 'help':
@@ -78,7 +79,7 @@ export class Commands {
     if (!parts) return false;
     const name = parts.name.toLowerCase();
     if (['plan', 'auto', 'manual', 'act', 'run', 'btw', 'init', 'skill'].includes(name)) return !parts.args;
-    if (['effort', 'memory', 'allow', 'deny', 'save', 'copy', 'search', 'history', 'sessions', 'resume', 'rewind', ...NOT_NEEDED].includes(name)) {
+    if (['effort', 'memory', 'allow', 'deny', 'clear', 'paths', 'save', 'copy', 'search', 'history', 'sessions', 'resume', 'rewind', ...NOT_NEEDED].includes(name)) {
       return true;
     }
     if (LOCAL_COMMANDS.includes(name) || CLI_SECTIONS[name]) return true;
@@ -111,7 +112,7 @@ export class Commands {
       this.cli(session, { do: 'note', text: args }, t('noteSaved'));
       return true;
     }
-    if ((name === 'allow' || name === 'deny') && args) {
+    if (['allow', 'deny', 'ask'].includes(name) && args) {
       this.cli(session, { do: 'rule-add', kind: name, rule: args }, t('rule_' + name) + ': ' + args);
       return true;
     }
@@ -136,6 +137,10 @@ export class Commands {
     }
     if (name === 'rewind') {
       this.toasts.show(t('helpRewind'));
+      return true;
+    }
+    if (name === 'paths') {
+      this.toasts.show(t('cmdPathsCards'));
       return true;
     }
     if (NOT_NEEDED.includes(name)) {

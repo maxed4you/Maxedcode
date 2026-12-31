@@ -305,7 +305,7 @@ class ModalScreensTests(unittest.IsolatedAsyncioTestCase):
             async with agent.run_test(size=(140, 44)) as pilot:
                 for screen in (screens.Pick("q?", ["Yes", "No"], False, "body"), screens.CloudSetupScreen(),
                                screens.CloudApprovalScreen("exact task text"), screens.HistoryScreen(agent.sid),
-                               screens.EditorScreen("x"), screens.BtwScreen("why?")):
+                               screens.EditorScreen("x")):
                     agent.push_screen(screen)
                     await pilot.pause(0.3)   # CloudSetupScreen reads the stored key on a cold start
                     self.assertIs(agent.screen, screen)
@@ -349,7 +349,7 @@ class ModalScreensTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIs(agent.screen, main)
                 self.assertEqual(chosen, ["s1"])
                 # a screen no longer on top closes nothing: not the one opened over it
-                under, over = screens.BtwScreen("a"), screens.BtwScreen("b")
+                under, over = screens.EditorScreen("a"), screens.EditorScreen("b")
                 agent.push_screen(under)
                 agent.push_screen(over)
                 await pilot.pause()

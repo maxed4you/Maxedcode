@@ -11,7 +11,7 @@ function setUp() {
   const hooks: TurnHooks = {
     named: (s) => heard.push('named ' + s.id()),
     approvalAsked: (_s, request) => heard.push('approval ' + request.tool),
-    sideAnswered: (_s, _id, question) => heard.push('side ' + question),
+    sideLine: (_s, line) => heard.push(line.type + ' ' + (line['question'] ?? line['text'])),
     messagesLeft: (_s, messages) => heard.push('left ' + messages.map((m) => m.text).join('|')),
   };
   const progress = new TurnProgress(session, answer, hooks, (key) => `[${key}]`, true);

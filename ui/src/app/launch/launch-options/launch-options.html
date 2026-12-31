@@ -1,23 +1,23 @@
 @if (server().options.length) {
-  <button type="button" class="more" [class.open]="open()" (click)="toggle()">
-    <mx-icon name="chevronRight" size="s14" />
-    <span>{{ 'runMore' | language }} {{ server().label }}</span>
+  <button type="button" class="more" [class.open]="open()" [attr.aria-expanded]="open()" (click)="toggle()">
+    <span class="name">{{ 'runMore' | language }} {{ server().label }}</span>
     @if (changed()) {
       <span class="tag">{{ changed() }} {{ 'runChanged' | language }}</span>
     }
+    <span class="turn"><mx-icon name="chevronRight" size="s14" /></span>
   </button>
   @if (open()) {
-    <div class="opts">
-      @for (option of server().options; track option.key) {
-        <mx-setting-row [label]="option.label | language" [sub]="option.hint ? (option.hint | language) : ''">
-          @if (option.type === 'text') {
-            <input class="field" spellcheck="false" [value]="chosen().opts[option.key] ?? ''" (input)="set(option.key, $any($event.target).value)" />
-          } @else {
-            <mx-pick-button [options]="choices(option)" [value]="value(option)" (valueChange)="set(option.key, $event)" />
-          }
-        </mx-setting-row>
-      }
-      <button type="button" class="btn small link" (click)="reset()">{{ 'runReset' | language }}</button>
-    </div>
+    @for (option of server().options; track option.key) {
+      <mx-setting-row [label]="option.label | language" [sub]="option.hint ? (option.hint | language) : ''">
+        @if (option.type === 'text') {
+          <input class="field" spellcheck="false" [value]="chosen().opts[option.key] ?? ''" (input)="set(option.key, $any($event.target).value)" />
+        } @else {
+          <mx-pick-button [options]="choices(option)" [value]="value(option)" (valueChange)="set(option.key, $event)" />
+        }
+      </mx-setting-row>
+    }
+    @if (changed()) {
+      <div class="reset"><button type="button" class="btn small outline" (click)="reset()">{{ 'runReset' | language }}</button></div>
+    }
   }
 }

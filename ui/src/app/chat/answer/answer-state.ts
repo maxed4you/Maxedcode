@@ -33,6 +33,8 @@ export class AnswerState {
   private readonly steps = new Map<string, ToolStep>();
 
   readonly phase = signal<AnswerPhase>('running');
+  /** A side question the running turn has not come to yet (it answers between its steps). */
+  readonly waiting = signal(false);
   /** When it started (ms since 1970). */
   readonly startedAt: number;
   /** How long it took, once it ended (a saved chat knows it from its times). */

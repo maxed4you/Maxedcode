@@ -77,6 +77,7 @@ SUITES = [
     ("Model servers: cloud APIs, addresses in any form, per-server keys", "test_cloud_servers.py"),
     ("Every file change shown as a diff; turn time kept for /history", "test_filewatch.py"),
     ("Clickable chat addresses and the confirmation screen", "test_chat_links.py"),
+    ("Terminal shortcuts in any keyboard layout", "test_shortcut_layouts.py"),
     ("The terminal's look: one palette, /help in columns, tool cards without JSON", "test_tui_look.py"),
     ("DeepSeek Harness findings: line endings, encodings, saved output, retries, instructions", "test_dsh_findings.py"),
     ("Cline findings: resumed prefix, cut replies, patch errors, compaction files, MCP names", "test_cline_findings.py"),

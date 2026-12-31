@@ -4,6 +4,8 @@ Offline: the model is a fake client."""
 import asyncio
 import io
 import json
+import os
+import sys
 import unittest
 from contextlib import redirect_stdout
 from types import SimpleNamespace
@@ -56,6 +58,26 @@ class WindowModeTests(unittest.TestCase):
             self.assertEqual(headless.wrap_prompt("hi", []), "hi")
 
 
+class SettingsReachTheModel(unittest.TestCase):
+    def test_other_agents_off_takes_the_tool_away(self):
+        from maxedcode.settings import config
+        from maxedcode.tools import catalog
+        names = lambda: {s["function"]["name"] for s in catalog.session_catalog()}
+        with patch.dict(config.SETTINGS, {"other_agents": True}):
+            self.assertIn("agent_chat", names())
+        with patch.dict(config.SETTINGS, {"other_agents": False}):
+            self.assertNotIn("agent_chat", names())
+
+    def test_the_prompt_follows_the_language_of_thinking(self):
+        from maxedcode.settings import config
+        base = config.PROMPT_FILE.read_text(encoding="utf-8")
+        off, german = config._think_rule(base, ""), config._think_rule(base, "German")
+        self.assertNotIn("THINK in", off)
+        self.assertIn('always THINK in German, whatever language the user writes in (think_in="German"', german)
+        self.assertNotIn("THINK in English", german)
+        self.assertEqual(off.count("\n"), base.count("\n"))
+
+
 class AppSettingsTests(unittest.TestCase):
     """The window's settings page writes the CLI's own files: connection.json, answers.json, settings.json and the
     global MEMORY.md every session loads."""
@@ -84,6 +106,22 @@ class AppSettingsTests(unittest.TestCase):
 
     def read(self, path):
         return json.loads(path.read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(os.name == "nt", "pythonw is on Windows only")
+    def test_a_change_is_answered_with_the_settings_in_the_window(self):
+        """The window runs on pythonw, which has no output of its own: the answer got lost, the page showed "exit 0"
+        and moved the slider back, though the change was in the file."""
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        pythonw = Path(sys.executable).with_name("pythonw.exe")
+        if not pythonw.is_file():
+            self.skipTest("no pythonw here")
+        env = {**os.environ, "AGENT_HOME": tempfile.mkdtemp(), "AGENT_BASE_URL": "http://127.0.0.1:9/v1", "PYTHONUTF8": "1"}
+        env.pop("MAXEDCODE_CONFIGS", None)
+        r = subprocess.run([str(pythonw), "-m", "maxedcode.settings.appsettings", "set"], input='{"effort": "low"}', env=env,
+                           cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(json.loads(r.stdout.strip().splitlines()[-1])["values"]["effort"], "low", r.stderr)
 
     def test_each_field_goes_where_the_cli_keeps_it(self):
         self.s.apply({"temperature": "0.3", "effort": "high", "base_url": "http://h:1/v1", "model": "qwen",
@@ -370,6 +408,47 @@ class SideAnswerTests(unittest.TestCase):
         result = [e for e in lines(buf) if e["type"] == "result"][-1]
         self.assertEqual(result["result"], "It is notes.md.")
         self.assertTrue(result["btw"])
+
+    def ask_in_a_turn(self, *replies):
+        """control_btw with a client that gives these replies (text, or an exception) -> its lines."""
+        left = list(replies)
+
+        async def create(**kw):
+            reply = left.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return FakeStream(reply)
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+        buf = io.StringIO()
+        with patch.object(headless, "FORMAT", "stream-json"), patch.object(headless, "current_tool_specs", return_value=[]), \
+                redirect_stdout(buf):
+            asyncio.run(headless.control_btw(client, [{"role": "system", "content": "S"}], "s1", "btw-1", "why?"))
+        return lines(buf)
+
+    def test_btw_in_a_turn_is_written_live_in_lines_of_its_own(self):
+        said = self.ask_in_a_turn("<think>they ask why</think>Because.")
+        self.assertEqual(said[0], {"type": "btw_start", "id": "btw-1", "question": "why?"})
+        self.assertEqual(said[-1], {"type": "btw", "id": "btw-1", "question": "why?", "text": "Because."})
+        live = said[1:-1]
+        self.assertTrue(live)
+        self.assertEqual({(x["type"], x["id"]) for x in live}, {("btw_delta", "btw-1")})      # never the turn's own "delta"
+        self.assertEqual("".join(x.get("reasoning", "") for x in live), "they ask why")
+        self.assertEqual("".join(x.get("text", "") for x in live), "Because.")
+
+    def test_a_failed_btw_says_so(self):
+        last = self.ask_in_a_turn(ValueError("no such model"))[-1]
+        self.assertTrue(last["failed"])
+        self.assertIn("no such model", last["text"])
+
+    def test_reasoning_that_looked_like_text_is_taken_back(self):
+        """A server that leaves out the opening <think>: only </think> tells that it was reasoning."""
+        buf = io.StringIO()
+        with patch.object(headless, "FORMAT", "stream-json"), redirect_stdout(buf):
+            live = headless.side_delta("b", "btw_delta")
+            for text in ("hm", "hm, so</think>", "hm, so</think>Yes."):
+                live("", text)
+        self.assertEqual([{k: v for k, v in x.items() if k not in ("type", "id")} for x in lines(buf)],
+                         [{"text": "hm"}, {"reset": True}, {"reasoning": "hm, so"}, {"text": "Yes."}])
 
 
 class CliParityTests(unittest.TestCase):

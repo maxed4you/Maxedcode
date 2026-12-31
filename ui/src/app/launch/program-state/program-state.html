@@ -1,30 +1,34 @@
-<div class="run-state">
-  @if (server().kind !== 'other' || server().running) {
-    <span class="state-dot" [class.ok]="server().running" [class.off]="!server().running && server().installed" [class.none]="!server().running && !server().installed"></span>
-  }
-  <span class="text" [class.about]="server().kind === 'other' && !server().running">{{ line() }}</span>
-  @if (server().running && current()) {
-    <span class="tag">{{ 'runCurrent' | language }}</span>
-  }
+@if (light()) {
+  <span class="state-dot" [class]="light()"></span>
+}
+<div class="info">
+  <div class="name" [class.about]="server().kind === 'other' && !server().running">{{ name() }}</div>
   @if (server().running) {
-    <span class="tag quiet" [title]="(server().by_app ? 'byAppSub' : 'byHandSub') | language">{{ (server().by_app ? 'byApp' : 'byHand') | language }}</span>
-  }
-  <span class="grow"></span>
-  @if (server().running && !current()) {
-    <button type="button" class="btn small outline" (click)="launcher.useServer(server())">{{ 'runUseIt' | language }}</button>
-  }
-  @if (server().running) {
-    <button type="button" class="btn small danger" [disabled]="launcher.busy()" (click)="launcher.act({ do: 'stop', kind: server().kind, base: server().base })">
-      {{ 'runStop' | language }}
-    </button>
-  }
-  @if (server().engine?.recipe && server().running && !server().by_app) {
-    <button type="button" class="btn small outline" [title]="'engRememberSub' | language" (click)="launcher.saveEngine({ do: 'remember', base: server().base })">
-      {{ 'engRemember' | language }}
-    </button>
-  }
-  @if (server().engine) {
-    <button type="button" class="icon-btn" [title]="'engEdit' | language" (click)="editEngine()"><mx-icon name="pencil" /></button>
-    <button type="button" class="icon-btn" [title]="'engRemove' | language" (click)="removeEngine()"><mx-icon name="trash" /></button>
+    <div class="sub">
+      {{ 'runRunning' | language }}
+      @if (current()) {
+        · {{ 'runCurrent' | language }}
+      }
+      · <span [title]="(server().by_app ? 'byAppSub' : 'byHandSub') | language">{{ (server().by_app ? 'byApp' : 'byHand') | language }}</span>
+    </div>
   }
 </div>
+@if (canRemember()) {
+  <button type="button" class="btn small outline" [title]="'engRememberSub' | language" (click)="launcher.saveEngine({ do: 'remember', base: server().base })">
+    {{ 'engRemember' | language }}
+  </button>
+}
+@if (server().running && !current()) {
+  <button type="button" class="btn small outline" (click)="launcher.useServer(server())">{{ 'runUseIt' | language }}</button>
+}
+@if (server().engine) {
+  <span class="icons">
+    <button type="button" class="icon-btn" [title]="'engEdit' | language" (click)="editEngine()"><mx-icon name="pencil" /></button>
+    <button type="button" class="icon-btn" [title]="'engRemove' | language" (click)="removeEngine()"><mx-icon name="trash" /></button>
+  </span>
+}
+@if (server().running) {
+  <button type="button" class="btn small danger" [disabled]="launcher.busy()" (click)="launcher.act({ do: 'stop', kind: server().kind, base: server().base })">
+    {{ 'runStop' | language }}
+  </button>
+}

@@ -335,6 +335,14 @@ class Models(unittest.TestCase):
             voice.clean({"speech": "piper"})
         self.assertEqual(voice.clean({"recognizer": "", "speech": "supertonic3"}), {"recognizer": "", "speech": "supertonic3"})
 
+    def test_another_recognizer_is_loaded_while_the_voice_runs(self):
+        s = Service.__new__(Service)
+        s.cfg, s.talk, asked = dict(voice.DEFAULTS), None, []
+        with patch.object(service, "save", lambda values: values), patch.object(Service, "relearn", lambda self: asked.append(1)):
+            s.do({"do": "settings", "values": {"recognizer": "qwen"}})
+            s.do({"do": "settings", "values": {"speed": 1.2}})
+        self.assertEqual((s.cfg["recognizer"], len(asked)), ("qwen", 1))
+
     def test_the_window_gets_the_catalog(self):
         catalog = install.catalog()
         self.assertEqual({m["id"] for m in catalog["recognizers"]}, set(install.ASR))
@@ -628,6 +636,35 @@ class Conversation(unittest.TestCase):
         self.talk.on_text("А в Кракове какая")
         self.talk.on_delta("Завтра будет дождь. ")       # still written while the pause is waited for
         self.assertEqual(self.queued(), [])
+
+    def test_a_click_on_the_orb_is_only_the_microphone(self):
+        from maxedcode.voice.service import Service
+        s = Service.__new__(Service)
+        s.talk = self.talk
+        self.talk.submit("расскажи")
+        self.talk.on_delta("Первое предложение ответа. Второе предложение ответа. ")
+        said, stopped = self.queued(), []
+        self.brain.stop = lambda: stopped.append(1)
+        self.assertTrue(said and self.talk.brain.busy)
+        s.tap()
+        self.assertTrue(self.talk.muted)
+        s.tap()
+        self.assertFalse(self.talk.muted)
+        self.assertTrue(self.talk.awake)                 # it hears again, and the answer goes on
+        self.assertEqual((self.queued(), stopped), (said, []))
+        s.press()                                        # the key still silences it
+        self.assertEqual((self.queued(), stopped), ([], [1]))
+
+    def test_a_click_calls_it_when_it_sleeps(self):
+        from maxedcode.voice.service import Service
+        s = Service.__new__(Service)
+        s.talk = self.talk
+        s.tap()
+        self.assertTrue(self.talk.awake and not self.talk.muted)
+        s.tap()
+        self.assertTrue(self.talk.muted)
+        s.tap()
+        self.assertTrue(self.talk.awake and not self.talk.muted)
 
     def test_the_microphone_off_leaves_the_answer(self):
         self.talk.submit("расскажи")
@@ -1006,8 +1043,9 @@ class Mark(unittest.TestCase):
             self.skipTest("no tkinter")
         self.mod, o = orb, orb.Orb.__new__(orb.Orb)
         o.s = types.SimpleNamespace(cfg=dict(voice.DEFAULTS))
-        o.talk = types.SimpleNamespace(approval=None, heard="", answer="", names=lambda: "джарвис,jarvis", mic=types.SimpleNamespace(error=""),
+        o.talk = types.SimpleNamespace(approval=None, heard="", answer="", muted=False, names=lambda: "джарвис,jarvis", mic=types.SimpleNamespace(error=""),
                                        owner=None, stranger_at=0.0, hearing="", speaking=False, brain=types.SimpleNamespace(busy=False))
+        o.over = ""
         o.t, o.open, o.drag, o.seen, o.until, o.changed, o.busy_at = texts.group("orb", "ru"), False, None, ("", ""), 0.0, 100.0, 100.0
         self.orb = o
 
@@ -1024,6 +1062,18 @@ class Mark(unittest.TestCase):
         self.assertFalse(self.on("sleep", 310))
         self.orb.talk.speaking = True                    # the microphone is off, the answer is still read
         self.assertTrue(self.on("off", 400))
+        self.orb.talk.speaking, self.orb.talk.muted = False, True        # nothing to say, but a click turns it on again
+        self.assertTrue(self.on("off", 900))
+
+    def test_the_bar_names_the_click_and_the_button_under_the_mouse(self):
+        t = self.orb.t
+        self.assertEqual(self.orb.about("speak"), (t["speak"], t["mute"]))
+        self.orb.talk.muted = True
+        self.assertEqual(self.orb.about("off"), (t["off"], t["unmute"]))
+        self.orb.over = "stop"
+        self.assertEqual(self.orb.about("off"), (t["off"], t["stop"]))
+        self.orb.over, self.orb.talk.muted = "", False
+        self.assertIn("Джарвис", self.orb.about("sleep")[1])
 
     def test_the_setting(self):
         self.orb.s.cfg["orb"] = "always"

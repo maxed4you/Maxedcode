@@ -315,8 +315,8 @@ export class Voice {
       }
       return false;
     }
-    if (line.type === 'btw' && /<voice-aside /.test(String(line['question'] ?? ''))) {
-      if (session === this.turnChat) this.sendTurn('aside', { question: line['question'], text: String(line['text'] ?? ''), stopped: !!line['stopped'] });
+    if ((line.type === 'btw' || line.type === 'btw_start') && /<voice-aside /.test(String(line['question'] ?? ''))) {
+      if (line.type === 'btw' && session === this.turnChat) this.sendTurn('aside', { question: line['question'], text: String(line['text'] ?? ''), stopped: !!line['stopped'] });
       return true;
     }
     if (session !== this.turnChat) return false;

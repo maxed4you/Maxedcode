@@ -2,6 +2,8 @@ import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { AgentSettings } from '../../agent-settings/agent-settings';
 import { EffortTrack } from '../../chat/composer/effort-track/effort-track';
 import { fitEffort } from '../../chat/composer/fit-effort';
+import { OpenChats } from '../../chat/session/open-chats';
+import { Seats } from '../../chat/session/seats';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
 import { NumberField } from '../../shared/number-field/number-field';
@@ -30,6 +32,8 @@ export class AnswersSection implements OnDestroy {
   private readonly agentSettings = inject(AgentSettings);
   private readonly language = inject(Language);
   private readonly toasts = inject(Toasts);
+  private readonly seats = inject(Seats);
+  private readonly openChats = inject(OpenChats);
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** The level the slider stands at and that is not kept yet, or null. */
   private readonly sliding = signal<string | null>(null);
@@ -79,7 +83,7 @@ export class AnswersSection implements OnDestroy {
     clearTimeout(this.timer);
     const level = this.sliding();
     if (level === null) return;
-    await this.save('effort', level);
+    if (await this.save('effort', level)) this.seats.followSettings(this.openChats.current());
     if (this.sliding() === level) this.sliding.set(null);
   }
 

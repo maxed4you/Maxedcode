@@ -201,6 +201,7 @@ export class Turns {
     session.running.set(false);
     session.stopping = false;
     session.stopWhenNamed = false;
+    this.sideQuestions.turnOver(session);
     if (session.deleted) {
       session.early.set([]);
       session.steers.set([]);
@@ -259,9 +260,7 @@ export class Turns {
         const target = String(request.input['command'] ?? request.input['path'] ?? request.tool);
         this.notifier.notify(session.title(), this.language.text('apHead') + ' ' + target, this.openChats.isShown(session));
       },
-      sideAnswered: (session, id, question, answerText, stopped) => {
-        this.sideQuestions.answered(session, id, question, answerText, stopped);
-      },
+      sideLine: (session, line) => this.sideQuestions.line(session, line),
       messagesLeft: (session, messages) => {
         session.queue.update((all) => [...messages, ...all]);
         this.queues.save(session);

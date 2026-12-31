@@ -25,16 +25,25 @@ export class ProgramState {
   readonly server = input.required<LaunchServer>();
 
   protected readonly current = computed(() => this.launcher.isCurrent(this.server()));
-  protected readonly line = computed(() => {
+  protected readonly light = computed(() => {
+    const server = this.server();
+    if (server.running) return 'ok';
+    return server.kind === 'other' ? '' : server.installed ? 'off' : 'none';
+  });
+  /** What runs (the model and its context), or that nothing does. */
+  protected readonly name = computed(() => {
     const server = this.server();
     const t = (key: string) => this.language.text(key);
+    if (!server.running) return t(server.kind === 'other' ? 'about_other' : server.installed ? 'runOff' : 'runNotInstalled');
     const loaded = server.loaded ?? {};
-    if (server.running) {
-      const model = loaded.model ? ' · ' + shortModelName(loaded.model) + (loaded.ctx ? ' · ' + contextLabel(loaded.ctx) : '') : '';
-      return t('runRunning') + (loaded.label ? ' · ' + loaded.label : '') + (model || (server.kind === 'other' ? '' : ' · ' + t('runNoLoaded')));
-    }
-    if (server.kind === 'other') return t('about_other');
-    return t(server.installed ? 'runOff' : 'runNotInstalled');
+    const model = loaded.model ? shortModelName(loaded.model) : server.kind === 'other' ? '' : t('runNoLoaded');
+    const parts = [loaded.label ?? '', model, loaded.model && loaded.ctx ? contextLabel(loaded.ctx) : ''];
+    return parts.filter(Boolean).join(' · ') || t('ownServer');
+  });
+  /** A server started by hand whose start can be read from its process: one of a known engine, or of no program here. */
+  protected readonly canRemember = computed(() => {
+    const server = this.server();
+    return server.running && !server.by_app && (server.kind === 'other' || !!server.engine?.recipe);
   });
 
   protected async removeEngine(): Promise<void> {

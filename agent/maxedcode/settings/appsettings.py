@@ -160,6 +160,12 @@ def remember(user=None, cfg=None):
         _write(RECENT_FILE, [entry] + [x for x in old if not _same(x["base_url"], base)][:RECENT - 1])
 
 
+def search_engines():
+    """The engines Settings offers: one that the search library has switched off would pick nothing."""
+    from ..tools import web
+    return web.offered()
+
+
 def started_here(base):
     """{"kind", "label"} when the agent's server is the one "Run a model" started last (launch.json "ours"), so
     Connection says where the model comes from and why; None otherwise. Reads the file only, asks nothing."""
@@ -189,6 +195,9 @@ def get():
         "short_paths": user.get("short_paths"),
         "web_search": general["web_search"],
     }
+    engines = search_engines()
+    if values["web_search"] not in engines:
+        values["web_search"] = "auto"           # what the search does with it
     models = server_models()
     detected = config.resolve_server()          # what a run does: the window and, unset, the only model
     effective = {
@@ -200,7 +209,7 @@ def get():
         "min_p": config.min_p_for(detected["model"]),
         "effort": config.norm_effort(answers["effort"]),
         "memory": "",
-        "web_search": general["web_search"],
+        "web_search": values["web_search"],
     }
     from ..models import servers
     key = user.get("api_key", cfg.get("api_key")) or ""
@@ -218,7 +227,7 @@ def get():
                          "cloud": bool(servers.cloud_kind(x["base_url"]))}
                         for x in recent_servers() if not _same(x["base_url"], values["base_url"])][:RECENT - 1]
     return {"values": values, "effective": effective, "server": server, "files": files, "setup_needed": setup,
-            "search_engines": list(config.WEB_SEARCH_ENGINES)}
+            "search_engines": engines}
 
 
 def apply(changes):
@@ -301,8 +310,10 @@ def main(argv):
         except (ValueError, json.JSONDecodeError) as error:
             print(json.dumps({"error": str(error)}, ensure_ascii=False))
             return 1
-        # The effective values are computed when config is imported: read them in a fresh process.
-        return subprocess.run([sys.executable, "-m", "maxedcode.settings.appsettings", "get"]).returncode
+        # The effective values are computed when config is imported: read them in a fresh process. Its output is handed
+        # over by name: in the window (no console) it got lost, and the page showed "exit 0" for a change that was made
+        return subprocess.run([sys.executable, "-m", "maxedcode.settings.appsettings", "get"],
+                              stdout=sys.stdout, stderr=sys.stderr).returncode
     if command == "efforts":          # the levels the model's server advertises (webapp.server.effort_list)
         print(json.dumps({"efforts": list(config.server_efforts())}))
         return 0

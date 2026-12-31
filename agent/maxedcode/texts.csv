@@ -42,6 +42,7 @@ OK = restore the files, Cancel = only fork the chat.","Вернуть и фай�
 forkRestored,Files restored,Файлов возвращено
 noteSaved,Note saved,Заметка сохранена
 cmdNotNeeded,"Not needed in the window: the input grows by itself, the window closes as usual","В окне не нужно: поле ввода растягивается само, окно закрывается как обычно"
+cmdPathsCards,"Not needed in the window: a dropped file is always a card with its name","В окне не нужно: перетащенный файл всегда показан карточкой с именем"
 helpHead,Commands,Команды
 helpMore,"Your commands and skills are in the ""/"" menu. Settings: Ctrl+,","Ваши команды и навыки — в меню «/». Настройки: Ctrl+,"
 helpModel,"the model menu under the input, or Settings → Connection",меню модели под полем ввода или Настройки → Подключение
@@ -55,6 +56,7 @@ helpMcp,Settings → MCP,Настройки → MCP
 helpSkill,"the ""/"" menu and Settings → Tools",меню «/» и Настройки → Инструменты
 helpHistory,"the chat list on the left, search","список чатов слева, поиск"
 helpRewind,"""Fork from here"" on a reply (files restored too, if you want)",«Ответвить отсюда» у ответа (по желанию — и с возвратом файлов)
+helpVoice,Settings → Voice,Настройки → Голос
 helpCopy,"the copy button on a reply, chat menu → export","кнопка копирования у ответа, меню чата → экспорт"
 cancel,Cancel,Отмена
 showAll,Show all,Показать всё
@@ -382,7 +384,9 @@ btw,Side question (not saved),Побочный вопрос (не сохраня
 btwNeedsChat,/btw needs a started chat.,/btw работает в начатом чате.
 btwUsage,Usage: /btw question — a quick side question with the chat context.,Использование: /btw вопрос — короткий побочный вопрос с контекстом чата.
 btwLost,The turn ended before the side question was answered.,Ход закончился — ответ на побочный вопрос не пришёл.
-btwClose,Esc or Enter — close,Esc или Enter — закрыть
+btwClose,Close (Esc),Закрыть (Esc)
+btwKeep,Leave it in the chat (not saved to the history),Оставить в чате (в историю не сохраняется)
+btwWaiting,Waits for the step to finish,Ждёт конца шага
 busy,A turn is running: wait or stop it.,Идёт ход: дождитесь конца или остановите.
 queued,Queued,В очереди
 cmdBtw,Side question with the chat context (not added to history),Побочный вопрос с контекстом чата (не попадает в историю)
@@ -442,8 +446,8 @@ cut,… the file is cut,… файл обрезан
 permission,Mode,Режим
 permissionSub,Every new session starts in it; change it any time under the input,С него начинается каждый новый сеанс; меняется в любой момент под полем ввода
 webSearch,Web search,Поиск в интернете
-webSearchSub,"Which engine is asked first. If it does not answer or finds nothing, the search goes on: Auto, Yahoo, Bing.","Какой поисковик спрашивать первым. Если он не ответил или ничего не нашёл, поиск идёт дальше: Авто, Yahoo, Bing."
-searchEngine_auto,"Auto (any engine, then Yahoo and Bing)","Авто (любой поисковик, затем Yahoo и Bing)"
+webSearchSub,"Which engine is asked first. If it does not answer or finds nothing, the usual ones are asked.","Какой поисковик спрашивать первым. Если он не ответил или ничего не нашёл, спросит обычные."
+searchEngine_auto,Auto (several at once),Авто (несколько сразу)
 searchEngine_yahoo,Yahoo,Yahoo
 searchEngine_bing,Bing,Bing
 searchEngine_duckduckgo,DuckDuckGo,DuckDuckGo
@@ -461,7 +465,7 @@ fontSize,Font size,Размер шрифта
 fontSizeSub,Affects the conversation only,Влияет только на содержание разговора
 px,pixels,пикселей
 details,Work details,Детали работы
-detailsSub,How much of the work to show,Насколько подробно показывать работу
+detailsSub,"The model's reasoning in the steps: open, or one line that a click opens","Размышления модели в шагах: открыты или одной строкой, которая раскрывается по нажатию"
 detailsFull,Detailed,Подробный
 detailsTerse,Brief,Краткий
 fold,When to collapse the work details,Когда сворачивать детали работы
@@ -486,7 +490,7 @@ sendMsg,Send,Отправить
 traceToggle,Show the trajectory,Показать траекторию
 traceToggleSub,"A tab with every step of a turn: reasoning, calls, results","Вкладка со всеми шагами хода: размышления, вызовы, результаты"
 shortcuts,Keyboard shortcuts,Сочетания клавиш
-shortcutsSub,"Ctrl+Alt+N new session · Ctrl+Alt+K search chats · Ctrl+Alt+G rename · Ctrl+Shift+A archive · Ctrl+Alt+B left sidebar · Ctrl+Shift+B right panel · Ctrl+Alt+P files · Ctrl+` terminal · Ctrl+Alt+T browser · Ctrl+Alt+, or Ctrl+/ settings · Ctrl+= / Ctrl+- font · Esc Esc stop","Ctrl+Alt+N — новая сессия · Ctrl+Alt+K — поиск чатов · Ctrl+Alt+G — переименовать · Ctrl+Shift+A — в архив · Ctrl+Alt+B — левая панель · Ctrl+Shift+B — правая панель · Ctrl+Alt+P — файлы · Ctrl+` — терминал · Ctrl+Alt+T — браузер · Ctrl+Alt+, или Ctrl+/ — настройки · Ctrl+= / Ctrl+- — шрифт · Esc Esc — остановить"
+shortcutsSub,"Ctrl+Alt+N new session · Ctrl+Alt+K search chats · Ctrl+Alt+G rename · Ctrl+Shift+A archive · Ctrl+Alt+B left sidebar · Ctrl+Shift+B right panel · Ctrl+Alt+P files · Ctrl+` terminal · Ctrl+Alt+T browser · Ctrl+Tab next panel tab · Ctrl+Alt+W close the tab · Ctrl+Alt+, or Ctrl+/ settings · Ctrl+= / Ctrl+- font · Esc Esc stop","Ctrl+Alt+N — новая сессия · Ctrl+Alt+K — поиск чатов · Ctrl+Alt+G — переименовать · Ctrl+Shift+A — в архив · Ctrl+Alt+B — левая панель · Ctrl+Shift+B — правая панель · Ctrl+Alt+P — файлы · Ctrl+` — терминал · Ctrl+Alt+T — браузер · Ctrl+Tab — следующая вкладка панели · Ctrl+Alt+W — закрыть вкладку · Ctrl+Alt+, или Ctrl+/ — настройки · Ctrl+= / Ctrl+- — шрифт · Esc Esc — остановить"
 mxTitle,maxedcode settings,Настройки maxedcode
 brHead,Browser,Браузер
 brIntro,"The agent can work in your own Chrome or Edge, where you are already signed in. A separate helper does the browser task in its own context and only the result comes back to the chat, so the chat cache stays intact.","Агент может работать в твоём Chrome или Edge, там, где ты уже вошёл на сайты. Задачу в браузере делает отдельный помощник в своём контексте, в чат приходит только итог, поэтому кэш чата не сбрасывается."
@@ -650,7 +654,7 @@ runActive,Running,Запущено
 runUseIt,Use it,Работать с ним
 runModel,Model,Модель
 runCtx,Context,Контекст
-runCtxSub,"How much text the model holds at once. More: longer without compaction, but more graphics memory. 128K or more is best if it fits; 32K is the least for real work.","Сколько текста модель помнит за раз. Больше — дольше без сжатия, но нужно больше видеопамяти. Лучше всего от 128K, если помещается; для работы нужно хотя бы 32K."
+runCtxSub,"More: longer without compaction, but more graphics memory. 128K or more is best if it fits.","Больше — дольше без сжатия, но нужно больше видеопамяти. Лучше от 128K, если помещается."
 runSetUp,set up for,настроена на
 runNoLoaded,no model loaded,модель не загружена
 runLoading,Starting,Запускаю
@@ -852,13 +856,14 @@ voice.modeManual,Ask aloud,Спрашивать голосом
 voice.modePlan,Only look,Только смотреть
 voice.early,Start while I speak,Начинать пока я говорю
 voice.earlySub,"Opens a program or goes to its window before you finish the phrase. In Auto, with a local model that takes two requests at once","Открывает программу или переходит в её окно раньше, чем вы договорили. В режиме «Авто», с локальной моделью, которая берёт два запроса сразу"
+voice.earlyOwner,"Does not work with ""Answer only me"": whose voice it is shows only when the phrase is over","Не работает вместе с «Слушать только меня»: чей это голос, видно только в конце фразы"
 voice.computer,Control of the computer,Управление компьютером
 voice.computerSub,"Open programs, press buttons, type, set the volume. Esc stops it, and it gives way when you take the mouse. From the next message on","Открывать программы, нажимать кнопки, печатать, менять громкость. Esc останавливает, а если взяться за мышь, агент уступит. Со следующего сообщения"
 voice.mic,Microphone,Микрофон
 voice.speaker,Speakers,Колонки
 voice.def,System default,Как в системе
 voice.orb,Mark on the screen,Значок на экране
-voice.orbSub,"Point at it: microphone, new conversation, close","Наведи на него мышь: микрофон, новый разговор, закрыть"
+voice.orbSub,"Click: the microphone off and on, the answer goes on. Point at it: stop, new conversation, close","Нажатие: микрофон выключить и включить, ответ не прерывается. Наведи мышь: остановить, новый разговор, закрыть"
 voice.orbActive,Only during a talk,Только при разговоре
 voice.orbAlways,Always,Всегда
 voice.orbOff,Never,Не показывать
@@ -1031,6 +1036,10 @@ voice.speechSub,The model the agent speaks with; others can be added later,"Мо
 voice.byLanguage,Auto: {x},Авто: {x}
 voice.downloaded,downloaded,скачана
 closeTab,Close the tab,Закрыть вкладку
+panel.allTabs,All tabs,Все вкладки
+panel.closeOthers,Close the others,Закрыть остальные
+panel.closeRight,Close those to the right,Закрыть вкладки справа
+panel.closeAll,Close all,Закрыть все
 voice.listen,Listening,Как слушать
 voice.listenSub,Once called or started from the talk button,После обращения или включения кнопкой разговора
 voice.listenAlways,"Without stopping, until the voice is off","Без остановки, пока голос не выключен"
@@ -1045,10 +1054,11 @@ orb.ask,Waiting for your answer,Жду ответа
 orb.sleep,Waiting to be called,"Жду, когда позовут"
 orb.yes,Yes,Да
 orb.no,No,Нет
-orb.mute,Microphone off,Выключить микрофон
-orb.unmute,Microphone on,Включить микрофон
+orb.mute,Click: microphone off,Нажми: выключить микрофон
+orb.unmute,Click: microphone on,Нажми: включить микрофон
 orb.new,New conversation,Новый разговор
-orb.quit,✕  Close,✕  Закрыть
+orb.stop,Stop the answer,Остановить ответ
+orb.quit,Close,Закрыть
 orb.call,"Say ""{name}"" or press {key}",Скажи «{name}» или нажми {key}
 orb.call_name,"Say ""{name}""",Скажи «{name}»
 orb.call_key,To call it: {key},Чтобы позвать: {key}

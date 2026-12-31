@@ -7,6 +7,8 @@ export interface VoiceInfo {
   /** Its process runs. */
   running: boolean;
   settings: Record<string, unknown>;
+  /** This is Windows: the hotkey, the control of the computer and Windows' own voice are only there. */
+  windows?: boolean;
   /** A download or a voice lesson going on: what, how far (0-1), how it failed. */
   job?: { busy?: boolean; what?: string; part?: number; error?: string };
   /** The spoken languages: [code, name]. */

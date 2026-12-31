@@ -48,6 +48,32 @@ describe('Panel', () => {
     expect(panel.tabs().find((tab) => tab.id === panel.active())?.label).toBe('b.py');
   });
 
+  it('closes several tabs at once and shows the nearest one left', () => {
+    for (const name of ['a', 'b', 'c', 'd']) panel.openFile(name);
+    const [a, b, c, d] = panel.tabs().map((tab) => tab.id);
+    panel.show(b);
+    panel.close(b, c);
+    expect(panel.active()).toBe(d);
+    panel.close(d);
+    expect(panel.active()).toBe(a);
+    panel.openFile('e');
+    panel.close(a);
+    expect(panel.tabs().map((tab) => tab.label)).toEqual(['e']);
+    expect(panel.active()).toBe(panel.tabs()[0].id);
+  });
+
+  it('steps through the tabs and the start page, around the ends', () => {
+    panel.openFile('a');
+    panel.openFile('b');
+    const [a, b] = panel.tabs().map((tab) => tab.id);
+    panel.step(1);
+    expect(panel.active()).toBe(START_PAGE);
+    panel.step(-1);
+    expect(panel.active()).toBe(b);
+    panel.step(-1);
+    expect(panel.active()).toBe(a);
+  });
+
   it('opens the chat folder in a tab of its own when its explorer went elsewhere', () => {
     panel.openFiles('C:\\work');
     panel.filesMoved(panel.active(), 'D:\\');

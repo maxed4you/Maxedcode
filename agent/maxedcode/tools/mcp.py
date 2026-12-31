@@ -1,5 +1,5 @@
 """MCP servers: config, startup, calls."""
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 import asyncio
 import builtins
 import json
@@ -18,6 +18,18 @@ def first_cause(e):
     while isinstance(e, group) and e.exceptions:
         e = e.exceptions[0]
     return e
+
+
+@asynccontextmanager
+async def web_client(url, headers=None, auth=None):
+    """The client of a server at an address. The headers and the sign-in go through an http client of our own:
+    Client(url, auth=...) exists only since mcp 2.4, and with an older 2.x no server connected at all."""
+    from mcp import Client
+    from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
+    headers = {str(k): str(v) for k, v in (headers or {}).items()}
+    async with create_mcp_http_client(headers=headers or None, auth=auth) as http:
+        async with Client(streamable_http_client(url, http_client=http)) as client:
+            yield client
 
 
 # ───────────────────────── MCP ─────────────────────────
@@ -108,10 +120,9 @@ class MCP:
                 from mcp.client.stdio import stdio_client
             except ImportError:
                 raise RuntimeError('the mcp 2.x package is required: pip install -U "mcp>=2"') from None
-            auth = None
             if c.get("url"):
                 from .mcp_auth import provider
-                target, auth = c["url"], provider(name, c, self.interactive, self.say)
+                connection = web_client(c["url"], c.get("headers"), provider(name, c, self.interactive, self.say))
             else:
                 cmd = c["command"]
                 params = StdioServerParameters(command=shutil.which(cmd) or cmd, args=c.get("args", []),
@@ -120,8 +131,8 @@ class MCP:
                 # (OSError: Bad file descriptor), and the real console would garble the screen. Use a file.
                 HOME.mkdir(parents=True, exist_ok=True)
                 errlog = open(HOME / f"mcp-{name}.log", "a", encoding="utf-8")
-                target = stdio_client(params, errlog=errlog)
-            async with MCPClient(target, auth=auth) as cl:
+                connection = MCPClient(stdio_client(params, errlog=errlog))
+            async with connection as cl:
                 tools = (await cl.list_tools()).tools
                 st.update(tools=tools, client=cl, status=f"ok, tools: {len(tools)}")
                 await st["stop"].wait()

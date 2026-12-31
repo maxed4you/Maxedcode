@@ -1,0 +1,27 @@
+@use 'motion';
+
+@include motion.spin;
+
+:host {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.spin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+
+.time {
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}

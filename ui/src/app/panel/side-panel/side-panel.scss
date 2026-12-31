@@ -48,26 +48,38 @@
   }
 }
 
-.tab-bar {
+// the tabs scroll; the list of all of them and the room of the window's own buttons stay where they are
+.strip {
   display: flex;
   align-items: center;
-  gap: 4px;
   @include controls.window-bar;
-  padding: 0 calc(8px + var(--bar-right)) 0 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  padding-right: calc(8px + var(--bar-right));
 
   @media (max-width: 759px) {
     padding-right: 8px;
   }
+}
+
+.all {
+  @include controls.icon-button;
+}
+
+.tab-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px 0 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
 
   button {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 28px;
+    height: 30px;
     max-width: 220px;
-    padding: 0 8px 0 10px;
+    padding: 0 10px;
     border-radius: var(--r-s);
     color: var(--muted);
     font-size: 13px;
@@ -83,6 +95,10 @@
     }
   }
 
+  .tab {
+    padding-right: 4px;
+  }
+
   .name {
     @include controls.one-line;
   }
@@ -91,16 +107,21 @@
     font-style: italic;
   }
 
+  // easy to hit: nearly as high as the tab
   .x {
-    display: inline-flex;
-    opacity: 0.5;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    flex: none;
+    border-radius: 4px;
+    color: var(--muted);
 
     &:hover {
-      opacity: 1;
-      color: var(--err);
+      background: var(--line2);
+      color: var(--strong);
     }
   }
-
 }
 
 .body {

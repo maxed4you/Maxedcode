@@ -8,4 +8,6 @@ export interface ModelState {
   up: boolean | null;
   /** The context window it told, 0 until then: it is off, or its model still loads. */
   ctx?: number;
+  /** The model it told, '' until then: a server that loads may name it after the context. */
+  model?: string;
 }

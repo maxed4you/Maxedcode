@@ -4,7 +4,6 @@ import { ModelServerState } from './agent-settings/model-server-state';
 import { Appearance } from './appearance/appearance';
 import { ChatSessions } from './chat/session/chat-sessions';
 import { OpenChats } from './chat/session/open-chats';
-import { SidePopup } from './chat/side-questions/side-popup/side-popup';
 import { ChatView } from './chat/view/chat-view/chat-view';
 import { Chats } from './chats/chats';
 import { Desktop } from './desktop/desktop';
@@ -25,6 +24,7 @@ import { Sidebar } from './sidebar/sidebar/sidebar';
 import { UpdateVeil } from './update/update-veil/update-veil';
 import { Updates } from './update/updates';
 import { Panel } from './panel/panel';
+import { isTabKey } from './panel/tab-keys';
 import { SidePanel } from './panel/side-panel/side-panel';
 
 /** The window: the sidebar with projects and chats, the chat in the middle, the panel on the right. */
@@ -38,7 +38,6 @@ import { SidePanel } from './panel/side-panel/side-panel';
     SettingsDialog,
     SetupDialog,
     SidePanel,
-    SidePopup,
     Sidebar,
     ToastHost,
     TooltipHost,
@@ -115,7 +114,10 @@ export class App implements OnInit {
     else if (event.shiftKey && key === 'KeyB') this.layout.togglePanel();
     else if (event.altKey && key === 'KeyP') this.panel.openFiles();
     else if (event.altKey && key === 'KeyT') this.panel.openBrowser();
-    else if (key === 'Backquote') this.panel.openTerminal();
+    else if (this.layout.panelOpen() && isTabKey(event)) {
+      if (key === 'Tab') this.panel.step(event.shiftKey ? -1 : 1);
+      else this.panel.close(this.panel.active());
+    } else if (key === 'Backquote') this.panel.openTerminal();
     else if (event.shiftKey && key === 'KeyA') this.archiveOpenChat();
     else if ((event.altKey && key === 'Comma') || key === 'Slash') this.layout.openSettings();
     else if (!event.altKey && (key === 'Equal' || key === 'NumpadAdd')) this.appearance.stepFontSize(1);

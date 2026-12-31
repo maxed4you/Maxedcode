@@ -127,34 +127,62 @@ def run_agent(sid, cwd, prompt, mode, effort, btw=False):
                                           AGENT_APPROVAL_DIR=str(APPROVALS), AGENT_CONTROL_DIR=str(CONTROL / sid)),
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **POPEN_GROUP)
     proc.stdin.write(prompt.encode("utf-8"))      # through stdin: no command-line quoting
-    if not btw:
-        proc.stdin.close()     # the turn's pump reads stdout and waits, never communicates: the child sees EOF now
-    # a btw child is left with its stdin open on purpose: Popen.communicate() (POSIX) starts by flushing
-    # stdin and on Python 3.12 only passes BrokenPipeError — a flush of the already-closed pipe died with
-    # "ValueError: flush of closed file" on Linux/macOS (Windows never flushes stdin). communicate()
-    # flushes the buffered prompt and closes it itself.
+    proc.stdin.close()          # the child sees the end of it; stdout is read line by line, never communicate() after this
     return proc
 
 
-def btw_answer(sid, cwd, question, effort=None, started=None):
+SIDE_LIMIT = 900        # seconds a side question may take
+
+
+def btw_answer(sid, cwd, question, effort=None, started=None, said=None):
     """One side question as its own headless --btw run (no turn of the chat runs); returns (text, error, status).
-    started(proc): the caller may stop it."""
+    started(proc): the caller may stop it. said(line): its reasoning and text as they are written (`btw_delta`
+    lines without an id); when it raises (the page left) the run ends."""
     proc = run_agent(sid, cwd, question, None, effort, btw=True)
     if started:
         started(proc)
-    try:
-        out, err = proc.communicate(timeout=900)
-    except subprocess.TimeoutExpired:
+    overdue, err, answer = threading.Event(), [], None
+
+    def give_up():
+        overdue.set()
         kill_tree(proc)
-        return None, "no answer in 15 minutes", 504
-    finally:
-        prune_chat_dir(cwd)
-    for raw in out.decode("utf-8", "replace").splitlines():
-        with suppress(ValueError):
-            ev = json.loads(raw)
+    limit = threading.Timer(SIDE_LIMIT, give_up)
+    limit.daemon = True
+    limit.start()
+    reader = threading.Thread(target=lambda: err.extend(proc.stderr.read().decode("utf-8", "replace").strip().splitlines()),
+                              daemon=True)
+    reader.start()
+    try:
+        for raw in proc.stdout:
+            try:
+                ev = json.loads(raw.decode("utf-8", "replace"))
+            except ValueError:
+                continue
             if ev.get("type") == "result":
-                return str(ev.get("result") or ""), None, 200
-    return None, (err.decode("utf-8", "replace").strip().splitlines() or ["no answer"])[-1], 500
+                answer = str(ev.get("result") or "")
+            elif ev.get("type") == "delta" and said:
+                said({**ev, "type": "btw_delta"})
+        proc.wait()
+        reader.join(timeout=2)
+    finally:
+        limit.cancel()
+        if proc.poll() is None:
+            kill_tree(proc)
+        for pipe in (proc.stdout, proc.stderr):
+            with suppress(Exception):
+                pipe.close()
+        prune_chat_dir(cwd)
+    if answer is not None:
+        return answer, None, 200
+    if overdue.is_set():
+        return None, "no answer in 15 minutes", 504
+    return None, (err or ["no answer"])[-1], 500
+
+
+def btw_line(rid, question, text, error):
+    """The last line of a side question: its whole answer, or why there is none."""
+    return {"type": "btw", "id": rid, "question": question, "text": text or error or "no answer",
+            **({} if text else {"failed": True})}
 
 
 def steer_files(sid):
@@ -278,14 +306,16 @@ class Run:
             if self.stopped:
                 self.add({"type": "btw", "id": rid, "question": question, "text": "stopped", "stopped": True})
                 continue
+            self.add({"type": "btw_start", "id": rid, "question": question})
             try:
-                text, error, _code = btw_answer(self.sid, self.cwd, question, started=self.side_started)
+                text, error, _code = btw_answer(self.sid, self.cwd, question, started=self.side_started,
+                                                said=lambda line, rid=rid: self.add({**line, "id": rid}))
             except Exception as e:      # a failed side question is a line of its own, never the turn's exit
                 text, error = None, f"{type(e).__name__}: {e}"
             if self.stopped and text is None:
                 self.add({"type": "btw", "id": rid, "question": question, "text": "stopped", "stopped": True})
                 continue
-            self.add({"type": "btw", "id": rid, "question": question, "text": text or error or "no answer"})
+            self.add(btw_line(rid, question, text, error))
 
     def follow(self, start=0):
         """The lines from `start` on, then each new one as it comes, until the turn ends."""
@@ -796,24 +826,25 @@ def settings(body=None):
 
 
 WINDOW_ASKS = 120       # a server that answers but never tells its window is asked this many times (10 minutes)
-WINDOW = {"base": None, "ctx": 0, "asks": 0, "asking": False}       # what the model server told of its window
+WINDOW = {"base": None, "ctx": 0, "model": "", "asks": 0, "asking": False}      # what the model server told
 
 
 def model_state():
     """The agent's model server as the settings name it now, and whether it takes a connection: only one on this PC
     is asked (0.5 s at most, launch.is_down), a cloud's or another PC's is never called every few seconds.
-    ctx: its window, 0 until it tells it (off, or its model still loads); the page reads the settings again then."""
+    ctx, model: its window and its model, 0 and "" until it tells them (off, or its model still loads; the name may
+    come after the window); the page reads the settings again then."""
     from ..models import launch, servers
     base, kind, key, model = launch.server_settings()
     local = launch.is_local(base) and not servers.offline()
     up = (not servers.port_down(base)) if local else None
     if base != WINDOW["base"] or up is False:
-        WINDOW.update(base=base, ctx=0, asks=0)
-    elif not (WINDOW["ctx"] or WINDOW["asking"]) and WINDOW["asks"] < WINDOW_ASKS and not servers.offline() \
+        WINDOW.update(base=base, ctx=0, model="", asks=0)
+    elif not (WINDOW["ctx"] and WINDOW["model"] or WINDOW["asking"]) and WINDOW["asks"] < WINDOW_ASKS and not servers.offline() \
             and servers.is_local(servers.host_of(base)):
         WINDOW["asking"] = True         # beside this request: a server that loads may take seconds to answer
         threading.Thread(target=ask_window, args=(base, kind, key, model), daemon=True).start()
-    return {"base": base, "kind": kind, "local": local, "up": up, "ctx": WINDOW["ctx"]}
+    return {"base": base, "kind": kind, "local": local, "up": up, "ctx": WINDOW["ctx"], "model": WINDOW["model"]}
 
 
 def ask_window(base, kind, key, model):
@@ -822,7 +853,8 @@ def ask_window(base, kind, key, model):
         info = servers.describe(base, key, kind, model)
         if WINDOW["base"] == base:
             WINDOW["asks"] += bool(info["online"])
-            WINDOW["ctx"] = (info["online"] and info["ctx"]) or 0
+            WINDOW["ctx"] = (info["online"] and info["ctx"]) or WINDOW["ctx"]
+            WINDOW["model"] = (info["online"] and (info["use"] or info["model"])) or ""
     finally:
         WINDOW["asking"] = False
 
@@ -1609,12 +1641,16 @@ class Handler(BaseHTTPRequestHandler):
             start = 0
         self.stream(run, start)
 
+    def start_lines(self):
+        """The head of an answer that is JSON lines, sent as they come."""
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
     def stream(self, run, start):
         try:
-            self.send_response(200)
-            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
+            self.start_lines()
             for line in run.follow(start):
                 self.wfile.write(line)
                 self.wfile.flush()
@@ -1732,20 +1768,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def btw(self, data):
         """A side question after the chat's history; maxedcode answers and saves nothing. While the chat's turn
-        runs the question goes to the turn itself, as /btw in the terminal: answered between its steps."""
+        runs the question goes to the turn itself, as /btw in the terminal: answered between its steps, in the
+        turn's own stream. Else the answer comes here: {"text"}, or with "stream" its lines as they are written.
+        "id" ("btw-..."): the page's own name for the question, so it knows its lines before this answer came."""
         question = str(data.get("question") or "").strip()
         if not question:
             return self.send(400, {"error": "a question is needed"})
         sid = data.get("session")
         if not valid_session(sid):
             sid = new_session_id()   # the chat has not started yet: asked after an empty history, as /btw in the CLI
+        # the "btw-" name: headless and the pump scan for btw-*.json
+        rid = str(data.get("id") or "")
+        if not re.fullmatch(r"btw-[\w-]{1,60}", rid):
+            rid = "btw-" + secrets.token_hex(6)
         with RUNS_LOCK:
             run = RUNS.get(sid)
             if run is not None and not run.closing:
                 # the turn takes it from here: headless answers it between its steps, the pump answers what
                 # the turn ends before it is read. The lock covers the write: the pump sets closing before it
                 # scans, so a question is never left between the two.
-                rid = "btw-" + secrets.token_hex(6)   # the "btw-" name: headless and the pump scan for btw-*.json
                 try:
                     cdir = CONTROL / sid
                     cdir.mkdir(parents=True, exist_ok=True)
@@ -1757,8 +1798,22 @@ class Handler(BaseHTTPRequestHandler):
         effort = data.get("effort") if data.get("effort") in EFFORTS else None
         # the chat's own folder (made again if a turn left it empty): the prefix-cache key and memory go by folder
         cwd = work_dir(data.get("cwd"), sid)
+        if data.get("stream"):
+            return self.stream_btw(rid, sid, cwd, question, effort)
         text, error, code = btw_answer(sid, cwd, question, effort)
         return self.send(code, {"text": text} if text is not None else {"error": error})
+
+    def stream_btw(self, rid, sid, cwd, question, effort):
+        """A side question's lines, as a turn's stream has them; the page leaves = nobody reads it, it ends."""
+        def say(line):
+            self.wfile.write(json.dumps({**line, "id": rid}, ensure_ascii=False).encode("utf-8") + b"\n")
+            self.wfile.flush()
+        try:
+            self.start_lines()
+            text, error, _code = btw_answer(sid, cwd, question, effort, said=say)
+            say(btw_line(rid, question, text, error))
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
 
 
 def terminal_size(data, cols=100, rows=30):

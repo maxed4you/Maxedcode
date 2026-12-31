@@ -74,8 +74,10 @@ export class TurnProgress {
         return;
       case 'tool_result':
         return this.toolResult(String(line['id'] ?? ''), String(line['content'] ?? ''), Number(line['ms']) || 0);
+      case 'btw_start':
+      case 'btw_delta':
       case 'btw':
-        this.hooks.sideAnswered(this.session, String(line['id'] ?? ''), String(line['question'] ?? ''), String(line['text'] ?? ''), !!line['stopped']);
+        this.hooks.sideLine(this.session, line);
         return;
       case 'result':
         return this.result(line);

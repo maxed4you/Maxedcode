@@ -47,7 +47,10 @@ export class AnswerView {
   readonly side = input(false);
 
   protected readonly running = computed(() => this.answer().phase() === 'running');
-  protected readonly terse = computed(() => this.settings.get<string>('details', 'full') === 'terse');
+  /** The reasoning is one line: as the setting says, and in a side answer once its text has begun (its card is small). */
+  protected readonly terse = computed(
+    () => this.settings.get<string>('details', 'full') === 'terse' || (this.side() && !!this.answer().text()),
+  );
   /** Folded, the work list hides; replies between the steps stay when the setting says "all replies". */
   protected readonly shownWork = computed<WorkItem[]>(() => {
     const work = this.answer().work();

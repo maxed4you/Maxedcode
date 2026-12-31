@@ -67,13 +67,20 @@ export class Panel {
     this.keep();
   }
 
-  close(id: string): void {
-    const at = this.tabs().findIndex((tab) => tab.id === id);
-    const left = this.tabs().filter((tab) => tab.id !== id);
-    this.tabs.set(left);
-    // the tab that took its place, else the one before it
-    if (this.active() === id) this.active.set((left[at] ?? left[at - 1])?.id ?? START_PAGE);
+  close(...ids: string[]): void {
+    const tabs = this.tabs();
+    const at = tabs.findIndex((tab) => tab.id === this.active());
+    const stays = (tab: PanelTab) => !ids.includes(tab.id);
+    this.tabs.set(tabs.filter(stays));
+    // the shown tab closed: the next one that stays, else the one before it
+    if (ids.includes(this.active())) this.active.set((tabs.slice(at).find(stays) ?? tabs.slice(0, at).filter(stays).pop())?.id ?? START_PAGE);
     this.keep();
+  }
+
+  /** The next tab (1) or the one before (-1), around the ends; the start page is the first. */
+  step(by: 1 | -1): void {
+    const ids = [START_PAGE, ...this.tabs().map((tab) => tab.id)];
+    this.show(ids[(ids.indexOf(this.active()) + by + ids.length) % ids.length]);
   }
 
   /** A tab's label changed (a web page's title, a terminal's folder). */

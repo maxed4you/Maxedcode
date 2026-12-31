@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import unittest
 import urllib.request
 from pathlib import Path
@@ -129,6 +130,61 @@ class Status(unittest.TestCase):
         inner = RuntimeError("not signed in: /mcp login sentry")
         self.assertIs(first_cause(ExceptionGroup("unhandled errors in a TaskGroup", [ExceptionGroup("x", [inner])])), inner)
         self.assertIs(first_cause(inner), inner)
+
+
+@unittest.skipUnless(HAS_MCP, "the mcp package is not installed")
+class Connecting(unittest.TestCase):
+    """With the installed mcp package, whichever 2.x it is: Client(auth=...) came with 2.4, and before it no server
+    of Settings -> MCP connected."""
+
+    def status(self, config):
+        from maxedcode.tools.mcp import MCP
+
+        async def run():
+            mcp = MCP()
+            mcp.start("demo", config)
+            for _ in range(300):
+                await asyncio.sleep(0.05)
+                if not mcp.srv["demo"]["status"].startswith("connecting"):
+                    break
+            found = mcp.srv["demo"]["status"], [t.name for t in mcp.srv["demo"]["tools"]]
+            mcp.stop("demo")
+            await asyncio.sleep(0.3)
+            return found
+        return asyncio.run(run())
+
+    def test_a_program_gives_its_tools(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            file = Path(d, "server.py")
+            file.write_text("from mcp.server import MCPServer\ns = MCPServer('demo')\n"
+                            "@s.tool()\ndef ping(x: str) -> str:\n    return x\ns.run()\n", encoding="utf-8")
+            self.assertEqual(self.status({"command": sys.executable, "args": [str(file)]}), ("ok, tools: 1", ["ping"]))
+
+    def test_an_address_gets_the_headers_of_mcp_json(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        seen = []
+
+        class Refuses(BaseHTTPRequestHandler):
+            def do_POST(self):
+                seen.append(self.headers.get("X-Key"))
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                self.send_response(403)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            do_GET = do_POST
+
+            def log_message(self, *args):
+                pass
+        server = HTTPServer(("127.0.0.1", 0), Refuses)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            status, _ = self.status({"url": f"http://127.0.0.1:{server.server_port}/mcp", "headers": {"X-Key": "k1"}})
+        finally:
+            server.shutdown()
+            server.server_close()
+        self.assertTrue(status.startswith("error"), status)
+        self.assertNotIn("TypeError", status)
+        self.assertEqual(set(seen), {"k1"})
 
 
 class WindowList(unittest.TestCase):

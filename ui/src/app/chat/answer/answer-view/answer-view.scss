@@ -10,6 +10,10 @@
   flex-direction: column;
   margin-bottom: 26px;
   animation: fade-up 0.24s ease-out;
+
+  &.side {
+    margin-bottom: 10px;
+  }
 }
 
 // "Worked 12s ▾": folds and opens the work list

@@ -14,7 +14,7 @@
       "default": 1
     },
     "details": {
-      "description": "How much of the agent's steps is shown. full: every step with its result; terse: short lines.",
+      "description": "The model's reasoning in the agent's steps. full: open; terse: one line, a click opens it.",
       "type": "string",
       "enum": [
         "full",

@@ -1,45 +1,39 @@
-<div class="run-card">
-  @if (data(); as data) {
-    <div class="top">
-      <button type="button" class="btn small link" (click)="launcher.data.set(null); launcher.load()">{{ 'foundAgain' | language }}</button>
-      <button type="button" class="btn small link" [title]="'findSub' | language" [disabled]="launcher.finding()" (click)="launcher.findPrograms()">
-        {{ (launcher.finding() ? 'findBusy' : 'findPrograms') | language }}
-      </button>
-    </div>
-    @if (data.recent.length) {
-      <div class="recent">
-        <span class="label">{{ 'engRecent' | language }}</span>
-        @for (recent of data.recent; track $index) {
-          <button type="button" class="again" [title]="'engRecentSub' | language" [disabled]="launcher.busy()" (click)="startAgain(recent)">
-            <mx-icon name="play" size="s12" /><span>{{ recentLabel(recent) }}</span>
-          </button>
-        }
-      </div>
-    }
-    <div class="programs">
-      @for (program of programs(); track program.kind) {
-        <button type="button" [class.on]="program.kind === server()?.kind && !launcher.engineForm()" [title]="programTitle(program)" (click)="show(program)">
-          @if (program.kind !== 'other' || program.running) {
-            <span class="state-dot" [class.ok]="program.running" [class.off]="!program.running && program.installed" [class.none]="!program.running && !program.installed"></span>
-          }
-          <span>{{ programLabel(program) }}</span>
+@if (data(); as data) {
+  @if (data.recent.length) {
+    <mx-settings-group [title]="'engRecent' | language">
+      @for (recent of data.recent; track $index) {
+        <button type="button" class="again" [title]="'engRecentSub' | language" [disabled]="launcher.busy()" (click)="startAgain(recent)">
+          <mx-icon name="play" size="s14" />
+          <span class="name">{{ recentName(recent) }}</span>
+          <span class="about">{{ recentAbout(recent) }}</span>
         </button>
       }
-      <button type="button" class="add-engine" [class.on]="launcher.engineForm()" [title]="'engAddSub' | language" (click)="launcher.engineForm.set({ step: 'pick' }); launcher.wayDraft.set(null)">
-        <mx-icon name="plus" size="s14" /><span>{{ 'engAddShort' | language }}</span>
-      </button>
-    </div>
-    <div class="body">
-      @if (launcher.engineForm()) {
-        <mx-engine-form />
-      } @else if (server(); as server) {
-        <mx-program-state [server]="server" />
-        @if (server.kind === 'other') {
-          @for (one of server.running_list ?? []; track one.base) {
-            <mx-running-row [running]="one" />
-          }
-        }
-        @if (!server.installed && !server.ways.length) {
+    </mx-settings-group>
+  }
+  <mx-settings-tabs [tabs]="tabs()" [shown]="launcher.engineForm() ? '' : (server()?.kind ?? '')" (shownChange)="show($event)">
+    <button type="button" class="icon-btn" [title]="'foundAgain' | language" (click)="launcher.data.set(null); launcher.load()"><mx-icon name="refresh" /></button>
+    <button type="button" class="icon-btn" [title]="findTitle()" [disabled]="launcher.finding()" (click)="launcher.findPrograms()">
+      @if (launcher.finding()) {
+        <span class="spin"></span>
+      } @else {
+        <mx-icon name="search" />
+      }
+    </button>
+    <button type="button" class="btn small link" [class.on]="launcher.engineForm()" [title]="'engAddSub' | language" (click)="addEngine()">
+      <mx-icon name="plus" size="s14" />{{ 'engAddShort' | language }}
+    </button>
+  </mx-settings-tabs>
+
+  @if (launcher.engineForm()) {
+    <mx-settings-group><mx-engine-form /></mx-settings-group>
+  } @else if (server(); as server) {
+    <mx-settings-group>
+      <mx-program-state [server]="server" />
+      @for (one of othersRunning(); track one.base) {
+        <mx-running-row [running]="one" />
+      }
+      @if (missing()) {
+        <div class="missing">
           <p class="about">
             {{ server.running ? ('runNoProgram' | language).replace('{x}', server.label) : ('about_' + server.kind | language) }}
           </p>
@@ -51,43 +45,54 @@
             <button type="button" class="btn small" [class.outline]="!server.running" (click)="whereIsIt()">{{ 'whereIs' | language }}</button>
             <button type="button" class="btn small link" (click)="addWay()">{{ 'wayAddShort' | language }}</button>
           </div>
-          @if (editingWay()) {
-            <mx-way-form [server]="server" />
-          }
-        } @else if (chosen(); as chosen) {
-          <mx-way-list [server]="server" [chosen]="chosen" />
-          @if (builtin()) {
-            <mx-model-list [server]="server" [chosen]="chosen" />
-            <mx-launch-options [server]="server" [chosen]="chosen" />
-          }
-          @if (!listed()) {
+        </div>
+        @if (editingWay()) {
+          <mx-way-form [server]="server" />
+        }
+      }
+    </mx-settings-group>
+    @if (chosen(); as chosen) {
+      @if (!missing()) {
+        <mx-way-list [server]="server" [chosen]="chosen" />
+        @if (builtin()) {
+          <mx-model-list [server]="server" [chosen]="chosen" />
+          <mx-start-settings [server]="server" [chosen]="chosen" />
+        }
+        @if (!listed()) {
+          <mx-settings-group>
             @if (editingWay()) {
               <mx-way-form [server]="server" />
             } @else {
-              <button type="button" class="btn small link add" (click)="addWay()">+ {{ 'wayAdd' | language }}</button>
+              <button type="button" class="add" (click)="addWay()"><mx-icon name="plus" />{{ 'wayAdd' | language }}</button>
             }
-          }
+          </mx-settings-group>
+        }
+        @if (chosen.wayObject || launcher.job()) {
           <div class="foot">
-            <mx-launch-job />
-            @if (note()) {
-              <span class="note">{{ note() }}</span>
-            }
-            <button
-              type="button"
-              class="btn go"
-              [disabled]="!canStart()"
-              [title]="!chosen.wayObject ? ('wayNone' | language) : builtin() ? '' : ('runScriptHint' | language)"
-              (click)="start()"
-            >
-              {{ alreadyRunning() ? '✓ ' : '' }}{{ startKey() | language }}
+            <div class="what">
+              <mx-launch-job />
+              @if (!launcher.busy()) {
+                <div class="picked">{{ picked() }}</div>
+                @if (note()) {
+                  <div class="note">{{ note() }}</div>
+                }
+              }
+            </div>
+            <button type="button" class="btn" [disabled]="!canStart()" [title]="!chosen.wayObject ? ('wayNone' | language) : builtin() ? '' : ('runScriptHint' | language)" (click)="start()">
+              @if (alreadyRunning()) {
+                <mx-icon name="check" size="s14" />
+              }
+              {{ startKey() | language }}
             </button>
           </div>
         }
-      } @else {
-        <div class="error-box">{{ data.error || ('setupNone' | language) }}</div>
       }
-    </div>
+    }
   } @else {
-    <div class="scanning"><span class="spin"></span><span class="muted">{{ 'runScan' | language }}</span></div>
+    <div class="error-box">{{ data.error || ('setupNone' | language) }}</div>
   }
-</div>
+} @else {
+  <mx-settings-group>
+    <div class="scanning"><span class="spin"></span><span>{{ 'runScan' | language }}</span></div>
+  </mx-settings-group>
+}

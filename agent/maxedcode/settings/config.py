@@ -312,6 +312,16 @@ _STEP_ERROR = re.compile(r"^\s*(Error|Tool error|Not executed|Interrupted|The us
 # Language of the model's reasoning (the answer stays in the user's language). "" leaves it to the model.
 THINK_LANG = str(_get("AGENT_THINK_LANG", "think_language", "English")).strip()
 THINK_LANG = "" if THINK_LANG.lower() in ("none", "off", "0", "false", "auto") else THINK_LANG
+
+
+def _think_rule(system, lang):
+    """The system prompt's own rule says English: with another choice it would overrule the setting."""
+    rule = f', but always THINK in {lang}, whatever language the user writes in (think_in="{lang}" on <user_input>).' if lang else "."
+    return re.sub(r", but always THINK in English, [^\n]*?more precise\.", lambda _: rule, system, count=1)
+
+
+if THINK_LANG != "English":
+    SYSTEM = _think_rule(SYSTEM, THINK_LANG)
 # "think hard" / "ultrathink" / "подумай хорошо" in a message: the full high cap for that turn only.
 DEEP_THINK_RE = re.compile(r"\bultrathink\b|\bthink\s+(?:hard|harder|deeply|carefully)\b|"
                            r"подумай\s+(?:хорошо|хорошенько|как следует|глубоко|тщательно|получше)|"
@@ -587,6 +597,7 @@ def resolve_keep_reasoning(props=None):
 
 MODEL_SET = bool(os.environ.get("AGENT_MODEL") or SETTINGS.get("model") or CFG.get("model"))
 CTX_KNOWN = False       # the server told its window; False while it is off or still loads its model: asked again then
+MODEL_KNOWN = False     # the same for its model: a server that loads may tell the window first and the name later
 
 
 def resolve_server():
@@ -595,7 +606,7 @@ def resolve_server():
     Without the id the model is "local": no model_settings profile matches, and LM Studio / Ollama (which list
     every downloaded model) refuse it or load another one. Without the window the agent compacts too late and
     the server cuts the prompt itself (Ollama silently, from the front), so the cache breaks on every request."""
-    global SERVER_KIND, CTX_KNOWN
+    global SERVER_KIND, CTX_KNOWN, MODEL_KNOWN
     info = servers.describe(BASE_URL, API_KEY, SERVER_KIND, _want())
     SERVER_KIND = info["kind"]
     _adopt(info.get("use") or (None if MODEL_SET else info["model"]), info["ctx"], info.get("loaded_ctx"),
@@ -603,6 +614,7 @@ def resolve_server():
     if info["online"]:                  # an off server is not asked /props once more (2 s refused connect)
         resolve_keep_reasoning(info["props"])
         detect_server_efforts(info["props"])     # the effort levels this server's model has
+    MODEL_KNOWN = bool(info["online"] and (MODEL_SET or info.get("use") or info["model"]))
     CTX_KNOWN = bool(info["online"] and info["ctx"])        # last: the lines above may take seconds while it loads
     return {"ctx": CTX_WINDOW, "model": MODEL, "keep_reasoning": KEEP_REASONING, "kind": SERVER_KIND,
             "online": info["online"], "note": info.get("note") or ""}
@@ -615,6 +627,11 @@ def window_unread():
     """The server on this PC / own network has not told its window yet: maxedcode was opened before it, or it still
     loaded its model when asked. Worth asking again (resolve_server)."""
     return not CTX_KNOWN and not servers.offline() and servers.is_local(servers.host_of(BASE_URL))
+
+
+def server_read():
+    """The server told both its window and its model: nothing is left to ask."""
+    return CTX_KNOWN and MODEL_KNOWN
 
 
 def _want():

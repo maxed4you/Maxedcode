@@ -1,0 +1,9 @@
+@if (running()) {
+  <span class="spin"></span>
+}
+@if (doing(); as key) {
+  <span>{{ key | language }}</span>
+}
+@if (time()) {
+  <span class="time">{{ time() }}</span>
+}

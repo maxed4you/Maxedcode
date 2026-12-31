@@ -40,11 +40,13 @@ export class ChatLog {
       this.following = true;
       requestAnimationFrame(() => this.toEnd());
     });
-    // the content grew (a new message, streamed text, a step opened): keep the end in view while following
+    // the content grew (a new message, streamed text, a step opened), or the area shrank (a side question's card
+    // under it): keep the end in view while following
     effect((onCleanup) => {
       const content = this.content().nativeElement;
       const observer = new ResizeObserver(() => this.stayAtEnd());
       observer.observe(content);
+      observer.observe(this.scroller().nativeElement);
       onCleanup(() => observer.disconnect());
     });
     inject(DestroyRef).onDestroy(() => (this.following = false));

@@ -19,11 +19,11 @@ export class Seats {
   private readonly settings = inject(WindowSettings);
   private readonly server = inject(ServerApi);
 
-  /** A new chat: the default mode, the last effort level chosen anywhere (else the Settings one). */
+  /** A new chat: the default mode, the last effort level chosen in a chat since the Settings one was set ('': that one). */
   giveDefaults(session: ChatSession): void {
     session.mode.set(this.settings.get<ChatMode>('mode', 'plan'));
     const last = this.memory.get('lastEffort', '');
-    session.effort.set(EFFORT_WORD.test(last) ? last : this.settings.get('effort', ''));
+    session.effort.set(EFFORT_WORD.test(last) ? last : '');
   }
 
   /** A saved chat gets back the mode and effort it had. */
@@ -47,6 +47,12 @@ export class Seats {
     session.effort.set(effort);
     this.remember(session);
     this.memory.set('lastEffort', effort);
+  }
+
+  /** The level was set in Settings: new chats start with it, also the one that is open and still empty. */
+  followSettings(open: ChatSession): void {
+    this.memory.set('lastEffort', '');
+    if (open.isEmpty()) open.effort.set('');
   }
 
   private remember(session: ChatSession): void {

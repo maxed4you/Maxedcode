@@ -1,13 +1,19 @@
+@use 'status';
+
 :host {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin: 22px 0 -10px;
+  border-bottom: 1px solid var(--line2);
 }
 
 .tabs {
+  flex: 1;
+  align-self: flex-end;
   display: flex;
   flex-wrap: wrap;
   gap: 0 22px;
-  border-bottom: 1px solid var(--line2);
 
   button {
     height: 36px;
@@ -25,6 +31,13 @@
       border-color: var(--accent);
     }
   }
+}
+
+.state-dot {
+  @include status.state-dot(7px);
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: 1px;
 }
 
 .count {

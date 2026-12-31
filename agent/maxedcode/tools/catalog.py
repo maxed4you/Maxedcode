@@ -55,6 +55,8 @@ def builtin_catalog(include_search=True):
         result = [spec for spec in result if spec.get("function", {}).get("name") != "browser"]
     if not cloud.offered():
         result = [spec for spec in result if spec.get("function", {}).get("name") != "cloud_code"]
+    if config.SETTINGS.get("other_agents") is False:      # peers.enabled(): off, it would only refuse and take context
+        result = [spec for spec in result if spec.get("function", {}).get("name") != "agent_chat"]
     if not config.COMPUTER_TOOL:
         result = [spec for spec in result if spec.get("function", {}).get("name") != "computer"]
     # Stable outer schema order is part of the cacheable system+tools prefix.

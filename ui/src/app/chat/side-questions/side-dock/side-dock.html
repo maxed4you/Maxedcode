@@ -1,0 +1,17 @@
+@for (card of sideQuestions.of(session()); track card.id) {
+  <section class="card" [attr.aria-label]="'btw' | language">
+    <div class="head">
+      <button class="fold" [attr.aria-expanded]="!card.folded()" (click)="card.folded.set(!card.folded())">
+        <span class="chev" [class.folded]="card.folded()"><mx-icon name="chevron" size="s14" /></span>
+        <span class="name" [title]="'btw' | language">btw</span>
+        <span class="question" [title]="card.question">{{ card.question }}</span>
+      </button>
+      <mx-side-status [answer]="card.answer" />
+      <button class="icon-btn" [title]="'btwKeep' | language" (click)="sideQuestions.keep(session(), card)"><mx-icon name="arrowUp" size="s14" /></button>
+      <button class="icon-btn" [title]="'btwClose' | language" (click)="sideQuestions.close(session(), card)"><mx-icon name="x" size="s14" /></button>
+    </div>
+    @if (!card.folded() && !card.answer.waiting()) {
+      <div class="body"><mx-answer-view [answer]="card.answer" [side]="true" /></div>
+    }
+  </section>
+}

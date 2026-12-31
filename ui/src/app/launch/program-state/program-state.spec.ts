@@ -19,4 +19,17 @@ describe('ProgramState', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('says what runs, and offers to remember only a start by hand', async () => {
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.textContent).not.toContain('engRemember');
+    const basalt = { kind: 'auto:basalt', label: 'Basalt', installed: true, running: true, base: 'http://127.0.0.1:8080/v1', loaded: { model: 'Qwen4', ctx: 131072 }, ways: [], models: [], options: [], opts: {}, last_way: '', last_model: null, engine: { name: 'Basalt', command: '', recipe: 'basalt' } };
+    fixture.componentRef.setInput('server', basalt);
+    await fixture.whenStable();
+    expect(page.querySelector('.name')?.textContent).toBe('Qwen4 · 128K');
+    expect(page.textContent).toContain('engRemember');
+    fixture.componentRef.setInput('server', { ...basalt, by_app: true });
+    await fixture.whenStable();
+    expect(page.textContent).not.toContain('engRemember');
+  });
 });

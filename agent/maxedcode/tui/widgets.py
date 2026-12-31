@@ -780,6 +780,9 @@ class Prompt(TextArea):
             if k == "pageup":
                 chat.follow = False   # the reader takes over at once, not when the scroll event lands
             chat.scroll_page_up(animate=False) if k == "pageup" else chat.scroll_page_down(animate=False)
+        elif k in ("shift+pageup", "shift+pagedown") and app.side_answers():
+            e.stop(); e.prevent_default()
+            app.side_answers()[-1].scroll_page(up=k == "shift+pageup")
         elif k in ("up", "down") and self.hint_step(-1 if k == "up" else 1):
             e.stop(); e.prevent_default()   # the completion hint is open: arrows pick a candidate
         elif k == "up" and self.cursor_location[0] == 0 and app.recall(-1):
@@ -807,6 +810,9 @@ class Chat(VerticalScroll):
         # past the check above: a wheel up in between was undone, and the view jumped back to the bottom.
         if self.follow:
             self.scroll_end(animate=False, immediate=True)
+
+    def on_resize(self, _):
+        self.stick()      # a side answer under the chat grew: the newest lines stay in view
 
     def _on_mouse_scroll_up(self, event) -> None:
         # A wheel up is the reader taking over: stop following at once, before a scroll already

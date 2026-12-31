@@ -63,6 +63,7 @@ def running():
 def status():
     live = _ask("/do", {"do": "status"}, timeout=2) or {}
     return {"running": bool(live), "ready": install.ready(), "need_mb": install.need(), "known": owner.known(), "settings": settings(),
+            "windows": os.name == "nt",            # the hotkey, the control of the computer and Windows' own voice are only there
             "models": install.catalog(), "language_recognizer": LANGS[chosen(settings())][1],
             "chosen": chosen(settings()), "sample": pack(chosen(settings()))["say"]["sample"],
             "names": ", ".join(pack(chosen(settings()))["names"]), "languages": [[k, v[0]] for k, v in LANGS.items()], **live}

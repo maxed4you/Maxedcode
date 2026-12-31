@@ -29,9 +29,11 @@
       </div>
       @if (running().length && state.step === 'pick') {
         <div class="label">{{ 'engRunning' | language }}</div>
-        @for (one of running(); track one.base) {
-          <mx-running-row [running]="one" />
-        }
+        <div class="running">
+          @for (one of running(); track one.base) {
+            <mx-running-row [running]="one" />
+          }
+        </div>
       }
     } @else {
       @if (hint()) {

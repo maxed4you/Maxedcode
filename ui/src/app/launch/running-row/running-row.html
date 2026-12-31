@@ -1,10 +1,8 @@
-<div class="found-row">
-  <span class="state-dot ok"></span>
-  <div class="info">
-    <div class="name">{{ running().label || ('ownServer' | language) }}</div>
-    <div class="sub">{{ running().model ? running().model + ' · ' : '' }}{{ shortAddress(running().base) }}</div>
-  </div>
-  <button type="button" class="btn small outline" [title]="'engRememberSub' | language" (click)="launcher.saveEngine({ do: 'remember', base: running().base })">
-    {{ 'engRemember' | language }}
-  </button>
+<span class="state-dot ok"></span>
+<div class="info">
+  <div class="name">{{ running().label || ('ownServer' | language) }}</div>
+  <div class="sub">{{ running().model ? running().model + ' · ' : '' }}{{ shortAddress(running().base) }}</div>
 </div>
+<button type="button" class="btn small outline" [title]="'engRememberSub' | language" (click)="launcher.saveEngine({ do: 'remember', base: running().base })">
+  {{ 'engRemember' | language }}
+</button>

@@ -1,4 +1,4 @@
-"""Modal screens: picker, /btw, session history."""
+"""Modal screens: picker, session history, command palette, editor."""
 from contextlib import suppress
 from rich.text import Text
 from textual.binding import Binding
@@ -11,8 +11,6 @@ from textual.widgets import Static
 from textual.widgets.option_list import Option
 from textual.widgets import OptionList
 from ..util import ago, delete_session, list_sessions
-from .look import markdown
-from .widgets import SelStatic
 from ..turn.state import CMDS
 from ..turn import state
 
@@ -426,32 +424,6 @@ class CloudSetupScreen(ModalScreen):
 
     def action_cancel(self):
         self.close(None)
-
-
-class BtwScreen(ModalScreen):
-    BINDINGS = [Binding("escape", "close"), Binding("enter", "close"), Binding("space", "close")]
-
-    def __init__(self, q):
-        super().__init__()
-        self.q, self.think, self.text = q, "", ""
-        self.status = "Thinking…"   # shown until the first token; a /btw asked mid-step waits for the step
-
-    def compose(self):
-        with dialog("btw · not saved to history", ("esc/⏎", "close"), ("drag", "copy"), wide=True):
-            yield Static(Text(self.q[:200], style="bold #f2f2f2"), id="ptitle", classes="dialog-title")
-            with VerticalScroll(classes="dialog-scroll"):
-                yield SelStatic("", id="pbody")   # selectable: the answer can be copied with the mouse, as in the chat
-
-    def on_mount(self):
-        self.show()
-
-    def show(self):
-        with suppress(Exception):
-            body = markdown(self.text) if self.text else Text(("✻ " + self.think) if self.think else self.status, style="grey62 italic")
-            self.query_one("#pbody", Static).update(body)
-
-    def action_close(self):
-        self.dismiss(None)
 
 
 class HistoryScreen(ModalScreen):

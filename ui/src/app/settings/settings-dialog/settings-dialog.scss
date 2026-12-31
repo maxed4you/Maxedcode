@@ -111,7 +111,8 @@
   overflow-y: auto;
   // the scrollbar's 10px are kept free on both sides: a section that grows long does not move when it appears
   scrollbar-gutter: stable both-edges;
-  padding: 4px 30px 72px;
+  --room-below: 72px; // what sticks to the bottom (launch-panel .foot) counts with it
+  padding: 4px 30px var(--room-below);
 }
 
 section {
@@ -137,6 +138,7 @@ section {
   }
 
   .body {
-    padding: 4px 6px 48px;
+    --room-below: 48px;
+    padding: 4px 6px var(--room-below);
   }
 }

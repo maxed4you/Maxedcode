@@ -561,7 +561,7 @@ class ServerDown(unittest.TestCase):
         asked = []
         with patch.object(launch, "server_settings", lambda: ("https://api.openai.com/v1", "openai", "", None)), \
                 patch.object(servers, "port_down", lambda base: asked.append(base) or True):
-            self.assertEqual(server.model_state(), {"base": "https://api.openai.com/v1", "kind": "openai", "local": False, "up": None, "ctx": 0})
+            self.assertEqual(server.model_state(), {"base": "https://api.openai.com/v1", "kind": "openai", "local": False, "up": None, "ctx": 0, "model": ""})
         with patch.object(launch, "server_settings", lambda: ("http://127.0.0.1:8080/v1", "basalt", "", None)), \
                 patch.object(servers, "offline", lambda: False), patch.object(servers, "port_down", lambda base: asked.append(base) or True):
             self.assertEqual(server.model_state()["up"], False)

@@ -2,24 +2,8 @@
 @use 'controls';
 
 @include controls.buttons;
-
 @include controls.tags;
-
 @include controls.path-row;
-
-:host {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.label {
-  @include choices.label;
-}
-
-.list {
-  @include choices.list;
-}
 
 .choice {
   @include choices.row;
@@ -34,78 +18,10 @@
   font-size: 12px;
 }
 
-.pick-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .path-val {
-  flex: 1;
-  min-width: 0;
-  font: 12px var(--mono);
   color: var(--strong);
 }
 
-// the context: a row of chips
-.ctx {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-
-  .label {
-    margin: 0;
-    cursor: help;
-  }
-}
-
-.chips {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px;
-
-  button {
-    min-width: 48px;
-    height: 30px;
-    padding: 0 10px;
-    border-radius: var(--r-s);
-    font-size: 13px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-
-    &:hover {
-      color: var(--strong);
-    }
-
-    &.on {
-      background: var(--raised);
-      color: var(--strong);
-    }
-  }
-}
-
 .add {
-  align-self: flex-start;
-}
-
-// a switch of the chosen model (reasoning, its MTP head) with what it does
-.switch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-
-  .switch-text {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-
-  .sub {
-    color: var(--muted);
-    font-size: 12px;
-    overflow-wrap: anywhere;
-  }
+  @include choices.add;
 }

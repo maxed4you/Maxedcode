@@ -1,77 +1,48 @@
-<div class="label">{{ 'runModel' | language }}</div>
-@if (!server().models.length) {
-  <div class="none">
-    {{ 'runNoModels' | language }}
-    @if (server().kind === 'ollama') {
-      <div class="small">{{ 'runOllamaPull' | language }}</div>
-      <div class="pick-row">
-        <code class="path-val">{{ pullHint() }}</code>
-        <button type="button" class="btn small outline" (click)="copyHint()">{{ 'brCopy' | language }}</button>
-      </div>
-    }
-  </div>
-} @else {
-  <div class="list">
-    @for (model of server().models; track model.id) {
-      <div
-        class="choice"
-        role="radio"
-        tabindex="0"
-        [class.on]="model.id === chosen().model?.id"
-        [attr.aria-checked]="model.id === chosen().model?.id"
-        (click)="pickModel(model)"
-        (keydown.enter)="pickModel(model)"
-      >
-        <span class="radio"></span>
-        <span class="info">
-          <span class="name">{{ model.name }}</span>
-          @if (facts(model)) {
-            <span class="sub">{{ facts(model) }}</span>
-          }
-        </span>
-        @if (model.vision) {
-          <span class="tag">{{ 'runVision' | language }}</span>
-        }
-        @if (model.loaded) {
-          <span class="tag ok">{{ 'runLoaded' | language }}</span>
-        }
-        @if (model.import) {
-          <span class="tag" [title]="'runImportHint' | language">{{ 'runImport' | language }}</span>
-        }
-      </div>
-    }
-  </div>
-}
-@if (chosen().model) {
-  <div class="ctx">
-    <div class="label" [title]="'runCtxSub' | language">{{ 'runCtx' | language }}</div>
-    <div class="chips">
-      @for (ctx of contexts(); track ctx) {
-        <button type="button" [class.on]="ctx === chosen().ctx" [title]="ctx + ' ' + ('tokens' | language)" (click)="pickContext(ctx)">
-          {{ contextLabel(ctx) }}
-        </button>
+<mx-settings-group [title]="'runModel' | language">
+  @if (!server().models.length) {
+    <div class="none">
+      {{ 'runNoModels' | language }}
+      @if (server().kind === 'ollama') {
+        <div class="small">{{ 'runOllamaPull' | language }}</div>
+        <div class="pick-row">
+          <code class="path-val">{{ pullHint() }}</code>
+          <button type="button" class="btn small outline" (click)="copyHint()">{{ 'brCopy' | language }}</button>
+        </div>
       }
     </div>
-  </div>
-}
-@if (chosen().model?.reasoning) {
-  <div class="switch think">
-    <mx-toggle-switch [checked]="!!chosen().model?.think" [label]="'runThink' | language" (checkedChange)="setThinking($event)" />
-    <span class="switch-text">
-      <span>{{ 'runThink' | language }}</span>
-      <span class="sub">{{ 'runThinkSub' | language }}</span>
-    </span>
-  </div>
-}
-@if (chosen().model?.mtp; as mtp) {
-  <div class="switch mtp">
-    <mx-toggle-switch [checked]="!!chosen().model?.use_mtp" [label]="'runMtp' | language" (checkedChange)="setMtp($event)" />
-    <span class="switch-text">
-      <span>{{ 'runMtp' | language }}</span>
-      <span class="sub">{{ 'runMtpSub' | language: { file: fileName(mtp) } }}</span>
-    </span>
-  </div>
-}
-@if (readsFiles()) {
-  <button type="button" class="btn small link add" [title]="(server().dirs ?? []).join('\n')" (click)="addFolder()">+ {{ 'ggufDir' | language }}</button>
-}
+  } @else {
+    <div role="radiogroup" [attr.aria-label]="'runModel' | language">
+      @for (model of server().models; track model.id) {
+        <div
+          class="choice"
+          role="radio"
+          tabindex="0"
+          [class.on]="model.id === chosen().model?.id"
+          [attr.aria-checked]="model.id === chosen().model?.id"
+          (click)="pickModel(model)"
+          (keydown.enter)="pickModel(model)"
+        >
+          <span class="radio"></span>
+          <span class="info">
+            <span class="name">{{ model.name }}</span>
+            @if (facts(model)) {
+              <span class="sub">{{ facts(model) }}</span>
+            }
+          </span>
+          @if (model.vision) {
+            <span class="tag">{{ 'runVision' | language }}</span>
+          }
+          @if (model.loaded) {
+            <span class="tag ok">{{ 'runLoaded' | language }}</span>
+          }
+          @if (model.import) {
+            <span class="tag" [title]="'runImportHint' | language">{{ 'runImport' | language }}</span>
+          }
+        </div>
+      }
+    </div>
+  }
+  @if (readsFiles()) {
+    <button type="button" class="add" [title]="(server().dirs ?? []).join('\n')" (click)="addFolder()"><mx-icon name="plus" />{{ 'ggufDir' | language }}</button>
+  }
+</mx-settings-group>

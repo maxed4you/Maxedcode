@@ -20,6 +20,7 @@ os.environ["AGENT_HOME"] = _HOME.name
 from maxedcode.settings import appsettings, config            # noqa: E402
 from maxedcode.tools import web                      # noqa: E402
 
+web.WORKING = None            # every engine works here, whichever ones the installed ddgs has switched off
 GOOD = [{"title": "Electron", "href": "https://www.electronjs.org/", "body": "Build cross-platform apps"}]
 
 
@@ -68,6 +69,21 @@ class EngineOrderTests(unittest.TestCase):
             self.assertEqual(order[0], [engine])
             flat = [e for r in order for e in r]
             self.assertEqual(len(flat), len(set(flat)), flat)
+
+
+class SwitchedOffEngines(unittest.TestCase):
+    """ddgs answers for an engine it has switched off with its own mix: picking it in the settings changed nothing."""
+
+    def test_they_are_not_offered_and_a_saved_one_is_auto(self):
+        with patch.object(web, "WORKING", frozenset({"yahoo", "brave"})):
+            self.assertEqual(web.offered(), ["auto", "yahoo", "brave"])
+            self.assertEqual(web.rounds("google"), web.rounds("auto"))
+            self.assertEqual(web.rounds("brave")[0], ["brave"])
+            self.assertEqual(appsettings.search_engines(), ["auto", "yahoo", "brave"])
+
+    def test_the_installed_library_names_its_engines(self):
+        from ddgs.engines import ENGINES
+        self.assertIn("yahoo", ENGINES["text"])
 
 
 class ResultTests(unittest.TestCase):

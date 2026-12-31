@@ -22,7 +22,7 @@
       "default": null
     },
     "temperature": {
-      "description": "Randomness of the answers. null: 0.6.",
+      "description": "Randomness of the answers. null: 1.",
       "type": [
         "number",
         "null"

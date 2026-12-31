@@ -135,4 +135,24 @@ describe('ModelServerState', () => {
     await state.ready(() => undefined);
     expect([reads(), settings.contextSize()]).toEqual([before + 1, 131072]);
   });
+
+  it('the model named after the context: the settings are read again, once', async () => {
+    const answers: Record<string, unknown> = {
+      '/api/model-state': { ...OFF, up: true, ctx: 131072, model: '' },
+      '/api/settings': { effective: { model: 'local' }, server: { online: true, kind: 'basalt', ctx: 131072 } },
+      '/api/efforts': {},
+    };
+    const { state, server } = setUp(answers);
+    const settings = TestBed.inject(AgentSettings);
+    await settings.load();
+    const reads = () => server.got.filter((p) => p === '/api/settings').length;
+    const before = reads();
+    await state.ready(() => undefined);
+    expect(reads()).toBe(before);
+    answers['/api/model-state'] = { ...OFF, up: true, ctx: 131072, model: 'glimmer' };
+    answers['/api/settings'] = { effective: { model: 'glimmer' }, server: { online: true, kind: 'basalt', ctx: 131072 } };
+    await state.ready(() => undefined);
+    await state.ready(() => undefined);
+    expect([reads(), settings.model()]).toEqual([before + 1, 'glimmer']);
+  });
 });

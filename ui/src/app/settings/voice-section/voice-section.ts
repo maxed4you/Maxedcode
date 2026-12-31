@@ -108,7 +108,7 @@ export class VoiceSection implements OnInit, OnDestroy {
   });
   protected readonly voices = computed<PickOption[]>(() => [
     ...Array.from({ length: 10 }, (_, n) => ({ value: String(n), label: this.t('voice.voiceN') + ' ' + (n + 1) })),
-    { value: '-1', label: this.t('voice.voiceWin') },
+    ...(this.info()?.windows ? [{ value: '-1', label: this.t('voice.voiceWin') }] : []),
   ]);
   /** Auto (the spoken language's recognizer, named), then every recognizer with its size. */
   protected readonly recognizerOptions = computed<PickOption[]>(() => {

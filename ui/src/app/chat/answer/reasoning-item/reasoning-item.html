@@ -3,7 +3,7 @@
     <span class="ico"><mx-icon name="brain" /></span>
     <span class="tname">{{ 'reasoning' | language }}</span>
   </button>
-  @if (!folded() && !terse()) {
+  @if (!folded()) {
     <div #box class="think">{{ text() }}</div>
   }
 </div>

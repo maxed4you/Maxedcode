@@ -1,23 +1,7 @@
 @use 'choices';
 @use 'controls';
 
-@include controls.buttons;
-
 @include controls.tags;
-
-:host {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.label {
-  @include choices.label;
-}
-
-.list {
-  @include choices.list;
-}
 
 .choice {
   @include choices.row;
@@ -38,5 +22,5 @@
 }
 
 .add {
-  align-self: flex-start;
+  @include choices.add;
 }

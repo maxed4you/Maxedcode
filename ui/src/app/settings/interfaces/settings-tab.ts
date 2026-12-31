@@ -3,4 +3,8 @@ export interface SettingsTab {
   key: string;
   label: string;
   count?: number;
+  /** A small light before the name: something runs, is off, or is missing. */
+  light?: 'ok' | 'off' | 'none';
+  /** What the light means, as a tooltip. */
+  title?: string;
 }

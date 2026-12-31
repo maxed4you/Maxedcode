@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, input, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, input, linkedSignal, viewChild } from '@angular/core';
 import { LanguagePipe } from '../../../language/language-pipe';
 import { Icon } from '../../../shared/icon/icon';
 
@@ -13,10 +13,10 @@ export class ReasoningItem {
   private readonly box = viewChild<ElementRef<HTMLElement>>('box');
 
   readonly text = input('');
-  /** Settings -> Chat, "details": terse answers show the reasoning's head only. */
+  /** Settings -> Chat, "details": in terse answers the reasoning starts folded to its head. */
   readonly terse = input(false);
 
-  protected readonly folded = signal(false);
+  protected readonly folded = linkedSignal(() => this.terse());
 
   constructor() {
     // a box the reader has not scrolled up keeps showing its newest lines

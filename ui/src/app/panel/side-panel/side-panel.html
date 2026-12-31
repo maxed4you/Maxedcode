@@ -1,30 +1,39 @@
 <div class="resize" mxResizeHandle [panel]="box" widthKey="panelW" [smallest]="320" [largest]="widest" [fromRight]="true"></div>
 <section class="box" #box>
-  <nav class="tab-bar" #tabBar (wheel)="scrollTabs($event)">
-    <button type="button" [class.on]="panel.active() === startPage" (click)="panel.show(startPage)">
-      <mx-icon name="compass" size="s14" />
-      <span>{{ 'start' | language }}</span>
-    </button>
-    @for (tab of panel.tabs(); track tab.id) {
-      <button
-        type="button"
-        class="tab"
-        [class.on]="panel.active() === tab.id"
-        [class.passing]="tab.passing"
-        [title]="tab.target"
-        (click)="panel.show(tab.id)"
-        (dblclick)="panel.keepTab(tab.id)"
-        (mousedown)="$event.button === 1 && $event.preventDefault()"
-        (auxclick)="$event.button === 1 && panel.close(tab.id)"
-      >
-        <mx-icon [name]="icons[tab.kind]" size="s14" />
-        <span class="name">{{ tab.label }}</span>
-        <span class="x" role="button" tabindex="0" (keydown.enter)="panel.close(tab.id); $event.stopPropagation()" [title]="'closeTab' | language" (click)="panel.close(tab.id); $event.stopPropagation()">
-          <mx-icon name="x" size="s12" />
-        </span>
+  <div class="strip">
+    <nav class="tab-bar" #tabBar (wheel)="scrollTabs($event)">
+      <button type="button" [class.on]="panel.active() === startPage" (click)="panel.show(startPage)">
+        <mx-icon name="compass" size="s14" />
+        <span>{{ 'start' | language }}</span>
+      </button>
+      @for (tab of panel.tabs(); track tab.id) {
+        <button
+          #tabButton
+          type="button"
+          class="tab"
+          [class.on]="panel.active() === tab.id"
+          [class.passing]="tab.passing"
+          [title]="tab.target"
+          (click)="panel.show(tab.id)"
+          (dblclick)="panel.keepTab(tab.id)"
+          (mousedown)="$event.button === 1 && $event.preventDefault()"
+          (auxclick)="$event.button === 1 && panel.close(tab.id)"
+          (contextmenu)="tabMenu($event, tabButton, tab)"
+        >
+          <mx-icon [name]="icons[tab.kind]" size="s14" />
+          <span class="name">{{ tab.label }}</span>
+          <span class="x" role="button" tabindex="0" (keydown.enter)="panel.close(tab.id); $event.stopPropagation()" [title]="'closeTab' | language" (click)="panel.close(tab.id); $event.stopPropagation()">
+            <mx-icon name="x" size="s14" />
+          </span>
+        </button>
+      }
+    </nav>
+    @if (panel.tabs().length > 1) {
+      <button #allButton type="button" class="all" [title]="'panel.allTabs' | language" (click)="allTabsMenu(allButton)">
+        <mx-icon name="chevron" />
       </button>
     }
-  </nav>
+  </div>
   <div class="body">
     @if (panel.active() === startPage) {
       <mx-panel-start />

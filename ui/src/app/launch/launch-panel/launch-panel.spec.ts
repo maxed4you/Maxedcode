@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Language } from '../../language/language';
 import { fakeServer } from '../../server/fake-server';
+import { LaunchAnswer } from '../interfaces/launch-answer';
 import { Launcher } from '../launcher';
 import { LaunchPanel } from './launch-panel';
 
@@ -43,5 +44,20 @@ describe('LaunchPanel', () => {
     const page: HTMLElement = fixture.nativeElement;
     expect(page.textContent).not.toContain('Download');
     expect(page.querySelector('.about')?.textContent).toContain('LM Studio');
+  });
+
+  it('shows the programs as tabs and the last starts as rows, and says what Start would start', async () => {
+    const way = { id: 'builtin', type: 'builtin', source: 'builtin' };
+    const basalt = { ...RUNNING_ELSEWHERE, kind: 'eng:basalt', label: 'Basalt', installed: true, running: false, ways: [way], models: [{ id: 'q', name: 'Qwen4-35B', pick_ctx: 131072 }] };
+    const recent = [{ kind: 'eng:basalt', label: 'Basalt', way: 'builtin', model: 'Qwen4-35B', ctx: 131072 }];
+    TestBed.inject(Launcher).data.set({ servers: [RUNNING_ELSEWHERE, basalt], job: null, recent, ours: null, last: '', searched: true } as unknown as LaunchAnswer);
+    await fixture.whenStable();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('.again .about')?.textContent).toBe('Basalt · 128K');
+    const tabs = [...page.querySelectorAll('[role=tab]')] as HTMLElement[];
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['LM Studio', 'Basalt']);
+    tabs[1].click();
+    await fixture.whenStable();
+    expect(page.querySelector('.picked')?.textContent).toBe('Qwen4-35B · 128K');
   });
 });

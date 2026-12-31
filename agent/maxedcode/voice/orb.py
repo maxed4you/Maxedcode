@@ -1,8 +1,8 @@
 """The orb: a small mark above the taskbar that shows whether it hears, thinks or speaks, with the last words next to
 it. It is on the screen while there is something to show and goes away when the talk is over (setting "orb"). Click:
-talk / stop. Drag: move. The mouse over it (or a right click): what it does now and the buttons microphone, new
-conversation, close. It never takes the keyboard focus, so the program the user (or the computer tool) works in stays
-in front.
+the microphone off / on, never the answer (Service.tap). Drag: move. The mouse over it (or a right click): a bar beside
+it with what it does now, what a click does, and the buttons close, new conversation, stop. It never takes the keyboard
+focus, so the program the user (or the computer tool) works in stays in front.
 
 No Tk menu here: on Windows an open one holds the main loop, and "quit" waited until somebody closed the menu."""
 import json
@@ -12,6 +12,7 @@ import sys
 import time
 import tkinter as tk
 from contextlib import suppress
+from tkinter import font
 
 from . import HOME, language
 from ..settings import texts
@@ -19,9 +20,11 @@ from .text import to_speech
 
 PLACE = HOME / "orb.json"
 KEY = "#010203"                          # this colour is transparent
-BG, FG, DIM, RAISED = "#111827", "#e5e7eb", "#9ca3af", "#1f2937"
-COLORS = {"sleep": "#4b5563", "listen": "#0284c7", "dictate": "#0891b2", "think": "#7c3aed", "speak": "#059669",
-          "ask": "#d97706", "learn": "#db2777", "off": "#374151", "nomic": "#dc2626"}
+BG, FG, DIM, RAISED, LINE, FAINT = "#000000", "#f2f2f2", "#969696", "#1c1c1c", "#2c2c2c", "#4a4a4a"     # the window's look
+ACCENT, ACCENT_HI, INK, ERR = "#d97757", "#e08c6f", "#160a05", "#e06c75"
+ON = (ACCENT, ACCENT, INK)               # its disc, its ring, its sign: filled when it hears or speaks, as the window's button
+COLORS = {"sleep": (BG, LINE, DIM), "listen": ON, "dictate": ON, "think": (BG, LINE, ACCENT), "speak": ON, "ask": ON,
+          "learn": ON, "off": (BG, LINE, ERR), "nomic": (BG, ERR, ERR)}
 SIZE, WIDE = 56, 340
 IDLE = ("sleep", "off", "nomic")
 NOTE = 7                                 # seconds a hint stands next to it
@@ -49,20 +52,28 @@ class Orb:
         k = self.k = max(1.0, self.root.winfo_fpixels("1i") / 96)
         self.size, self.wide = int(SIZE * k), int(WIDE * k)
         self.box = tk.Label(self.root, bg=BG, fg=FG, font=("Segoe UI", 10), wraplength=self.wide - 24,
-                            justify="left", padx=12, pady=8)
-        self.ask = tk.Frame(self.root, bg=BG)
-        for ok, name, color in ((True, "yes", "#059669"), (False, "no", "#b91c1c")):
-            self.button(self.ask, self.t[name], color, lambda ok=ok: self.talk.answer_approval(ok))
-        self.panel = tk.Frame(self.root, bg=BG, padx=4, pady=4)
-        self.title = tk.Label(self.panel, bg=BG, fg=FG, font=("Segoe UI", 10, "bold"), anchor="w", padx=8)
+                            justify="left", padx=12, pady=8, highlightthickness=1, highlightbackground=LINE)
+        self.ask = tk.Frame(self.root, bg=BG, highlightthickness=1, highlightbackground=LINE)
+        for ok, name, *colors in ((True, "yes", ACCENT, ACCENT_HI, INK), (False, "no", BG, RAISED, ERR)):
+            self.button(self.ask, self.t[name], colors, lambda ok=ok: self.talk.answer_approval(ok))
+        self.row = tk.Frame(self.root, bg=KEY)           # the bar and the orb
+        self.row.pack(side="bottom", anchor="e")
+        self.panel = tk.Frame(self.row, bg=BG, highlightthickness=1, highlightbackground=LINE)
+        about = tk.Frame(self.panel, bg=BG)
+        about.pack(side="left", padx=(int(12 * k), int(8 * k)), pady=int(5 * k))
+        self.title = tk.Label(about, bg=BG, fg=FG, font=("Segoe UI", 10), anchor="w", pady=0)
         self.title.pack(fill="x")
-        self.hint = tk.Label(self.panel, bg=BG, fg=DIM, font=("Segoe UI", 9), anchor="w", padx=8)
+        self.hint = tk.Label(about, bg=BG, fg=DIM, font=("Segoe UI", 9), anchor="w", pady=0)
         self.hint.pack(fill="x")
-        self.mic = self.button(self.panel, "", RAISED, lambda: self.talk.mute(not self.talk.muted), "top")
-        self.button(self.panel, self.t["new"], RAISED, lambda: self.talk.local.new_chat(), "top")
-        self.button(self.panel, self.t["quit"], "#7f1d1d", self.close, "top")
-        self.c = tk.Canvas(self.root, width=self.size, height=self.size, bg=KEY, highlightthickness=0, cursor="hand2")
-        self.c.pack(side="bottom", anchor="e")
+        # as wide as the longest of these: the buttons do not move under the mouse when the words change
+        small = font.Font(font=self.hint["font"])
+        lines = [self.t[x] for x in ("mute", "unmute", "stop", "new", "quit")]
+        tk.Frame(about, bg=BG, width=max(map(small.measure, lines)) + 4, height=0).pack()
+        self.over = ""                                   # the button under the mouse: the hint names it
+        self.icons = {name: self.icon(name, do) for name, do in (       # the one that ends it is the farthest from the orb
+            ("quit", self.close), ("new", lambda: self.talk.local.new_chat()), ("stop", lambda: self.talk.stop()))}
+        self.c = tk.Canvas(self.row, width=self.size, height=self.size, bg=KEY, highlightthickness=0, cursor="hand2")
+        self.c.pack(side="right")
         now = time.monotonic()
         self.shown, self.until, self.seen, self.phase, self.drag = None, 0.0, ("", ""), 0.0, None
         self.was, self.changed, self.busy_at, self.visible, self.failed = "", now, now, True, ""
@@ -84,10 +95,43 @@ class Orb:
         self.root.deiconify()
         self.no_focus()                  # Tk sets the window's style again when it shows it
 
-    def button(self, where, text, color, do, side="left"):
-        b = tk.Button(where, text=text, bg=color, fg="white", activebackground=color, activeforeground="white", bd=0,
+    def icon(self, name, do):
+        """A button of the bar: its sign is drawn, so it looks the same with any font."""
+        size = int(32 * self.k)
+        c = tk.Canvas(self.panel, width=size, height=size, bg=BG, highlightthickness=0, cursor="hand2")
+        c.pack(side="left", padx=(0, int(4 * self.k)))
+        c.bind("<Enter>", lambda e: setattr(self, "over", name))
+        c.bind("<Leave>", lambda e: setattr(self, "over", "" if self.over == name else self.over))
+        c.bind("<ButtonRelease-1>", lambda e: do() if name != "stop" or self.works() else None)
+        return c
+
+    def works(self):
+        """An answer is being written or read: there is something to stop."""
+        return bool(self.talk.speaking or self.talk.brain.busy)
+
+    def draw_icons(self):
+        for name, c in self.icons.items():
+            over, can = self.over == name, name != "stop" or self.works()
+            mid, r, w = int(c["width"]) / 2, 5 * self.k, max(1, round(1.4 * self.k))
+            color = FAINT if not can else FG if over else DIM
+            c.delete("all")
+            c.configure(bg=RAISED if over and can else BG)
+            if name == "stop":
+                c.create_rectangle(mid - r, mid - r, mid + r, mid + r, fill=color, outline="")
+            elif name == "new":
+                c.create_line(mid - r, mid, mid + r + 1, mid, fill=color, width=w)
+                c.create_line(mid, mid - r, mid, mid + r + 1, fill=color, width=w)
+            else:
+                c.create_line(mid - r, mid - r, mid + r, mid + r, fill=color, width=w)
+                c.create_line(mid - r, mid + r, mid + r, mid - r, fill=color, width=w)
+
+    def button(self, where, text, colors, do, side="left"):
+        color, over, ink = colors
+        b = tk.Button(where, text=text, bg=color, fg=ink, activebackground=over, activeforeground=ink, bd=0,
                       relief="flat", padx=14, pady=4, font=("Segoe UI", 10), cursor="hand2", command=do)
-        b.pack(side=side, padx=4, pady=3, **({"fill": "x"} if side == "top" else {}))
+        b.bind("<Enter>", lambda e: b.configure(bg=over))
+        b.bind("<Leave>", lambda e: b.configure(bg=color))
+        b.pack(side=side, padx=4, pady=3)
         return b
 
     def screens(self):
@@ -150,7 +194,7 @@ class Orb:
             with suppress(OSError):
                 PLACE.write_text(json.dumps({"x": self.x, "y": self.y}), encoding="utf-8")
         elif self.drag:
-            self.s.press()
+            self.s.tap()
         self.drag = None
 
     def close(self):
@@ -159,7 +203,7 @@ class Orb:
         self.s.quit.set()
 
     def unfold(self, on):
-        self.open, self.over_at, self.away_at = on, 0.0, 0.0
+        self.open, self.over_at, self.away_at, self.over = on, 0.0, 0.0, ""
 
     def hover(self, now):
         """The panel opens when the mouse rests on the orb and closes when it has left the whole window."""
@@ -179,10 +223,15 @@ class Orb:
 
     # ── what is shown ──
     def place(self):
-        """The orb's corner stays where it is; the words grow up and to the left."""
+        """The orb stays where it is, under the mouse; the words grow up and to the left, near the left edge to the right."""
         self.root.update_idletasks()
         w, h = self.root.winfo_reqwidth(), self.root.winfo_reqheight()
-        self.root.geometry(f"{w}x{h}+{max(self.area[0], self.x - w)}+{max(self.area[1], self.y - h)}")
+        left = self.x - w < self.area[0]
+        self.c.pack_configure(side="left" if left else "right")
+        for part in (self.row, self.box, self.ask):
+            if part.winfo_manager():
+                part.pack_configure(anchor="w" if left else "e")
+        self.root.geometry(f"{w}x{h}+{self.x - self.size if left else self.x - w}+{max(self.area[1], self.y - h)}")
 
     def how_to_call(self):
         cfg = self.s.cfg
@@ -198,6 +247,14 @@ class Orb:
         if state == "nomic":
             return self.talk.mic.error.splitlines()[0][:80] if self.talk.mic.error else ""
         return self.how_to_call() if state == "sleep" else ""
+
+    def about(self, state):
+        """The bar's two lines: what it does now; what the button under the mouse does, else a click on the orb."""
+        if self.over:
+            return self.t[state], self.t[self.over]
+        if state in ("sleep", "nomic"):
+            return self.t[state], self.explain(state)
+        return self.t[state], "" if state in ("dictate", "learn") else self.t["unmute" if self.talk.muted else "mute"]
 
     def words(self, state, now):
         """What stands next to the orb now: a question, what was heard, the answer; nothing after a while."""
@@ -228,8 +285,8 @@ class Orb:
         return (answer[:320] + ("…" if len(answer) > 320 else "")) if answer else "— " + t.heard if t.heard else self.t.get(state, "")
 
     def wanted(self, state, text, now):
-        """Whether it is on the screen now."""
-        if state not in IDLE or text or self.open or self.drag or self.talk.speaking or self.talk.brain.busy:      # muted, it still reads
+        """Whether it is on the screen now. With the microphone off it stays: a click there turns it on again."""
+        if state not in IDLE or self.talk.muted or text or self.open or self.drag or self.talk.speaking or self.talk.brain.busy:
             self.busy_at = now
         how = self.s.cfg["orb"]
         return how == "always" or how == "active" and now - self.busy_at < LINGER
@@ -240,26 +297,30 @@ class Orb:
             self.was, self.changed = state, now
         self.hover(now)
         text = self.words(state, now)
-        about = (self.t[state], self.explain(state), self.t["unmute" if self.talk.muted else "mute"]) if self.open else None
+        about = self.about(state) if self.open else None
         look = (text, bool(self.talk.approval), about)
         if look != self.shown:
-            self.shown = look
-            for part in (self.box, self.ask, self.panel):
-                part.pack_forget()
+            parts, self.shown = [bool(x) for x in self.shown or ()], look
             if text:
                 self.box.configure(text=text)
-                self.box.pack(side="top", anchor="e", before=self.c)
-            if look[1]:
-                self.ask.pack(side="top", anchor="e", before=self.c)
             if about:
                 self.title.configure(text=about[0])
                 self.hint.configure(text=about[1])
-                self.mic.configure(text=about[2])
-                self.panel.pack(side="top", anchor="e", before=self.c)
+            if parts != [bool(x) for x in look]:         # packed again only then: a button under the mouse would flicker
+                for part in (self.box, self.ask, self.panel):
+                    part.pack_forget()
+                if text:
+                    self.box.pack(side="top", anchor="e", before=self.row)
+                if look[1]:
+                    self.ask.pack(side="top", anchor="e", before=self.row)
+                if about:
+                    self.panel.pack(side="right", after=self.c)
             self.place()
         self.show(self.wanted(state, text, now))
         if self.visible:
             self.draw(state)
+            if self.open:
+                self.draw_icons()
         return 200 if state in IDLE and not self.open else 40            # asleep it costs nothing
 
     def tick(self):
@@ -282,28 +343,28 @@ class Orb:
         pulse = {"listen": min(1.0, self.talk.mic.level * 14), "dictate": min(1.0, self.talk.mic.level * 14), "learn": min(1.0, self.talk.mic.level * 14),
                  "think": 0.35, "speak": 0.4, "ask": 0.5 + 0.5 * math.sin(self.phase)}.get(state, 0.0)
         r = (15 + 7 * pulse) * k
-        color = COLORS.get(state, COLORS["sleep"])
+        disc, line, sign = COLORS.get(state, COLORS["sleep"])
         ring = (mid - r - 3 * k, mid - r - 3 * k, mid + r + 3 * k, mid + r + 3 * k)
-        c.create_oval(*ring, outline=color, width=max(1, int(2 * k)))
-        c.create_oval(mid - r, mid - r, mid + r, mid + r, fill=color, outline="")
+        c.create_oval(*ring, fill=BG, outline=line, width=max(1, int(1.5 * k)))
+        c.create_oval(mid - r, mid - r, mid + r, mid + r, fill=disc, outline="")
         thin = max(1, round(1.6 * k))
         if state == "think":
-            c.create_arc(*ring, start=self.phase * 60 % 360, extent=80, style="arc", outline="#ffffff", width=max(2, int(2 * k)))
+            c.create_arc(*ring, start=self.phase * 60 % 360, extent=80, style="arc", outline=sign, width=max(2, int(2 * k)))
         if state in ("think", "ask"):                    # three dots
             for i in (-1, 0, 1):
                 x, y, d = mid + 6 * i * k, mid - 1.5 * k * math.sin(self.phase * 1.5 - i), 1.9 * k
-                c.create_oval(x - d, y - d, x + d, y + d, fill="#ffffff", outline="")
+                c.create_oval(x - d, y - d, x + d, y + d, fill=sign, outline="")
         elif state == "speak":                           # bars of a voice
             for i in (-2, -1, 0, 1, 2):
                 h = (2 + 5 * abs(math.sin(self.phase * 1.4 + i * 1.3))) * k
-                c.create_line(mid + 4 * i * k, mid - h, mid + 4 * i * k, mid + h, fill="#ffffff", width=max(2, round(2 * k)), capstyle="round")
+                c.create_line(mid + 4 * i * k, mid - h, mid + 4 * i * k, mid + h, fill=sign, width=max(2, round(2 * k)), capstyle="round")
         else:                                            # a microphone, crossed out when it does not hear
-            c.create_line(mid, mid - 5 * k, mid, mid, fill="#ffffff", width=round(6 * k), capstyle="round")
-            c.create_arc(mid - 6 * k, mid - 7 * k, mid + 6 * k, mid + 5 * k, start=180, extent=180, style="arc", outline="#ffffff", width=thin)
-            c.create_line(mid, mid + 5 * k, mid, mid + 8 * k, fill="#ffffff", width=thin)
+            c.create_line(mid, mid - 5 * k, mid, mid, fill=sign, width=round(6 * k), capstyle="round")
+            c.create_arc(mid - 6 * k, mid - 7 * k, mid + 6 * k, mid + 5 * k, start=180, extent=180, style="arc", outline=sign, width=thin)
+            c.create_line(mid, mid + 5 * k, mid, mid + 8 * k, fill=sign, width=thin)
             if state in ("off", "nomic"):
-                c.create_line(mid - 9 * k, mid - 9 * k, mid + 9 * k, mid + 9 * k, fill=color, width=max(4, round(5 * k)))
-                c.create_line(mid - 9 * k, mid - 9 * k, mid + 9 * k, mid + 9 * k, fill="#ffffff", width=max(2, round(2 * k)))
+                c.create_line(mid - 9 * k, mid - 9 * k, mid + 9 * k, mid + 9 * k, fill=disc, width=max(4, round(5 * k)))
+                c.create_line(mid - 9 * k, mid - 9 * k, mid + 9 * k, mid + 9 * k, fill=sign, width=max(2, round(2 * k)))
 
     def run(self):
         self.place()

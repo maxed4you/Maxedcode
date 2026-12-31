@@ -331,7 +331,7 @@ class BtwForkTests(unittest.IsolatedAsyncioTestCase):
         return agent, calls
 
     async def test_mid_turn_btw_forks_from_the_last_request_and_waits_for_the_step(self):
-        from maxedcode.tui.screens import BtwScreen
+        from maxedcode.tui.aside import SideAnswer
         agent, calls = self.agent_with_client()
         sent = [{"role": "system", "content": "s"}, {"role": "user", "content": "<user_input>task</user_input>"},
                 {"role": "assistant", "content": "", "tool_calls": [{"id": "r", "type": "function",
@@ -341,7 +341,7 @@ class BtwForkTests(unittest.IsolatedAsyncioTestCase):
                           "extra_body": {"promptCacheKey": "k", "reasoning_effort": "low"},
                           "stream_options": {"include_usage": True}, "tool_choice": "none"}
         agent.busy, agent._btw_ready = "Thinking…", False   # the model is streaming its next step
-        scr = BtwScreen("what is x?")
+        scr = SideAnswer("what is x?")
         agent._btw_jobs.append(("what is x?", scr))
         agent.btw_kick()
         self.assertIsNone(agent._btw_task)                  # never competes with a running step

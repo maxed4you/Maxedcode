@@ -24,6 +24,12 @@ try:
     from ddgs import DDGS
 except ImportError:
     DDGS = None
+# The engines this version of ddgs really asks: it switches one off when its page changed (Bing, Google, Yandex in
+# 9.16), and then answers a request for it with its own mix. None: not known, every name is taken as it is.
+WORKING = None
+with suppress(Exception):
+    from ddgs.engines import ENGINES
+    WORKING = frozenset(ENGINES["text"]) or None
 
 from ..settings.config import FETCH_MAX_CHARS, FETCH_TIMEOUT, NO_FETCH_TIMEOUT, SETTINGS, WEB_SEARCH_ENGINES
 from ..shelltool import POSIX
@@ -159,11 +165,21 @@ def _hf_model(repo, get):
     return "\n".join(out)
 
 
+def works(engine):
+    return engine == "auto" or WORKING is None or engine in WORKING
+
+
+def offered():
+    """The engines the settings let a person pick: only the ones that would be asked."""
+    return [e for e in WEB_SEARCH_ENGINES if works(e)]
+
+
 def rounds(picked=None):
     """The engines, round by round: the one picked in the settings alone (it may be a choice of privacy), then the usual ones
-    together, then what is left."""
-    first = [picked] if picked in WEB_SEARCH_ENGINES and picked != "auto" else []
-    return [r for r in ([first, [e for e in USUAL_ENGINES if e not in first], list(LAST_ENGINES)]) if r]
+    together (one that ddgs has switched off is one more draw of its mix: worth it, one draw often finds nothing), then
+    what is left."""
+    first = [picked] if picked in offered() and picked != "auto" else []
+    return [r for r in (first, [e for e in USUAL_ENGINES if e not in first], list(LAST_ENGINES)) if r]
 
 
 def _thread(call, *args):

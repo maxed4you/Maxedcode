@@ -1,7 +1,6 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ToChat } from '../../chat/composer/to-chat';
-import { SideQuestions } from '../../chat/side-questions/side-questions';
 import { Desktop } from '../../desktop/desktop';
 import { BrowserTabState } from '../../desktop/interfaces/browser-tab-state';
 import { Language } from '../../language/language';
@@ -44,7 +43,6 @@ export class BrowserView {
   private readonly menus = inject(Menus);
   private readonly layout = inject(Layout);
   private readonly lightbox = inject(Lightbox);
-  private readonly sideQuestions = inject(SideQuestions);
   private readonly updates = inject(Updates);
   private readonly toChat = inject(ToChat);
   private readonly toasts = inject(Toasts);
@@ -80,7 +78,6 @@ export class BrowserView {
       this.layout.setupOpen() ||
       this.layout.sideOver() ||
       this.lightbox.isOpen() ||
-      !!this.sideQuestions.popup() ||
       !!this.updates.installing(),
   );
 

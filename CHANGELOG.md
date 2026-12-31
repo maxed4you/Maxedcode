@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `/btw` no longer covers the chat. In the window it is a card over the input, in the terminal a panel over it: the running work
+  stays in view and the input stays free. The window now shows it step by step, as the terminal does: waiting for the step to
+  finish, the reasoning while the model thinks, then the answer as it is written. The window's card folds, and can be left in the
+  chat. Esc, or Enter with nothing typed, closes it and does not touch the running turn.
 - maxedcode can be opened before the model server, or while the model still loads: the terminal and the window read the context and
   the model by themselves as soon as the server tells them, and again after it was started with another context. Nothing to restart.
   A model that comes up at another address of this computer is found by the terminal too, not only at its start.

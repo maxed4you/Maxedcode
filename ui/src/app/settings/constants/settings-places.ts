@@ -22,7 +22,7 @@ export const SETTINGS_PLACES: SettingsPlace[] = [
   { section: 'voice', rows: ['voiceEnable'] },
   { section: 'voice', tab: 'jarvis', tabKey: 'voice.tabJarvis', rows: ['voice.service', 'voice.auto', 'voice.wake', 'voice.word', 'voice.hotkey', 'voice.orb'] },
   { section: 'voice', tab: 'hear', tabKey: 'voice.tabHear', rows: ['voice.lang', 'voice.recognizer', 'voice.listen', 'voice.owner', 'voice.mic'] },
-  { section: 'voice', tab: 'speak', tabKey: 'voice.tabSpeak', rows: ['voice.speak', 'voice.speech', 'voice.voice', 'voice.speed', 'voice.barge', 'voice.speaker', 'voice.sounds'] },
+  { section: 'voice', tab: 'speak', tabKey: 'voice.tabSpeak', rows: ['voice.speak', 'voice.voice', 'voice.speed', 'voice.barge', 'voice.speaker', 'voice.sounds'] },
   { section: 'voice', tab: 'work', tabKey: 'voice.tabWork', rows: ['voice.side', 'voice.progress'] },
   { section: 'voice', tab: 'rights', tabKey: 'voice.tabRights', rows: ['voice.mode', 'voice.computer', 'voice.early'] },
   { section: 'browser', rows: ['brToggle'] },

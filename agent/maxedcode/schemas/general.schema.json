@@ -30,7 +30,7 @@
       "default": "plan"
     },
     "web_search": {
-      "description": "Search engine asked first. auto: the usual order.",
+      "description": "Search engine asked first. auto: the usual order. bing, google and yandex work as auto while the search library (ddgs) has them switched off.",
       "type": "string",
       "enum": [
         "auto",

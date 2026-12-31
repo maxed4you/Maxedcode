@@ -1,4 +1,4 @@
-<div class="answer" [class.open]="answer().open()" [class.running]="running()">
+<div class="answer" [class.side]="side()" [class.open]="answer().open()" [class.running]="running()">
   @if (showHead()) {
     <button class="work-head" (click)="answer().open.set(!answer().open())">
       @switch (answer().phase()) {

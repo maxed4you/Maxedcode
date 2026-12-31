@@ -1,0 +1,20 @@
+@if (chosen().model || server().options.length) {
+  <mx-settings-group>
+    @if (chosen().model; as model) {
+      <mx-setting-row [label]="'runCtx' | language" [sub]="'runCtxSub' | language">
+        <mx-choice-bar [label]="'runCtx' | language" [options]="contexts()" [value]="'' + chosen().ctx" (valueChange)="pickContext($event)" />
+      </mx-setting-row>
+      @if (model.reasoning) {
+        <mx-setting-row class="think" [label]="'runThink' | language" [sub]="'runThinkSub' | language">
+          <mx-toggle-switch [checked]="!!model.think" [label]="'runThink' | language" (checkedChange)="setThinking($event)" />
+        </mx-setting-row>
+      }
+      @if (model.mtp; as mtp) {
+        <mx-setting-row class="mtp" [label]="'runMtp' | language" [sub]="'runMtpSub' | language: { file: fileName(mtp) }">
+          <mx-toggle-switch [checked]="!!model.use_mtp" [label]="'runMtp' | language" (checkedChange)="setMtp($event)" />
+        </mx-setting-row>
+      }
+    }
+    <mx-launch-options [server]="server()" [chosen]="chosen()" />
+  </mx-settings-group>
+}

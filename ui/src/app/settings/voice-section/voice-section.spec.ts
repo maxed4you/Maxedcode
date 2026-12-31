@@ -20,6 +20,23 @@ describe('VoiceSection', () => {
     expect(component).toBeTruthy();
   });
 
+  it('offers only what this computer has and what there is to pick from', async () => {
+    const voice = TestBed.inject(Voice);
+    const model = { id: 'supertonic3', name: 'Supertonic 3', mb: 129, ready: true };
+    const info = (windows: boolean) => ({
+      ready: true, running: false, windows, languages: [], chosen: 'en', settings: { voice: 0 }, models: { recognizers: [], speech: [model] },
+    });
+    const section = component as unknown as { voices(): { value: string }[] };
+    voice.setEnabled(true);
+    voice.info.set(info(true));
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect([!!page.querySelector('mx-hotkey-field'), section.voices().some(({ value }) => value === '-1')]).toEqual([true, true]);
+    voice.info.set(info(false));
+    await fixture.whenStable();
+    expect([!!page.querySelector('mx-hotkey-field'), section.voices().some(({ value }) => value === '-1')]).toEqual([false, false]);
+  });
+
   it('plays the voice that was picked, with Jarvis off', async () => {
     const voice = TestBed.inject(Voice);
     const sent: Record<string, unknown>[] = [];

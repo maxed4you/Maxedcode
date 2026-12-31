@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { shortAddress } from '../../agent-settings/model-names';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
+import { SettingsGroup } from '../../settings/settings-group/settings-group';
 import { Icon } from '../../shared/icon/icon';
 import { ChosenStart } from '../interfaces/chosen-start';
 import { LaunchServer } from '../interfaces/launch-server';
@@ -11,11 +12,11 @@ import { WayForm } from '../way-form/way-form';
 import { waysListed } from '../ways-listed';
 
 /**
- * The ways a program starts, a card each: its own start (a model and a context), a script found on the disks, a
+ * The ways a program starts, a row each: its own start (a model and a context), a script found on the disks, a
  * way of the user's own. Only shown when there is a choice; "+ Add a way" opens the form for an own one.
  */
 @Component({
-  imports: [Icon, LanguagePipe, WayForm],
+  imports: [Icon, LanguagePipe, SettingsGroup, WayForm],
   selector: 'mx-way-list',
   styleUrl: './way-list.scss',
   templateUrl: './way-list.html',

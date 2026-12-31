@@ -144,14 +144,27 @@ class Service:
             time.sleep(0.05)
         user32.UnregisterHotKey(None, 1)
 
-    def press(self):
-        """The key or a click on the orb: silence it while it speaks or works, else listen."""
+    def tap(self):
+        """A click on the orb: only the microphone, off and on; asleep it is called. Never the answer or the turn."""
         t = self.talk
         if t.learning:
             t.learn(False)
         elif t.muted:
-            t.mute(False)
+            t.unmute()
+        elif t.dictating:
+            t.dictate(False)
+        elif t.speaking or t.brain.busy or t.approval or t.awake:
+            t.mute(True)
+        else:
             t.called()
+
+    def press(self):
+        """The key: silence it while it speaks or works, else listen."""
+        t = self.talk
+        if t.learning:
+            t.learn(False)
+        elif t.muted:
+            t.unmute()
         elif t.speaking or t.brain.busy or t.dictating:
             t.dictating = 0.0
             t.stop()
@@ -229,7 +242,7 @@ class Service:
                 t.speaker.close()
                 if not t.muted:
                     t.mic.open()
-            if before["language"] != self.cfg["language"]:
+            if any(before[k] != self.cfg[k] for k in ("language", "recognizer")):
                 self.relearn()
             return {"settings": self.cfg, "restart": any(before[k] != self.cfg[k] for k in ("threads", "device"))}
         elif what == "relearn":                          # the recognizer of another language has been downloaded

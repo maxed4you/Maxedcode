@@ -772,6 +772,13 @@ class WebAppStressTests(unittest.TestCase):
         self.assertEqual(status, 200, data)
         self.assertTrue(str(data.get("text")).strip())
         self.assertEqual(self.app.api("POST", "/api/btw", {"session": "app-any"})[0], 400)
+        # the window asks for the lines as they are written, under the name it gave the question
+        status, raw = self.app.request("POST", "/api/btw", {"question": "what is 2+2", "cwd": str(self.work),
+                                                            "stream": True, "id": "btw-page-1"})[::2]
+        said = [json.loads(x) for x in raw.splitlines() if x.strip()]
+        self.assertEqual((status, {x["id"] for x in said}), (200, {"btw-page-1"}))
+        self.assertEqual([x["type"] for x in said if x["type"] != "btw_delta"], ["btw"])
+        self.assertEqual("".join(x.get("text", "") for x in said[:-1]).strip(), said[-1]["text"])
 
     def test_terminals(self):
         a = self.app

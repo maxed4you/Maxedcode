@@ -175,6 +175,8 @@ export class Composer {
     if (this.menus.current()?.options.keyboard) return; // the "/" or "@" menu takes Enter, Tab and the arrows
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
+      // nothing typed: the side answer that was read goes, not the running turn
+      if (!this.hasDraft() && this.sideQuestions.dismiss(this.session())) return;
       this.submit();
     }
   }
@@ -228,12 +230,12 @@ export class Composer {
     this.layout.focusInput();
   }
 
-  /** As in the terminal: Esc first takes back the unread messages, then twice in a row stops the turn. */
+  /** As in the terminal: Esc closes a side answer, then takes back the unread messages, then twice in a row stops the turn. */
   protected onEscape(event: Event): void {
-    const busy = this.menus.current() || this.lightbox.isOpen() || this.sideQuestions.popup() || this.layout.settingsOpen();
+    const busy = this.menus.current() || this.lightbox.isOpen() || this.layout.settingsOpen();
     if (event.defaultPrevented || busy || this.modelMenuOpen()) return;
     const session = this.session();
-    if (!session.running()) return;
+    if (this.sideQuestions.dismiss(session) || !session.running()) return;
     if (session.steers().length) {
       [...session.steers()].reverse().forEach((steer) => this.turns.takeBack(session, steer, true));
       return;

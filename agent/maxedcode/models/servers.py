@@ -329,6 +329,10 @@ def loaded_model(base, key="", kind="", timeout=3):
         ids = model_ids(base, key, timeout)
         if ids and len(ids) == 1:
             return ids[0]
+        if ids:             # several: Basalt and llama.cpp's router say which one is in memory
+            rows = _list(_d(get(str(base).rstrip("/") + "/models", key, timeout)).get("data"))
+            on = [m["id"] for m in rows if isinstance(m, dict) and m.get("id") and _d(m.get("status")).get("value") == "loaded"]
+            return str(on[0]) if len(on) == 1 else None
     return None
 
 

@@ -205,6 +205,6 @@ def provider(name, c, interactive, say=None):
 
 async def login(name, c, say=None):
     """Signs in to one server now (the browser opens when it has no tokens yet). -> the number of its tools."""
-    from mcp import Client
-    async with Client(c["url"], auth=provider(name, c, True, say)) as client:
+    from .mcp import web_client
+    async with web_client(c["url"], c.get("headers"), provider(name, c, True, say)) as client:
         return len((await client.list_tools()).tools)

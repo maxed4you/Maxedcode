@@ -81,10 +81,11 @@ and at startup there were 7 such requests (maxed hung for 14 s). When the local 
 and no other one runs to follow, the TUI says so at start (`AgentApp.server_down`: the settings file, then a choice:
 start it again from launch.json's recent starts, /local, /server, open connection.json); a message sent while it is off
 (`local_server_down`) stays in the input and gets the same choice.
-A server that comes up later, or still loaded its model when asked, is read by itself (`config.CTX_KNOWN` = it told its window):
+A server that comes up later, or still loaded its model when asked, is read by itself (`config.CTX_KNOWN` = it told its window,
+`MODEL_KNOWN` = its model: the name may come later than the window, so it is asked until both are there, `server_read`):
 the TUI looks every 3 s (`AgentApp.watch_server`, closes the "is not running" question) and before a turn (`window_unread`);
 until the server has answered once it also looks for another one on this PC every 12 s (`follow_other`, `launch.follow_target`);
-headless asks again after the first reply, the window's server asks in the background and gives `ctx` in `/api/model-state`.
+headless asks again after the first reply, the window's server asks in the background and gives `ctx` and `model` in `/api/model-state`.
 ```
 python local_agent.py --print "prompt" [--json]   # headless, no UI, everything auto-approved
 python run_all_tests.py                    # regression tests (see CONTRIBUTING.md)
@@ -174,7 +175,9 @@ line (a quoted image path, `@path`, `[File "name" …]` for an upload): `joinMes
 back into cards (`ui/src/app/chat/message/message-format.ts`),
 `util.title_text` keeps them out of titles. A running turn also takes mid-turn asks through its control folder
 (`AGENT_CONTROL_DIR`, `~\.maxedcode-app\control\<sid>`): `/btw` during a turn is a file there, answered between the
-turn's steps as a `btw` line (the TUI's way, out of the history; a message sent during a turn is a file there too:
+turn's steps in lines of its own (`btw_start`, `btw_delta` with reasoning / text as they are written, `btw` with the
+whole answer; the TUI's way, out of the history). Without a turn `POST /api/btw {stream: true, id}` answers with the same
+lines. The page shows it as a card over the input (`side-questions/side-dock`), never over the chat (a message sent during a turn is a file there too:
 `/api/steer` → `headless.take_steer` puts it into the history as a user message between two steps, as in the TUI, and one
 the turn never read comes back to the page (`steer_left`); btw files left when the turn ends are answered by the
 server itself, `Run.answer_leftover_btw`), and a mode switch (`/api/mode`, `mode.json`) applies from the next step —
@@ -366,6 +369,7 @@ agent/
    │                     owner.py — "answer only me" (setting `owner`, off by default): a voiceprint from 4 read lines (owner.json, no
    │                     recording), CAM++ in sherpa-onnx, 28 MB fetched when it learns the voice; checked in Talk.allowed after text.decide; `maxed voice learn | forget`
    │                     Mute is only the microphone (never stops the turn); the window's microphone button mutes during a talk, else dictates.
+   │                     A click on the orb is the same (Service.tap); the hotkey (press) and the stop button of the orb's bar silence and stop it.
    │                     Talked over (Talk.make_way): quieter at once, paused after HOLD, then dropped or read on from the same place
    ├─ chrome/            the user's own browser: extension/ (MV3, trimmed-down OpenSidekick), host.py (native messaging,
    │                     port for the agent), `python -m maxedcode.chrome on|off|status`; tool — tools/browser.py
@@ -380,8 +384,11 @@ agent/
    ├─ plat.py            what differs between Windows, macOS and Linux outside the shell tool
    └─ tui/                the terminal's screen (textual)
       ├─ app.py          AgentApp: dialog loop, commands, compaction, confirmations, hooks, tool calls (the largest file)
+      ├─ keys.py         shortcuts in any keyboard layout: every key press passes AgentApp.on_event -> normalize (ctrl+з -> ctrl+p),
+      │                  so a Binding or a comparison of e.key names only the Latin letter
       ├─ widgets.py      Card (tool card), TodoPanel, TaskProgress, Prompt (input field), Chat, text selection
-      └─ screens.py      modal screens: Pick, BtwScreen, HistoryScreen (/history, Del — delete),
+      ├─ aside.py        SideAnswer: a /btw question and its answer, a panel between the chat and the input (#aside in app.py)
+      └─ screens.py      modal screens: Pick, HistoryScreen (/history, Del — delete),
                          CommandPalette (Ctrl+P), EditorScreen, Cloud*Screen
                          (subagent tab / another session during a turn — not a modal, but #peek in app.py)
 tests/                   test_*.py, the suite list is in run_all_tests.py

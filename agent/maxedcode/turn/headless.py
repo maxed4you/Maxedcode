@@ -301,10 +301,10 @@ def out(x):
         print(json.dumps(x, ensure_ascii=False), flush=True)
 
 
-def live_delta(request_id):
+def live_delta(request_id, kind="delta"):
     """stream-json only: the new reasoning/text of a streamed reply as `delta` events (a GUI shows the
     reply as it is written). A retried request starts its text again: `reset` tells the reader to drop
-    what it showed for this id."""
+    what it showed for this id. kind: the events' type (a side question of a running turn: `btw_delta`)."""
     if FORMAT != "stream-json":
         return None
     seen = {"r": 0, "t": 0}
@@ -313,13 +313,36 @@ def live_delta(request_id):
         r, t = reasoning[seen["r"]:], content[seen["t"]:]
         seen.update(r=len(reasoning), t=len(content))
         if r or t:
-            out({"type": "delta", "id": request_id, **({"reasoning": r} if r else {}), **({"text": t} if t else {})})
+            out({"type": kind, "id": request_id, **({"reasoning": r} if r else {}), **({"text": t} if t else {})})
 
     def restart():
         """Called before every attempt: after a failed one the shown text is dropped."""
         if seen["r"] or seen["t"]:
-            out({"type": "delta", "id": request_id, "reset": True})
+            out({"type": kind, "id": request_id, "reset": True})
         seen.update(r=0, t=0)
+    on_delta.restart = restart
+    return on_delta
+
+
+def side_delta(request_id, kind="delta"):
+    """live_delta for a side question: the page shows its lines as they are, so reasoning that a server leaves in
+    the text (<think>) goes out as reasoning. What was sent and turned out otherwise is taken back with `reset`."""
+    live = live_delta(request_id, kind)
+    if live is None:
+        return None
+    sent = ["", ""]
+
+    def on_delta(reasoning, content):
+        inside, text = split_think(content) if "think>" in content else ("", content)
+        now = [reasoning + inside, text]
+        if not all(new.startswith(old) for new, old in zip(now, sent)):
+            live.restart()
+        sent[:] = now
+        live(*now)
+
+    def restart():
+        sent[:] = ["", ""]
+        live.restart()
     on_delta.restart = restart
     return on_delta
 
@@ -862,12 +885,15 @@ async def local_command(prompt, client, msgs, sid, name):
     return True
 
 
-async def side_answer(client, msgs, sid, q):
-    """--btw: one side question after the session's history (the TUI's /btw); nothing is saved.
+NO_SIDE_ANSWER = "(no answer: the model tried to call a tool — ask again, or ask in the main chat)"
+
+
+async def ask_aside(client, msgs, sid, q, live):
+    """One side question after the session's history (the TUI's /btw) -> its answer; nothing is saved.
 
     The request is the session's own prefix (same tools, effort and cache key) plus the question, so the
     server reads only the question; the fork point is pinned like the TUI's, so the side tail does not
-    push out the checkpoint the conversation resumes from."""
+    push out the checkpoint the conversation resumes from. live: side_delta, or None."""
     tools = current_tool_specs()
     eb = {"top_k": top_k_for(MODEL), "min_p": min_p_for(MODEL),
           **cache_extra_body(os.getcwd(), sid), **effort_body(EFFORT)}
@@ -876,13 +902,18 @@ async def side_answer(client, msgs, sid, q):
     ask = {"role": "user", "content": BTW_ASK.format(q=q.strip())}
 
     async def request():
-        return await stream_completion(client, live_delta("btw"), model=MODEL, messages=[*prefix, ask],
+        if live:
+            live.restart()
+        return await stream_completion(client, live, model=MODEL, messages=[*prefix, ask],
                                        tools=tools, extra_body=eb, **sampling_for(MODEL))
-    t0 = time.monotonic()
     r, _looped = await llmretry.call(request)
-    m = r.choices[0].message
-    answer = split_think(str(m.content or ""))[1].strip() or \
-        "(no answer: the model tried to call a tool — ask again, or ask in the main chat)"
+    return split_think(str(r.choices[0].message.content or ""))[1].strip() or NO_SIDE_ANSWER
+
+
+async def side_answer(client, msgs, sid, q):
+    """--btw: one side question as a run of its own."""
+    t0 = time.monotonic()
+    answer = await ask_aside(client, msgs, sid, q, side_delta("btw"))
     T.update(model_calls=1, model_ms=int((time.monotonic() - t0) * 1000))
     if FORMAT == "stream-json":
         out({"type": "result", "result": answer, "session_id": sid, "timing": dict(T), "btw": True})
@@ -903,27 +934,18 @@ def apply_window_mode(m):
 
 
 async def control_btw(client, msgs, sid, rid, q):
-    """One /btw while the turn runs: the same pinned fork as side_answer, but the answer goes out as a "btw"
-    line of the turn — nothing streams into the answer widget and nothing enters the history."""
-    tools = current_tool_specs()
-    eb = {"top_k": top_k_for(MODEL), "min_p": min_p_for(MODEL),
-          **cache_extra_body(os.getcwd(), sid), **effort_body(EFFORT)}
-    prefix = wire(sanitize_tool_history(msgs, tools))
-    cachekey.pin(eb, len(prefix))
-    ask = {"role": "user", "content": BTW_ASK.format(q=q.strip())}
-
-    async def request():
-        return await stream_completion(client, None, model=MODEL, messages=[*prefix, ask],
-                                       tools=tools, extra_body=eb, **sampling_for(MODEL))
-    try:
-        r, _looped = await llmretry.call(request)
-        m = r.choices[0].message
-        text = split_think(str(m.content or ""))[1].strip() or \
-            "(no answer: the model tried to call a tool — ask again, or ask in the main chat)"
-    except Exception as e:
-        text = "Side question failed: " + str(e)[:200]
+    """One /btw while the turn runs: the same question as side_answer, in lines of its own among the turn's —
+    `btw_start` (its turn has come), `btw_delta` (reasoning and text as they are written), `btw` (the whole answer).
+    None of it goes into the turn's answer or the history."""
     if FORMAT == "stream-json":
-        out({"type": "btw", "id": rid, "question": q, "text": text})
+        out({"type": "btw_start", "id": rid, "question": q})
+    failed = {}
+    try:
+        text = await ask_aside(client, msgs, sid, q, side_delta(rid, "btw_delta"))
+    except Exception as e:
+        text, failed = "Side question failed: " + str(e)[:200], {"failed": True}
+    if FORMAT == "stream-json":
+        out({"type": "btw", "id": rid, "question": q, "text": text, **failed})
 
 
 def steer_waiting():
@@ -1076,6 +1098,9 @@ async def _run_impl(prompt, as_json=False, sid=None):
             if not any(st["status"].startswith("connecting") for st in MCPS.srv.values()):
                 break
             await asyncio.sleep(0.1)
+        for n, st in MCPS.srv.items():        # its tools are missing: said, or a broken server looks like one that works
+            if str(st["status"]).startswith("error"):
+                notice("mcp", f"MCP {n}: {st['status']}")
     repo_map_enabled = prompt_needs_repo_map(prompt)
     repo_map = await asyncio.to_thread(build_repo_map, os.getcwd()) if repo_map_enabled else ""
     last_repo_map = next((m.get("content", "") for m in reversed(msgs)

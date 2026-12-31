@@ -1,36 +1,37 @@
 @if (listed()) {
-  <div class="label">{{ 'runHow' | language }}</div>
-  <div class="list">
-    @for (way of server().ways; track way.id) {
-      <div class="choice" role="radio" tabindex="0" [class.on]="way.id === chosen().way" [attr.aria-checked]="way.id === chosen().way" [title]="sub(way)" (click)="pick(way)" (keydown.enter)="pick(way)">
-        <span class="radio"></span>
-        <span class="info">
-          <span class="name">{{ title(way) }}</span>
-          @if (way.source === 'own' || way.source === 'engine') {
-            <span class="sub">{{ sub(way) }}</span>
-          } @else if (way.note) {
-            <span class="sub">{{ way.note }}</span>
+  <mx-settings-group [title]="'runHow' | language">
+    <div role="radiogroup" [attr.aria-label]="'runHow' | language">
+      @for (way of server().ways; track way.id) {
+        <div class="choice" role="radio" tabindex="0" [class.on]="way.id === chosen().way" [attr.aria-checked]="way.id === chosen().way" [title]="sub(way)" (click)="pick(way)" (keydown.enter)="pick(way)">
+          <span class="radio"></span>
+          <span class="info">
+            <span class="name">{{ title(way) }}</span>
+            @if (way.source === 'own' || way.source === 'engine') {
+              <span class="sub">{{ sub(way) }}</span>
+            } @else if (way.note) {
+              <span class="sub">{{ way.note }}</span>
+            }
+          </span>
+          @if (tagKey(way)) {
+            <span class="tag">{{ tagKey(way) | language }}</span>
           }
-        </span>
-        @if (tagKey(way)) {
-          <span class="tag">{{ tagKey(way) | language }}</span>
+          @if (way.source === 'own') {
+            <button type="button" class="icon-btn" [title]="'wayEdit' | language" (click)="edit(way); $event.stopPropagation()"><mx-icon name="pencil" /></button>
+            <button type="button" class="icon-btn" [title]="'remove' | language" (click)="remove(way); $event.stopPropagation()"><mx-icon name="x" /></button>
+          }
+        </div>
+      } @empty {
+        @if (!editing()) {
+          <div class="none">{{ 'wayOtherNone' | language }}</div>
         }
-        @if (way.source === 'own') {
-          <button type="button" class="icon-btn" [title]="'wayEdit' | language" (click)="edit(way); $event.stopPropagation()"><mx-icon name="pencil" /></button>
-          <button type="button" class="icon-btn" [title]="'remove' | language" (click)="remove(way); $event.stopPropagation()"><mx-icon name="x" /></button>
-        }
-      </div>
-    } @empty {
-      @if (!editing()) {
-        <div class="none">{{ 'wayOtherNone' | language }}</div>
+      }
+    </div>
+    @if (canAdd()) {
+      @if (editing()) {
+        <mx-way-form [server]="server()" />
+      } @else {
+        <button type="button" class="add" (click)="add()"><mx-icon name="plus" />{{ 'wayAdd' | language }}</button>
       }
     }
-  </div>
-}
-@if (listed() && canAdd()) {
-  @if (editing()) {
-    <mx-way-form [server]="server()" />
-  } @else {
-    <button type="button" class="btn small link add" (click)="add()">+ {{ 'wayAdd' | language }}</button>
-  }
+  </mx-settings-group>
 }

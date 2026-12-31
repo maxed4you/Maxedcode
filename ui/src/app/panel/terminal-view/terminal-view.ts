@@ -13,6 +13,7 @@ import { Icon } from '../../shared/icon/icon';
 import { LOCAL_PAGE } from '../constants/local-page';
 import { PanelTab } from '../interfaces/panel-tab';
 import { Panel } from '../panel';
+import { isTabKey } from '../tab-keys';
 import { screenText } from './screen-text';
 
 /** The terminal's colours: dark in both themes, as terminals are. */
@@ -70,7 +71,7 @@ export class TerminalView {
   constructor() {
     this.terminal.loadAddon(this.fit);
     this.terminal.loadAddon(new WebLinksAddon((event, url) => this.openLink(event, url)));
-    this.terminal.attachCustomKeyEventHandler((event) => !this.copies(event));
+    this.terminal.attachCustomKeyEventHandler((event) => !isTabKey(event) && !this.copies(event));
     this.terminal.onData((data) => this.send(data));
     this.terminal.onResize(({ cols, rows }) => {
       if (this.id) this.server.post('/api/pty-resize', { id: this.id, cols, rows }).catch(() => undefined);

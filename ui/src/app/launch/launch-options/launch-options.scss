@@ -1,44 +1,49 @@
 @use 'controls';
+@use 'settings';
 
 @include controls.buttons;
-
 @include controls.fields;
-
 @include controls.tags;
 
+:host {
+  display: block;
+  @include settings.divider;
+}
+
 .more {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  align-self: flex-start;
-  padding: 4px 2px;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 16px;
+  text-align: left;
   color: var(--muted);
-  font-size: 13px;
 
   &:hover {
-    color: var(--text);
+    background: var(--hover);
   }
 
-  mx-icon {
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .name {
+    flex: 1;
+    color: var(--strong);
+  }
+
+  .turn {
+    display: flex;
     transition: transform 0.15s ease;
   }
 
-  &.open mx-icon {
+  &.open .turn {
     transform: rotate(90deg);
   }
 }
 
-.tag {
-  font-size: 12px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  border: 1px solid var(--line2);
-}
-
-.opts {
-  margin: 0 -16px 4px;
-
-  > .btn {
-    margin-left: 10px;
-  }
+.reset {
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
 }

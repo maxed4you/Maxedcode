@@ -1,35 +1,32 @@
 @use 'controls';
+@use 'settings';
 
-// A list of choices drawn as rows with a round radio (the ways to start, the models): one is picked.
+// A list of choices drawn as the rows of a settings card, each with a round radio (the ways to start, the models):
+// one is picked.
 
-/// The list.
-@mixin list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0 -6px;
-  padding: 0 6px;
-}
-
-/// One row: `.radio`, then `.info` with `.name` and `.sub`, then tags or buttons. `.on` is the one picked.
+/// One row: `.radio`, then `.info` with `.name` and `.sub`, then tags or buttons. `.on` is the one picked: only its
+/// radio takes the accent.
 @mixin row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
-  padding: 9px 12px;
-  border-radius: var(--r-s);
+  min-height: 54px;
+  padding: 8px 16px;
   text-align: left;
+  @include settings.divider;
 
   &:hover {
     background: var(--hover);
   }
 
-  &.on {
-    background: var(--raised);
+  &:focus-visible {
+    outline-offset: -2px;
   }
 
   .radio {
+    display: grid;
+    place-items: center;
     width: 16px;
     height: 16px;
     flex: none;
@@ -38,7 +35,15 @@
   }
 
   &.on .radio {
-    box-shadow: inset 0 0 0 5px var(--accent);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+
+    &::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
   }
 
   .info {
@@ -57,24 +62,37 @@
     font-size: 12px;
     line-height: 18px;
     color: var(--muted);
+    @include controls.one-line;
   }
 
   .tag {
-    font-size: 12px;
-    line-height: 16px;
-    padding: 1px 6px;
-    border-radius: 4px;
-    border: 1px solid var(--line2);
-    color: var(--muted);
-
-    &.ok {
-      color: var(--ok);
-      border-color: color-mix(in srgb, var(--ok) 45%, transparent);
-    }
+    flex: none;
   }
 }
 
-/// A small heading above a list ("How to start", "Model").
+/// The last row of a list: adds one more. Its plus stands under the radios.
+@mixin add {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  text-align: left;
+  color: var(--muted);
+  @include settings.divider;
+
+  &:hover {
+    background: var(--hover);
+    color: var(--strong);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/// A small heading inside a card.
 @mixin label {
   font-size: 12px;
   font-weight: 600;
@@ -82,13 +100,12 @@
   margin-top: 6px;
 }
 
-/// A quiet box that says the list is empty.
+/// A quiet line that says the list is empty.
 @mixin none {
-  padding: 12px 14px;
-  border-radius: var(--r-l);
-  background: var(--panel);
+  padding: 14px 16px;
   color: var(--muted);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  @include settings.divider;
 }

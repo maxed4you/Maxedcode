@@ -12,8 +12,6 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px 16px;
-  border-radius: var(--r-l);
-  background: var(--panel);
 }
 
 .head {
@@ -42,8 +40,11 @@
   margin: 0;
 }
 
-.list {
-  @include choices.list;
+.list,
+.running {
+  margin: 0 -16px; // to the card's edges
+  border: solid var(--line);
+  border-width: 1px 0;
 }
 
 .choice {

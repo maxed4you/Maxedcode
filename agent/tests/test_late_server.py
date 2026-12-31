@@ -49,6 +49,7 @@ class ModelServer:
 
     def __init__(self):
         self.ctx, self.httpd = None, None
+        self.models = [{"id": "qwen-late"}]       # None: the list does not answer yet
         probe = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
         self.port = probe.server_address[1]
         probe.server_close()
@@ -94,8 +95,8 @@ class ModelServer:
             return {"status": "ok", "service": "basalt", "loading": not self.ctx, "max_context": self.ctx}
         if path == "/props" and self.ctx:
             return {"chat_template_caps": {"supports_preserve_reasoning": True}}
-        if path == "/v1/models" and self.ctx:
-            return {"data": [{"id": "qwen-late"}]}
+        if path == "/v1/models" and self.ctx and self.models:
+            return {"data": self.models}
         return None
 
     def stop(self):
@@ -116,6 +117,7 @@ class LateCase(unittest.TestCase):
                 (config, "BASE_URL", self.server.base), (config, "SERVER_KIND", ""), (config, "MODEL", "local"),
                 (config, "MODEL_SET", False), (config, "CHOSEN", ""), (config, "CTX_WINDOW", 65536),
                 (config, "CTX_SRC", "default"), (config, "CTX_KNOWN", False), (config, "KEEP_REASONING", False),
+                (config, "MODEL_KNOWN", False),
                 (appmod, "CTX_WINDOW", 65536), (appmod, "CTX_SRC", "default"), (appmod, "SERVER_LOOK", 0.1),
                 (servers, "offline", lambda: False), (launch, "follow_target", lambda base: None),
                 (launch, "restart_offer", lambda base, kind: {"label": "Basalt", "base": base, "program": None, "again": None}),
@@ -158,6 +160,42 @@ class TerminalTests(LateCase):
             await self.until(pilot, lambda: config.CTX_KNOWN, "the context is read")
             await self.until(pilot, lambda: S["model"] == "qwen-late", "the model")
             self.assertEqual((appmod.CTX_WINDOW, config.CTX_WINDOW), (131072, 131072))
+        self.drive(body)
+
+    def test_the_context_is_told_before_the_name_of_the_model(self):
+        self.server.models = None
+
+        async def body(app, pilot):
+            await self.until(pilot, lambda: isinstance(app.screen, Pick), "the question that it is off")
+            self.server.start(262144)
+            await self.until(pilot, lambda: appmod.CTX_WINDOW == 262144, "the context")
+            self.assertEqual(S["model"], "local")
+            self.server.models = [{"id": "qwen-late"}]
+            await self.until(pilot, lambda: S["model"] == "qwen-late", "the model")
+        self.drive(body)
+
+    def test_another_model_started_in_its_place_is_named_too(self):
+        self.server.start(131072)
+
+        async def body(app, pilot):
+            await self.until(pilot, lambda: S["model"] == "qwen-late", "the first model")
+            await asyncio.to_thread(self.server.stop)
+            await self.until(pilot, lambda: not config.CTX_KNOWN, "it is off")
+            self.server.models = None
+            self.server.start(262144)
+            await self.until(pilot, lambda: appmod.CTX_WINDOW == 262144, "the new context")
+            self.server.models = [{"id": "glimmer"}]
+            await self.until(pilot, lambda: S["model"] == "glimmer", "the new model")
+        self.drive(body)
+
+    def test_the_loaded_one_of_several_models_is_named(self):
+        self.server.models = [{"id": "a", "status": {"value": "unloaded"}}, {"id": "b", "status": {"value": "loading"}}]
+
+        async def body(app, pilot):
+            self.server.start(131072)
+            await self.until(pilot, lambda: appmod.CTX_WINDOW == 131072, "the context")
+            self.server.models = [{"id": "a", "status": {"value": "unloaded"}}, {"id": "b", "status": {"value": "loaded"}}]
+            await self.until(pilot, lambda: S["model"] == "b", "the loaded model")
         self.drive(body)
 
     def test_started_again_with_another_context(self):
@@ -264,6 +302,16 @@ class WindowTests(LateCase):
             self.assertEqual(self.state(lambda s: s["ctx"])["ctx"], 131072)
             self.server.stop()
             self.assertEqual(self.state(lambda s: not s["up"])["ctx"], 0)
+            self.state(lambda s: not window.WINDOW["asking"])
+
+    def test_the_page_learns_the_model_told_after_the_context(self):
+        self.server.models = None
+        with patch.object(launch, "server_settings", lambda: (self.server.base, "", "", None)), \
+                patch.dict(window.WINDOW, base=None, ctx=0, model="", asks=0, asking=False):
+            self.server.start(131072)
+            self.assertEqual(self.state(lambda s: s["ctx"])["model"], "")
+            self.server.models = [{"id": "qwen-late"}]
+            self.assertEqual(self.state(lambda s: s["model"])["model"], "qwen-late")
             self.state(lambda s: not window.WINDOW["asking"])
 
 
