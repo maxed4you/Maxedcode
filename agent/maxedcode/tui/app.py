@@ -14,8 +14,8 @@ from pathlib import Path
 
 import openai
 from openai import AsyncOpenAI
-from rich.markdown import Markdown
 from rich.text import Text
+from rich.console import Group
 from rich.table import Table
 from textual.app import App, ComposeResult
 from textual.binding import Binding
@@ -48,7 +48,9 @@ from ..tools.pysrc import tool_pysrc
 from ..shelltool import NAME as SHELL_TOOL
 from .screens import BtwScreen, CloudApprovalScreen, CloudSetupScreen, CommandPalette, EditorScreen, EffortScreen, HistoryScreen, LinkScreen, Pick
 from .widgets import PATH_HINT_MAX, IMAGE_EXT, Card, ChangeCard, Chat, Chrome, Prompt, SelStatic, TaskProgress, TodoPanel
-from .links import chat_md, open_url
+from . import look
+from .look import markdown
+from .links import open_url
 from ..tools.filewatch import KEEP_TEXT, FileWatch, saved_changes, scratch_note, watched_files
 from ..turn.loopguard import LoopGuard, PROMISE_NUDGE, collapse as collapse_loop, judge_stalled, needs_judge, stalled_promise
 from ..turn.events import EventEmitter, EventMetrics
@@ -131,8 +133,8 @@ def logo():
                 t.append(" ")
             for px in LOGO_GLYPHS[ch][row]:
                 t.append("█" if px == "░" else px, style=LOGO_FILL if px == "░" else LOGO_ROWS[row])
-        t.append(tail[row], style="bold #e8e8e8")
-    t.append("\nlocal-first coding agent", style="#6b7280")
+        t.append(tail[row], style="bold #f2f2f2")
+    t.append("\nlocal-first coding agent", style="#7a7a7a")
     return t
 
 def git_branch(cwd=None):
@@ -147,8 +149,8 @@ def git_branch(cwd=None):
     return ""
 
 # Palette for service output: old style names → soft colors (pure ANSI cyan/yellow/red hurt the eyes)
-NOTE_STYLES = {"cyan": "#c9d1d9", "green": "#98c379", "yellow": "#e5c07b", "red": "#e06c75",
-               "grey70": "#b0b5bd", "grey62": "#9aa0a8", "white": "#d4d4d4"}
+NOTE_STYLES = {"cyan": "#c8c8c8", "green": "#98c379", "yellow": "#e5c07b", "red": "#e06c75",
+               "grey70": "#b0b0b0", "grey62": "#9a9a9a", "white": "#c8c8c8"}
 MODE_HINTS = {"manual": "asks before edits and commands", "accept-edits": "edits without asking, commands ask",
               "auto": "tools run without asking", "plan": "read and search only, no edits"}
 
@@ -162,41 +164,64 @@ def failed(result):
                             "The user did not"))
 
 
-def help_text(app=None):
-    """/help: commands in the same groups as in Ctrl+P; under each command — its current value
-    (the same as shown in Ctrl+P), and a short key cheat sheet."""
+def help_rows(app=None):
+    """What /help says, row by row: (heading,) or (name, what it does, its value now, the value's style). The commands
+    are in the same groups as in Ctrl+P, with the same values, then the keys."""
     from .screens import PALETTE_GROUPS, command_badge
-    t, listed = Text(), set()
-    width = max(len(k) for k in CMDS) + 2
+    rows, listed = [], set()
     groups = [*PALETTE_GROUPS, ("other", tuple(k for k in CMDS if all(k not in g for _, g in PALETTE_GROUPS)))]
     for title, names in groups:
         names = [n for n in names if n in CMDS and n not in listed]
         if not names:
             continue
-        t.append(("\n" if t else "") + title + "\n", style="bold #d97757")
+        rows.append((title,))
         for n in names:
             listed.add(n)
-            t.append(f"  {n:<{width}}", style="bold #e0e0e0")
-            t.append(CMDS[n] + "\n", style="#9aa0a8")
-            value, style = command_badge(app, n) if app else ("", "")
-            if value:
-                t.append(" " * (width + 2) + ("" if value.startswith("●") else "now "), style="grey42")
-                t.append(value + "\n", style=style)
-    t.append("\nkeys\n", style="bold #d97757")
+            rows.append((n, CMDS[n], *(command_badge(app, n) if app else ("", ""))))
     newline = "Alt+Enter" if IN_VSCODE else "Ctrl+J, Alt+Enter"   # VS Code takes Ctrl+J
-    for key, what in ((key_label(PALETTE_KEY), "command deck: search, ↑↓, Enter run, Tab insert"),
-                      (key_label(EDITOR_KEY), "prompt editor: a big field for a long prompt, Ctrl+S puts it back"),
-                      ("Shift+Enter", f"new line (also {newline}, or \\ at the end of the line)"),
-                      ("Shift+Tab", "cycle mode: manual → accept-edits → auto → plan"),
-                      ("Ctrl+N", "new session · Ctrl+Left/Right switch tabs"),
-                      ("Esc", "take back an unread message / interrupt the model"),
-                      ("Alt+V", "paste an image · drag files into the window to attach them"),
-                      ("@path", "attach a file (@path#10-40 for lines)"),
-                      ("/copy", "copy the chat · /copy last — the last reply · drag to select text")):
-        t.append(f"  {key:<{width}}", style="bold #e0e0e0")
-        t.append(what + "\n", style="#9aa0a8")
-    t.rstrip()
-    return t
+    rows.append(("keys",))
+    rows += [(key, what, "", "") for key, what in (
+        (key_label(PALETTE_KEY), "command deck: search, ↑↓, Enter run, Tab insert"),
+        (key_label(EDITOR_KEY), "prompt editor: a big field for a long prompt, Ctrl+S puts it back"),
+        ("Shift+Enter", f"new line (also {newline}, or \\ at the end of the line)"),
+        ("Shift+Tab", "cycle mode: manual → accept-edits → auto → plan"),
+        ("Ctrl+N", "new session · Ctrl+Left/Right switch tabs"),
+        ("Esc", "take back an unread message / interrupt the model"),
+        ("Alt+V", "paste an image · drag files into the window to attach them"),
+        ("@path", "attach a file (@path#10-40 for lines)"),
+        ("/copy", "copy the chat · /copy last — the last reply · drag to select text"))]
+    return rows
+
+
+def help_text(app=None):
+    """/help as plain lines: what is copied."""
+    rows = help_rows(app)
+    width = max(len(row[0]) for row in rows if len(row) > 1) + 2
+    lines = []
+    for row in rows:
+        if len(row) == 1:
+            lines.append(("\n" if lines else "") + row[0])
+            continue
+        name, what, value, _style = row
+        lines.append(f"  {name:<{width}}{what}" + (f"  [{value}]" if value else ""))
+    return Text("\n".join(lines))
+
+
+def help_view(app=None):
+    """/help as it is drawn: three columns, so a long line wraps inside its own and not under the names."""
+    grid = Table.grid(padding=(0, 2, 0, 0), expand=True)
+    grid.add_column(no_wrap=True)
+    grid.add_column(ratio=1)
+    grid.add_column(justify="right", max_width=26, no_wrap=True, overflow="ellipsis")
+    for n, row in enumerate(help_rows(app)):
+        if len(row) == 1:
+            if n:
+                grid.add_row("", "", "")
+            grid.add_row(Text(row[0], style="bold #d97757"), "", "")
+            continue
+        name, what, value, style = row
+        grid.add_row(Text("  " + name, style="bold #f2f2f2"), Text(what, style="#9a9a9a"), Text(value, style=style or "grey50"))
+    return grid
 
 
 def split_row(left, right, below=None):
@@ -204,7 +229,7 @@ def split_row(left, right, below=None):
     can't get wider than the screen. The width used to be padded with spaces from App.size: the line came out
     a couple of characters wider than its slot, wrapped, the bottom panel grew, and the whole screen started
     scrolling ("ghosts" of the status line)."""
-    grid = Table.grid(expand=True)
+    grid = Table.grid(expand=True, padding=(0, 2, 0, 0))      # the two halves never touch
     grid.add_column(ratio=1, no_wrap=True, overflow="ellipsis")
     grid.add_column(justify="right", no_wrap=True, overflow="ellipsis")
     grid.add_row(left, right)
@@ -243,8 +268,8 @@ def sampling_text(model):
     if "frequency_penalty" in cur:
         rows.append(("frequency_penalty", cur["frequency_penalty"], None, ("frequency_penalty",)))
     t = Text()
-    t.append("sent with every request to ", style="#9aa0a8")
-    t.append(str(model), style="bold #e0e0e0")
+    t.append("sent with every request to ", style="#9a9a9a")
+    t.append(str(model), style="bold #f2f2f2")
     t.append("\n")
     for key, value, env, profile_keys in rows:
         if key in RUNTIME:
@@ -252,11 +277,11 @@ def sampling_text(model):
         elif any(k in profile for k in profile_keys):
             src, style = "model_settings in settings.json", "#98c379"
         elif env and os.environ.get(env):
-            src, style = f"env {env}", "#c9d1d9"
+            src, style = f"env {env}", "#c8c8c8"
         else:
             src, style = "default", "grey50"
-        t.append(f"  {key:<19}", style="#c9d1d9")
-        t.append(f"{value:<8g}" if isinstance(value, (int, float)) else f"{value!s:<8}", style="bold #e0e0e0")
+        t.append(f"  {key:<19}", style="#c8c8c8")
+        t.append(f"{value:<8g}" if isinstance(value, (int, float)) else f"{value!s:<8}", style="bold #f2f2f2")
         t.append(src + "\n", style=style)
     t.append("\nchange: /sampling temp=0.3 topk=20 top_p=0.95 · back to the settings: /sampling reset", style="grey50")
     return t
@@ -272,8 +297,8 @@ def permissions_text(rules, path):
         lines = plain.splitlines() or [""]
         shown = lines[0] if len(lines[0]) <= 110 else lines[0][:109] + "…"
         t.append(f"{i:>3}  ", style="grey42")
-        t.append(f"{kind_:<6}", style=f"bold {colors.get(kind_, '#c9d1d9')}")
-        t.append(shown, style="#c9d1d9")
+        t.append(f"{kind_:<6}", style=f"bold {colors.get(kind_, '#c8c8c8')}")
+        t.append(shown, style="#c8c8c8")
         if len(lines) > 1:
             t.append(f"  (+{len(lines) - 1} lines)", style="grey50")
         t.append("\n")
@@ -320,8 +345,10 @@ class AgentApp(App):
     CSS = """
     /* overflow: hidden — the main screen never scrolls as a whole: if something at the bottom grows,
        let the chat (1fr) shrink instead of the whole screen moving with "ghost" lines */
-    Screen { background: #000000; color: #d4d4d4; overflow: hidden hidden; }
-    Screen > .screen--selection { background: #2a2f38; color: #d4d4d4; }
+    Screen { background: #000000; color: #c8c8c8; overflow: hidden hidden; }
+    Screen > .screen--selection { background: #3a2a22; color: #c8c8c8; }
+    OptionList > .option-list--option-highlighted { background: #2b1d17; color: #f2f2f2; text-style: none; }
+    OptionList > .option-list--option-hover { background: #161616; }
     #welcome { height: 1fr; padding: 0 2; content-align: center bottom; text-align: center; }
     #home-hint, #home-pad { display: none; }
     /* Home page (OpenCode-style): logo, centered input box with an accent bar, hints under it */
@@ -334,48 +361,48 @@ class AgentApp(App):
     Screen.-home #home-pad { display: block; height: 1fr; }
     #chat { height: 1fr; padding: 0 2; scrollbar-size-vertical: 1; }
     #chat > Static, #chat > Collapsible { margin-bottom: 1; }
-    .user { background: #121519; padding: 0 1; border-left: thick #d97757; }
-    .note { padding: 0 1; border-left: outer #2c3138; }
+    .user { background: #161616; padding: 0 1; border-left: thick #d97757; }
+    .note { padding: 0 1; border-left: outer #2c2c2c; }
     Collapsible { border: none; padding: 0; background: transparent; }
     Collapsible > Static { color: #d97757; }
-    Collapsible > Contents { padding: 0 0 0 2; color: #8a8f98; }
-    #session-bar { height: 1; max-height: 1; background: #0a0a0a; }
-    #session-tabs { width: 1fr; height: 1; max-height: 1; background: #0a0a0a; padding: 0 1; scrollbar-size-horizontal: 0; }
+    Collapsible > Contents { padding: 0 0 0 2; color: #8a8a8a; }
+    #session-bar { height: 1; max-height: 1; background: #000000; }
+    #session-tabs { width: 1fr; height: 1; max-height: 1; background: #000000; padding: 0 1; scrollbar-size-horizontal: 0; }
     #session-tabs Button { height: 1; min-width: 0; max-width: 42; padding: 0; margin: 0; border: none;
-                           background: #0a0a0a; color: #6f6f6f; text-style: none; }
-    #session-tabs Button:hover { background: #1a1a1a; color: #d4d4d4; }
+                           background: #000000; color: #6f6f6f; text-style: none; }
+    #session-tabs Button:hover { background: #1a1a1a; color: #c8c8c8; }
     #session-tabs Button.active { background: #1c1c1c; color: #c8c8c8; }
     #session-tabs Button.running { color: #d97757; }
     #session-tabs Button.close-tab { color: #4a4a4a; margin: 0 1 0 0; }
     #session-tabs Button.close-tab:hover { background: #3a1d1d; color: #e06c75; }
-    /* a button, not a tab: accent background so "New session" isn't confused with the tabs */
+    /* a button, not a tab: the accent colour tells it from the tabs, quietly (it is not the main thing on the screen) */
     #new-session-tab { width: auto; min-width: 0; height: 1; padding: 0 1; margin: 0 1 0 0; border: none;
-                       background: #d97757; color: #0a0a0a; text-style: bold; }
-    #new-session-tab:hover { background: #e8936f; color: #0a0a0a; }
-    #new-session-tab:disabled { background: #2a2a2a; color: #5a5a5a; text-style: bold; }
+                       background: #1c1c1c; color: #d97757; text-style: bold; }
+    #new-session-tab:hover { background: #d97757; color: #160a05; }
+    #new-session-tab:disabled { background: #161616; color: #5a5a5a; text-style: bold; }
     /* always visible: how many tabs there are and how many the narrow strip hides; click — list of all */
     #tab-count { width: auto; min-width: 0; height: 1; padding: 0 1; margin: 0 1 0 0; border: none;
                  background: #1c1c1c; color: #9a9a9a; text-style: none; }
-    #tab-count:hover { background: #2a2a2a; color: #e0e0e0; }
-    #tab-count.hidden-tabs { background: #3a2a20; color: #e8936f; text-style: bold; }
+    #tab-count:hover { background: #2a2a2a; color: #f2f2f2; }
+    #tab-count.hidden-tabs { background: #3a2a20; color: #e08c6f; text-style: bold; }
     /* another tab looked at while the live session keeps running (or a subagent transcript) */
     #peek-wrap { display: none; height: 1fr; }
-    #peek-head { height: auto; padding: 0 2; background: #0e0b12; border-bottom: solid #2a2433; }
-    #peek-head.root { background: #0b0d10; border-bottom: solid #2c3138; }
+    #peek-head { height: auto; padding: 0 2; background: #0f0d12; border-bottom: solid #2a2433; }
+    #peek-head.root { background: #0d0d0d; border-bottom: solid #2c2c2c; }
     #peek { height: 1fr; padding: 0 2; scrollbar-size-vertical: 1; }
     #peek > Static, #peek > Collapsible { margin-bottom: 1; }
     /* subagent messages: a violet bar instead of the parent's orange one */
     .sub { border-left: outer #8a6bb0; padding-left: 1; }
-    .user.sub { background: #15121a; border-left: thick #8a6bb0; }
+    .user.sub { background: #151318; border-left: thick #8a6bb0; }
     #peek > .sub-tag { height: 1; margin-bottom: 0; }
     #busy { height: 1; padding: 0 2; color: #d97757; }
     /* Keep this row in the layout even when empty: copying must not move the chat
        under an active mouse selection. Keep it to one line so it cannot reflow. */
-    #copied { height: 1; max-height: 1; margin: 0 2; background: #121519; color: #7ec69a; }
-    #slash { display: none; height: auto; max-height: 9; margin: 0 2; border: round #33383f; background: #0b0d10; }
-#path-hint { display: none; height: 1; margin: 0 2; padding: 0 1; background: #0b0d10; color: #9aa0a8; }
+    #copied { height: 1; max-height: 1; margin: 0 2; background: transparent; color: #98c379; }
+    #slash { text-wrap: nowrap; text-overflow: ellipsis; display: none; height: auto; max-height: 9; margin: 0 2; border: round #2c2c2c; background: #0d0d0d; }
+#path-hint { display: none; height: 1; margin: 0 2; padding: 0 1; background: #0d0d0d; color: #9a9a9a; }
 Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
-    #inrow { height: auto; margin: 0 2; border-top: solid #33383f; border-bottom: solid #33383f; }
+    #inrow { height: auto; margin: 0 2; border-top: solid #2c2c2c; border-bottom: solid #2c2c2c; }
     #arrow { width: 2; color: #d97757; text-style: bold; }
     #inp { border: none; background: transparent; height: auto; min-height: 2; max-height: 10; padding: 0; }
     #inp:focus { border: none; }
@@ -388,58 +415,58 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
        full-screen wall: the chat history stays readable around it, so the context can be
        checked before choosing */
     Pick { align: center middle; background: #000000 30%; }
-    .dialog { width: 92; max-width: 95%; height: auto; max-height: 92%; padding: 1 2; background: #0e1013;
-              border: round #3a3f47; border-title-align: left; border-subtitle-align: right; }
+    .dialog { width: 92; max-width: 95%; height: auto; max-height: 92%; padding: 1 2; background: #0d0d0d;
+              border: round #2c2c2c; border-title-align: left; border-subtitle-align: right; }
     .dialog.wide { width: 120; }
     .dialog-title { margin-bottom: 1; }
     .dialog-body { margin-bottom: 1; }
     .dialog-label { margin-top: 1; }
     .dialog-scroll { height: auto; max-height: 40; margin-bottom: 1; scrollbar-size-vertical: 1;
-     scrollbar-color: #3a3f47; scrollbar-background: #0e1013; }
+     scrollbar-color: #2c2c2c; scrollbar-background: #0d0d0d; }
     #monitor-scroll { max-height: 40; }
-    .dialog Input { height: 3; border: round #2c3138; background: #0e1013; padding: 0 1; }
+    .dialog Input { height: 3; border: round #2c2c2c; background: #0d0d0d; padding: 0 1; }
     .dialog Input:focus { border: round #d97757; }
-    .dialog TextArea { border: round #2c3138; background: #0b0d10; }
+    .dialog TextArea { border: round #2c2c2c; background: #0d0d0d; }
     .dialog TextArea:focus { border: round #d97757; }
     #editor-area { height: 22; max-height: 70vh; }
     #cloud-task-review { height: 14; max-height: 50vh; }
-    .dialog OptionList, .dialog TextArea { scrollbar-size-vertical: 1; scrollbar-color: #3a3f47;
-                                           scrollbar-color-hover: #555b64; scrollbar-background: #0e1013; }
+    .dialog OptionList, .dialog TextArea { scrollbar-size-vertical: 1; scrollbar-color: #2c2c2c;
+                                           scrollbar-color-hover: #555555; scrollbar-background: #0d0d0d; }
     .dialog OptionList { height: auto; max-height: 18; border: none; background: transparent; padding: 0; }
     .dialog OptionList:focus { border: none; }
     .dialog OptionList > .option-list--option { padding: 0 1; }
-    .dialog OptionList > .option-list--option-highlighted { background: #1f2a33; text-style: none; }
-    .dialog OptionList > .option-list--option-hover { background: #171b20; }
+    .dialog OptionList > .option-list--option-highlighted { background: #2b1d17; text-style: none; }
+    .dialog OptionList > .option-list--option-hover { background: #161616; }
     .dialog-actions { height: 1; margin-top: 1; align: right middle; }
-    .dialog Button { height: 1; min-width: 0; padding: 0 1; margin: 0 0 0 2; border: none; background: #1f2329;
-                     color: #c9d1d9; text-style: none; }
-    .dialog Button:hover { background: #2c3138; }
-    .dialog Button:focus { background: #343a43; color: #ffffff; text-style: bold; }
-    .dialog Button.-primary { background: #d97757; color: #0e1013; text-style: bold; }
-    .dialog Button.-primary:hover, .dialog Button.-primary:focus { background: #ec9472; color: #0e1013; }
+    .dialog Button { height: 1; min-width: 0; padding: 0 1; margin: 0 0 0 2; border: none; background: #1f1f1f;
+                     color: #c8c8c8; text-style: none; }
+    .dialog Button:hover { background: #2c2c2c; }
+    .dialog Button:focus { background: #3a3a3a; color: #ffffff; text-style: bold; }
+    .dialog Button.-primary { background: #d97757; color: #0d0d0d; text-style: bold; }
+    .dialog Button.-primary:hover, .dialog Button.-primary:focus { background: #e08c6f; color: #0d0d0d; }
     .dialog Checkbox { border: none; background: transparent; padding: 0; margin-top: 1; }
     .dialog Checkbox:focus { border: none; }
-    .dialog Checkbox > .toggle--button { background: #2c3138; color: #2c3138; }
-    .dialog Checkbox.-on > .toggle--button { background: #2c3138; color: #98c379; }
+    .dialog Checkbox > .toggle--button { background: #2c2c2c; color: #2c2c2c; }
+    .dialog Checkbox.-on > .toggle--button { background: #2c2c2c; color: #98c379; }
     .dialog Checkbox:focus > .toggle--label { background: transparent; text-style: bold; }
     #cloud-error { height: auto; margin-top: 1; }
     #editor-count { height: 1; text-align: right; }
     CommandPalette { align: center top; background: #000000 65%; }
     SettingsDeck #deck { width: 96; }
-    #deck { width: 80; max-width: 95%; height: auto; max-height: 90%; margin-top: 3; padding: 0 1; background: #0e1013;
-            border: round #3a3f47; border-title-align: left; border-subtitle-align: right; }
-    #deck-search { height: 4; padding: 1 0 1 1; border-bottom: dashed #2a2e35; }
+    #deck { width: 80; max-width: 95%; height: auto; max-height: 90%; margin-top: 3; padding: 0 1; background: #0d0d0d;
+            border: round #2c2c2c; border-title-align: left; border-subtitle-align: right; }
+    #deck-search { height: 4; padding: 1 0 1 1; border-bottom: dashed #262626; }
     #deck-caret { width: 2; }
     #palette-input { width: 1fr; border: none; background: transparent; padding: 0; height: 1; }
     #palette-input:focus { border: none; }
     #palette-list { height: auto; max-height: 18; border: none; background: transparent; padding: 0; margin: 0;
-                    scrollbar-size-vertical: 1; scrollbar-color: #3a3f47; scrollbar-color-hover: #555b64; scrollbar-background: #0e1013; }
+                    scrollbar-size-vertical: 1; scrollbar-color: #2c2c2c; scrollbar-color-hover: #555555; scrollbar-background: #0d0d0d; }
     #palette-list:focus { border: none; }
     #palette-list > .option-list--option { padding: 0 1; }
     #palette-list > .option-list--option-disabled { text-opacity: 100%; text-style: none; }
-    #palette-list > .option-list--option-highlighted { background: #1f2a33; text-style: none; }
-    #palette-list > .option-list--option-hover { background: #171b20; }
-    #deck-detail { height: auto; min-height: 4; padding: 1 1 0 1; border-top: dashed #2a2e35; }
+    #palette-list > .option-list--option-highlighted { background: #2b1d17; text-style: none; }
+    #palette-list > .option-list--option-hover { background: #161616; }
+    #deck-detail { height: auto; min-height: 4; padding: 1 1 0 1; border-top: dashed #262626; }
     """
     BINDINGS = [Binding("ctrl+c", "cancel_or_quit", priority=True), Binding("ctrl+q", "quit", priority=True),
                 Binding("ctrl+n", "new_session", "New session", show=True),
@@ -597,6 +624,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
 
     async def on_mount(self):
         global CTX_WINDOW, CTX_SRC
+        look.dress(self)
         self.show_home(True)
         self.emit_event("agent_start", cwd=os.getcwd())
         self.progress_w = self.query_one("#task-progress", TaskProgress)
@@ -714,7 +742,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         t.append("\n\n")
         if cfg.get("configured"):
             t.append("cloud ", style="grey50")
-            t.append(str(cfg.get("model")), style="#7ec69a")
+            t.append(str(cfg.get("model")), style="#98c379")
             t.append(" ready · approval before every call", style="grey50")
         else:
             t.append("/cloud", style="#d97757")
@@ -1184,7 +1212,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                      style="grey50")
         else:
             waiting = sum(1 for q, _ in self._session_queue if q == sid)
-            t.append(f"◻ {title[:60]}", style="bold #c9d1d9")
+            t.append(f"◻ {title[:60]}", style="bold #c8c8c8")
             if self._live_busy():
                 t.append(f"\n⟳ agent busy in «{live[:40]}» — messages here wait{f' ({waiting})' if waiting else ''}"
                          " and start when it fully finishes · Esc — back", style="grey50")
@@ -1258,7 +1286,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             return
         body = Text(think.strip(), style="italic grey62")
         if text.strip():
-            body.append("\n\n" + text.strip(), style="#c9d1d9")
+            body.append("\n\n" + text.strip(), style="#c8c8c8")
         peek = self.query_one("#peek", Chat)
         if w is None:
             inner = SelStatic(body)
@@ -1371,7 +1399,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 task = delegated_task(m.get("content"))
                 if task:
                     head = "▸ task from the parent agent\n" if i == 0 else "▸ parent → subagent\n"
-                    out.append(SelStatic(Text.assemble((head, "bold #b48ead"), (task, "#c9d1d9")), classes="user sub"))
+                    out.append(SelStatic(Text.assemble((head, "bold #b48ead"), (task, "#c8c8c8")), classes="user sub"))
             elif role == "user" and (typed := visible_user_text(m.get("content"))):
                 out.append(SelStatic(Text("❯ " + typed), classes="user"))
             elif role == "assistant":
@@ -1383,7 +1411,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 if vis.strip():
                     if agent is not None:
                         out.append(Chrome(Text(f"◆ subagent A{agent}", style="bold #b48ead"), classes="sub-tag"))
-                    out.append(SelStatic(Markdown(chat_md(vis.strip())), classes="ans" + sub))
+                    out.append(SelStatic(markdown(vis.strip()), classes="ans" + sub))
                 for c in m.get("tool_calls") or []:
                     with suppress(Exception):
                         name, args = c["function"]["name"], json.loads(c["function"]["arguments"] or "{}")
@@ -1438,7 +1466,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             # line inside the input on the home screen: mode · model · context · effort
             a.append(dict(MODES)[cur].removesuffix(" mode").capitalize(), style=f"bold {c}")
             a.append(" · ", style="grey42")
-            a.append(str(S["model"]), style="bold #e0e0e0")
+            a.append(str(S["model"]), style="bold #f2f2f2")
             a.append(f" {CTX_WINDOW // 1000}k ctx", style="grey50")
             a.append(" · ", style="grey42")
             level = config.shown_effort(S["effort"])
@@ -1448,7 +1476,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             place = os.getcwd() + (f":{branch}" if branch else "")
             keys = Text()
             for key, what in HOTKEYS[1:]:   # the mode is already visible in the input
-                keys.append(("  " if keys else "") + key, style="bold #e0e0e0")
+                keys.append(("  " if keys else "") + key, style="bold #f2f2f2")
                 keys.append(" " + what, style="grey50")
             self.query_one("#home-hint", Static).update(split_row(Text(place, style="grey50"), keys))
             return
@@ -1458,7 +1486,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         # cheat sheet on the right: the most needed keys always visible (in a narrow window it gets cut, not the mode)
         keys = Text()
         for key, what in HOTKEYS[1:]:
-            keys.append(("   " if keys else "") + key, style="bold #c9d1d9")
+            keys.append(("   " if keys else "") + key, style="bold #c8c8c8")
             keys.append(" " + what, style="grey50")
         self.query_one("#modes", Static).update(split_row(a, keys))
 
@@ -1546,7 +1574,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         threading.Thread(target=to_clip, args=(text,), daemon=True).start()
         bar = self.query_one("#copied", Static)
         # Fixed single line; never include a multi-line preview that changes layout.
-        bar.update(Text("✓ copied to clipboard · %d characters" % len(text), style="#9ece6a"))
+        bar.update(Text("✓ copied to clipboard · %d characters" % len(text), style="#98c379"))
         if self._bar_timer:
             self._bar_timer.stop()
         self._bar_timer = self.set_timer(3, self.hide_bar)
@@ -1618,14 +1646,19 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 f"maxedcode {st['ready']} is downloaded: it installs at the next start (maxed --update: now)", "cyan")))
         update.check_async(ready)
 
-    async def note(self, text, style="grey62"):
+    async def note(self, text, style="grey62", view=None):
         """Service output to the chat. The first output of a slash command gets a "❯ /command" header,
-        so it's clear which command it belongs to; harsh ANSI colors are replaced with soft ones."""
+        so it's clear which command it belongs to; harsh ANSI colors are replaced with soft ones.
+        view: how it is drawn, when that is more than its text (a table); the text is what is copied."""
         body = text.copy() if isinstance(text, Text) else Text(strip_ansi(str(text)), style=NOTE_STYLES.get(style, style))
         echo, self._echo = getattr(self, "_echo", None), None
         if echo:
-            body = Text.assemble(("❯ ", "#d97757"), (echo, "bold #8a9099"), "\n", body)
-        return await self.put(SelStatic(body, classes="note"))
+            body = Text.assemble(("❯ ", "#d97757"), (echo, "bold #8a8a8a"), "\n", body)
+        if view is None:
+            return await self.put(SelStatic(body, classes="note"))
+        shown = SelStatic(Group(Text.assemble(("❯ ", "#d97757"), (echo, "bold #8a8a8a")), view) if echo else view, classes="note")
+        shown._sel_text = body.plain
+        return await self.put(shown)
 
     # ── slash menu ──
     def slash_open(self):
@@ -1636,7 +1669,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if t.startswith("/") and " " not in t and "\n" not in t:
             m = [(k, v) for k, v in CMDS.items() if k.startswith(t)]
             sl.clear_options()
-            sl.add_options([Option(f"{k:<10} {v}", id=k) for k, v in m])
+            width = max((len(k) for k, _ in m), default=0) + 2
+            sl.add_options([Option(Text.assemble((f"{k:<{width}}", "bold #f2f2f2"), (v, "#9a9a9a"), no_wrap=True, overflow="ellipsis"), id=k)
+                            for k, v in m])
             sl.display = bool(m)
             if m:
                 sl.highlighted = 0
@@ -1659,10 +1694,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         _start, _tok, cands = info
         shown = cands[:PATH_HINT_MAX]
         sel = p.selected_hint()
-        parts = [("»" + c + "«" if i == sel else c, "#d97757" if i == sel else "#9aa0a8")
+        parts = [("»" + c + "«" if i == sel else c, "#d97757" if i == sel else "#9a9a9a")
                  for i, c in enumerate(shown)]
         more = f"  (+{len(cands) - len(shown)})" if len(cands) > len(shown) else ""
-        hint.update(Text.assemble(*parts, ("   ↑↓ choose · ⇥ complete" + more, "#9aa0a8")))
+        hint.update(Text.assemble(*parts, ("   ↑↓ choose · ⇥ complete" + more, "#9a9a9a")))
         hint.display = True
 
     async def slash_accept(self, submit):
@@ -2104,8 +2139,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             else:
                 self.set_mode("plan" if cmd == "/plan" else "manual")
             cur = self.cur_mode()
-            await self.note(Text.assemble(("mode → ", "#9aa0a8"), (dict(MODES)[cur], f"bold {MODE_COLORS[cur]}"),
-                                          (f"  {MODE_HINTS.get(cur, '')}", "#9aa0a8")))
+            await self.note(Text.assemble(("mode → ", "#9a9a9a"), (dict(MODES)[cur], f"bold {MODE_COLORS[cur]}"),
+                                          (f"  {MODE_HINTS.get(cur, '')}", "#9a9a9a")))
         elif cmd == "/mcp":
             await self.mcp_cmd(arg)
         elif cmd == "/effort":
@@ -2160,9 +2195,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             self.refresh_status()
         elif cmd == "/context":
             report = Text(self.context_report(), style=NOTE_STYLES["cyan"])
-            report.highlight_regex(r"^\S.*:$", "bold #e0e0e0")
+            report.highlight_regex(r"^\S.*:$", "bold #f2f2f2")
             report.highlight_regex(r"▮+", "#d97757")
-            report.highlight_regex(r"TOTAL.*", "bold #e0e0e0")
+            report.highlight_regex(r"TOTAL.*", "bold #f2f2f2")
             await self.note(report)
         elif cmd == "/voice":
             from ..voice import tui as voice_tui
@@ -2381,7 +2416,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     await self.note(f"rewound to the point {n}: {r} file(s) restored, history cut to {len(self.msgs)} messages"
                                     + (f", {self.instate.count()} instruction(s) dropped" if dropped else ", instruction baseline kept"), "cyan")
         elif cmd == "/help":
-            await self.note(help_text(self))
+            await self.note(help_text(self), view=help_view(self))
         else:
             fm, body = skills.command_text(cmd[1:], arg.strip())
             if body and self.refused_busy(text):
@@ -2498,7 +2533,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
 
     def summary_view(self, text, title="✻ Context summary", collapsed=False):
         """Collapsible block with a compaction summary: after a compact the model works only from it."""
-        inner = SelStatic(Markdown(chat_md(text or "…")))
+        inner = SelStatic(markdown(text or "…"))
         w = Collapsible(inner, title=title, collapsed=collapsed)
         w.inner = inner
         return w
@@ -2521,7 +2556,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 return
             self._summary_w = await self.put(self.summary_view(body, "✻ Context summary — writing…"))
         else:
-            self._summary_w.inner.update(Markdown(chat_md(body or "…")))
+            self._summary_w.inner.update(markdown(body or "…"))
         self.chat.stick()
 
     async def summarize(self, old):
@@ -2687,7 +2722,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             self._summary_w = await self.put(self.summary_view(compact.summary_text(anchor), title))
         else:
             self._summary_w.title = title
-            self._summary_w.inner.update(Markdown(chat_md(compact.summary_text(anchor))))
+            self._summary_w.inner.update(markdown(compact.summary_text(anchor)))
         self._summary_w = None
         pending = [f"- [{t['status']}] {t['content']}" for t in self.todos if t.get("status") != "done"]
         if pending:
@@ -3699,7 +3734,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                         self.task_progress_guard.finish_by_tool()
                         if final_text:
                             self.msgs.append({"role": "assistant", "content": final_text})
-                            await self.put(SelStatic(Markdown(chat_md(final_text)), classes="ans"))
+                            await self.put(SelStatic(markdown(final_text), classes="ans"))
                         if self.todos and any(item["status"] != "done" for item in self.todos):
                             await self.note("Task checklist still has unfinished items; finish was explicit, but incomplete tasks remain.", "yellow")
                         return
@@ -4126,7 +4161,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if vis.strip() and text_w is None:
             text_w = await self.put(SelStatic("", classes="ans"))
         if text_w is not None:
-            text_w.update(Markdown(chat_md(vis.strip())))
+            text_w.update(markdown(vis.strip()))
             if think_w is not None and not collapsed:
                 think_w.collapsed, collapsed = True, True
         if final and think_w is not None:

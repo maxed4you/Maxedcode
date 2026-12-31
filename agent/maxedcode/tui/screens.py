@@ -1,6 +1,5 @@
 """Modal screens: picker, /btw, session history."""
 from contextlib import suppress
-from rich.markdown import Markdown
 from rich.text import Text
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -12,6 +11,7 @@ from textual.widgets import Static
 from textual.widgets.option_list import Option
 from textual.widgets import OptionList
 from ..util import ago, delete_session, list_sessions
+from .look import markdown
 from .widgets import SelStatic
 from ..turn.state import CMDS
 from ..turn import state
@@ -45,7 +45,7 @@ def keys_hint(*pairs):
     """Key hint for the bottom border of a window: "↑↓ select  esc close"."""
     t = Text()
     for key, what in pairs:
-        t.append(f" {key}", style="bold #d4d4d4")
+        t.append(f" {key}", style="bold #c8c8c8")
         t.append(f" {what} ", style="grey50")
     return t
 
@@ -73,15 +73,15 @@ class Pick(ModalScreen):
     def compose(self):
         with dialog("question", ("↑↓", "select"), ("1-9", "quick pick"),
                     *( ("PgUp/PgDn", "scroll"), ) if self.body else (), ("⏎", "choose"), ("esc", "cancel")):
-            yield Static(Text(self.title_, style="bold #e8e8e8"), id="ptitle", classes="dialog-title")
+            yield Static(Text(self.title_, style="bold #f2f2f2"), id="ptitle", classes="dialog-title")
             if self.body:
                 with VerticalScroll(classes="dialog-scroll"):
                     # the whole body: it scrolls (the dialog-scroll CSS caps its height)
-                    yield Static(Text(self.body[:20000], style="#9aa0a8"), id="pbody")
-            items = [Option(Text.assemble((f"{i + 1}  ", "grey50"), (str(o), "#d4d4d4")), id=str(i))
+                    yield Static(Text(self.body[:20000], style="#9a9a9a"), id="pbody")
+            items = [Option(Text.assemble((f"{i + 1}  ", "grey50"), (str(o), "#c8c8c8")), id=str(i))
                      for i, o in enumerate(self.opts)]
             if self.custom:
-                items.append(Option(Text.assemble(("✎  ", "grey50"), ("Custom answer…", "#d4d4d4")), id="custom"))
+                items.append(Option(Text.assemble(("✎  ", "grey50"), ("Custom answer…", "#c8c8c8")), id="custom"))
             yield OptionList(*items, id="plist")
             yield Input(placeholder="Custom answer, Enter — send", id="pin")
 
@@ -198,10 +198,10 @@ class EffortScreen(ModalScreen):
             for i, ch in enumerate(text):
                 if 0 <= c + i < self.W:
                     rows[r][c + i], fg[r][c + i] = ch, style
-        put(1, 4, "Faster", "#d4d4d4")
+        put(1, 4, "Faster", "#c8c8c8")
         put(1, self.W - 4 - len("Smarter"), "Smarter", "#ffffff")
-        put(2, 4, "─" * (self.W - 8), "#8a8f98")
-        put(2, self.sep, "┆", "#d4d4d4")
+        put(2, 4, "─" * (self.W - 8), "#8a8a8a")
+        put(2, self.sep, "┆", "#c8c8c8")
         put(2, cols[cur], "▲", "bold #ffffff")
         for name in self.levels:
             col = cols[name] - len(name) // 2
@@ -218,8 +218,8 @@ class EffortScreen(ModalScreen):
             if r < len(rows) - 1:
                 t.append("\n")
         self.query_one("#effort-scale", Static).update(t)
-        help_text = Text.assemble((cur, "bold #b69cff" if cur in ("ultra", "xhigh", "max") else "bold #e8e8e8"),
-                                  ("  " + EFFORT_HELP.get(cur, "This server's own reasoning level."), "#9aa0a8"))
+        help_text = Text.assemble((cur, "bold #b69cff" if cur in ("ultra", "xhigh", "max") else "bold #f2f2f2"),
+                                  ("  " + EFFORT_HELP.get(cur, "This server's own reasoning level."), "#9a9a9a"))
         self.query_one("#effort-help", Static).update(help_text)
 
     def action_move(self, delta):
@@ -249,10 +249,10 @@ class CloudApprovalScreen(ModalScreen):
     def compose(self):
         who = "Subagent" if self.source == "subagent" else "Local agent"
         with dialog("cloud request", ("tab", "switch"), ("⏎", "press"), ("esc", "send nothing"), wide=True):
-            yield Static(Text(f"{who} wants to ask the cloud model", style="bold #e8e8e8"), id="ptitle", classes="dialog-title")
+            yield Static(Text(f"{who} wants to ask the cloud model", style="bold #f2f2f2"), id="ptitle", classes="dialog-title")
             yield Static(Text(
                 "Only the text below is sent: no prior messages, files, logs or tools are attached.",
-                style="#9aa0a8"), id="cloud-approval-warning", classes="dialog-body")
+                style="#9a9a9a"), id="cloud-approval-warning", classes="dialog-body")
             yield TextArea(self.payload, id="cloud-task-review", read_only=True, soft_wrap=True, show_line_numbers=False)
             with Horizontal(id="cloud-actions", classes="dialog-actions"):
                 yield Button("Cancel", id="cloud-reject")
@@ -285,10 +285,10 @@ class LinkScreen(ModalScreen):
 
     def compose(self):
         with dialog("open link", ("⏎", "open"), ("esc", "cancel")):
-            yield Static(Text("Open this address in the browser?", style="bold #e8e8e8"),
+            yield Static(Text("Open this address in the browser?", style="bold #f2f2f2"),
                          id="ptitle", classes="dialog-title")
             yield Static(Text(self.url_ if len(self.url_) < 400 else self.url_[:400] + "…",
-                              style="underline #c9d1d9"), id="link-url", classes="dialog-body")
+                              style="underline #c8c8c8"), id="link-url", classes="dialog-body")
             with Horizontal(id="link-actions", classes="dialog-actions"):
                 yield Button("Cancel", id="link-cancel")
                 yield Button("Open in browser", id="link-open", variant="primary")
@@ -332,26 +332,26 @@ class CloudSetupScreen(ModalScreen):
     def compose(self):
         cfg = self.current
         with dialog("cloud setup", ("⏎", "next field"), ("tab", "move"), ("esc", "cancel")):
-            yield Static(Text("Add a cloud key" if self.add else "Cloud code assistant", style="bold #e8e8e8"),
+            yield Static(Text("Add a cloud key" if self.add else "Cloud code assistant", style="bold #f2f2f2"),
                          id="ptitle", classes="dialog-title")
             yield Static(Text(
                 "Only the task you approve is sent — never the conversation, files, logs, MCP data or environment. "
                 + ("The key is stored with Windows DPAPI (OS keyring elsewhere)." if os.name == "nt" else
                    "The key is stored in the OS keyring, or in a file only you can read."),
-                style="#9aa0a8"), id="cloud-privacy")
-            yield Static(Text.assemble(("API base URL", "bold #c9d1d9"), ("  any OpenAI-compatible HTTPS endpoint", "grey50")), classes="dialog-label")
+                style="#9a9a9a"), id="cloud-privacy")
+            yield Static(Text.assemble(("API base URL", "bold #c8c8c8"), ("  any OpenAI-compatible HTTPS endpoint", "grey50")), classes="dialog-label")
             if self.add:
                 yield Static(Text("  or a provider: " + ", ".join(cloud_providers()) + "; empty = found from the key",
                                   style="grey50"), classes="dialog-label")
             yield Input(value="" if self.add else cfg.get("base_url") or "https://generativelanguage.googleapis.com/v1beta/openai/",
                         placeholder="gemini / groq / https://.../v1/" if self.add else "https://.../v1/", id="cloud-base")
-            yield Static(Text.assemble(("Model ID", "bold #c9d1d9"), ("  exact id from the provider dashboard", "grey50")), classes="dialog-label")
+            yield Static(Text.assemble(("Model ID", "bold #c8c8c8"), ("  exact id from the provider dashboard", "grey50")), classes="dialog-label")
             yield Input(value="" if self.add else cfg.get("model") or "gemini-3.8-flash",
                         placeholder="empty = the provider's first model" if self.add else "gemini-3.8-flash", id="cloud-model")
-            yield Static(Text.assemble(("Max output tokens", "bold #c9d1d9"), ("  thinking models spend part of it on reasoning", "grey50")), classes="dialog-label")
+            yield Static(Text.assemble(("Max output tokens", "bold #c8c8c8"), ("  thinking models spend part of it on reasoning", "grey50")), classes="dialog-label")
             yield Input(value=str(cfg.get("max_tokens") or ""), placeholder="8192", type="integer", id="cloud-tokens")
             key_hint = "  saved — leave empty to keep it" if cfg.get("has_key") else "  required"
-            yield Static(Text.assemble(("API key", "bold #c9d1d9"), (key_hint, "grey50")), classes="dialog-label")
+            yield Static(Text.assemble(("API key", "bold #c8c8c8"), (key_hint, "grey50")), classes="dialog-label")
             yield Input(placeholder="Paste provider API key", password=True, id="cloud-key")
             yield Checkbox("Subagents may request cloud code too (each request still needs approval)",
                            value=bool(cfg.get("allow_subagents", True)), id="cloud-subagents")
@@ -361,7 +361,7 @@ class CloudSetupScreen(ModalScreen):
                 yield Button("Test API", id="cloud-test")
                 yield Button("Save securely", id="cloud-save", variant="primary")
 
-    def show(self, text, style="#9aa0a8"):
+    def show(self, text, style="#9a9a9a"):
         self.query_one("#cloud-error", Static).update(Text(text, style=style))
 
     def close(self, result):
@@ -438,7 +438,7 @@ class BtwScreen(ModalScreen):
 
     def compose(self):
         with dialog("btw · not saved to history", ("esc/⏎", "close"), ("drag", "copy"), wide=True):
-            yield Static(Text(self.q[:200], style="bold #e8e8e8"), id="ptitle", classes="dialog-title")
+            yield Static(Text(self.q[:200], style="bold #f2f2f2"), id="ptitle", classes="dialog-title")
             with VerticalScroll(classes="dialog-scroll"):
                 yield SelStatic("", id="pbody")   # selectable: the answer can be copied with the mouse, as in the chat
 
@@ -447,7 +447,7 @@ class BtwScreen(ModalScreen):
 
     def show(self):
         with suppress(Exception):
-            body = Markdown(self.text) if self.text else Text(("✻ " + self.think) if self.think else self.status, style="grey62 italic")
+            body = markdown(self.text) if self.text else Text(("✻ " + self.think) if self.think else self.status, style="grey62 italic")
             self.query_one("#pbody", Static).update(body)
 
     def action_close(self):
@@ -464,7 +464,7 @@ class HistoryScreen(ModalScreen):
 
     def compose(self):
         with dialog("history", ("↑↓", "select"), ("⏎", "open"), ("del", "delete"), ("esc", "close"), wide=True):
-            yield Static(Text.assemble(("Sessions", "bold #e8e8e8"), ("   ● this project   ▶ open now", "grey50")),
+            yield Static(Text.assemble(("Sessions", "bold #f2f2f2"), ("   ● this project   ▶ open now", "grey50")),
                          id="ptitle", classes="dialog-title")
             yield OptionList(id="plist")
 
@@ -500,7 +500,7 @@ class HistoryScreen(ModalScreen):
             row = Text()
             row.append("▶ " if x["id"] == self.current else ("● " if x["here"] else "  "),
                        style="#d97757" if x["id"] == self.current else "#98c379")
-            row.append(f"{title[:60]:<62}", style="#e0e0e0" if x["here"] else "#b0b5bd")
+            row.append(f"{title[:60]:<62}", style="#f2f2f2" if x["here"] else "#b0b0b0")
             row.append(f"{ago(x['ts']):>10}  ", style="grey50")
             row.append(str(x["project"]), style="grey42")
             ol.add_option(Option(row, id=key))
@@ -580,7 +580,7 @@ def command_badge(app, name):
         if name == "/cloud":
             from ..models import cloud
             cfg = cloud.status()
-            return (str(cfg.get("model")), "#7ec69a") if cfg.get("configured") else ("off", "grey42")
+            return (str(cfg.get("model")), "#98c379") if cfg.get("configured") else ("off", "grey42")
         if name == "/mcp":
             servers = getattr(app.mcp, "srv", {}) or {}
             if not servers:
@@ -668,7 +668,7 @@ class CommandPalette(ModalScreen):
     def on_mount(self):
         keys = Text()
         for key, what in (("↑↓", "move"), ("⏎", "run"), ("tab", "args"), ("esc", "close")):
-            keys.append(f" {key}", style="bold #d4d4d4")
+            keys.append(f" {key}", style="bold #c8c8c8")
             keys.append(f" {what} ", style="grey50")
         self.query_one("#deck").border_subtitle = keys
         self.fill("")
@@ -684,9 +684,9 @@ class CommandPalette(ModalScreen):
             description = description[:room - 1].rstrip() + "…"
         t = Text()
         for i, ch in enumerate(name):
-            t.append(ch, style="bold underline #ffb38a" if i in spans else "bold #e8e8e8")
+            t.append(ch, style="bold underline #ffb38a" if i in spans else "bold #f2f2f2")
         t.append(" " * (width - len(name)))
-        t.append(description, style="#8f949c")
+        t.append(description, style="#8f8f8f")
         if badge:
             t.append(" " * max(2, inner - t.cell_len - len(badge)))
             t.append(badge, style=badge_style)
@@ -727,7 +727,7 @@ class CommandPalette(ModalScreen):
                 continue
             if title:
                 # group header: "◆ session ─────" across the full width
-                head = Text.assemble(("◆ ", "#d97757"), (title, "bold #a3a9b3"), (" " + "─" * max(0, inner - len(title) - 3), "#2a2e35"))
+                head = Text.assemble(("◆ ", "#d97757"), (title, "bold #a3a3a3"), (" " + "─" * max(0, inner - len(title) - 3), "#262626"))
                 ol.add_option(Option(head, id=f"#group-{title}", disabled=True))
             for name, description, spans in items:
                 oid = name if name not in seen else f"{name}#{title}"   # a command can be both in recent and in a group
@@ -813,7 +813,7 @@ class SettingsDeck(CommandPalette):
         self.query_one("#palette-input", Input).placeholder = "type to filter: model, context, memory…"
         keys = Text()
         for key, what in (("↑↓", "move"), ("⏎", "open"), ("esc", "close")):
-            keys.append(f" {key}", style="bold #d4d4d4")
+            keys.append(f" {key}", style="bold #c8c8c8")
             keys.append(f" {what} ", style="grey50")
         self.query_one("#deck").border_subtitle = keys
         self.fill("")
@@ -830,18 +830,18 @@ class SettingsDeck(CommandPalette):
         for g, cmd, name, hint in rows:
             if g != group:
                 group = g
-                head = Text.assemble(("◆ ", "#d97757"), (g, "bold #a3a9b3"), (" " + "─" * max(0, inner - len(g) - 3), "#2a2e35"))
+                head = Text.assemble(("◆ ", "#d97757"), (g, "bold #a3a3a3"), (" " + "─" * max(0, inner - len(g) - 3), "#262626"))
                 ol.add_option(Option(head, id=f"#group-{g}", disabled=True))
             value = str(self.values.get(cmd) or "-")
             room = max(8, inner - width - len(cmd) - 2)
             if len(value) > room:
                 value = value[:room - 1] + "…"
             t = Text()
-            t.append(name, style="bold #e8e8e8")
+            t.append(name, style="bold #f2f2f2")
             t.append(" " * (width - len(name)))
             t.append(value, style="#c8c8c8" if value != "-" else "grey42")
             t.append(" " * max(2, inner - t.cell_len - len(cmd)))
-            t.append(cmd, style="#6b7079")
+            t.append(cmd, style="#7a7a7a")
             ol.add_option(Option(t, id=cmd))
         self.query_one("#deck").border_title = Text.assemble((" settings ", "bold #d97757"),
                                                              (f"{len(rows)}/{len(self.rows)} ", "grey50"))
@@ -857,8 +857,8 @@ class SettingsDeck(CommandPalette):
             return
         detail = Text()
         detail.append(row[2], style="bold #d97757")
-        detail.append(f"  {row[1]}", style="#8f949c")
-        detail.append("\n" + row[3], style="#e0e0e0")
+        detail.append(f"  {row[1]}", style="#8f8f8f")
+        detail.append("\n" + row[3], style="#f2f2f2")
         self.query_one("#deck-detail", Static).update(detail)
 
 
@@ -875,7 +875,7 @@ class EditorScreen(ModalScreen):
 
     def compose(self):
         with dialog("prompt editor", ("ctrl+s", "put into the input"), ("esc", "discard"), wide=True):
-            yield Static(Text.assemble(("Write a long prompt", "bold #e8e8e8"),
+            yield Static(Text.assemble(("Write a long prompt", "bold #f2f2f2"),
                                        ("   Enter — new line, nothing is sent until you press Enter in the input", "grey50")),
                          id="ptitle", classes="dialog-title")
             yield TextArea(self.initial, id="editor-area", soft_wrap=True, show_line_numbers=True)

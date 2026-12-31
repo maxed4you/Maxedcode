@@ -11,6 +11,8 @@
 - Settings are clicked, not typed: the voice's hotkey is set by pressing it, numbers have - and +, limits are picked from a list,
   a permission rule is put together from a tool and a command, ready-made MCP servers are one click, a key has a Paste button.
 - A model that always thinks (Muse Glimmer) says so under the effort track instead of silently having no Off.
+- Terminal: the same look as the window: black, neutral greys, one accent, no more blue scroll bars or brown code. A step says
+  what it does (`add_item  in  src`) instead of showing JSON, `/help` keeps its columns, the "/" list has a line per command.
 
 - App window, narrow: the chat keeps its place (long names are cut, buttons stay whole), the sidebar folds and opens
   over the chat, the side panel opens under the chat's header, the settings' sections are icons. A sidebar whose width
