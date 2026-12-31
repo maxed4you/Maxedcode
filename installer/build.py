@@ -37,8 +37,11 @@ PERSONAL = ("*.db", "*.dpapi", "config.json", "*.jsonl")
 def windows_setup(app):
     """build/Maxedcode_setup.zip: the setup exe, compiled and signed by Windows' own tools."""
     script = HERE / "setup" / "setup.ps1"
+    # started from PowerShell 7 (release.yml), Windows PowerShell got its module folders too and loaded the wrong modules:
+    # the certificate store then had no -CodeSigningCert. Without the variable it takes its own.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     if subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
-                       "-App", str(app), "-Out", str(BUILD)]).returncode:
+                       "-App", str(app), "-Out", str(BUILD)], env=env).returncode:
         sys.exit("Maxedcode_setup.zip was not built (see above)")
 
 

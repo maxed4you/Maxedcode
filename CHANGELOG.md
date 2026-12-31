@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.0
+## 2.1.1
 
 - Start models opens over the input, from the model button: the last starts, every model and own way of the programs on this PC,
   the context and Start in one small window. The full settings are one click further.
