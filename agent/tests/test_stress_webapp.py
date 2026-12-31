@@ -462,7 +462,8 @@ class WebAppStressTests(unittest.TestCase):
                  ("GET", "/api/browser", None), ("GET", "/api/launch", None),
                  ("POST", "/api/settings", {"temperature": "99"}), ("POST", "/api/cloud", {"do": "nope"}),
                  ("POST", "/api/cli", {"cwd": w, "do": "nope"}), ("POST", "/api/expand", {"cwd": w, "name": "nope"}),
-                 ("POST", "/api/launch", {"do": "way-remove", "id": "nope"}), ("POST", "/api/update", {"check": True})]
+                 ("POST", "/api/launch", {"do": "way-remove", "id": "nope"}),
+                 ("POST", "/api/launch", {"do": "before", "kind": "llamacpp", "way": "builtin"}), ("POST", "/api/update", {"check": True})]
 
         def heavy_one(job):
             status, headers, body = a.request(job[0], job[1], job[2], timeout=120)
@@ -470,6 +471,8 @@ class WebAppStressTests(unittest.TestCase):
             self.assertJson(status, headers, body, job[1])
         with ThreadPoolExecutor(6) as pool:
             list(pool.map(heavy_one, heavy * ROUNDS))
+        met = a.api("POST", "/api/launch", {"do": "before", "kind": "llamacpp", "way": "builtin"})[1]["before"]
+        self.assertEqual(sorted(met), ["beside", "running"])         # asked before every start in the window
         # writes that went where they should: the temp home
         self.assertTrue(list(self.work.glob("t*.txt")) and list(self.work.glob("d*")))
         status, data = a.api("POST", "/api/new-project", {"name": f"stress-{uid}"})

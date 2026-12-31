@@ -21,4 +21,28 @@ describe('ModelMenu', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('Start models opens the small start window in its place, and back again', async () => {
+    const page: HTMLElement = fixture.nativeElement;
+    [...page.querySelectorAll<HTMLButtonElement>('.mi')].at(-1)!.click();
+    await fixture.whenStable();
+    expect(page.querySelector('mx-quick-start')).not.toBeNull();
+    expect(page.querySelector('mx-effort-picker')).toBeNull();
+    page.querySelector<HTMLButtonElement>('mx-quick-start .icon-btn')!.click();
+    await fixture.whenStable();
+    expect(page.querySelector('mx-effort-picker')).not.toBeNull();
+  });
+
+  it('a click in the question before a start does not close it, one outside does', () => {
+    let closed = 0;
+    component.closed.subscribe(() => closed++);
+    const overlay = document.createElement('div');
+    overlay.className = 'cdk-overlay-container';
+    document.body.append(overlay);
+    overlay.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(closed).toBe(0);
+    overlay.remove();
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(closed).toBe(1);
+  });
 });

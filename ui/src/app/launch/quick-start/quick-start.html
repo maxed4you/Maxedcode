@@ -1,0 +1,55 @@
+<div class="head">
+  <button type="button" class="icon-btn" [title]="'bBack' | language" (click)="back.emit()"><mx-icon name="chevronLeft" /></button>
+  <h2>{{ 'runWindow' | language }}</h2>
+  <button type="button" class="icon-btn" [title]="'start.settings' | language" (click)="settings.emit()"><mx-icon name="sliders" /></button>
+</div>
+@if (launcher.data(); as data) {
+  @for (server of running(); track server.kind) {
+    <div class="now"><span class="state-dot ok"></span><span class="name">{{ loadedText(server) }}</span></div>
+  }
+  @if (searchable()) {
+    <input class="field" spellcheck="false" autocomplete="off" [placeholder]="'start.find' | language" [attr.aria-label]="'start.find' | language" [formField]="search.words" />
+  }
+  <div class="list">
+    @if (recent().length) {
+      <h3>{{ 'engRecent' | language }}</h3>
+      @for (one of recent(); track $index) {
+        <button type="button" class="row again" [title]="'engRecentSub' | language" [disabled]="launcher.busy() || question.asking()" (click)="startAgain(one)">
+          <mx-icon name="play" size="s14" />
+          <span class="name">{{ recentName(one) }}</span>
+          <span class="about">{{ recentAbout(one) }}</span>
+        </button>
+      }
+    }
+    @for (group of groups(); track group.kind) {
+      <h3>{{ group.label }}</h3>
+      @for (row of group.rows; track row.key) {
+        <button type="button" class="row pick" [class.on]="row.key === picked()?.key" [attr.aria-pressed]="row.key === picked()?.key" [title]="row.name" (click)="pick(row)">
+          @if (row.model) {
+            <mx-icon name="database" size="s14" />
+          } @else {
+            <mx-icon name="terminal" size="s14" />
+          }
+          <span class="name">{{ row.name }}</span>
+          <span class="about">{{ row.model?.loaded ? ('runLoaded' | language) : sizeOf(row) }}</span>
+        </button>
+      }
+    } @empty {
+      <p class="none">{{ data.error || ((typed().words ? 'start.notFound' : 'runNoModels') | language) }}</p>
+    }
+  </div>
+  @if (picked(); as row) {
+    <div class="foot">
+      <div class="chosen" [title]="row.name">{{ row.name }}</div>
+      @if (contexts().length) {
+        <div class="label">{{ 'runCtx' | language }}</div>
+        <mx-choice-bar [label]="'runCtx' | language" [options]="contexts()" [value]="'' + context()" (valueChange)="pickContext($event)" />
+      }
+      <button type="button" class="btn" [disabled]="launcher.busy() || question.asking() || alreadyRuns()" (click)="startPicked()">
+        {{ (alreadyRuns() ? 'runActive' : 'runStart') | language }}
+      </button>
+    </div>
+  }
+} @else {
+  <div class="none"><span class="spin"></span>{{ 'runScan' | language }}</div>
+}

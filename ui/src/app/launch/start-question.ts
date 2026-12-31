@@ -1,0 +1,78 @@
+import { Service, inject, signal } from '@angular/core';
+import { AgentSettings } from '../agent-settings/agent-settings';
+import { contextLabel } from '../agent-settings/model-names';
+import { Chats } from '../chats/chats';
+import { Language } from '../language/language';
+import { DialogButtonData } from '../shared/modal/interfaces/dialog-button-data';
+import { ModalService } from '../shared/modal/modal';
+import { Toasts } from '../shared/toast/toasts';
+import { BeforeStart } from './interfaces/before-start';
+import { StartRequest } from './interfaces/start-request';
+import { Launcher } from './launcher';
+
+/**
+ * The question before every start of a model from the window: a big model must not load by a stray click, and one
+ * that works now must not be closed unseen. What runs is looked up anew (about a second), then the person chooses:
+ * close it and start, start beside it (both hold graphics memory), or leave everything as it is.
+ */
+@Service()
+export class StartQuestion {
+  private readonly launcher = inject(Launcher);
+  private readonly agentSettings = inject(AgentSettings);
+  private readonly chats = inject(Chats);
+  private readonly language = inject(Language);
+  private readonly modal = inject(ModalService);
+  private readonly toasts = inject(Toasts);
+
+  /** It looks up what runs, or waits for the answer: no other start meanwhile. */
+  readonly asking = signal(false);
+
+  /** Asks, then starts. False: nothing was started. */
+  async start(request: StartRequest): Promise<boolean> {
+    if (this.asking() || this.launcher.busy()) return false;
+    this.asking.set(true);
+    try {
+      const answer = await this.launcher.change({ do: 'before', kind: request.kind, way: request.way });
+      if (!answer.before) {
+        this.toasts.show(answer.error || this.language.text('opFailed'), 4000);
+        return false;
+      }
+      const choice = await this.ask(request, answer.before);
+      if (choice !== 'close' && choice !== 'start') return false;
+      const close = choice === 'close' ? answer.before.running.filter((one) => !one.ends).map(({ kind, base }) => ({ kind, base })) : [];
+      const { kind, way, model = null, ctx = null, opts = null } = request;
+      await this.launcher.act({ do: 'start', kind, way, model, ctx, opts, close });
+      return true;
+    } finally {
+      this.asking.set(false);
+    }
+  }
+
+  private ask(request: StartRequest, before: BeforeStart): Promise<string | undefined> {
+    const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
+    const title = t('start.ask', { what: request.name + (request.ctx ? ' · ' + contextLabel(request.ctx) : '') });
+    const cancel: DialogButtonData = { name: t('cancel'), action: () => 'cancel' };
+    if (!before.running.length) {
+      return this.modal.openModal<string>({ title, content: t('start.nothing'), buttons: [cancel, { name: t('runStart'), kind: 'main', action: () => 'start' }] });
+    }
+    const beside = before.beside && before.running.some((one) => !one.ends);
+    const cutsAnswer = before.running.some((one) => this.agentUses(one.base)) && this.chats.list().some((chat) => chat.running);
+    const lines = [t('start.now'), ...before.running.map((one) => '• ' + this.describe(one))];
+    if (cutsAnswer) lines.push('', t('start.cutsAnswer'));
+    if (beside) lines.push('', t('start.both'));
+    // an answer is being written with it: Enter does not close it
+    const close: DialogButtonData = { name: t('start.close'), kind: cutsAnswer ? 'danger' : 'main', action: () => 'close' };
+    const buttons = beside ? [close, { name: t('start.beside'), action: () => 'start' }, cancel] : [cancel, close];
+    return this.modal.openModal<string>({ title, content: lines.join('\n'), buttons });
+  }
+
+  private describe(one: BeforeStart['running'][number]): string {
+    const model = [one.model, one.ctx ? contextLabel(one.ctx) : ''].filter(Boolean).join(' · ');
+    return [model, one.label, one.by_app ? '' : this.language.text('byHand')].filter(Boolean).join(', ');
+  }
+
+  private agentUses(base: string): boolean {
+    const plain = (address: string) => address.replace(/\/+$/, '').toLowerCase();
+    return plain(this.agentSettings.address()) === plain(base);
+  }
+}

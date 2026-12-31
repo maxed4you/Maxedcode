@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Start models opens over the input, from the model button: the last starts, every model and own way of the programs on this PC,
+  the context and Start in one small window. The full settings are one click further.
+- Before a model starts, the window asks and names what runs now: close it and start, start beside it, or cancel. A model started
+  by hand used to stay in graphics memory beside the new one without a word; now it can be closed from here too, but only when you
+  say so. It also says when an answer being written would be cut off. `/local` asks the same when a model runs already.
+- Two servers of one program (a second Basalt, say) are both shown as running.
 - `/btw` no longer covers the chat. In the window it is a card over the input, in the terminal a panel over it: the running work
   stays in view and the input stays free. The window now shows it step by step, as the terminal does: waiting for the step to
   finish, the reasoning while the model thinks, then the answer as it is written. The window's card folds, and can be left in the

@@ -1629,8 +1629,12 @@ OTHER_KINDS = [k for k in dict.fromkeys(servers.PORTS.values()) if k not in KIND
 
 def status():
     """What runs on the usual ports now: {kind: describe() + "base"} (8080 is Strata or llama.cpp: asked which).
-    The other servers (vLLM, KoboldCpp, Jan, text-generation-webui) under their own kinds."""
+    The other servers (vLLM, KoboldCpp, Jan, text-generation-webui) under their own kinds; a second one of a kind
+    and one of no known kind under "other-<address>"."""
     out = {}
+
+    def add(info, kind):
+        out["other-" + info["base"] if not kind or kind in out else kind] = info
 
     def one(port):
         base = f"http://127.0.0.1:{port}/v1"
@@ -1645,11 +1649,10 @@ def status():
         extra = list(pool.map(lambda port: servers._probe_other(port, "", 0.3), others))     # see servers.running
         for port, info in zip(servers.PORTS, usual):
             if info:
-                out[info["kind"] or servers.PORTS[port]] = info
+                add(info, info["kind"] or servers.PORTS[port])
         for x in extra:
-            if x and (x["kind"] or "other-" + x["base"]) not in out:
-                info = servers.describe(x["base"], kind=x["kind"], timeout=3)
-                out[x["kind"] or "other-" + x["base"]] = {**info, "base": x["base"]}
+            if x:
+                add({**servers.describe(x["base"], kind=x["kind"], timeout=3), "base": x["base"]}, x["kind"])
     return out
 
 
@@ -1747,14 +1750,14 @@ def catalog():
         result += mine_now
         # any other server: the user's own ways; what runs on the other usual ports
         taken = {str(e["base"]).rstrip("/") for e in mine_now if e["running"]}
-        others = [dict(v, kind=k) for k, v in running.items() if k not in KINDS and str(v["base"]).rstrip("/") not in taken]
+        others = [dict(v, kind=(v.get("kind") or "") if k.startswith("other-") else k) for k, v in running.items() if k not in KINDS and str(v["base"]).rstrip("/") not in taken]
         w = ways(OTHER, st)
         result.append({"kind": OTHER, "label": "", "about": ABOUT[OTHER], "installed": True,
                        "running": bool(others), "base": others[0]["base"] if others else "",
                        "can_start": bool(w), "loaded": {"model": others[0].get("model"), "ctx": others[0].get("ctx"),
                                                         "label": servers.LABELS.get(others[0]["kind"], "")} if others else {},
-                       "running_list": [{"kind": o["kind"], "label": servers.LABELS.get(o["kind"], o["kind"]),
-                                         "base": o["base"], "model": o.get("model")} for o in others],
+                       "running_list": [{"kind": o["kind"], "label": servers.LABELS.get(o["kind"], o["kind"]) if o["kind"] else "",
+                                         "base": o["base"], "model": o.get("model"), "ctx": o.get("ctx")} for o in others],
                        "models": [], "ways": w, "last_way": (st.get("way") or {}).get(OTHER) or "",
                        "options": [], "opts": {}, "download": ""})
     o = mine()
@@ -1797,8 +1800,36 @@ def use(result):
     return False
 
 
-def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None):
-    """Starts a program one of its ways (way: an id from ways(); none: the builtin start, or script)."""
+def before_start(cat, kind, way=None):
+    """What a start of this program would meet, asked about before it (the window and /local): the model servers that
+    hold a model now, each with "by_app" (started from here), "ends" (the start closes it by itself) - and "beside":
+    the others can stay while the new one runs, which they cannot when they answer where it has to. cat: catalog()."""
+    programs = {x["kind"]: x for x in cat["servers"]}
+    x = programs.get(kind) or {}
+    builtin = not way or way == "builtin"
+    w = {} if builtin else next((w for w in x.get("ways") or [] if w["id"] == way), {})
+    engine = x.get("engine") or {}
+    target = w.get("base") or (servers.default_base(kind) if kind in KINDS else
+                               engine.get("base") if builtin and "{port}" not in str(engine.get("command")) else "")
+    o, on, seen = cat.get("ours") or {}, [], set()
+    for p in programs.values():
+        rows = p.get("running_list") if p["kind"] == OTHER else [{**p["loaded"], "base": p["base"]}] if p["running"] else []
+        for r in rows or []:
+            port = _port(r["base"])
+            if port in seen or (p["kind"] in servers.JIT_KINDS and not r.get("model")):
+                continue                # LM Studio / Ollama with nothing loaded: they hold no memory
+            seen.add(port)
+            by_app = _port(o.get("base")) == port and (not o.get("model") or servers.same_model(o["model"], r.get("model") or ""))
+            same = _port(target) == port and not (builtin and kind == p["kind"] and kind in servers.JIT_KINDS)
+            ends = by_app and not (same and kind == OTHER)      # an own way whose server answers is not started again
+            on.append({"kind": p["kind"], "base": r["base"], "label": r.get("label") or p["label"] or f"127.0.0.1:{port}", "model": short_model(r.get("model") or ""),
+                       "ctx": r.get("ctx"), "by_app": by_app, "ends": ends, "same": same})
+    return {"running": on, "beside": not any(r["same"] and not r["ends"] for r in on)}
+
+
+def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None, close=None):
+    """Starts a program one of its ways (way: an id from ways(); none: the builtin start, or script). close: the running
+    servers ({"kind", "base"}) the person chose to close first, theirs too; one that stays up ends the start."""
     say = say or (lambda text, pct=None: None)
     engine = engines.get(kind) if engines.is_engine(kind) else None
     if kind not in START and kind != OTHER and not engine:
@@ -1813,6 +1844,12 @@ def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None
     if engine and not w and not engines.templated(engine):
         w = engines.ways(engine)[0]
     target = (w.get("base") if w else None) or (servers.default_base(kind) if kind in KINDS else "")
+    for old in close or []:
+        if not servers.port_down(old["base"]):
+            say(f"closing the server at {old['base']}")
+            ended = stop(old.get("kind"), say, base=old["base"])
+            if not ended["ok"]:
+                return _fail(f"the server at {old['base']} was not closed: {ended['text']}")
     try:
         prev = mine()
         # an engine is always started anew (another model, context or flags): its last start makes room too
@@ -1980,7 +2017,7 @@ def main(argv):
         print(json.dumps({"text": text, **({"pct": pct} if pct is not None else {})}, ensure_ascii=False), flush=True)
     if command == "start":
         print(json.dumps(start(body.get("kind"), body.get("model"), body.get("ctx"), body.get("script"), say,
-                               way=body.get("way"), opts=body.get("opts")), ensure_ascii=False), flush=True)
+                               way=body.get("way"), opts=body.get("opts"), close=body.get("close")), ensure_ascii=False), flush=True)
     elif command == "stop":
         print(json.dumps({"done": True, **stop(body.get("kind"), say, body.get("base"))}, ensure_ascii=False), flush=True)
     else:
@@ -2004,6 +2041,10 @@ def main(argv):
         elif command == "set" and body.get("do") in ("mtp", "think"):         # a switch of a model (models.json)
             set_switch(str(body.get("kind") or ""), str(body.get("model") or ""),
                        "use_mtp" if body["do"] == "mtp" else "think", bool(body.get("on")))
+        elif command == "set" and body.get("do") == "before":         # what a start would close, asked before it
+            cat = catalog()
+            print(json.dumps({**cat, "before": before_start(cat, body.get("kind"), body.get("way"))}, ensure_ascii=False))
+            return 0
         elif command == "set" and body.get("do") == "engine-remove":
             engines.remove(str(body.get("id") or ""))
         elif command == "set" and body.get("do") == "path":

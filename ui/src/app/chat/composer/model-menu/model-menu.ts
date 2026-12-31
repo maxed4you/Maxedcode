@@ -1,8 +1,9 @@
-import { Component, ElementRef, afterNextRender, computed, inject, input, output, viewChild } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { AgentSettings } from '../../../agent-settings/agent-settings';
 import { SERVER_KINDS } from '../../../agent-settings/constants/server-kinds';
 import { contextLabel, shortAddress, shortModelName } from '../../../agent-settings/model-names';
 import { LanguagePipe } from '../../../language/language-pipe';
+import { QuickStart } from '../../../launch/quick-start/quick-start';
 import { Layout } from '../../../layout/layout';
 import { Icon } from '../../../shared/icon/icon';
 import { ChatSession } from '../../session/chat-session';
@@ -10,12 +11,12 @@ import { EffortPicker } from '../effort-picker/effort-picker';
 
 /**
  * The model button's popover: the chat's effort level, the model in use and where it runs, and the ways to the
- * connection settings and to running a model. Nothing here starts or stops a server (a stray click must not load a
- * big model): that is only in Settings -> Models and /local.
+ * connection settings and to running a model: the small start window (QuickStart) takes the menu's place. It asks
+ * before it starts anything: a stray click must not load a big model or close the one that works.
  */
 @Component({
   selector: 'mx-model-menu',
-  imports: [EffortPicker, Icon, LanguagePipe],
+  imports: [EffortPicker, Icon, LanguagePipe, QuickStart],
   templateUrl: './model-menu.html',
   styleUrl: './model-menu.scss',
   host: {
@@ -27,12 +28,15 @@ import { EffortPicker } from '../effort-picker/effort-picker';
 export class ModelMenu {
   private readonly agentSettings = inject(AgentSettings);
   private readonly layout = inject(Layout);
+  private readonly injector = inject(Injector);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
 
   readonly session = input.required<ChatSession>();
   /** The button it opens from: it sits above it, right-aligned. */
   readonly anchor = input.required<HTMLElement>();
   readonly closed = output<void>();
+  /** The small start window is shown in the menu's place. */
+  protected readonly starting = signal(false);
 
   protected readonly modelServer = this.agentSettings.modelServer;
   protected readonly modelName = computed(() => {
@@ -57,15 +61,23 @@ export class ModelMenu {
     this.layout.openSettings(section);
   }
 
+  protected showStart(on: boolean): void {
+    this.starting.set(on);
+    afterNextRender(() => this.place(), { injector: this.injector });
+  }
+
   protected closeOnClickOutside(event: MouseEvent): void {
-    const target = event.target as Node;
+    const target = event.target as Element;
+    if (target.closest('.cdk-overlay-container')) return; // the question before a start lies over the menu
     if (!this.card().nativeElement.contains(target) && !this.anchor().contains(target)) this.closed.emit();
   }
 
   private place(): void {
     const card = this.card().nativeElement;
     const button = this.anchor().getBoundingClientRect();
-    card.style.top = Math.max(8, button.top - card.offsetHeight - 6) + 'px';
+    // it stands on the button and grows upwards, as far as the window goes
+    card.style.bottom = innerHeight - button.top + 6 + 'px';
+    card.style.maxHeight = Math.max(0, button.top - 14) + 'px';
     card.style.left = Math.max(8, Math.min(button.right - card.offsetWidth, innerWidth - card.offsetWidth - 8)) + 'px';
   }
 }

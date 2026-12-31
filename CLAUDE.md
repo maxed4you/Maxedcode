@@ -255,6 +255,10 @@ agent/
    │  │                     configs/launch.json. A started server becomes the agent's; a dead local server is followed
    │  │                     to the only one that runs (follow_target, window + CLI start). Never wakes a program to look
    │  │                     (no `lms` while LM Studio is off), never kills an unknown program on a busy port.
+   │  │                     Every start is asked about first: before_start(catalog, kind, way) = what runs, what the start closes
+   │  │                     by itself ("ends"), whether the rest can stay ("beside"); start(close=[...]) closes what the person
+   │  │                     chose, theirs too. Window: launch/start-question.ts (every start goes through it, POST {do: before})
+   │  │                     and launch/quick-start (the small window of the model menu); CLI: AgentApp.local_close
    │  │                     Window: POST /api/launch {do: start|stop|cancel|way-save|way-remove}, GET /api/launch?job=1
    │  ├─ engines.py         own engines of the launcher (launch.json "engines"; kind "eng:<id>", "auto:<recipe>" = found on
    │  │                     the disks): RECIPES (Basalt, KoboldCpp, llama-server) by file name, else flags from --help; a

@@ -232,6 +232,82 @@ class Ours(unittest.TestCase):
         self.assertEqual(cmds, [["lms", "unload", "gemma"]])      # the server holds the user's model: it stays up
 
 
+class BeforeStart(unittest.TestCase):
+    """What a start would close is told before it: the window and /local ask about it."""
+    BASE = "http://127.0.0.1:8080/v1"
+
+    def catalog(self, ours=None, **more):
+        basalt = {"kind": "auto:basalt", "label": "Basalt", "base": self.BASE, "running": True, "ways": [{"id": "builtin"}],
+                  "loaded": {"model": "D:\\models\\Glimmer.basalt", "ctx": 262144}, "engine": {"command": "{exe} -m {model} --port {port}"}}
+        lms = {"kind": "lmstudio", "label": "LM Studio", "base": "http://127.0.0.1:1234/v1", "running": True, "loaded": {}, "ways": []}
+        llama = {"kind": "llamacpp", "label": "llama.cpp", "base": self.BASE, "running": False, "loaded": {}, "ways": []}
+        other = {"kind": "other", "label": "", "base": "", "running": False, "loaded": {}, "running_list": [],
+                 "ways": [{"id": "own-1", "base": self.BASE}], **more}
+        return {"servers": [basalt, lms, llama, other], "ours": ours}
+
+    def test_one_started_by_hand_can_stay_beside_an_engine_that_takes_a_free_port(self):
+        met = launch.before_start(self.catalog(), "auto:basalt", "builtin")
+        self.assertEqual([(r["label"], r["model"], r["ctx"], r["by_app"], r["ends"]) for r in met["running"]],
+                         [("Basalt", "Glimmer", 262144, False, False)])         # LM Studio holds no model: not told
+        self.assertTrue(met["beside"])
+
+    def test_it_cannot_stay_where_the_new_one_has_to_answer(self):
+        self.assertFalse(launch.before_start(self.catalog(), "llamacpp", "builtin")["beside"])
+        self.assertFalse(launch.before_start(self.catalog(), "other", "own-1")["beside"])
+
+    def test_one_started_from_here_is_closed_by_the_start_itself(self):
+        ours = {"kind": "auto:basalt", "base": self.BASE, "model": None}
+        met = launch.before_start(self.catalog(ours), "llamacpp", "builtin")
+        self.assertEqual((met["running"][0]["by_app"], met["running"][0]["ends"], met["beside"]), (True, True, True))
+        # an own way whose server answers would only be connected to again: it has to be closed first
+        met = launch.before_start(self.catalog(ours), "other", "own-1")
+        self.assertEqual((met["running"][0]["ends"], met["beside"]), (False, False))
+
+    def test_a_model_loaded_by_hand_in_lm_studio_stays_beside_another_one_there(self):
+        cat = self.catalog()
+        cat["servers"] = [{**cat["servers"][1], "loaded": {"model": "gemma", "ctx": 8192}}]
+        met = launch.before_start(cat, "lmstudio", "builtin")
+        self.assertEqual((met["running"][0]["ends"], met["beside"]), (False, True))
+
+    def test_servers_no_program_here_starts_are_told_too(self):
+        cat = self.catalog(running=True, running_list=[{"label": "vLLM", "base": "http://127.0.0.1:8000/v1", "model": "phi"}])
+        self.assertEqual([r["label"] for r in launch.before_start(cat, "auto:basalt")["running"]], ["Basalt", "vLLM"])
+
+    def test_two_servers_of_one_kind_are_both_seen(self):
+        seen = {8080: ("basalt", "glimmer"), 9001: ("basalt", "qwen"), 9002: ("", "own")}
+        described = lambda base, kind="", **k: {"online": True, "kind": seen[launch._port(base)][0], "model": seen[launch._port(base)][1]}
+        with patch.object(servers, "port_down", lambda base, *a: launch._port(base) != 8080), patch.object(servers, "describe", described), \
+                patch.object(servers, "listening_ports", lambda: [8080, 9001, 9002]), \
+                patch.object(servers, "_probe_other", lambda port, *a: {"kind": seen[port][0], "base": f"http://127.0.0.1:{port}/v1"}):
+            on = launch.status()
+        self.assertEqual({k: v["model"] for k, v in on.items()},
+                         {"basalt": "glimmer", "other-http://127.0.0.1:9001/v1": "qwen", "other-http://127.0.0.1:9002/v1": "own"})
+
+    def start(self, stopped):
+        done = []
+
+        def stop(kind, say, base=None):
+            done.append(("stop", kind, base))
+            return {"ok": stopped, "text": "it still answers"}
+
+        def begin(*a, **k):
+            done.append(("start",))
+            return launch._fail("only a test")
+        with patch.object(launch, "stop", stop), patch.object(launch, "mine", lambda *a, **k: None), \
+                patch.object(servers, "port_down", lambda *a, **k: False), patch.dict(launch.START, {"llamacpp": begin}), \
+                patch.dict(os.environ, {"MAXEDCODE_OFFLINE": ""}):
+            r = launch.start("llamacpp", "m.gguf", 65536, close=[{"kind": "auto:basalt", "base": self.BASE}])
+        return done, r
+
+    def test_what_the_person_chose_to_close_is_closed_before_the_start(self):
+        self.assertEqual(self.start(True)[0], [("stop", "auto:basalt", self.BASE), ("start",)])
+
+    def test_nothing_starts_when_it_stays_up(self):
+        done, r = self.start(False)
+        self.assertEqual(done, [("stop", "auto:basalt", self.BASE)])
+        self.assertIn("was not closed", r["error"])
+
+
 class LmStudio(unittest.TestCase):
     def setUp(self):
         self.cmds = []

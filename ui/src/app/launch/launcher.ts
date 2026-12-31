@@ -93,7 +93,7 @@ export class Launcher {
     this.follow();
   }
 
-  /** A change of the lists: way-save, way-remove, engine-save, engine-remove, inspect, remember, path, gguf-dir. */
+  /** A change of the lists: way-save, way-remove, engine-save, engine-remove, inspect, remember, path, gguf-dir; before: a fresh look. */
   async change(change: Record<string, unknown>): Promise<LaunchAnswer> {
     const answer = await this.server
       .post<LaunchAnswer>('/api/launch', change)

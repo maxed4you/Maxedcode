@@ -13,6 +13,13 @@
   max-height: none;
   animation: pop-in 0.13s ease-out;
   transform-origin: bottom right;
+
+  // the start window scrolls its own list
+  &.starting {
+    display: flex;
+    max-width: none;
+    overflow: hidden;
+  }
 }
 
 .mi {

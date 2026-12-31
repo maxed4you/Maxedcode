@@ -3030,10 +3030,30 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 digits = int(re.sub(r"\D", "", pick) or 0)
                 ctx = digits * 1024 if 0 < digits < 1024 else digits or best
         what = (model or {}).get("name") or way.get("name") or name
-        await self.local_start(x, way["id"], model and model["id"], ctx, what)
+        close = await self.local_close(x, way["id"], what)
+        if close is not None:
+            await self.local_start(x, way["id"], model and model["id"], ctx, what, close)
 
-    async def local_start(self, x, way_id, model_id, ctx, what):
-        """Starts program x one of its ways (maxedcode/models/launch.py), tells how it goes, then the agent uses it."""
+    async def local_close(self, x, way_id, what):
+        """A model server runs already: what happens to it is asked before another one starts, as in the window
+        (launch.before_start). -> the servers to close first, None: nothing is started."""
+        from ..models import launch
+        met = launch.before_start(await asyncio.to_thread(launch.catalog), x["kind"], way_id)
+        if not met["running"]:
+            return []
+        rows = [" · ".join(filter(None, [r["label"], r["model"], context_k(r["ctx"]) if r["ctx"] else "",
+                                         "" if r["by_app"] else "started by hand"])) for r in met["running"]]
+        stay = [r for r in met["running"] if not r["ends"]]
+        end, beside, no = f"Close what runs and start {what}", "Start it beside: both hold graphics memory", "Do not start"
+        pick = await self.push_screen(Pick(f"Start {what}?", [end, *([beside] if stay and met["beside"] else []), no], False,
+                                           body="Running now:\n" + "\n".join(rows)), wait_for_dismiss=True)
+        if pick not in (end, beside):
+            return None
+        return [{"kind": r["kind"], "base": r["base"]} for r in stay] if pick == end else []
+
+    async def local_start(self, x, way_id, model_id, ctx, what, close=None):
+        """Starts program x one of its ways (maxedcode/models/launch.py), tells how it goes, then the agent uses it.
+        close: the running servers to close first."""
         from ..models import launch
         name = x["label"] or "Other server"
         lines = []
@@ -3041,7 +3061,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         def say(text, pct=None):
             lines.append((text, pct))
         task = asyncio.ensure_future(asyncio.to_thread(launch.start, x["kind"], model_id, ctx, None, say, way_id,
-                                                       x.get("opts") or {}))
+                                                       x.get("opts") or {}, close))
         self._local_task = task         # watch_server leaves this start alone: use_server below reads the window
         await self.note(f"starting {name}: {what}" + (f" · context {context_k(ctx)}" if ctx else "") +
                         " (it keeps loading in the background; /local stop stops it)", "grey50")

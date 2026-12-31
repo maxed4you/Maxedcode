@@ -774,7 +774,7 @@ def launch_job():
 
 
 def launch_begin(data):
-    """{"do": "start" | "stop" | "cancel", "kind", "model", "ctx", "script"} -> the job."""
+    """{"do": "start" | "stop" | "cancel", "kind", "model", "ctx", "script", "close"} -> the job."""
     what = data.get("do")
     with LAUNCH_LOCK:
         old = LAUNCH["job"]
@@ -787,7 +787,7 @@ def launch_begin(data):
                 return launch_job()
         if what not in ("start", "stop"):
             return {"error": "do: start, stop or cancel"}
-        body = {k: data.get(k) for k in ("kind", "model", "ctx", "script", "way", "opts", "base")}
+        body = {k: data.get(k) for k in ("kind", "model", "ctx", "script", "way", "opts", "base", "close")}
         proc = subprocess.Popen([sys.executable, "-m", "maxedcode.models.launch", what], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
                                 errors="replace", cwd=str(Path.home()), env=agent_env(), **POPEN_GROUP,
@@ -1485,7 +1485,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, module("maxedcode.models.servers", "start", str(data.get("start") or ""), timeout=200))
         if path == "/api/launch":           # start / stop / cancel a model server: {"do", "kind", "way", "model", "ctx"}
             if data.get("do") in ("way-save", "way-remove", "path", "gguf-dir", "inspect", "engine-save", "engine-remove", "mtp",
-                                  "think", "remember"):       # own ways and engines, files, folders, switches: the catalog after
+                                  "think", "remember", "before"):       # own ways and engines, files, folders, switches, what
+                # a start would close ("before"): the catalog after
                 if data["do"] == "think":
                     EFFORTS_CACHE["at"] = 0.0         # the levels to offer changed
                 return self.send(200, {**module("maxedcode.models.launch", "set", body=data, timeout=90), "job": launch_job()})

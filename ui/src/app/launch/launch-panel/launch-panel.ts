@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { contextLabel, shortModelName } from '../../agent-settings/model-names';
+import { contextLabel } from '../../agent-settings/model-names';
 import { Dialogs } from '../../desktop/dialogs';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
@@ -16,7 +16,9 @@ import { Launcher } from '../launcher';
 import { ModelList } from '../model-list/model-list';
 import { pickOf } from '../pick-of';
 import { ProgramState } from '../program-state/program-state';
+import { recentStart } from '../recent-start';
 import { RunningRow } from '../running-row/running-row';
+import { StartQuestion } from '../start-question';
 import { StartSettings } from '../start-settings/start-settings';
 import { WayForm } from '../way-form/way-form';
 import { WayList } from '../way-list/way-list';
@@ -25,7 +27,7 @@ import { waysListed } from '../ways-listed';
 /**
  * Start models on this PC: the last starts (one click each), the programs as tabs (a light: runs, installed,
  * missing), and for the one shown a card each: its state, how it starts, the model, the settings of the start; and
- * the one Start button with what it would start.
+ * the one Start button with what it would start. Every start is asked about first (StartQuestion).
  */
 @Component({
   imports: [EngineForm, Icon, LanguagePipe, LaunchJob, ModelList, ProgramState, RunningRow, SettingsGroup, SettingsTabs, StartSettings, WayForm, WayList],
@@ -35,6 +37,7 @@ import { waysListed } from '../ways-listed';
 })
 export class LaunchPanel {
   protected readonly launcher = inject(Launcher);
+  protected readonly question = inject(StartQuestion);
   private readonly language = inject(Language);
   private readonly dialogs = inject(Dialogs);
   private readonly toasts = inject(Toasts);
@@ -79,13 +82,7 @@ export class LaunchPanel {
     const ctx = server?.loaded?.ctx;
     return !!(this.builtin() && server?.running && chosen?.model?.loaded && (!ctx || ctx === chosen.ctx));
   });
-  /** A llama-server started by hand holds its port: nothing here closes it. */
-  protected readonly blocked = computed(() => {
-    const server = this.server();
-    return !!server && server.running && !server.by_app && server.kind === 'llamacpp';
-  });
   protected readonly note = computed(() => {
-    if (this.blocked()) return this.language.text('byHandBlocked');
     const ours = this.data()?.ours;
     if (ours && ours.kind !== this.server()?.kind && !this.launcher.busy()) {
       return this.language.text('willClose').replace('{x}', ours.label || ours.kind);
@@ -103,7 +100,7 @@ export class LaunchPanel {
   );
   protected readonly startKey = computed(() => (this.alreadyRunning() ? 'runActive' : this.server()?.running ? 'runRestart' : 'runStart'));
   protected readonly canStart = computed(
-    () => !this.launcher.busy() && !this.alreadyRunning() && !!this.chosen()?.wayObject && (!this.builtin() || !!this.chosen()?.model) && !this.blocked(),
+    () => !this.launcher.busy() && !this.question.asking() && !this.alreadyRunning() && !!this.chosen()?.wayObject && (!this.builtin() || !!this.chosen()?.model),
   );
 
   private programTitle(server: LaunchServer): string {
@@ -112,7 +109,7 @@ export class LaunchPanel {
   }
 
   protected recentName(recent: LaunchRecent): string {
-    return recent.model ? shortModelName(recent.model) : recent.name || recent.label;
+    return recentStart(recent, []).name;
   }
 
   protected recentAbout(recent: LaunchRecent): string {
@@ -132,20 +129,20 @@ export class LaunchPanel {
   }
 
   protected startAgain(recent: LaunchRecent): void {
-    const server = this.data()?.servers.find((s) => s.kind === recent.kind);
     this.launcher.shownKind.set(recent.kind);
     this.launcher.engineForm.set(null);
     this.launcher.choose(recent.kind, { way: recent.way, model: recent.model, ctx: recent.ctx });
-    void this.launcher.act({ do: 'start', kind: recent.kind, way: recent.way, model: recent.model, ctx: recent.ctx, opts: recent.model && server ? server.opts : null });
+    void this.question.start(recentStart(recent, this.data()?.servers ?? []));
   }
 
   protected start(): void {
     const server = this.server()!;
     const chosen = this.chosen()!;
     const builtin = this.builtin();
-    void this.launcher.act({
-      do: 'start',
+    void this.question.start({
       kind: server.kind,
+      label: server.label,
+      name: builtin && chosen.model ? chosen.model.name : chosen.wayObject?.name || server.label,
       way: chosen.way,
       model: builtin && chosen.model ? chosen.model.id : null,
       ctx: builtin ? chosen.ctx : null,

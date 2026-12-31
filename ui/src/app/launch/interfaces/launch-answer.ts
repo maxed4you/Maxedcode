@@ -1,3 +1,4 @@
+import { BeforeStart } from './before-start';
 import { EngineDraft } from './engine-draft';
 import { LaunchJob } from './launch-job';
 import { LaunchRecent } from './launch-recent';
@@ -22,5 +23,7 @@ export interface LaunchAnswer {
   known?: boolean;
   models?: number;
   added?: string;
+  /** What a start would meet (do: before). */
+  before?: BeforeStart;
   error?: string;
 }

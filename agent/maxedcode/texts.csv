@@ -728,9 +728,18 @@ whereWrong,This is not this program's file,Это не файл этой про�
 byApp,from here,из приложения
 byHand,started by hand,запущен вручную
 byAppSub,Started from here: a new start from here closes it first,Запущен отсюда: новый запуск отсюда сначала закроет его
-byHandSub,Not started from here: a start from here never closes it or unloads your models,Запущен не из приложения: запуск отсюда его не закроет и не выгрузит ваши модели
-byHandBlocked,Your own start runs: this app does not close it,Работает ваш запуск — приложение его не закрывает
+byHandSub,Not started from here: a start from here closes it only when you say so,Запущен не из приложения: запуск отсюда закроет его только с вашего согласия
 willClose,"Closes {x}, started from here",Закроет {x} — запущен отсюда
+start.ask,Start {what}?,Запустить {what}?
+start.nothing,No other model runs now. The agent switches to this one once it is loaded.,"Других моделей сейчас не запущено. Агент переключится на эту, когда она загрузится."
+start.now,Running now:,Сейчас работает:
+start.cutsAnswer,The agent is answering in a chat: closing the model cuts the answer off.,"Агент сейчас отвечает в чате: если закрыть модель, ответ прервётся."
+start.both,"Started beside, both hold graphics memory: it may not be enough.","Если запустить рядом, видеопамять займут обе: её может не хватить."
+start.close,Close and start,Закрыть и запустить
+start.beside,Start beside it,"Запустить рядом, не закрывая"
+start.settings,All start settings,Все настройки запуска
+start.find,Find a model,Найти модель
+start.notFound,Nothing found,Ничего не найдено
 lanFind,Search the network,Искать в сети
 lanBusy,Searching…,Ищу в сети…
 lanSub,Model servers on the other computers of your network (5-15 s),Серверы моделей на других компьютерах вашей сети (5–15 с)

@@ -2,7 +2,7 @@
   @if (data.recent.length) {
     <mx-settings-group [title]="'engRecent' | language">
       @for (recent of data.recent; track $index) {
-        <button type="button" class="again" [title]="'engRecentSub' | language" [disabled]="launcher.busy()" (click)="startAgain(recent)">
+        <button type="button" class="again" [title]="'engRecentSub' | language" [disabled]="launcher.busy() || question.asking()" (click)="startAgain(recent)">
           <mx-icon name="play" size="s14" />
           <span class="name">{{ recentName(recent) }}</span>
           <span class="about">{{ recentAbout(recent) }}</span>

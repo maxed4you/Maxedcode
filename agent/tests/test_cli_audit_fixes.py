@@ -555,6 +555,35 @@ class SmallTests(unittest.TestCase):
                 patch.object(launch, "catalog", lambda: catalog), patch.object(AgentApp, "local_start", start):
             AppCase().drive(body)
 
+    def test_local_asks_before_it_closes_a_model_that_runs(self):
+        base = "http://127.0.0.1:8080/v1"
+        basalt = {"kind": "auto:basalt", "label": "Basalt", "base": base, "installed": True, "running": True, "engine": {"command": "{port}"},
+                  "loaded": {"model": "glimmer", "ctx": 262144}, "ways": [{"id": "builtin", "type": "builtin"}], "models": []}
+        answers = []
+
+        async def body(app, pilot):
+            for wanted in (0, 1, 2):
+                task = asyncio.ensure_future(asyncio.to_thread(
+                    lambda: asyncio.run_coroutine_threadsafe(self.asked(app, basalt), loop).result()))
+                await AppCase.until(pilot, lambda: isinstance(app.screen, Pick))
+                self.assertIn("Basalt · glimmer · 256K · started by hand", app.screen.body)
+                app.screen.dismiss(app.screen.opts[wanted])
+                await AppCase.until(pilot, task.done)
+                answers.append(task.result())
+        loop = None
+
+        async def with_loop(app, pilot):
+            nonlocal loop
+            loop = asyncio.get_running_loop()
+            await body(app, pilot)
+        with patch.object(launch, "catalog", lambda: {"servers": [basalt], "ours": None}):
+            AppCase().drive(with_loop)
+        self.assertEqual(answers, [[{"kind": "auto:basalt", "base": base}], [], None])
+
+    @staticmethod
+    async def asked(app, program):
+        return await app.run_worker(app.local_close(program, "builtin", "qwen")).wait()
+
     def test_a_message_sent_while_the_server_is_off_stays_in_the_input(self):
         async def body(app, pilot):
             await AppCase.send(app, pilot, "fix the test")
