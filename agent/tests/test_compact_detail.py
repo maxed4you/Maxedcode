@@ -7,13 +7,14 @@ from types import SimpleNamespace as NS
 from unittest.mock import patch
 
 from maxedcode.settings import config
+from maxedcode.shelltool import NAME as SHELL_TOOL
 from maxedcode.tools import fs, runners
 from maxedcode.turn import compact, headless
 
 GOOD = "# Objective\nport the parser\n# Work State\n## Completed\nlexer.py done\n# Next Move\nwrite tests\n# Relevant Files\nlexer.py"
 
 
-def call(i, name="powershell", **args):
+def call(i, name=SHELL_TOOL, **args):
     import json
     return {"role": "assistant", "content": f"step {i}", "tool_calls": [
         {"id": f"c{i}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]}
