@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Browser extension: two messages sent to a working agent at the same moment both reach it; the second could replace the first.
+
 ## 2.1.1
 
 - Start models opens over the input, from the model button: the last starts, every model and own way of the programs on this PC,

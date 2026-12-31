@@ -290,7 +290,7 @@ class PanelTests(unittest.TestCase):
                     runs.handle({"type": "steer", "run": "p1", "text": "and the colour"})
                     runs.handle({"type": "mode", "run": "p1", "mode": "auto"})
             with patch.object(host, "shared_folder", return_value=Path(d) / "chats"), patch.object(host, "APPROVALS", Path(d) / "a"), \
-                    patch.object(host, "CONTROL", Path(d) / "control"):
+                    patch.object(host, "CONTROL", Path(d) / "control"), patch.object(host.time, "time_ns", lambda: 1):   # a clock that stands
                 runs = host.Runs(SimpleNamespace(send=send), agent=fake)
                 runs.run({"type": "run", "run": "p1", "session": "app-1", "prompt": "x"})
                 self.assertFalse((Path(d) / "control" / "app-1").exists())

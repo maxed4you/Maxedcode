@@ -16,6 +16,7 @@ Two directions:
 
 Chrome stops the host when the extension disconnects; stdin then ends, a running turn stops and the file is removed.
 """
+import itertools
 import json
 import os
 import queue
@@ -212,6 +213,7 @@ class Runs:
         self.voice = Voice(bridge, self)
         self.procs = {}
         self.sessions = {}        # run -> its chat, while it runs
+        self.sent = itertools.count()
         self.stopped = set()      # runs the user stopped: they end as "stopped", not as a failure
 
     def handle(self, message):
@@ -252,7 +254,8 @@ class Runs:
         """A message typed or said while the turn works. One no turn takes any more goes back to the panel."""
         run, text = str(message.get("run") or ""), str(message.get("text") or "").strip()
         shown = str(message.get("shown") or text)
-        rid = f"steer-{time.time_ns()}"
+        # the number too: Windows' clock stands still for up to 15 ms, and the second message took the first one's place
+        rid = f"steer-{time.time_ns()}-{next(self.sent):06d}"
         if text and not self.control(run, rid + ".json", {"id": rid, "text": text, "shown": shown}):
             self.emit(run, {"type": "steer_left", "items": [{"text": text, "shown": shown}]})
 
