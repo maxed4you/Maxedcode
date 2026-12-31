@@ -1,4 +1,4 @@
-import { Service, computed, inject, signal } from '@angular/core';
+import { Service, computed, effect, inject, signal } from '@angular/core';
 import { ChatSession } from '../chat/session/chat-session';
 import { Drafts } from '../chat/composer/drafts';
 import { AnswerState } from '../chat/answer/answer-state';
@@ -67,6 +67,10 @@ export class Voice {
 
   constructor() {
     inject(TurnListeners).add((session, line) => this.turnLine(session, line));
+    effect(() => {
+      // what may be done before the phrase is over depends on the open chat's mode
+      if (this.attached()) void this.post({ do: 'mode', mode: this.openChats.current().mode() }).catch(() => undefined);
+    });
     void this.load().then(() => {
       const info = this.info();
       if (info?.ready && !info.running && this.settings.get('voiceAuto', false)) void this.post({ do: 'start' });
@@ -101,6 +105,7 @@ export class Voice {
       if (info?.job?.busy) this.followInstall();
     }, 700);
   }
+
 
   post<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T> {
     return this.server.post<T>('/api/voice', body);

@@ -37,13 +37,29 @@
 
 .folder {
   display: inline-flex;
-  color: #e5c07b;
+  color: var(--warn);
 }
 
 .name {
   flex: 1;
   min-width: 0;
   @include controls.one-line;
+}
+
+// puts the row into the message: seen on the row under the mouse, or the one the keys are on
+.to-chat {
+  @include controls.icon-button(22px);
+  visibility: hidden;
+
+  .row:hover &,
+  .row.chosen & {
+    visibility: visible;
+  }
+
+  &:hover {
+    color: var(--accent);
+    background: var(--raised);
+  }
 }
 
 .size,

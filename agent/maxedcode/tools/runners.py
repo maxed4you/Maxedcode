@@ -18,6 +18,7 @@ import tempfile
 import time
 from contextlib import suppress
 from pathlib import Path
+from ..settings import config
 from ..settings.config import HOME
 from ..shelltool import NAME as SHELL_TOOL, POSIX, posix_env
 from ..util import clip, strip_ansi, tool_output_dir
@@ -107,13 +108,17 @@ def _head_tail(text, limit):
     The full text is saved where read_file may open it. The marker used to say "full text saved by clip()",
     but clip() then got the already cut text and saved nothing: a failed pytest with its traceback in the
     middle was run again with a filter, one more step plus the test time."""
+    large = (config.roomy()
+             and not any(k in os.environ for k in ("AGENT_PS_OUT_MAX", "AGENT_PY_OUT_MAX", "AGENT_BG_OUT_MAX")))
+    if large:                       # room for more of the failures of one test run (config.tool_output_limit)
+        limit *= 2
     if len(text) <= limit:
         return text
     saved = _save_output(text)
     where = (f"full output saved to {saved}; read_file it with start_line/end_line or grep it" if saved
              else "the full output could not be saved")
     marker = f"\n…[middle cut: {len(text)} chars total; {where}]\n"
-    head = min(1500, limit // 3)
+    head = min(3000 if large else 1500, limit // 3)
     tail = max(0, limit - head - len(marker))
     return text[:head] + marker + (text[-tail:] if tail else "")
 
@@ -229,7 +234,9 @@ async def _run_py(code, promote=False):
                 sys.executable, str(path), stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                 # into a pipe Python prints in the ANSI code page: Cyrillic was garbled, a check mark crashed the snippet
-                env={"PYTHONIOENCODING": "utf-8", **os.environ},
+                # PYTHONPATH: the snippet lies in HOME, so `import app` of the project's own module failed
+                env={"PYTHONIOENCODING": "utf-8", **os.environ,
+                     "PYTHONPATH": os.pathsep.join(x for x in (os.getcwd(), os.environ.get("PYTHONPATH")) if x)},
                 creationflags=shell.NO_WINDOW, **_SESSION,
             )
         except OSError as e:
@@ -380,7 +387,7 @@ async def run_ps(cmd, timeout=None, promote=False):
     return await _run_ps(cmd, timeout, promote) + system_note(before)
 
 
-def _shell_location():
+def shell_location():
     """Current folder of the live shell (a `cd` in an earlier call), or None."""
     if not (shell.ENABLED and shell.SHELL.alive):
         return None
@@ -398,7 +405,7 @@ async def _run_long(cmd):
     It ends like a normal command when it finishes within PS_TIMEOUT_LONG. When it does not, it is NOT
     killed: the result hands over the task id. Killing it left a half-written folder, and the retry
     collided with it (the openclaw clone took 4 steps and still failed)."""
-    loc = await asyncio.to_thread(_shell_location)
+    loc = await asyncio.to_thread(shell_location)
     if loc and POSIX:
         cmd = "cd -- '" + loc.replace("'", "'\\''") + "' || exit 1\n" + cmd
     elif loc:

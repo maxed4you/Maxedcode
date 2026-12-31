@@ -1,5 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { MarkdownView } from '../../chat/markdown/markdown-view/markdown-view';
+import { ToChat } from '../../chat/composer/to-chat';
 import { sizeText } from '../../chat/message/size-text';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
@@ -9,6 +10,8 @@ import { fileUrl } from '../../server/file-url';
 import { Icon } from '../../shared/icon/icon';
 import { FileAnswer } from '../interfaces/file-answer';
 import { PathInfo } from '../interfaces/path-info';
+import { Panel } from '../panel';
+import { parentFolder } from '../path-parts';
 
 const MARKDOWN_FILE = /\.(md|markdown)$/i;
 const PICTURE_FILE = /\.(png|jpe?g|gif|webp|bmp|ico|svg)$/i;
@@ -17,7 +20,7 @@ const LOOK_AGAIN = 2000;
 
 /**
  * A file in the panel: text with line numbers, a markdown file drawn (or its source), a picture, or only the size of
- * another binary file. While it is shown it reloads when the file changes on disk (the agent edits it).
+ * another binary file. The file, or lines selected in it (QuoteButton), go into the chat's message. While it is shown it reloads when the file changes on disk (the agent edits it).
  */
 @Component({
   selector: 'mx-file-preview',
@@ -29,11 +32,15 @@ export class FilePreview {
   private readonly server = inject(ServerApi);
   private readonly language = inject(Language);
 
+  protected readonly toChat = inject(ToChat);
+  protected readonly panel = inject(Panel);
+
   readonly path = input.required<string>();
   /** It is the tab shown now (it is checked for changes only then). */
   readonly shown = input(false);
 
   protected readonly file = signal<FileAnswer | null>(null);
+  protected readonly folder = computed(() => parentFolder(this.path()));
   protected readonly isMarkdown = computed(() => MARKDOWN_FILE.test(this.path()));
   /** A markdown file is drawn; false shows its source. */
   protected readonly drawn = signal(true);
@@ -64,6 +71,11 @@ export class FilePreview {
       .catch((error: unknown): FileAnswer => ({ error: errorText(error) }));
     if (file.text !== undefined) file.text = file.text.replace(/\r\n/g, '\n');
     this.file.set(file);
+  }
+
+  /** In the system's own program for such files. */
+  protected openOutside(): void {
+    this.server.post('/api/fs', { do: 'start', path: this.path() }).catch(() => undefined);
   }
 
   private async reloadWhenChanged(): Promise<void> {

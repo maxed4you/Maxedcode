@@ -11,6 +11,9 @@ describe('step info', () => {
     expect(argSummary('powershell', { command: 'Get-ChildItem\n  -Recurse' })).toBe('Get-ChildItem -Recurse');
     expect(argSummary('todo_write', { todos: [{ status: 'done' }, { status: 'in_progress', content: 'tests' }, {}] })).toBe('1/3 · tests');
     expect(argSummary('x', {})).toBe('');
+    expect(argSummary('computer', { do: 'volume', level: 30 })).toBe('volume 30');
+    const steps = [{ do: 'open', name: 'Calculator' }, { do: 'click', control: 'Five' }, { do: 'read' }];
+    expect(argSummary('computer', { do: 'steps', steps })).toBe('open Calculator → click Five → read');
     expect(prettyArgs({ command: 'dir', timeout: 5 })).toBe('dir');
   });
 

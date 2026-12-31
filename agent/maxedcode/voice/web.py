@@ -5,7 +5,7 @@ from . import client, install, owner
 
 JOB = {"what": "", "part": 0.0, "error": "", "busy": False}
 LOCK = threading.Lock()
-PASS = {"slots", "press", "listen", "stop", "dictate", "say", "mute", "approve", "new_chat", "devices", "attach", "detach", "keep", "learn", "turn"}
+PASS = {"slots", "press", "listen", "stop", "dictate", "say", "mute", "approve", "new_chat", "devices", "attach", "detach", "keep", "learn", "turn", "mode"}
 
 
 def status():
@@ -54,6 +54,8 @@ def do(data):
                 JOB.update(what="", part=0.0, error="", busy=True)
                 threading.Thread(target=_install if what == "install" else _learn, daemon=True).start()
         return 200, status()
+    if what == "sample":                     # answered when it has been said (at once when the service says it)
+        return 200, {"error": client.sample()}
     if what == "forget":
         owner.forget()
         what, data = "settings", {"values": {"owner": False}}

@@ -154,7 +154,7 @@ export class VoiceSection implements OnInit, OnDestroy {
     else if (answer.settings) this.info.update((info) => (info ? { ...info, settings: answer.settings! } : info));
   }
 
-  /** The numbers of the speed, voice, slots and follow choices go to the voice as numbers. */
+  /** The numbers of the slots and follow choices go to the voice as numbers. */
   protected setNumber(key: string, value: string): void {
     void this.set({ [key]: Number(value) });
   }
@@ -209,8 +209,16 @@ export class VoiceSection implements OnInit, OnDestroy {
     void this.voice.post({ do: 'forget' }).then(() => this.refresh());
   }
 
-  protected sample(): void {
-    void this.voice.post({ do: 'say', text: this.info()?.sample });
+  /** The chosen voice says a phrase; Jarvis may be off. */
+  protected async sample(): Promise<void> {
+    const answer = await this.voice.post<{ error?: string }>({ do: 'sample' }).catch(() => ({ error: '?' }));
+    if (answer.error) this.toasts.show(this.t('voice.failed') + ': ' + answer.error, 6000);
+  }
+
+  /** Another voice or speed is heard at once, but not in the middle of a talk. */
+  protected async setHeard(key: 'voice' | 'speed', value: string): Promise<void> {
+    await this.set({ [key]: Number(value) });
+    if (!this.voice.attached()) await this.sample();
   }
 
   protected whyText(why: string): string {

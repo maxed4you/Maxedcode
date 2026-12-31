@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "tools.json",
-  "description": "Settings -> Tools: outside agents, programs the agent talks to.",
+  "description": "Settings -> Tools: the other coding agents open on this computer.",
   "type": "object",
   "properties": {
     "$schema": {
@@ -13,53 +13,10 @@
       "description": "Version of this file's layout, for updates. Leave it as it is.",
       "default": 1
     },
-    "agents": {
-      "description": "{name: {command, args, cwd, description}}, e.g. {\"claude\": {\"command\": \"claude\", \"args\": [\"-p\", \"{message}\"]}}.",
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "properties": {
-          "command": {
-            "type": "string"
-          },
-          "args": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "cwd": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "command"
-        ]
-      },
-      "default": {}
-    },
-    "agent_chat_timeout": {
-      "description": "Longest wait for an outside agent's answer, in seconds. null: 300.",
-      "type": [
-        "integer",
-        "null"
-      ],
-      "minimum": 10,
-      "maximum": 3600,
-      "default": null
-    },
-    "agent_chat_out": {
-      "description": "Longest answer of an outside agent, in characters. null: 8000.",
-      "type": [
-        "integer",
-        "null"
-      ],
-      "minimum": 500,
-      "maximum": 200000,
-      "default": null
+    "other_agents": {
+      "description": "The agent sees the other coding agents open on this computer (Claude Code, Codex, Antigravity, OpenCode), writes to them and waits for them.",
+      "type": "boolean",
+      "default": true
     }
   }
 }

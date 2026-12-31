@@ -1,9 +1,9 @@
-"""python -m maxedcode.voice [run | start | stop | status | install [--json] | remove | learn | forget]"""
+"""python -m maxedcode.voice [run | start | stop | status | install [--json] | remove | learn | forget | sample]"""
 import json
 import sys
 import time
 
-from . import client, install, language, owner, save
+from . import client, install, language, owner, save, settings
 from ..settings import texts
 
 def words():
@@ -47,12 +47,29 @@ def learn(t):
     return 0 if done else 1
 
 
+def sample():
+    """The sample phrase in the chosen voice, once: what Settings -> Voice -> Listen plays while the service is off."""
+    from .audio import Speaker
+    from .engine import Mouth
+    from .languages import chosen, pack
+    cfg = settings()
+    speaker = Speaker(cfg)
+    speaker.play(*Mouth(cfg, warm=False).say(pack(chosen(cfg))["say"]["sample"], cfg))
+    while speaker.active:
+        time.sleep(0.05)
+    time.sleep(0.4)                      # the last block is still in the device
+    speaker.close()
+    return 0
+
+
 def main(argv):
     what = argv[0] if argv else "start"
     t = words()
     if what == "run":
         from .service import main as serve
         return serve()
+    if what == "sample":
+        return sample()
     if what == "stop":
         print(t["off"] if client.stop() else t["none"])
         return 0

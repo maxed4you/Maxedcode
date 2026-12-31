@@ -47,6 +47,12 @@ VERIFY_REPEAT = 3
 # commands are refused until an edit (reads and edits stay allowed). Real session: a one-constant change
 # (FRAME_T 3 -> 1) followed by 7 checks and relaunches, 10 steps for a 2-step job.
 VERIFY_BLOCK_AT = 8
+# Installing what a check misses changes the state as an edit does. It was refused as "nothing was changed" (JS bench,
+# 2026-11-09: 7 of 15 such refusals), and the model edited a comment to get past the guard.
+INSTALL = re.compile(r"(?i)\b(?:(?:npm|pnpm|yarn|bun)(?:\.cmd)?\s+(?:install|i|ci|add)\b|(?:pip3?|uv\s+pip|uv)\s+(?:install|sync|add)\b|"
+                     r"dotnet\s+(?:restore|add)\b|cargo\s+(?:fetch|add)\b|go\s+(?:mod\s+(?:tidy|download)|get)\b|composer\s+install\b|"
+                     r"(?:winget|choco|scoop)\s+install\b)")
+EDIT_NUDGE_AT = 3           # failed edits of one file in a row
 # Soft hint only: steps that each read or searched ONE thing. Every step is a full model pass (16-19 s on the
 # local model); real runs: 49 of 50 steps with a single call, 25 single reads before the first edit.
 SERIAL_NUDGE_AT = 3
@@ -87,6 +93,13 @@ _EXC_LINE = re.compile(r"^[\w.]*(?:Error|Exception)\b")
 # Successful, fully visible read_file outputs contain this line-range header. Oversized outputs
 # are saved to temp files and shown as previews, so those must not count as visible coverage.
 READ_RANGE_RE = re.compile(r"\[.*?: lines (\d+)-(\d+) of (\d+)\.", re.S)
+
+
+def second_opinion():
+    """Another way out for a stuck model, while the user has the cloud helper on."""
+    from ..models import cloud
+    return (" You may also ask the stronger model once: cloud_code with the exact error, what you tried and what the code should do, "
+            "in words (no project code)." if cloud.offered() else "")
 
 
 def _visible_output_limit():
@@ -266,6 +279,7 @@ class LoopGuard:
         self.errors = {}        # error signature -> times seen since the last real edit
         self.blocked_err = ""   # signature that reached ERR_BLOCK_AT: commands are refused until an edit
         self.runs = 0           # commands since the last successful edit
+        self.edit_fails = {}    # path -> (failed edits in a row, the last one's arguments, the file's stamp then)
         self.files = set()      # names of the files it wrote or edited in this turn
         self.passed = False     # a check of the last change has passed and the model was told so
         self.wrote = False      # the model wrote or edited a file in this turn: later runs check its own work
@@ -317,6 +331,11 @@ class LoopGuard:
         """Return a replacement result if the call must not run, else None."""
         if name in MUTATING:
             self._new_file = name == "write_file" and not os.path.exists(str(a.get("path") or ""))
+            n, args, stamp = self.edit_fails.get(_path_key(a.get("path")), (0, None, None))
+            if n and args == (name, _canon(a)) and stamp == _stamp(a.get("path")):
+                return (f"Error: NOT run: this exact {name} call has just failed and the file has not changed since, so it fails "
+                        "again. Compare your old_text with the file character by character (the last error shows the place), or "
+                        "read_file the lines around it and copy them.")
         if name in NEUTRAL or name in MUTATING:
             return None
 
@@ -326,12 +345,13 @@ class LoopGuard:
                     "ignored); it is refused until a real edit. Other calls are allowed: continue the task another way, "
                     "or answer with what the results already show.")
 
-        if name in RUN and self.wrote and self.runs >= VERIFY_BLOCK_AT - 1:
+        installs = name in RUN and INSTALL.search(str(a.get("command") or a.get("code") or ""))
+        if name in RUN and self.wrote and self.runs >= VERIFY_BLOCK_AT - 1 and not installs:
             return (f"Blocked: {self.runs} commands since your last change, and nothing was changed. The checks are "
                     "done: answer now with what they showed (and what is still unverified). If a check showed a real "
                     "problem, fix it with an edit first; reads and edits stay allowed.")
 
-        if name in RUN and self.blocked_err:
+        if name in RUN and self.blocked_err and not installs:
             return (f"Blocked: the same error came back {self.errors.get(self.blocked_err, 0)} times "
                     f"(\"{self.blocked_err[:120]}\"); more runs will not explain it. Either read the code that produces it "
                     "(the script and every file it imports or dot-sources) and fix it, or answer the user now: "
@@ -411,6 +431,12 @@ class LoopGuard:
                 self.blocked_err = ""
                 self.recent.clear()
                 self.banned.clear()
+        if name in RUN and ok and INSTALL.search(str(a.get("command") or a.get("code") or "")):
+            self.runs = -1                                      # _run_streak counts this call: back to 0
+            self.errors.clear()
+            self.blocked_err = ""
+        if name in MUTATING:
+            tail += self._edit_result(name, a, ok)
         if name in MUTATING or name in RUN:
             self.web = 0
         if name in MUTATING:
@@ -434,6 +460,19 @@ class LoopGuard:
                          "continue; there is no limit.")
         serial = self._serial(name, ok)
         return tail + ("" if "reads/searches in a row" in tail else serial)   # one reminder at a time
+
+    def _edit_result(self, name, a, ok):
+        """Failed edits of one file in a row: remembered (before() refuses the same call), and said after the third."""
+        path = _path_key(a.get("path"))
+        if ok:
+            self.edit_fails.pop(path, None)
+            return ""
+        n = self.edit_fails.get(path, (0,))[0] + 1
+        self.edit_fails[path] = (n, (name, _canon(a)), _stamp(a.get("path")))
+        if n < EDIT_NUDGE_AT:
+            return ""
+        return (f"\n[CLI] {n} edits of this file failed in a row. Do not send another variant from memory: read_file the exact "
+                "lines, then edit a smaller fragment (one or two whole lines), or write_file the complete file.")
 
     def _serial(self, name, ok):
         """One read or search per step, again and again: remind once that independent reads go together."""
@@ -490,7 +529,7 @@ class LoopGuard:
             if seen >= ERR_NUDGE_AT:
                 return (f"\n[CLI] The same error came back {seen} times in different experiments: they are not narrowing "
                         "the cause. Stop probing. Read the code on the failing path (the script and every file it imports or "
-                        "dot-sources) and look there for what produces this error; then fix it or report it to the user.")
+                        "dot-sources) and look there for what produces this error; then fix it or report it to the user." + second_opinion())
         if self.wrote and ok and not self.passed and self._checks_work(name, a or {}) and not _BAD_RESULT.search(str(out or "")):
             # Right at the first pass: later notes came after 3 more checks, each a full model step.
             self.passed = True

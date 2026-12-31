@@ -2,7 +2,7 @@
 export interface CliEntry {
   name: string;
   description?: string;
-  /** A subagent that is an outside program, or an MCP server started by a command. */
+  /** An MCP server started by a command. */
   command?: string;
   /** An MCP server reached at an address. */
   url?: string;

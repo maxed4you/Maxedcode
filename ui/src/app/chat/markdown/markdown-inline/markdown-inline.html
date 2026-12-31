@@ -20,7 +20,7 @@
       }
     }
     @case ('link') {
-      <a [href]="piece.url" target="_blank" rel="noreferrer"><mx-markdown-inline [content]="piece.content" /></a>
+      <a [href]="piece.url" target="_blank" rel="noreferrer" (click)="openLink($event, piece.url)"><mx-markdown-inline [content]="piece.content" /></a>
     }
     @case ('path') {
       <a class="path" role="button" tabindex="0" (click)="panel.openPath(piece.path); $event.preventDefault()" (keydown.enter)="panel.openPath(piece.path); $event.preventDefault()">{{ piece.path }}</a>

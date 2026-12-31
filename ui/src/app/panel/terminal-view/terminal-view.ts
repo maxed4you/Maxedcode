@@ -1,13 +1,22 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, effect, inject, input, viewChild } from '@angular/core';
 import { FitAddon } from '@xterm/addon-fit';
+import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
+import { ToChat } from '../../chat/composer/to-chat';
+import { Desktop } from '../../desktop/desktop';
 import { Language } from '../../language/language';
+import { LanguagePipe } from '../../language/language-pipe';
 import { ServerApi } from '../../server/server-api';
 import { ServerError } from '../../server/server-error';
+import { copyText } from '../../shared/clipboard';
+import { Icon } from '../../shared/icon/icon';
+import { LOCAL_PAGE } from '../constants/local-page';
 import { PanelTab } from '../interfaces/panel-tab';
+import { Panel } from '../panel';
+import { screenText } from './screen-text';
 
 /** The terminal's colours: dark in both themes, as terminals are. */
-const THEME = { background: '#121418', foreground: '#d4d4d4', cursor: '#d4d4d4', selectionBackground: '#3a3f4b' };
+const THEME = { background: '#080808', foreground: '#d4d4d4', cursor: '#d4d4d4', selectionBackground: '#3a3f4b' };
 /** A line in grey, for what the window itself says in the terminal. */
 const grey = (text: string) => `\r\n\x1b[90m[${text}]\x1b[m\r\n`;
 
@@ -20,16 +29,21 @@ interface TerminalOutput {
 
 /**
  * A real terminal: the user's shell on a pseudo terminal of the server (webapp/pty.py), drawn by xterm.js. The server
- * keeps it while the page reloads or the chat changes (the tab attaches to it again); closing the tab ends it.
+ * keeps it while the page reloads or the chat changes (the tab attaches to it again); closing the tab ends it. What it
+ * shows goes into the chat's message with a button; a file dropped on it becomes its path; Ctrl+C copies a selection.
  */
 @Component({
   selector: 'mx-terminal-view',
+  imports: [Icon, LanguagePipe],
   templateUrl: './terminal-view.html',
   styleUrl: './terminal-view.scss',
 })
 export class TerminalView {
   private readonly server = inject(ServerApi);
   private readonly language = inject(Language);
+  private readonly toChat = inject(ToChat);
+  private readonly desktop = inject(Desktop);
+  protected readonly panel = inject(Panel);
   private readonly screen = viewChild.required<ElementRef<HTMLElement>>('screen');
 
   readonly tab = input.required<PanelTab>();
@@ -55,6 +69,8 @@ export class TerminalView {
 
   constructor() {
     this.terminal.loadAddon(this.fit);
+    this.terminal.loadAddon(new WebLinksAddon((event, url) => this.openLink(event, url)));
+    this.terminal.attachCustomKeyEventHandler((event) => !this.copies(event));
     this.terminal.onData((data) => this.send(data));
     this.terminal.onResize(({ cols, rows }) => {
       if (this.id) this.server.post('/api/pty-resize', { id: this.id, cols, rows }).catch(() => undefined);
@@ -73,6 +89,36 @@ export class TerminalView {
       });
     });
     inject(DestroyRef).onDestroy(() => this.end());
+  }
+
+  /** The selected text, else the end of what it shows, as a quote of the message. */
+  protected addToChat(): void {
+    this.toChat.quote(this.terminal.getSelection() || screenText(this.terminal.buffer.active), this.tab().label + ' · ' + this.tab().target);
+    this.terminal.clearSelection();
+  }
+
+  /** A row of the file tree or a file of the system dropped here: its path is typed, as in any terminal. */
+  protected dropped(event: DragEvent): void {
+    const row = event.dataTransfer?.getData('text/x-path');
+    const paths = row ? [row] : this.desktop.pathsOfFiles(event.dataTransfer?.files ?? []).filter(Boolean);
+    if (!paths.length) return; // the input takes it
+    event.preventDefault();
+    this.send(paths.map((path) => (/[^\w:\\/.-]/.test(path) ? `"${path}"` : path)).join(' '));
+    this.terminal.focus();
+  }
+
+  private openLink(event: MouseEvent, url: string): void {
+    if (LOCAL_PAGE.test(url) && !event.ctrlKey) this.panel.openBrowser(url.replace('0.0.0.0', 'localhost'));
+    else open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  /** Ctrl+C with a selection copies it, as in Windows Terminal; without one it interrupts the program. */
+  private copies(event: KeyboardEvent): boolean {
+    if (event.type !== 'keydown' || !event.ctrlKey || event.altKey || event.code !== 'KeyC' || !this.terminal.hasSelection()) return false;
+    void copyText(this.terminal.getSelection());
+    this.terminal.clearSelection();
+    event.preventDefault();
+    return true;
   }
 
   /** Attaches to the server's terminal of the tab, or opens a new one in its folder. */

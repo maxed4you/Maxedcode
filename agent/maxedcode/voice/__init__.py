@@ -53,6 +53,7 @@ DEFAULTS = {
     "steps": 5,                          # Supertonic quality: more is cleaner and slower
     "speak": True,                       # answer aloud
     "side": True,                        # talk while it works: a second request in a free slot of the model server
+    "early": True,                       # open a program or go to its window while the user still speaks (early.py)
     "slots": 0,                          # requests the model server takes at once; 0 = ask the server (maxedcode/models/slots.py)
     "progress": True,                    # say what it is doing when it works silently
     "barge": "any",                      # what interrupts it: "any" speech, only the "word", or "off"

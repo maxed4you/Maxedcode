@@ -87,6 +87,10 @@
     @include controls.one-line;
   }
 
+  .passing .name {
+    font-style: italic;
+  }
+
   .x {
     display: inline-flex;
     opacity: 0.5;

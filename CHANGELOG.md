@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- maxedcode can be opened before the model server, or while the model still loads: the terminal and the window read the context and
+  the model by themselves as soon as the server tells them, and again after it was started with another context. Nothing to restart.
+  A model that comes up at another address of this computer is found by the terminal too, not only at its start.
+- Web search asks Yahoo, Bing and Google at once, merges what they find, opens the top pages and quotes the passages that answer
+  the question: usually one call instead of a search and several pages. An engine picked in the settings is still asked first, alone.
+- `fetch_url` can look for something on a page (`find`) and shows the links that lead further. GitHub, PyPI and npm pages are read
+  through their own APIs. A page that refuses programs or is gone comes from the Internet Archive, and the answer says so.
+- grep, glob and the repository map leave out the folders git ignores (old copies, build output) and say so; what is only there is
+  still found.
+- A Python snippet can import the project's own modules.
 - App window, a new look: black, thin lines, its own fonts (no internet needed), one scale of sizes. The start screen has a
   drawing behind the name. On Windows the grey title bar is gone: the page goes up to the window's edge.
 - The effort level is a track of twinkling dots: more of them the longer the model thinks.
@@ -10,9 +20,51 @@
   agent can be taken back, removing an MCP server asks first. The voice is turned on in Settings → Voice.
 - Settings are clicked, not typed: the voice's hotkey is set by pressing it, numbers have - and +, limits are picked from a list,
   a permission rule is put together from a tool and a command, ready-made MCP servers are one click, a key has a Paste button.
+- Control of the computer takes far fewer steps: several actions go in one call, an action answers with what it changed in the
+  window, a button can be named and is waited for, a text can be waited for. Buttons are pressed without taking your mouse. Esc stops
+  it, and it gives way when you use the mouse or keyboard. Typed text is checked before Enter, long text is pasted and your
+  clipboard is put back. Windows without readable buttons are read by Windows' own text recognition. A spoken request knows which
+  windows are open (not with a cloud model).
+- Voice: "open the calculator and add ..." opens the calculator while you are still speaking. Only programs and windows are opened
+  early, never a click or a word typed; it needs "Control of the computer", Auto and a local model that takes two requests at once
+  (Settings → Voice → What it may do).
+- A tool call keeps nested data whose fields the tool does not name (free-form objects of MCP tools): it arrived empty.
+- Settings → Voice: a voice is heard as soon as it is picked, and Listen works with Jarvis off (the microphone stays closed).
+- Files in the side panel: a button (and "up" from a drive) shows This PC with every drive, its free space and your own folders.
+  Rows can be sorted by date or size, the arrow keys work, what Windows hides stays hidden, a folder that cannot be opened says why,
+  and the tab is named after the folder it shows. Files looked at one after another share one tab; a double click on it keeps it.
+- The side panel works with the chat: a file, lines selected in a file, a terminal's output, a web page's link, text or picture go
+  into the message with one button. A file dropped on the terminal types its path, Ctrl+C there copies a selection, and
+  links to this computer (a dev server) open in the panel's browser.
+- Started from Claude Code, maxedcode and the terminals of its window are in colour again, not in grey.
+- Redrawn icons: files, folders, search, new session and others.
+- The agent sees the other coding agents open on this computer (Claude Code, Codex, Antigravity, OpenCode): who is busy, a message
+  into an open conversation with its answer, waiting until one is done. "When Claude finishes, turn the computer off" is confirmed
+  at once, not at night; if Claude stopped at a question instead, the computer stays on. It
+  replaces outside agents started by a command, their form and limits in Settings → Tools; the tab now shows who is open.
+  Writing to another agent asks first in Manual and Plan. Antigravity takes messages when its window was opened with `agy --server`.
+- Cloud helper: a switch (Settings → Cloud, `/cloud on|off`), off by default, after this update too; off, the agent does not have the tool and it takes no context. A model
+  that does not answer is replaced by one that does, "Test" asks every model of a key and shows who answers and why others do
+  not. The agent may also ask a question, and is told of the helper when it is stuck on the same error. Ordinary tasks are no
+  longer refused: paths are cut to file names, a short example is allowed; keys and pasted files are still refused.
 - A model that always thinks (Muse Glimmer) says so under the effort track instead of silently having no Off.
 - Terminal: the same look as the window: black, neutral greys, one accent, no more blue scroll bars or brown code. A step says
   what it does (`add_item  in  src`) instead of showing JSON, `/help` keeps its columns, the "/" list has a line per command.
+
+- Made for models with a context of 128k tokens and more: with such a window a command's output may be twice as long before
+  it is cut, while the window has room. Smaller windows work as before.
+- Automatic compaction keeps more on such a window: it starts later, the summary may be several times longer, the last steps
+  stay word for word, and running background tasks and saved outputs are listed exactly. In any window the full text of what was compressed
+  is in a file the agent can search, and a big last step no longer forces the short, lossy kind of summary.
+- Auto mode asks before a command deletes something outside the project and the temp folder, or at a place the command
+  does not show. More commands that lose work ask too (`git checkout .`, `git stash drop`, deleting a branch on the server,
+  formatting a disk, shutting down).
+- Reading a file under AppData or an `.env` with a plain command is no longer refused.
+- Edits keep the file's tabs and the indentation of YAML when the model's own indentation was off; an edit that does not match
+  says which character differs.
+- Installing packages is no longer stopped as "one check too many".
+- The app window answers only its own page, not other pages open on this computer.
+- Renaming a chat can no longer empty its file; a global memory note goes to the global memory.
 
 - App window, narrow: the chat keeps its place (long names are cut, buttons stay whole), the sidebar folds and opens
   over the chat, the side panel opens under the chat's header, the settings' sections are icons. A sidebar whose width

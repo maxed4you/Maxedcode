@@ -1,9 +1,18 @@
 @let shownFile = file();
 <div class="head">
-  <span class="path">{{ path() }}</span>
+  <span class="path" [title]="path()">{{ path() }}</span>
   @if (isMarkdown()) {
     <button type="button" class="pick small" (click)="drawn.set(!drawn())">{{ (drawn() ? 'source' : 'rendered') | language }}</button>
   }
+  <button type="button" class="icon-btn" [title]="'fsToChat' | language" (click)="toChat.path(path())">
+    <mx-icon name="toChat" />
+  </button>
+  <button type="button" class="icon-btn" [title]="'fileFolder' | language" (click)="panel.openFiles(folder())">
+    <mx-icon name="folder" />
+  </button>
+  <button type="button" class="icon-btn" [title]="'fsOpenWith' | language" (click)="openOutside()">
+    <mx-icon name="external" />
+  </button>
   <button type="button" class="icon-btn" [title]="'bReload' | language" (click)="load()">
     <mx-icon name="refresh" />
   </button>
@@ -18,11 +27,11 @@
   } @else if (shownFile.binary) {
     <div class="note">{{ 'binary' | language }} · {{ sizeShown() }}</div>
   } @else if (isMarkdown() && drawn()) {
-    <div class="markdown"><mx-markdown [text]="shownFile.text ?? ''" /></div>
+    <div class="markdown" [attr.data-quote]="path()"><mx-markdown [text]="shownFile.text ?? ''" /></div>
   } @else {
     <div class="code">
       <pre class="numbers">{{ lineNumbers() }}</pre>
-      <pre class="text">{{ shownFile.text }}</pre>
+      <pre class="text" [attr.data-quote]="path()">{{ shownFile.text }}</pre>
     </div>
   }
   @if (shownFile?.cut) {

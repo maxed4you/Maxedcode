@@ -1,1 +1,10 @@
-<div class="screen" #screen></div>
+<div class="head">
+  <span class="path" [title]="tab().target">{{ tab().target }}</span>
+  <button type="button" class="icon-btn" [title]="'termToChat' | language" (mousedown)="$event.preventDefault()" (click)="addToChat()">
+    <mx-icon name="toChat" />
+  </button>
+  <button type="button" class="icon-btn" [title]="'fileFolder' | language" (click)="panel.openFiles(tab().target)">
+    <mx-icon name="folder" />
+  </button>
+</div>
+<div class="box"><div class="screen" #screen (dragover)="$event.preventDefault()" (drop)="dropped($event)"></div></div>

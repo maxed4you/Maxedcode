@@ -3,6 +3,11 @@
 
 @include motion.pop-in;
 
+// only the card is drawn, over the window: a box of its own would take a gap in the button row and move the buttons
+:host {
+  display: contents;
+}
+
 .menu {
   @include menu.card;
   max-height: none;

@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { ToChat } from '../../chat/composer/to-chat';
 import { SideQuestions } from '../../chat/side-questions/side-questions';
 import { Desktop } from '../../desktop/desktop';
 import { BrowserTabState } from '../../desktop/interfaces/browser-tab-state';
@@ -9,6 +10,7 @@ import { Layout } from '../../layout/layout';
 import { Icon } from '../../shared/icon/icon';
 import { Lightbox } from '../../shared/lightbox/lightbox';
 import { Menus } from '../../shared/menu/menus';
+import { Toasts } from '../../shared/toast/toasts';
 import { Updates } from '../../update/updates';
 import { WindowMemory } from '../../window-memory/window-memory';
 import { browserAddress } from '../browser-address';
@@ -44,6 +46,8 @@ export class BrowserView {
   private readonly lightbox = inject(Lightbox);
   private readonly sideQuestions = inject(SideQuestions);
   private readonly updates = inject(Updates);
+  private readonly toChat = inject(ToChat);
+  private readonly toasts = inject(Toasts);
   private readonly area = viewChild<ElementRef<HTMLElement>>('area');
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
@@ -124,6 +128,36 @@ export class BrowserView {
   /** The page in the system's own browser. */
   protected openOutside(): void {
     if (this.url) open(this.url, '_blank', 'noopener,noreferrer');
+  }
+
+  /** The page into the chat's message: its address; in the desktop window its text (or what is selected) and a picture. */
+  protected toChatMenu(button: HTMLElement): void {
+    if (!this.desktop.available) {
+      this.toChat.text(this.url + ' ');
+      return;
+    }
+    const t = (key: string) => this.language.text(key);
+    this.menus.show(
+      button,
+      [
+        { label: t('bChatLink'), icon: 'link', run: () => this.toChat.text(this.url + ' ') },
+        { label: t('bChatText'), sub: t('bChatTextSub'), icon: 'quoteMark', run: () => this.textToChat() },
+        { label: t('bChatPicture'), icon: 'image', run: () => this.pictureToChat() },
+      ],
+      { align: 'right' },
+    );
+  }
+
+  private async textToChat(): Promise<void> {
+    const text = await this.desktop.textOfBrowserTab(this.tab().id);
+    if (text.trim()) this.toChat.quote(text, this.url);
+    else this.toasts.show(this.language.text('bChatNothing'));
+  }
+
+  private async pictureToChat(): Promise<void> {
+    const picture = await this.desktop.pictureOfBrowserTab(this.tab().id, 'page.png');
+    if (picture) this.toChat.picture(picture);
+    else this.toasts.show(this.language.text('bChatNothing'));
   }
 
   protected toggleSandbox(): void {

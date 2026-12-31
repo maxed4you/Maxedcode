@@ -75,8 +75,7 @@ def get(cwd=None):
     cwd = str(cwd or Path.home())
     tools = sections.get("tools")
     return {
-        # answer limits of external agents, as agent_chat reads them (null = the default)
-        "agent_timeout": tools["agent_chat_timeout"], "agent_out": tools["agent_chat_out"],
+        "other_agents": tools["other_agents"],
         "rules": rules(),
         "mcp": mcp_servers(),
         "hooks": hook_list(),
@@ -84,11 +83,8 @@ def get(cwd=None):
         "skills": [{"name": s["name"], "description": s["description"], "path": str(s["path"])} for s in skills.skills()],
         "commands": [{"name": n, "description": (fm or {}).get("description") or "", "path": str(f)}
                      for n, (fm, _body, f) in sorted(skills.commands().items())],
-        "agents": ([{"name": a["name"], "description": a.get("description") or "", "path": str(a.get("path") or "")}
-                    for a in skills.agents().values()]
-                   # external agents (tools.json "agents"): programs like the Claude Code CLI
-                   + [{"name": x["name"], "description": x["description"], "path": "", "command": x["command"]}
-                      for x in skills.settings_agents().values()]),
+        "agents": [{"name": a["name"], "description": a.get("description") or "", "path": str(a.get("path") or "")}
+                   for a in skills.agents().values()],
         "tools": tool_list(),
         "files": {"rules": str(PERMS_FILE), "mcp": str(MCP_FILE), "hooks": str(sections.path("hooks")), "tools": str(sections.path("tools"))},
         "cwd": cwd,
@@ -99,7 +95,8 @@ def apply(action, cwd=None):
     """One change from the page. ValueError: nothing was written."""
     kind = action.get("do")
     if kind in ("rule-add", "rule-remove"):
-        k, rule = action.get("kind"), " ".join(str(action.get("rule") or "").split())
+        # inside it stays as it is: a rule made from a script has line breaks, and without them it is another rule
+        k, rule = action.get("kind"), str(action.get("rule") or "").strip()
         if k not in KINDS or not rule:
             raise ValueError("a rule needs allow|deny|ask and a tool, e.g. powershell(git *)")
         data = _read(PERMS_FILE, edit=True)
@@ -107,7 +104,7 @@ def apply(action, cwd=None):
         if kind == "rule-add" and rule not in values:
             values.append(rule)
         if kind == "rule-remove":
-            values = [x for x in values if x != rule]
+            values = [x for x in values if x.strip() != rule]
         data[k] = values
         _write(PERMS_FILE, {**data, **{x: data.get(x) or [] for x in KINDS}})
     elif kind in ("mcp-add", "mcp-remove"):
@@ -148,39 +145,8 @@ def apply(action, cwd=None):
                 log = mcp_auth.log_failure(name, e)
                 cause = first_cause(e)
                 raise ValueError(f"MCP {name}: {cause}"[:300] + f" (details: {log})") from None
-    elif kind in ("agent-add", "agent-remove"):
-        # an external agent in tools.json: the page writes the same key the CLI's agent_chat reads
-        import shlex
-        agents = _read(sections.path("tools"), edit=True).get("agents") or {}
-        name = str(action.get("name") or "").strip()
-        if kind == "agent-add":
-            command = str(action.get("command") or "").strip()
-            if not name or not command:
-                raise ValueError("an external agent needs a name and a command, e.g. claude -p")
-            parts = [x.strip('"') for x in shlex.split(command, posix=False)]
-            agents[name] = {"command": parts[0], "args": parts[1:],
-                            "description": str(action.get("description") or "").strip()}
-        else:
-            agents.pop(name, None)
-            agents.pop(str(action.get("name") or "").strip(), None)
-        sections.write("tools", {"agents": agents})
-    elif kind == "agent-limits":
-        # answer limits for external agents (tools.json): an empty value = back to the default
-        limits = {}
-        bounds = {"agent_chat_timeout": ("timeout", 10, 3600), "agent_chat_out": ("out", 500, 200000)}
-        for key, (field, lo, hi) in bounds.items():
-            v = action.get(field)
-            if v is None or str(v).strip() in ("", "null"):
-                limits[key] = None
-                continue
-            try:
-                n = int(str(v).strip())
-            except ValueError:
-                raise ValueError(f"{key}: a whole number from {lo} to {hi}")
-            if not lo <= n <= hi:
-                raise ValueError(f"{key}: from {lo} to {hi}")
-            limits[key] = n
-        sections.write("tools", limits)
+    elif kind == "other-agents":
+        sections.write("tools", {"other_agents": bool(action.get("on"))})
     elif kind == "note":
         text = str(action.get("text") or "").strip()
         if not text:
@@ -214,8 +180,10 @@ def main(argv):
         except (ValueError, OSError) as error:
             print(json.dumps({"error": str(error)}, ensure_ascii=False))
             return 1
-        # the settings were read when config was imported: the page gets them from a fresh process
-        return subprocess.run([sys.executable, "-m", "maxedcode.webapp.appcli", "get", *([cwd] if cwd else [])]).returncode
+        # the settings were read when config was imported: the page gets them from a fresh process. Its output is handed
+        # over by name: left to Windows it could get lost, and the page showed "exit 0" for a change that was made
+        return subprocess.run([sys.executable, "-m", "maxedcode.webapp.appcli", "get", *([cwd] if cwd else [])],
+                              stdout=sys.stdout, stderr=sys.stderr).returncode
     print(json.dumps(get(cwd), ensure_ascii=False))
     return 0
 

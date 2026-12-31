@@ -8,7 +8,7 @@ import { RuleForm } from './rule-form';
 
 const LISTS = {
   cwd: 'C:\\work', skills: [], commands: [], agents: [], tools: [{ name: 'powershell' }, { name: 'py_run' }], mcp: [], hooks: [], memory: [],
-  files: {}, agent_timeout: null, agent_out: null, rules: { allow: [], deny: [], ask: [] },
+  files: {}, other_agents: true, rules: { allow: [], deny: [], ask: [] },
 };
 
 describe('RuleForm', () => {

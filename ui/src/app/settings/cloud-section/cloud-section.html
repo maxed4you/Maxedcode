@@ -3,6 +3,16 @@
   @if (cloud.note(); as note) {
     <div [class]="note.ok ? 'ok-box' : 'error-box'">{{ note.text }}</div>
   }
+  <mx-settings-group>
+    <mx-setting-row [label]="'cloudOn' | language" [sub]="(data.accounts.length ? 'cloudOnSub' : 'cloudOnNoKey') | language">
+      <mx-toggle-switch
+        [label]="'cloudOn' | language"
+        [checked]="data.enabled"
+        [disabled]="!data.accounts.length"
+        (checkedChange)="cloud.act({ do: 'options', enabled: $event })"
+      />
+    </mx-setting-row>
+  </mx-settings-group>
   @for (account of data.accounts; track account.id; let first = $first) {
     <mx-settings-group><mx-cloud-account-card [account]="account" [isDefault]="first" /></mx-settings-group>
   }

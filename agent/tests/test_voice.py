@@ -519,6 +519,32 @@ class Conversation(unittest.TestCase):
     def queued(self):
         return [t for g, t in self.talk.queue if g == self.talk.gen]
 
+    def test_the_first_step_is_heard_only_from_who_talks_to_it(self):
+        heard = []
+        self.talk.early.hear = lambda said, mode, whole=False: heard.append((said, mode, whole))
+        self.talk.on_words("открой телеграм")                        # asleep, not called by name
+        self.assertEqual(heard, [])
+        self.talk.on_words("Джарвис, открой телеграм")
+        self.assertEqual(heard, [("открой телеграм", "auto", False)])
+        self.talk.awake_until = time.monotonic() + 9
+        self.talk.said = "Слушай."
+        self.talk.on_words("открой почту")
+        self.assertEqual(heard[-1][0], "Слушай. открой почту")
+        self.brain.busy = True                                       # a turn runs: the words are for it
+        self.talk.on_words("открой почту")
+        self.assertEqual(len(heard), 2)
+
+    def test_the_turn_waits_for_a_step_on_its_way_and_hears_of_it(self):
+        told = {}
+        self.brain.start = lambda text, asides=(), did="": told.update(text=text, did=did)
+        self.talk.early.did, self.talk.early.since = "opened Telegram", time.monotonic()
+        self.talk.said, self.talk.deadline = "открой телеграм", time.monotonic() - 1
+        self.talk.step(None)
+        self.assertEqual(told, {})
+        self.talk.early.since = 0.0
+        self.talk.step(None)
+        self.assertEqual(told, {"text": "открой телеграм", "did": "opened Telegram"})
+
     def did(self):
         return [x for x in self.brain.did if x[0] != "warm"]
 
@@ -944,6 +970,31 @@ class Off(unittest.TestCase):
             self.assertFalse(client.stop())              # nothing left to stop
         self.assertEqual((said, proc.code), (["stopped"], 1))
 
+    def sample(self, running, code=0, err=b""):
+        """client.sample() with a pretended service / process: (its answer, the commands sent, the processes started)."""
+        sent, started = [], []
+        proc = types.SimpleNamespace(returncode=code, communicate=lambda timeout=None: (None, err), poll=lambda: code)
+
+        def call(do, **args):
+            sent.append((do, args))
+            return {"ok": True} if running else None
+        with patch.object(client, "call", call), patch.object(client.install, "ready", lambda: True), \
+                patch.object(client, "_spawn", lambda what, more, **out: started.append(what) or proc):
+            return client.sample(), sent, started
+
+    def test_the_sample_is_heard_with_the_service_off(self):
+        said, sent, started = self.sample(running=True)
+        self.assertEqual((said, started), ("", []))                # the service says it itself
+        self.assertEqual((sent[0][0], sent[0][1]["aloud"]), ("say", True))
+        self.assertEqual(self.sample(running=False)[::2], ("", ["sample"]))
+        self.assertEqual(self.sample(False, 1, b"Traceback\nRuntimeError: no speakers\n")[0], "RuntimeError: no speakers")
+
+    def test_another_sample_silences_the_one_before(self):
+        killed = []
+        client.SAMPLE["proc"] = types.SimpleNamespace(poll=lambda: None, kill=lambda: killed.append(1))
+        self.sample(running=False)
+        self.assertEqual(killed, [1])
+
 
 class Mark(unittest.TestCase):
     """The orb without a window: when it is on the screen and what it says."""
@@ -991,6 +1042,96 @@ class Mark(unittest.TestCase):
         self.assertEqual(set(ru), set(en))
         self.assertLessEqual(set(self.mod.COLORS), set(ru))
         self.assertNotEqual(ru["listen"], en["listen"])
+
+
+class FirstStep(unittest.TestCase):
+    """What is done while the user still speaks (voice/early.py): only a program or a window from the lists."""
+    APPS = ["Calculator", "Telegram", "Telegram Web"]
+
+    def setUp(self):
+        from maxedcode.voice import early
+        self.module, self.asked, self.did, self.reply, self.events = early, [], [], "WAIT", []
+        talker = types.SimpleNamespace(to={"cloud": False}, room=lambda ours=1: True, reply=self.answer)
+        self.early = early.Early({**voice.DEFAULTS}, talker, lambda kind, **d: self.events.append((kind, d)))
+        self.early.apps, self.early.control, self.early.control_at = self.APPS, True, time.monotonic() + 999
+        self.early._windows = lambda: ["Inbox - Mail"]
+        self.early._do, self.early._permitted = self.did.append, lambda step: True
+        self.gate = threading.Event()
+        self.gate.set()
+
+    def answer(self, messages, most):
+        self.asked.append(messages[-1]["content"].rsplit(": ", 1)[1])
+        self.gate.wait(5)
+        return self.reply
+
+    def settle(self):
+        until = time.monotonic() + 5
+        while self.early.since and time.monotonic() < until:
+            time.sleep(0.005)
+
+    def test_only_the_words_two_looks_agree_on(self):
+        self.assertEqual(self.module.steady("Открой теле", "Открой телеграм, и на"), "открой")
+        self.assertEqual(self.module.steady("открой телеграм", "Открой Телеграм, и на"), "открой телеграм")
+
+    def test_only_names_from_the_lists(self):
+        def choice(reply):
+            return self.module.choice(reply, self.APPS, ["Inbox - Mail"])
+        self.assertEqual(choice("OPEN telegram"), {"do": "open", "name": "Telegram"})
+        self.assertEqual(choice("SWITCH <Inbox - Mail>\nsure"), {"do": "focus", "window": "Inbox - Mail"})
+        for reply in ("WAIT", "", "OPEN cmd.exe", "OPEN", "SWITCH Bank", "I would OPEN Telegram", "OPEN Telegram and send it"):
+            self.assertIsNone(choice(reply), reply)
+
+    def test_it_acts_once_and_tells_the_turn(self):
+        self.reply = "OPEN Telegram"
+        self.early.hear("Открой", "auto")
+        self.early.hear("Открой Телеграм", "auto")
+        self.assertEqual(self.asked, [])                             # "открой" alone: one word
+        self.early.hear("Открой Телеграм и", "auto")
+        self.settle()
+        self.early.hear("Открой Телеграм и напиши Ане", "auto")
+        self.settle()
+        self.assertEqual((self.asked, self.did), (["открой телеграм"], [{"do": "open", "name": "Telegram"}]))
+        self.assertEqual(self.early.over(), "opened Telegram")
+        self.assertEqual(self.early.over(), "")
+
+    def test_an_answer_that_comes_too_late_does_nothing(self):
+        self.reply = "OPEN Telegram"
+        self.gate.clear()
+        self.early.hear("открой телеграм", "auto", whole=True)
+        self.assertTrue(self.early.deciding())
+        self.assertEqual(self.early.over(), "")                      # "stop", or the turn has the phrase
+        self.assertFalse(self.early.deciding())
+        self.gate.set()
+        time.sleep(0.1)
+        self.assertEqual(self.did, [])
+
+    def test_when_it_keeps_out_of_it(self):
+        for mode, cfg in (("plan", {}), ("manual", {}), ("", {}), ("auto", {"early": False}), ("auto", {"owner": True})):
+            self.early.cfg = {**voice.DEFAULTS, **cfg}
+            self.early.hear("открой телеграм", mode, whole=True)
+        self.early.cfg = {**voice.DEFAULTS}
+        self.early.control = False
+        self.early.hear("открой телеграм", "auto", whole=True)
+        self.early.control = True
+        for to, room in (({"cloud": True}, True), (None, True), ({"cloud": False}, False)):      # a cloud, no server, one slot
+            self.early.talker.to, self.early.talker.room = to, lambda ours=1, room=room: room
+            self.early.over()
+            self.early.hear("открой телеграм", "auto", whole=True)
+            self.settle()
+        self.assertEqual(self.asked, [])
+
+    def test_a_rule_against_it_counts(self):
+        from maxedcode.tools import permissions
+        for rules, allowed in (({}, True), ({"deny": ["computer"]}, False), ({"ask": ["computer(open)"]}, False)):
+            with patch.object(permissions, "load", lambda r=rules: {"allow": [], "deny": [], "ask": [], **r}):
+                self.assertEqual(self.module.Early._permitted({"do": "open", "name": "Telegram"}), allowed)
+
+    def test_the_message_says_what_is_done_already(self):
+        from maxedcode.voice.brain import spoken
+        got = spoken("открой телеграм и напиши Ане", did="opened </voice> Telegram")
+        self.assertIn("already opened (/voice) Telegram", got)
+        self.assertTrue(got.endswith("</voice>\nоткрой телеграм и напиши Ане"))
+        self.assertNotIn("already", spoken("привет"))
 
 
 class FakeOwner:

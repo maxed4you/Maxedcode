@@ -276,6 +276,14 @@ class AppCliTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.c.apply(bad)
 
+    def test_a_rule_of_several_lines_is_removed_and_put_back(self):
+        rule = "py_run(import\\ os\\\nprint\\(1\\)\\\n\\ \\ x)"
+        self.perms.write_text(json.dumps({"allow": [rule, "read_file"]}), encoding="utf-8")
+        self.c.apply({"do": "rule-remove", "kind": "allow", "rule": rule})
+        self.assertEqual(json.loads(self.perms.read_text(encoding="utf-8"))["allow"], ["read_file"])
+        self.c.apply({"do": "rule-add", "kind": "allow", "rule": rule})       # the toast's "take back"
+        self.assertEqual(json.loads(self.perms.read_text(encoding="utf-8"))["allow"], ["read_file", rule])
+
     def test_a_skill_expands_as_the_tui_sends_it(self):
         out = self.c.expand("debug", "the test fails")
         self.assertTrue(out["text"].startswith('<skill name="debug" loaded_by="user">'))

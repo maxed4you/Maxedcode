@@ -264,7 +264,7 @@ class SettingsFileTests(TempCase):
                 with self.assertRaises(ValueError, msg=str(change)):
                     appsettings.apply(change)
             for action in ({"do": "rule-add", "kind": "allow", "rule": "read_file"}, {"do": "mcp-remove", "name": "x"},
-                           {"do": "agent-limits", "timeout": "60", "out": "1000"}):
+                           {"do": "other-agents", "on": False}):
                 with self.assertRaises(ValueError, msg=str(action)):
                     appcli.apply(action, str(self.root))
         for f in broken_files:
@@ -388,15 +388,15 @@ class ServerTests(TempCase):
         for cookie in ("", "mxapp=", "mxapp=wrong", "x" + a.cookie, 'prefs={"a":1}'):
             self.assertEqual(a.request("GET", "/api/ping", auth=False, headers={"Cookie": cookie})[0], 401, cookie)
 
-    def test_agent_limits_come_back(self):
+    def test_the_other_agents_switch_comes_back(self):
         a = self.app(lambda *x: {"text": "ok"})
         cwd = str(self.work)
-        d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "agent-limits", "timeout": "77", "out": "1234"}, timeout=60)[1]
-        self.assertEqual((d.get("agent_timeout"), d.get("agent_out")), (77, 1234), d.get("error"))
+        d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "other-agents", "on": False}, timeout=60)[1]
+        self.assertIs(d.get("other_agents"), False, d.get("error"))
         d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "rule-add", "kind": "allow", "rule": "read_file"}, timeout=60)[1]
-        self.assertEqual((d.get("agent_timeout"), d.get("agent_out")), (77, 1234), d.get("error"))
+        self.assertIs(d.get("other_agents"), False, d.get("error"))
         (a.home / ".maxedcode" / "configs" / "tools.json").write_text("{broken", encoding="utf-8")
-        d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "agent-limits", "timeout": "50", "out": ""}, timeout=60)[1]
+        d = a.api("POST", "/api/cli", {"cwd": cwd, "do": "other-agents", "on": True}, timeout=60)[1]
         self.assertIn("tools.json", d.get("error", ""))
 
 

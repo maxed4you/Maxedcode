@@ -1898,8 +1898,14 @@ def is_down(base):
 
 
 def current_server():
+    """The model server the agent uses now -> (base_url, kind)"""
+    return server_settings()[:2]
+
+
+def server_settings():
     """The model server the agent uses now, read fresh (a window's server runs for days while its settings change):
-    AGENT_BASE_URL, configs/settings.json, configs/connection.json, as config.py orders them. -> (base_url, kind)"""
+    AGENT_BASE_URL, configs/settings.json, configs/connection.json, as config.py orders them.
+    -> (base_url, kind, key, model or None)"""
     from ..settings import configs
 
     def read(file):
@@ -1909,7 +1915,9 @@ def current_server():
     user, cfg = read(configs.SETTINGS), read(configs.SERVER)
     base = os.environ.get("AGENT_BASE_URL") or user.get("base_url") or cfg.get("base_url") or ""
     kind = os.environ.get("AGENT_SERVER") or user.get("server") or cfg.get("server") or ""
-    return str(base), str(kind).strip().lower()
+    key = os.environ.get("AGENT_API_KEY") or user.get("api_key") or cfg.get("api_key") or ""
+    model = os.environ.get("AGENT_MODEL") or user.get("model") or cfg.get("model") or None
+    return str(base), str(kind).strip().lower(), str(key), model
 
 
 def server_program(programs, base, kind):

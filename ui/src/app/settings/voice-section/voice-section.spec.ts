@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Voice } from '../../voice/voice';
 import { VoiceSection } from './voice-section';
 
 describe('VoiceSection', () => {
@@ -17,5 +18,21 @@ describe('VoiceSection', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('plays the voice that was picked, with Jarvis off', async () => {
+    const voice = TestBed.inject(Voice);
+    const sent: Record<string, unknown>[] = [];
+    vi.spyOn(voice, 'post').mockImplementation((body) => {
+      sent.push(body);
+      return Promise.resolve({} as never);
+    });
+    const section = component as unknown as { setHeard(key: string, value: string): Promise<void> };
+    await section.setHeard('voice', '3');
+    expect(sent).toEqual([{ do: 'settings', values: { voice: 3 } }, { do: 'sample' }]);
+    sent.length = 0;
+    voice.attached.set(true);
+    await section.setHeard('voice', '4');
+    expect(sent).toEqual([{ do: 'settings', values: { voice: 4 } }]);
   });
 });

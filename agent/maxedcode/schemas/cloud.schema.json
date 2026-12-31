@@ -14,7 +14,7 @@
       "default": 1
     },
     "enabled": {
-      "description": "Whether the agent may ask a cloud model for help. Turned on when a provider is added.",
+      "description": "Whether the agent may ask a cloud model for help. Off until you turn it on; a provider's key alone does not.",
       "type": "boolean",
       "default": false
     },

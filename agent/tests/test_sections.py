@@ -16,7 +16,6 @@ os.environ.setdefault("AGENT_HOME", _HOME.name)        # never the real ~/.maxed
 from maxedcode import voice  # noqa: E402
 from maxedcode.models import cloud  # noqa: E402
 from maxedcode.settings import configs, sections  # noqa: E402
-from maxedcode.turn import subagent  # noqa: E402
 
 
 class Case(unittest.TestCase):
@@ -66,7 +65,6 @@ class Schemas(unittest.TestCase):
             self.assertEqual(sections.defaults("cloud"), cloud.load_config())
         from maxedcode.settings import config
         self.assertEqual(sections.options("general")["web_search"]["enum"], list(config.WEB_SEARCH_ENGINES))
-        self.assertIn(str(subagent.EXTERNAL_CHAT_OUT), sections.options("tools")["agent_chat_out"]["description"])
 
 
 class Prepare(Case):
@@ -89,7 +87,7 @@ class Prepare(Case):
 
     def test_options_of_earlier_versions_move_to_their_section(self):
         self.put("config", {"base_url": "http://h/v1", "home": "D:/own"})
-        self.put("settings", {"auto_update": False, "max_turns": 40, "agents": {"a": {"command": "x"}}, "browser_tool": True})
+        self.put("settings", {"auto_update": False, "max_turns": 40, "other_agents": False, "browser_tool": True})
         self.put("app-config", {"lang": "ru", "fontSize": 16, "folders": ["D:/x"], "voiceAuto": True, "theme": "pink"})
         self.put("cloud", {"base_url": "https://api.openai.com/v1", "model": "m"})
         (self.home / "state.json").write_text('{"effort": "high", "sampling": {"temperature": 0.3}}', encoding="utf-8")
@@ -98,9 +96,9 @@ class Prepare(Case):
         self.assertEqual((general["auto_update"], general["language"], general["font_size"], general["theme"]), (False, "ru", 16, "dark"))
         self.assertEqual((self.file("connection")["base_url"], self.file("connection")["home"]), ("http://h/v1", "D:/own"))
         self.assertEqual((self.file("answers")["effort"], self.file("answers")["temperature"]), ("high", 0.3))
-        self.assertEqual(self.file("tools")["agents"], {"a": {"command": "x"}})
+        self.assertIs(self.file("tools")["other_agents"], False)
         self.assertTrue(self.file("browser")["browser_tool"] and self.file("voice")["auto_start"])
-        self.assertTrue(self.file("cloud")["enabled"])           # a cloud file that did not say so was on
+        self.assertFalse(self.file("cloud")["enabled"])          # only its switch turns it on
         self.assertEqual({k for k in self.file("settings") if k[0] != "$"}, {"version", "max_turns"})
         self.assertEqual(self.file("app-config")["folders"], ["D:/x"])
         self.assertFalse((self.dir / "config.json").exists())
@@ -130,6 +128,14 @@ class Prepare(Case):
             sections.prepare()
         self.assertEqual((self.file("chat")["busy_send"], self.file("chat")["version"]), ("queue", 2))
         self.assertEqual(self.file("general"), {"version": 99, "theme": "light"})
+
+    def test_cloud_help_is_turned_off_once_and_a_choice_made_later_stays(self):
+        self.put("cloud", {"version": 1, "enabled": True, "accounts": [{"id": "default"}]})
+        sections.prepare()
+        self.assertEqual((self.file("cloud")["enabled"], self.file("cloud")["accounts"]), (False, [{"id": "default"}]))
+        sections.write("cloud", {"enabled": True})
+        sections.prepare()
+        self.assertTrue(self.file("cloud")["enabled"])
 
     def test_a_file_broken_by_hand_is_left_alone(self):
         self.put("general", '{"theme": "light",}')

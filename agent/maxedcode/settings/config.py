@@ -586,6 +586,7 @@ def resolve_keep_reasoning(props=None):
 
 
 MODEL_SET = bool(os.environ.get("AGENT_MODEL") or SETTINGS.get("model") or CFG.get("model"))
+CTX_KNOWN = False       # the server told its window; False while it is off or still loads its model: asked again then
 
 
 def resolve_server():
@@ -594,7 +595,7 @@ def resolve_server():
     Without the id the model is "local": no model_settings profile matches, and LM Studio / Ollama (which list
     every downloaded model) refuse it or load another one. Without the window the agent compacts too late and
     the server cuts the prompt itself (Ollama silently, from the front), so the cache breaks on every request."""
-    global SERVER_KIND
+    global SERVER_KIND, CTX_KNOWN
     info = servers.describe(BASE_URL, API_KEY, SERVER_KIND, _want())
     SERVER_KIND = info["kind"]
     _adopt(info.get("use") or (None if MODEL_SET else info["model"]), info["ctx"], info.get("loaded_ctx"),
@@ -602,11 +603,18 @@ def resolve_server():
     if info["online"]:                  # an off server is not asked /props once more (2 s refused connect)
         resolve_keep_reasoning(info["props"])
         detect_server_efforts(info["props"])     # the effort levels this server's model has
+    CTX_KNOWN = bool(info["online"] and info["ctx"])        # last: the lines above may take seconds while it loads
     return {"ctx": CTX_WINDOW, "model": MODEL, "keep_reasoning": KEEP_REASONING, "kind": SERVER_KIND,
             "online": info["online"], "note": info.get("note") or ""}
 
 
 CHOSEN = ""     # the configured model while the one loaded on the server is used instead (servers.pick_model)
+
+
+def window_unread():
+    """The server on this PC / own network has not told its window yet: maxedcode was opened before it, or it still
+    loaded its model when asked. Worth asking again (resolve_server)."""
+    return not CTX_KNOWN and not servers.offline() and servers.is_local(servers.host_of(BASE_URL))
 
 
 def _want():
@@ -695,6 +703,23 @@ try:
 except (TypeError, ValueError):
     COMPACT_KEEP_TOKENS = 6000
 TOOL_OUTPUT_LIMIT = max(4000, int(os.environ.get("AGENT_TOOL_OUTPUT_LIMIT", "12000")))
+LARGE_WINDOW = 128_000      # the main target: from here a tool result may be twice as long
+ROOMY_BELOW = 60            # ... while less than this % of the window is used: later the room is for the work itself
+FILL = 0                    # how full the window is now, % (set by compact.fill_pct)
+
+
+def roomy():
+    """A large window with room left: results may be longer. In a filling one they are short again, so that the chat lasts
+    longer without a compaction."""
+    return CTX_WINDOW >= LARGE_WINDOW and FILL < ROOMY_BELOW
+
+
+def tool_output_limit():
+    """Characters of one command's or search's result. 12k at 128k of context and at 32k alike cut a build log the window had
+    room for (~3% of 128k for 24k characters now), and the model asked for the rest in another step. A value the user set stays."""
+    if "AGENT_TOOL_OUTPUT_LIMIT" in os.environ or not roomy():
+        return TOOL_OUTPUT_LIMIT
+    return TOOL_OUTPUT_LIMIT * 2
 
 
 def read_output_limit():
@@ -702,12 +727,12 @@ def read_output_limit():
     file) was spilled at 12k chars, read again in a second request from a copy with doubled line numbers.
     ~30% of the window in chars (about 9% in tokens), at most 48k (it was 24k: the same at 80k and at 262k of
     context, so a big file took several steps); never below TOOL_OUTPUT_LIMIT."""
-    return max(TOOL_OUTPUT_LIMIT, min(48_000, CTX_WINDOW * 3 // 10))
+    return max(tool_output_limit(), min(48_000, CTX_WINDOW * 3 // 10))
 
 
 def output_limit(tool_name):
     """Character limit of one tool result before it is spilled to a file (util.normalize_tool_output)."""
-    return read_output_limit() if tool_name == "read_file" else TOOL_OUTPUT_LIMIT
+    return read_output_limit() if tool_name == "read_file" else tool_output_limit()
 CODE_MODE_TIMEOUT = max(1, min(120, int(os.environ.get("AGENT_CODE_MODE_TIMEOUT", "45"))))
 # Reserved ceiling for future server-capacity experiments. Current local subagent inference is
 # hard-serialized at 1 in subagent._inference_semaphore; this env setting never starts parallel agents.

@@ -7,7 +7,7 @@ import { Toasts } from '../../shared/toast/toasts';
 import { PermsSection } from './perms-section';
 
 const LISTS = {
-  cwd: 'C:\\work', skills: [], commands: [], agents: [], tools: [], mcp: [], hooks: [], memory: [], files: {}, agent_timeout: null, agent_out: null,
+  cwd: 'C:\\work', skills: [], commands: [], agents: [], tools: [], mcp: [], hooks: [], memory: [], files: {}, other_agents: true,
   rules: { allow: [{ rule: 'powershell(git status)', own: true }], deny: [], ask: [{ rule: 'py_run', own: false }] },
 };
 

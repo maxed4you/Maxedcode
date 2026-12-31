@@ -2,6 +2,7 @@
   type="button"
   class="toggle"
   role="switch"
+  [disabled]="disabled()"
   [class.on]="checked()"
   [attr.aria-checked]="checked()"
   [attr.aria-label]="label()"

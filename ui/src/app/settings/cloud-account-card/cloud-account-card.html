@@ -3,20 +3,23 @@
   @if (isDefault()) {
     <span class="tag">{{ 'cloudDefaultTag' | language }}</span>
   }
-  <span class="state-dot" [class.ok]="account().has_key" [class.err]="!account().has_key"></span>
-  <span class="sub">{{ (account().has_key ? 'keyOk' : 'cloudNoKey') | language }}</span>
+  <span class="state-dot" [class.ok]="account().has_key && answering() && !failure()" [class.err]="!account().has_key || failure()"></span>
+  <span class="sub">{{ (!account().has_key ? 'cloudNoKey' : failure() ? 'cloudKeyFails' : 'keyOk') | language }}</span>
   <span class="acts">
     @if (!isDefault()) {
       <button type="button" class="btn small outline" (click)="cloud.act({ do: 'default', id: account().id })">{{ 'cloudMakeDefault' | language }}</button>
     }
-    <button type="button" class="btn small outline" (click)="cloud.act({ do: 'test', id: account().id })">{{ 'cloudTest' | language }}</button>
+    <button type="button" class="btn small outline" [disabled]="!!cloud.testing()" (click)="cloud.test(account().id)">{{ (testing() ? 'cloudTesting' : 'cloudTest') | language }}</button>
     <button type="button" class="btn small danger" (click)="remove()">{{ 'remove' | language }}</button>
   </span>
 </div>
 <mx-setting-row [label]="'cloudModelLbl' | language" [sub]="account().base_url">
   <mx-pick-button [options]="modelOptions()" [value]="account().model" (valueChange)="cloud.act({ do: 'model', id: account().id, model: $event })" />
 </mx-setting-row>
+@if (failure(); as why) {
+  <div class="why">{{ why }}</div>
+}
 <div class="foot">
-  <span class="sub">{{ account().models.length }} {{ 'setupModels' | language }}</span>
+  <span class="sub">{{ account().models.length }} {{ 'setupModels' | language }}@if (answering()) { · {{ answering() }}}</span>
   <button type="button" class="btn small link" (click)="cloud.act({ do: 'refresh', id: account().id })">{{ 'cloudRefresh' | language }}</button>
 </div>

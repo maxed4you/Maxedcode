@@ -15,6 +15,7 @@ from .languages import LANGS, chosen, pack
 
 AGENT_DIR = Path(__file__).resolve().parents[2]
 START = threading.Lock()
+SAMPLE = {"proc": None}                 # the process that says the sample phrase while the service is off
 LOADING = {"proc": None, "stopped": False}      # a started process that does not answer yet (it loads for ~4 s)
 
 
@@ -74,11 +75,8 @@ def start(wait=40, session=False):
         return _start(wait, session)
 
 
-def _start(wait, session):
-    if running():
-        return ""
-    if not install.ready():
-        return "not installed"
+def _spawn(what, more, **out):
+    """The voice in a process of its own: `python -m maxedcode.voice <what>`, with no window."""
     HOME.mkdir(parents=True, exist_ok=True)
     exe = sys.executable
     if os.name == "nt" and Path(exe).with_name("pythonw.exe").is_file():
@@ -86,13 +84,47 @@ def _start(wait, session):
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONPATH": str(AGENT_DIR)}
     for k in ("AGENT_MODE", "AGENT_EFFORT", "AGENT_APPROVAL_DIR", "AGENT_CONTROL_DIR", "MAXEDCODE_APP_TOKEN", "MAXEDCODE_VOICE_SESSION"):
         env.pop(k, None)
-    if session:
-        env["MAXEDCODE_VOICE_SESSION"] = "1"
     flags = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" \
         else {"start_new_session": True}
+    return subprocess.Popen([exe, "-m", "maxedcode.voice", what], cwd=HOME, env={**env, **more}, stdin=subprocess.DEVNULL, **out, **flags)
+
+
+def _hush_sample():
+    proc, SAMPLE["proc"] = SAMPLE["proc"], None
+    if proc is not None and proc.poll() is None:
+        proc.kill()
+
+
+def sample(wait=60):
+    """Says the sample phrase in the chosen voice, "Answer aloud" or not. The service says it when it runs; else a
+    process with the voice and the speakers only (no microphone), until it is said. "" or what went wrong."""
+    got = call("say", text=pack(chosen(settings()))["say"]["sample"], aloud=True)
+    if got is not None:
+        return got.get("error") or ""
+    if not install.ready():
+        return "not installed"
+    with START:                          # another voice was picked meanwhile: only the last one is heard
+        _hush_sample()
+        proc = SAMPLE["proc"] = _spawn("sample", {}, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    try:
+        err = proc.communicate(timeout=wait)[1].decode("utf-8", "replace").strip()
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.communicate()
+        return "the voice does not answer"
+    if not proc.returncode or SAMPLE["proc"] is not proc:
+        return ""
+    return err.splitlines()[-1][:400] if err else "the voice did not start"
+
+
+def _start(wait, session):
+    if running():
+        return ""
+    if not install.ready():
+        return "not installed"
+    _hush_sample()
     with open(LOG, "wb") as log:
-        proc = subprocess.Popen([exe, "-m", "maxedcode.voice", "run"], cwd=HOME, env=env, stdin=subprocess.DEVNULL,
-                                stdout=log, stderr=log, **flags)
+        proc = _spawn("run", {"MAXEDCODE_VOICE_SESSION": "1"} if session else {}, stdout=log, stderr=log)
     LOADING.update(proc=proc, stopped=False)
     try:
         until = time.monotonic() + wait

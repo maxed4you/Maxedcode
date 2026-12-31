@@ -26,6 +26,7 @@
     font-size: 16px;
     line-height: 22px;
     color: var(--strong);
+    overflow-wrap: anywhere;
   }
 }
 
@@ -54,6 +55,16 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+
+  // a long name on a button (a model's) goes on to a second line: it must not push the dialog wider
+  .btn {
+    height: auto;
+    min-height: 32px;
+    padding-block: 6px;
+    line-height: 20px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 
   // more than two: one button per line, as a list of what can be done
   &.list {

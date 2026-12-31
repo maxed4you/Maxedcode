@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, output, signal } from '@ang
 import { sizeText } from '../../chat/message/size-text';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
+import { errorText } from '../../server/error-text';
 import { ServerApi } from '../../server/server-api';
 import { Icon } from '../../shared/icon/icon';
 import { InlineRename } from '../../shared/inline-rename/inline-rename';
@@ -9,6 +10,14 @@ import { ExplorerState } from '../file-explorer/explorer-state';
 import { fileTime } from '../file-time';
 import { FileItem } from '../interfaces/file-item';
 import { samePath } from '../path-parts';
+import { sortFiles } from '../sort-files';
+
+/** What GET /api/ls answers about one folder. */
+interface FolderAnswer {
+  items: FileItem[];
+  more?: number;
+  error?: string;
+}
 
 /**
  * One folder's rows in the explorer's tree; a folder opened in place shows its own level under its row. The level
@@ -36,8 +45,12 @@ export class FileLevel {
   protected readonly rows = computed(() => {
     const filter = this.state.filter();
     const items = this.items() ?? [];
-    return this.depth() > 0 || !filter ? items : items.filter((item) => item.name.toLowerCase().includes(filter));
+    const shown = this.depth() > 0 || !filter ? items : items.filter((item) => item.name.toLowerCase().includes(filter));
+    return sortFiles(shown, this.state.sort());
   });
+  /** Why the folder could not be read ('' when it was), and how many rows were left out of a huge one. */
+  protected readonly failure = signal('');
+  protected readonly more = signal(0);
   protected readonly loaded = computed(() => this.items() !== null);
   protected readonly indent = computed(() => 6 + this.depth() * 16);
   /** A new file or folder is being named here. */
@@ -72,7 +85,10 @@ export class FileLevel {
 
   private async load(folder: string, hidden: boolean): Promise<void> {
     const query = `root=${encodeURIComponent(this.state.root())}&path=${encodeURIComponent(folder)}${hidden ? '&hidden=1' : ''}`;
-    const answer = await this.server.get<{ items: FileItem[] }>('/api/ls?' + query).catch(() => ({ items: [] }));
-    if (folder === this.folder()) this.items.set(answer.items ?? []);
+    const answer = await this.server.get<FolderAnswer>('/api/ls?' + query).catch((error: unknown): FolderAnswer => ({ items: [], error: errorText(error) }));
+    if (folder !== this.folder()) return;
+    this.items.set(answer.items ?? []);
+    this.failure.set(answer.error ?? '');
+    this.more.set(answer.more ?? 0);
   }
 }

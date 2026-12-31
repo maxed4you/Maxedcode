@@ -6,7 +6,7 @@ Thanks for helping! Bug reports, ideas and pull requests are all welcome.
 
 Open an issue with the bug template. The most useful things to include:
 
-- the model and server (e.g. "Qwen3 30B IQ3 on llama.cpp, 32k context")
+- the model and server (e.g. "Qwen3 30B IQ3 on llama.cpp, 128k context")
 - what you asked and what happened; the session file from `%USERPROFILE%\.maxedcode\sessions\` helps a lot
 - for setup problems: `%TEMP%\maxedcode-setup.log`
 

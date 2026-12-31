@@ -20,7 +20,7 @@ CMDS = {"/new": "New session", "/compact": "Compress history into a summary: /co
         "/server": "Model server of the agent: /server (found on this PC, a cloud API, or type an address) or /server <ip|url>",
         "/local": "Run a model on this computer the way you start it: the program (LM Studio, Ollama, llama.cpp, Basalt, KoboldCpp, your own engine), then your script or the builtin start with a model and a context; the agent switches to it. /local add <file or folder> adds an engine, /local stop stops the running one",
         "/settings": "All settings in one list with their values now and hints; Enter opens one (alias /config)",
-        "/cloud": "Cloud code drafts over any number of keys/providers: /cloud setup | add | list | default <id> [model] | models <id> | test [id] | remove <id> | note <model> <text> | status | disable | tokens <n> | subagents on|off | autosend on|off (on = send without asking; same as Settings -> Cloud in the window)",
+        "/cloud": "A cloud model helps the agent when it is stuck: /cloud on | off | setup | add | list | default <id> [model] | models <id> | test [id] | remove <id> | note <model> <text> | status | tokens <n> | subagents on|off | autosend on|off (on = send without asking; same as Settings -> Cloud in the window)",
         "/mcp": "MCP: /mcp add name command… | remove name | login name | logout name | reload", "/plan": "Plan mode: reading/searching allowed, editing forbidden", "/act": "Manual mode: asks before edits and commands",
         "/run": "Continue right away: switch to Act and do what you planned (/run what exactly)",
         "/auto": "Auto mode (autoconfirm tools)", "/help": "Help",

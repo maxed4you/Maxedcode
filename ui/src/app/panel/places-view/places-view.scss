@@ -1,0 +1,73 @@
+@use 'controls';
+
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+h3 {
+  margin: 12px 0 4px;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: var(--r-s);
+  color: var(--text);
+  text-align: left;
+
+  &:hover {
+    background: var(--hover);
+    color: var(--strong);
+  }
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  @include controls.one-line;
+}
+
+.sub {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.path {
+  flex: 0 1 auto;
+  max-width: 60%;
+  @include controls.one-line;
+}
+
+// how full the drive is; the accent only when it is nearly out of room
+.meter {
+  flex: none;
+  width: 90px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line2);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    background: var(--muted);
+  }
+
+  &.full span {
+    background: var(--err);
+  }
+
+  @container (max-width: 380px) {
+    display: none;
+  }
+}

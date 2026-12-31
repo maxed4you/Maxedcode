@@ -78,7 +78,8 @@ class WindowsUnchangedTests(unittest.TestCase):
 
     def test_windows_checks_ignore_posix_rules(self):
         self.assertIsNone(permissions.dangerous("powershell", ":(){ :|:& };:"))
-        self.assertIsNone(permissions.dangerous("powershell", "shutdown -h now"))
+        # `shutdown -h` hibernates Windows too
+        self.assertEqual(permissions.dangerous("powershell", "shutdown -h now"), "shuts down or restarts the computer")
         self.assertIsNone(permissions.dangerous("bash", "rm -rf C:\\"))      # not the shell tool here
         self.assertIs(tools.WRITE_PS, tools.WRITE_PS_WIN)
         self.assertFalse(shell.nested_shell("echo hi"))
@@ -144,8 +145,8 @@ class PosixDangerTests(unittest.TestCase):
                     "rm -rf /System", "rm -rf /etc/."):
             with self.subTest(cmd=cmd):
                 self.assertEqual(self.danger(cmd), permissions.CATASTROPHIC)
-        # A folder inside a system folder is an ordinary (still confirmed in MANUAL mode) delete
-        self.assertEqual(self.danger("rm -rf /usr/local/lib/myapp"), "recursive or forced delete")
+        # A folder inside a system folder is outside the project: AUTO asks too (deletes.py)
+        self.assertEqual(self.danger("rm -rf /usr/local/lib/myapp"), permissions.OUTSIDE)
 
     def test_serious(self):
         cases = {

@@ -13,7 +13,7 @@ body:
     id: model
     attributes:
       label: Model and server
-      placeholder: "Qwen3 30B IQ3 on llama.cpp, 32k context"
+      placeholder: "Qwen4 35B Q4 on llama.cpp, 128k context"
     validations:
       required: true
   - type: dropdown

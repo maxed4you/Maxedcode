@@ -34,8 +34,10 @@ class DangerousCommandTests(unittest.TestCase):
         code = "out = path.replace('a.csv', 'a.json')\ntext = s.replace('x', 'y')\n"
         self.assertIsNone(permissions.dangerous_python(code, auto=True))
         for destructive in ("Path('a').replace('b')", "p.replace(target)", "os.replace(a, b)", "p.unlink()",
-                            "shutil.rmtree(d)"):
+                            "shutil.rmtree('build')"):
             self.assertEqual(permissions.dangerous_python(destructive, auto=True), "deletes or renames files from Python")
+        # a whole folder known only at run time may be any folder: AUTO asks (deletes.py)
+        self.assertEqual(permissions.dangerous_python("shutil.rmtree(d)", auto=True), permissions.OUTSIDE)
 
     def test_protected_paths_are_denied_even_with_allow(self):
         with patch.object(permissions, "PROTECTED", [r"secret\.txt"]), \

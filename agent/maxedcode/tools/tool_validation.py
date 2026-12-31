@@ -309,7 +309,7 @@ def validate_tool_arguments(tool_name: str, args: dict[str, Any],
     required = validate_required_arguments(tool_name, args, tool_specs)
     if required:
         return required
-    return None
+    return _broken_list(tool_name, args, tool_specs)
 
 
 def normalization_notice(before: Any, after: Any) -> str:
@@ -408,7 +408,39 @@ def _decode_json_if_possible(value: Any) -> Any:
         # strict=False: a list of edits sent as text holds real line breaks, and was refused as "not an array"
         return json.loads(value, strict=False)
     except (ValueError, TypeError):
+        pass
+    text = value.strip()
+    if text[:1] not in ("[", "{"):
         return value
+    with suppress(ValueError):               # a whole value with a leaked closing tag after it
+        got, end = json.JSONDecoder(strict=False).raw_decode(text)
+        if re.fullmatch(r"(?:\s|</?[\w:]*>?)*", text[end:]):
+            return got
+    if not _ends_inside_string(text):        # a missing bracket or an extra comma: no text is lost
+        got = repair_json(text)
+        if isinstance(got, (list, dict)) and got:
+            return got
+    return value
+
+
+def _broken_list(name: str, args: dict, specs) -> str | None:
+    """An array or object that came as text with broken JSON: say where it breaks. "must be a non-empty array" about a list
+    the model did send was answered with the same text again (bench H1)."""
+    spec = next((s.get("function") or {} for s in specs or [] if (s.get("function") or {}).get("name") == name), None)
+    for key, prop in (((spec or {}).get("parameters") or {}).get("properties") or {}).items():
+        value = args.get(key)
+        if not isinstance(prop, dict) or prop.get("type") not in ("array", "object") or not isinstance(value, str):
+            continue
+        if value.strip()[:1] not in ("[", "{"):
+            continue
+        try:
+            json.loads(value, strict=False)
+        except ValueError as e:
+            at = getattr(e, "pos", 0)
+            return (f"Error: nothing was run: `{key}` of {name} arrived as text, and its JSON breaks at character {at} "
+                    f"({getattr(e, 'msg', e)}), near: {value[max(0, at - 40):at + 40]!r}. Send {key} as a real "
+                    f"{prop['type']}, not as a quoted string.")
+    return None
 
 
 def _repair_schema_value(value: Any, schema: dict, root: dict, depth: int = 0) -> Any:
@@ -488,7 +520,8 @@ def _repair_schema_value(value: Any, schema: dict, root: dict, depth: int = 0) -
         required = schema.get("required") if isinstance(schema.get("required"), list) else []
         patterned = isinstance(schema.get("patternProperties"), dict)
         composed = any(isinstance(schema.get(key), list) for key in ("allOf", "anyOf", "oneOf"))
-        additional = schema.get("additionalProperties", False)
+        # an object that names no fields takes any: emptying it lost all steps of a call (and an MCP tool's free-form data)
+        additional = schema.get("additionalProperties", False if properties else {})
         repaired = dict(parsed)
         for key, current in list(parsed.items()):
             declared = key in properties
@@ -572,6 +605,8 @@ def _normalize_path(value: Any) -> Any:
     path = re.sub(r"\s*<[\\/<>A-Za-z_\s]*$", "", value)
     path = path.replace("\r", "").replace("\n", "").strip().strip('`').strip().strip('"').strip("'")
     if os.name == "nt":
+        # The prompt sends scratch files to %TEMP%: unexpanded it became a folder named "%TEMP%" in the project
+        path = re.sub(r"(?i)^(?:\$\{?env:(\w+)\}?|%(\w+)%)(?=[\\/]|$)", lambda m: os.environ.get(m.group(1) or m.group(2), m.group(0)), path)
         path = path.replace("/", "\\")
         # A single-rooted path has no drive; anchor it to the current drive without expanding ~.
         if path.startswith("\\") and not path.startswith("\\\\") and not re.match(r"^[A-Za-z]:", path):

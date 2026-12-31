@@ -91,6 +91,10 @@ if needs_setup():
     elif "--app" not in sys.argv:
         auto_server()
 
+if "--print" not in sys.argv and "-p" not in sys.argv:
+    from maxedcode import plat
+    plat.keep_colors()                  # before Textual looks at NO_COLOR and the window's terminals inherit it
+
 if "--app" in sys.argv:
     # The desktop window: a local web page over headless turns (maxedcode/webapp, window desktop/electron).
     from maxedcode.webapp.server import main

@@ -22,11 +22,11 @@ from pathlib import Path
 from . import configs
 
 SCHEMAS = Path(__file__).parents[1] / "schemas"
-VERSION = 1
+VERSION = 3
 FILLED = ("general", "chat", "connection", "answers", "cloud", "tools", "mcp", "hooks", "permissions", "voice", "browser")
 OWN = ("settings", "app-config")          # hold only what was set; the rest of configs/ gets its schema and no more
 # the options config.SETTINGS reads: {section: names}
-AGENT = {"general": ("web_search", "auto_update"), "tools": ("agents", "agent_chat_timeout", "agent_chat_out"),
+AGENT = {"general": ("web_search", "auto_update"), "tools": ("other_agents",),
          "hooks": ("hooks",), "browser": ("browser_tool",), "voice": ("computer_tool",)}
 # the window's names of its options (GET / POST /api/app-config) -> (section, name in its file)
 WINDOW = {"mode": ("general", "mode"), "lang": ("general", "language"), "voice": ("general", "voice"),
@@ -35,13 +35,20 @@ WINDOW = {"mode": ("general", "mode"), "lang": ("general", "language"), "voice":
           "trace": ("chat", "trace"), "voiceAuto": ("voice", "auto_start")}
 
 
-def _to_1(name, data):
-    """Files of the time before "version". Cloud help was on when its file did not say otherwise."""
+def _to_2(name, data):
+    """Outside agents as commands are gone: agent_chat reaches the agents that are open."""
+    if name == "tools":
+        for k in ("agents", "agent_chat_timeout", "agent_chat_out"):
+            data.pop(k, None)
+
+
+def _to_3(name, data):
+    """Cloud help is off until its switch is turned on: a key used to turn it on by itself."""
     if name == "cloud":
-        data.setdefault("enabled", True)
+        data["enabled"] = False
 
 
-STEPS = {1: _to_1}       # {version: function(name, data)}: brings a file of the version before it to that one
+STEPS = {2: _to_2, 3: _to_3}       # {version: function(name, data)}: brings a file of the version before it to that one
 _TYPES = {"string": str, "boolean": bool, "integer": int, "number": (int, float), "array": list, "object": dict,
           "null": type(None)}
 

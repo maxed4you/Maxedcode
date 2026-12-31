@@ -35,6 +35,27 @@ describe('Panel', () => {
     expect(panel.active()).toBe(START_PAGE);
   });
 
+  it('keeps one tab for the files looked at from the explorer, until one is kept', () => {
+    const labels = () => panel.tabs().map((tab) => tab.label);
+    panel.openFiles('C:\\work');
+    panel.openFile('C:\\work\\a.py', true);
+    panel.openFile('C:\\work\\b.py', true);
+    expect(labels()).toEqual(['work', 'b.py']);
+    panel.keepTab(panel.active());
+    panel.openFile('C:\\work\\c.py', true);
+    expect(labels()).toEqual(['work', 'b.py', 'c.py']);
+    panel.close(panel.active());
+    expect(panel.tabs().find((tab) => tab.id === panel.active())?.label).toBe('b.py');
+  });
+
+  it('opens the chat folder in a tab of its own when its explorer went elsewhere', () => {
+    panel.openFiles('C:\\work');
+    panel.filesMoved(panel.active(), 'D:\\');
+    panel.openFiles('C:\\work');
+    panel.openFiles('D:\\');
+    expect(panel.tabs().map((tab) => tab.label)).toEqual(['D:', 'work']);
+  });
+
   it('opens a mentioned folder as files', async () => {
     await panel.openPath('C:\\work\\src');
     expect(panel.tabs()[0].kind).toBe('files');

@@ -38,7 +38,7 @@ from ..turn.state import CMDS, COMPACT_PROMPT, CYCLE, MODES, MODE_COLORS, S, SPI
 from ..tools import BUILTIN, EDIT_TOOLS, READONLY, WRITE_PS, WRITE_PY, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, py_reads, shell_reads, tool_request_policy
 from ..tools.catalog import session_catalog
 from ..tools.code_mode import run_code
-from ..tools import browser as browser_tool, computer, runners, undo, web
+from ..tools import browser as browser_tool, computer, peers, runners, undo, web
 from ..tools.fs import attach_files, disk_text, tool_apply_diff, tool_edit, tool_glob, tool_grep, tool_read, tool_write
 from ..tools.tool_validation import (text_tool_calls, canonical_tool_name, normalize_tool_arguments, sanitize_tool_history,
                                 validate_required_arguments, validate_tool_arguments, normalization_notice,
@@ -247,6 +247,11 @@ def ktok(n):
 def context_k(n):
     """A context size as people say it: 32768 → "32K", 1048576 → "1M"."""
     return f"{n // 1024}K" if n < 1048576 else f"{n // 1048576}M"
+
+
+SERVER_LOOK = 3.0       # seconds between two looks at the model server (watch_server)
+FOLLOW_LOOKS = 4        # every 4th look (12 s) at a server that has not answered yet also looks for another one here
+SERVER_ASKS = 200       # a server that answers but never tells its window is asked this many times (10 minutes)
 
 
 def local_server_down():
@@ -659,17 +664,11 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if not info.get("online") and not servers.offline():
             # the server here does not answer but another one runs on this PC: follow it (launch.follow_target),
             # unless the address was given on purpose (--base-url)
-            hit = None
-            if not config.GIVEN_URL:
-                with suppress(Exception):
-                    hit = await asyncio.to_thread(launch.follow_target, config.BASE_URL)
-            if hit:
-                old = servers.LABELS.get(config.SERVER_KIND) or config.BASE_URL
-                await self.note(f"{old} does not answer and {hit['label']} runs on this computer: switching to it", "grey50")
-                await self.use_server(hit["base"], hit["kind"], hit["model"])
-            elif is_local(config.BASE_URL):
+            if not await self.follow_other() and is_local(config.BASE_URL):
                 # nothing to follow: say it now, with a way to start it, not after a first message and its retries
                 self.run_worker(self.server_down(), exclusive=False)
+        if not servers.offline():
+            self.run_worker(self.watch_server(), group="server-watch")
         self.update_notes()
         await self.refresh_session_tabs(force=True)
         h = await hooks.run("SessionStart", {"session_id": self.sid, "cwd": os.getcwd(), "event": "SessionStart",
@@ -743,10 +742,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if cfg.get("configured"):
             t.append("cloud ", style="grey50")
             t.append(str(cfg.get("model")), style="#98c379")
-            t.append(" ready · approval before every call", style="grey50")
+            t.append(" ready · " + ("sent without asking" if cfg.get("auto_approve") else "approval before every call"), style="grey50")
         else:
-            t.append("/cloud", style="#d97757")
-            t.append(" to connect a cloud model", style="grey50")
+            t.append("/cloud on" if cfg.get("has_key") else "/cloud", style="#d97757")
+            t.append(" to let a cloud model help" if cfg.get("has_key") else " to connect a cloud model", style="grey50")
         self.query_one("#welcome", Static).update(t)
         self.show_home(True)
 
@@ -2052,7 +2051,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 if saved and saved.get("account"):
                     a = saved["account"]
                     await self.note(f"Cloud key added: {a['label']} · default model {a['model']} · "
-                                    f"{len(a['models'])} models. The agent picks among them (cloud_code action=list).", "green")
+                                    f"{len(a['models'])} models. The agent picks among them (cloud_code action=list)."
+                                    + ("" if cloud.offered() else " The helper is off: /cloud on"), "green")
             elif subcmd in ("list", "accounts"):
                 accs = cloud.accounts()
                 lines = [f"{'*' if i == 0 else ' '} {a['label']}  ({a['id']})  {a['base_url']}  default {a['model']}  "
@@ -2077,7 +2077,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                         await self.note(f"{a['label']}: {len(a['models'])} models: " + ", ".join(a["models"][:30]), "cyan")
                     else:
                         r = await asyncio.to_thread(cloud.apply_change, {"do": "test", "id": ref or cloud.accounts()[0]["id"]})
-                        await self.note(r["test"], "green" if r["test"].startswith("Connection successful") else "red")
+                        await self.note(r.get("test") or r["error"], "green" if r.get("test") else "red")
                 except (ValueError, IndexError) as exc:
                     await self.note(str(exc) or "No cloud accounts: /cloud add", "red")
             elif subcmd == "note":
@@ -2087,12 +2087,16 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     await self.note(f"Note for {model_id}: {text or '(removed)'}", "green")
                 except ValueError as exc:
                     await self.note(str(exc), "red")
-            elif subcmd == "disable":
-                cloud.disable()
-                await self.note("Cloud code assistance disabled. API key remains securely stored.", "yellow")
+            elif subcmd in ("on", "off", "enable", "disable"):
+                if cloud.switch(subcmd in ("on", "enable")):
+                    await self.note("Cloud helper is on: the agent may ask a cloud model when it is stuck.", "green")
+                elif subcmd in ("on", "enable"):
+                    await self.note("No cloud key yet: /cloud add", "yellow")
+                else:
+                    await self.note("Cloud helper is off: the agent does not have it. The keys stay stored; /cloud on brings it back.", "yellow")
             elif subcmd == "status":
                 cfg = cloud.status()
-                state_text = "enabled" if cfg.get("configured") else "not configured"
+                state_text = "on" if cfg.get("configured") else "off (/cloud on)" if cfg.get("has_key") else "not configured"
                 await self.note(f"Cloud: {state_text}\nEndpoint: {cfg.get('base_url')}\nModel: {cfg.get('model')}\n"
                                 f"Max output tokens: {cfg.get('max_tokens')}\n"
                                 f"API key: {'stored' if cfg.get('has_key') else 'missing'}\n"
@@ -2105,9 +2109,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 if saved and was_home:
                     await self.banner()
                 elif saved:
-                    await self.note("Cloud code assistance configured. The exact task is shown before every request; no history/files are attached.", "green")
+                    await self.note("Cloud code assistance configured. The exact task is shown before every request; no history/files are attached."
+                                    + ("" if cloud.offered() else " The helper is off: /cloud on"), "green")
             else:
-                await self.note("Usage: /cloud setup | add | list | default <id> [model] | models <id> | test [id] | remove <id> | note <model> <text> | status | disable | tokens <n> | subagents on|off | autosend on|off", "yellow")
+                await self.note("Usage: /cloud on | off | setup | add | list | default <id> [model] | models <id> | test [id] | remove <id> | note <model> <text> | status | tokens <n> | subagents on|off | autosend on|off", "yellow")
         elif cmd == "/server":
             await self.server_cmd(arg.strip())
         elif cmd == "/local":
@@ -2355,12 +2360,11 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         elif cmd == "/agents":
             a = skills.agents()
             lines = [f"{k} — {v['description']} (tools: {', '.join(v['tools']) or 'all'})" for k, v in a.items()]
-            lines += [f"{k} — {v['description'] or 'external program'} (runs: {v['command']})"
-                      for k, v in skills.settings_agents().items()]
+            if peers.enabled():
+                lines += [f"open: {peers.line(c)}" for c in await asyncio.to_thread(peers.conversations)]
             await self.note("\n".join(lines) or
                             'no agents. Files: .maxedcode/agents/*.md (the subagent and agent_chat tools pick them). '
-                            'An external program (e.g. the Claude Code CLI) goes in configs/tools.json: '
-                            '"agents": {"claude": {"command": "claude", "args": ["-p", "{message}"]}}', "cyan")
+                            'No other coding agent is open (Claude Code, Codex, Antigravity, OpenCode).', "cyan")
         elif cmd == "/hooks":
             s = []
             for e, hs in (SETTINGS.get("hooks") or {}).items():
@@ -2592,11 +2596,13 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         """Summary from the same messages the conversation already sent (KV cache hit): the
         summarizer sees the whole history. "" when it does not fit or the answer is unusable."""
         tools = self.tools()
-        # The calibrated fill, not the bare estimate (it falls behind on a long turn, see compact.used_tokens).
-        used = compact.used_tokens(self.est_tokens(), S["ptok"] or S["ctx"], self.saved_tok, self.est_sent())
+        # Without the last step (it stays word for word), and the calibrated fill, not the bare estimate (it falls
+        # behind on a long turn, see compact.used_tokens).
+        part = self.safe_ctx()[:compact.asked_upto(self.msgs, self.head)]
+        used = compact.upto_tokens(self.est_tokens(part), self.est_tokens(), S["ptok"] or S["ctx"], self.saved_tok, self.est_sent())
         if not compact.inplace_fits(used, CTX_WINDOW):
             return ""
-        msgs = wire(sanitize_tool_history(self.safe_ctx(), tools)) + [compact.inplace_request(COMPACT_PROMPT)]
+        msgs = wire(sanitize_tool_history(part, tools)) + [compact.inplace_request(COMPACT_PROMPT)]
         # Same tools and effort as the conversation: both are rendered into the system turn.
         st, out = None, ""
         try:
@@ -2604,6 +2610,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                                                             tools=tools, extra_body=self.summary_extra(),
                                                             **sampling_for(S["model"]))
             async for ch in st:
+                if ch.choices and getattr(ch.choices[0], "finish_reason", None) == "length":
+                    return ""        # cut off: its last sections (Next Move, files) are missing
                 d = ch.choices[0].delta if ch.choices else None
                 if d and getattr(d, "tool_calls", None):
                     return ""        # the model went on with the task instead of summarizing
@@ -2701,15 +2709,21 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if not compact.filled(summary):
             # The template is what continuation needs; a prose summary is worth showing, not hiding.
             await self.note("summary has no section headings — the summarizer did not follow the template", "bold red")
-        if saw_all and keep is None:
-            # It saw the tail too: keep only the last step verbatim, the rest is re-read for nothing.
-            cut = compact.step_cut(self.msgs, cut)
+        if saw_all:
+            # It saw everything before the last step: that step stays word for word (and on a large window some before it).
+            last = compact.asked_upto(self.msgs, self.head)
+            if keep is None:
+                cut = compact.kept_from(self.msgs, self.head, last if last < len(self.msgs) else compact.step_cut(self.msgs, cut))
+            elif last < len(self.msgs):
+                cut = min(cut, last)
             old = self.msgs[self.head:cut]
+        summary = compact.completed(summary, old)
+        history = compact.write_history(old, self.sid)
         original_tail = [m for m in self.msgs[cut:]
                          if not (m.get("role") == "user" and str(m.get("content") or "").startswith("<pending_work>"))]
         # Recompaction updates the same anchor id rather than accumulating summary messages.
         compact_id = compact_anchor(self.msgs) or f"{self.sid}-summary"
-        anchor = {"role": "user", "content": f"<compact id=\"{compact_id}\">\n{compact.anchor_body(summary, old, original_tail)}\n({len(old)} messages compressed)</compact>"}
+        anchor = {"role": "user", "content": f"<compact id=\"{compact_id}\">\n{compact.anchor_body(summary, old, original_tail, history)}\n({len(old)} messages compressed)</compact>"}
         rebuilt = [self.msgs[0]] + self.mem + [anchor]
         self.archive += old   # the model loses them, the saved session (and /history) keeps them
         self.msgs = rebuilt + original_tail
@@ -2944,8 +2958,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             cnames = [f"{context_k(c)}  ({c:,} tokens)" + ("  - last used / suggested" if c == best else "") for c in sizes]
             pick = await self.push_screen(Pick(f"{model['name']}: context", cnames, True,
                                                body="How much text the model holds at once. More: longer work "
-                                                    "without compaction, but more graphics memory. 32K-64K is "
-                                                    "comfortable; the agent needs 16K at least. Custom: a number "
+                                                    "without compaction, but more graphics memory. 128K or more is "
+                                                    "best if it fits; the agent needs 16K at least. Custom: a number "
                                                     "of tokens (64k works too). The program's own settings "
                                                     "(Settings -> Start models -> More settings in the window) stay."),
                                           wait_for_dismiss=True)
@@ -2969,6 +2983,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             lines.append((text, pct))
         task = asyncio.ensure_future(asyncio.to_thread(launch.start, x["kind"], model_id, ctx, None, say, way_id,
                                                        x.get("opts") or {}))
+        self._local_task = task         # watch_server leaves this start alone: use_server below reads the window
         await self.note(f"starting {name}: {what}" + (f" · context {context_k(ctx)}" if ctx else "") +
                         " (it keeps loading in the background; /local stop stops it)", "grey50")
         shown, last, started = 0.0, "", time.monotonic()
@@ -2986,6 +3001,91 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         await self.use_server(done["base"], done["kind"],
                               done.get("model") if done["kind"] in ("lmstudio", "ollama") else None)
         return True
+
+    async def follow_other(self):
+        """The model server in the settings does not answer and exactly one other runs on this PC: the agent uses that
+        one (launch.follow_target), unless the address was given for this run. -> True when it switched."""
+        from ..models import launch, servers
+        hit, base = None, config.BASE_URL
+        if not config.GIVEN_URL:
+            with suppress(Exception):
+                hit = await asyncio.to_thread(launch.follow_target, base)
+        if not hit or self.busy or config.BASE_URL != base:
+            return False
+        old = servers.LABELS.get(config.SERVER_KIND) or base
+        await self.note(f"{old} does not answer and {hit['label']} runs on this computer: switching to it", "grey50")
+        await self.use_server(hit["base"], hit["kind"], hit["model"])
+        return True
+
+    def close_down_pick(self):
+        """Closes the question "is not running", no longer true. -> None when it is not open, else whether a message
+        waits in the input."""
+        pick, sending = getattr(self, "_down_pick", None) or (None, False)
+        if pick is None or self.screen is not pick:
+            return None
+        pick.dismiss(None)
+        return sending
+
+    async def watch_server(self):
+        """maxedcode opened before its model server, or while the model still loads, reads the window and the model by
+        itself as soon as the server tells them; the same after the server was started again with another context.
+        A server that has not answered since the start may also come up at another address (follow_other); one that did
+        is only being started again: its address stays."""
+        from ..models import servers
+        asked, off, answered = 0, 0, config.CTX_KNOWN
+        while True:
+            await asyncio.sleep(SERVER_LOOK)
+            with suppress(Exception):
+                base, task = config.BASE_URL, getattr(self, "_local_task", None)
+                if (task and not task.done()) or not servers.is_local(servers.host_of(base)) \
+                        or (config.CTX_KNOWN and not is_local(base)):     # another PC: only until it has told
+                    continue
+                if await asyncio.to_thread(servers.port_down, base):
+                    config.CTX_KNOWN, asked, off = False, 0, off + 1
+                    if not answered and not self.busy and is_local(base) and off % FOLLOW_LOOKS == 0 and await self.follow_other():
+                        if self.close_down_pick():
+                            await self.note("press Enter to send your message", "green")
+                    continue
+                answered = True
+                if config.CTX_KNOWN and not getattr(self, "_down_pick", None):
+                    continue
+                if not config.CTX_KNOWN and asked < SERVER_ASKS:
+                    asked += 1
+                    before = CTX_WINDOW, S["model"]
+                    await self.read_server(base)
+                    told = config.CTX_KNOWN and before != (CTX_WINDOW, S["model"])
+                else:
+                    told = False
+                waits = self.close_down_pick()
+                if told or waits is not None:
+                    label = servers.LABELS.get(config.SERVER_KIND) or "the model server"
+                    await self.note(f"{label} answers now"
+                                    + (f": model {S['model']} · context {CTX_WINDOW:,}" if config.CTX_KNOWN else "")
+                                    + (" · press Enter to send your message" if waits else ""), "green")
+
+    async def read_server(self, base):
+        """The server's window, model and reasoning support, read again and used from now on. A turn that starts while
+        watch_server reads them waits for that answer instead of asking beside it."""
+        global CTX_WINDOW, CTX_SRC
+        if not hasattr(self, "_server_lock"):
+            self._server_lock = asyncio.Lock()
+        async with self._server_lock:
+            if config.CTX_KNOWN:
+                return
+            own = S["model"] != config.MODEL        # /model: the user's explicit choice stays
+            info = await asyncio.to_thread(config.resolve_server)
+            if config.BASE_URL != base:             # /server meanwhile: this answer is the old server's
+                config.CTX_KNOWN = False
+                return
+            if info.get("online"):
+                CTX_WINDOW, CTX_SRC = config.CTX_WINDOW, config.CTX_SRC
+            if not own:
+                S["model"] = config.MODEL
+            note, told = info.get("note") or "", getattr(self, "_model_note", "")
+            self._model_note = note
+        self.refresh_status()
+        if note and note != told:           # no model loaded there, a window too small to work in ...
+            await self.note(note, "grey50")
 
     async def server_down(self, sending=False):
         """The model server in the settings does not answer (at start, or when a message is sent): say so plainly,
@@ -3014,10 +3114,14 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         options["server"] = "Use another model server (/server)"
         options["file"] = f"Open the settings file ({settings_file.name})"
         labels = list(options.values())
-        choice = await self.push_screen(Pick(f"{label} is not running", labels, False,
-                                             body=f"The agent sends its requests to {config.BASE_URL}, where nothing "
-                                                  f"answers now. Start a model and the agent uses it; Esc: not now "
-                                                  f"(/local starts one later)."), wait_for_dismiss=True)
+        ask = Pick(f"{label} is not running", labels, False,
+                   body=f"The agent sends its requests to {config.BASE_URL}, where nothing answers now. Start a model "
+                        f"and the agent uses it; Esc: not now (/local starts one later).")
+        self._down_pick = ask, sending          # watch_server closes it when the server answers
+        try:
+            choice = await self.push_screen(ask, wait_for_dismiss=True)
+        finally:
+            self._down_pick = None
         if not choice:
             return
         pick = next(k for k, v in options.items() if v == choice)
@@ -3415,8 +3519,12 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
 
     async def follow_loaded_model(self):
         """LM Studio / Ollama: name the model loaded there now (the user may have switched it between turns),
-        so a request never makes the server load another one. One local request; nothing on other servers."""
+        so a request never makes the server load another one. One local request; nothing on other servers, unless
+        the window was never read (the server came up a moment ago, before watch_server looked)."""
         global CTX_WINDOW, CTX_SRC
+        if config.window_unread():
+            with suppress(Exception):
+                await self.read_server(config.BASE_URL)
         if S["model"] != config.MODEL:      # /model or a command's own model: the user's explicit choice
             return
         with suppress(Exception):
@@ -4185,6 +4293,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
     def needs_approval(self, name, a, permission=None):
         if self.plan_refuse(name, a):
             return False
+        if name == "agent_chat" and peers.powers_off(a):
+            return True
         # The prepared permission decision is reused across the approval/execute pipeline;
         # do not re-read mutable rules for the same tool call.
         k = permission if permission is not None else permissions.check(name, key_of(a))
@@ -4200,18 +4310,20 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         if k == "allow":
             return False
         if name in ("ask_user", "read_file", "grep", "glob", "web_search", "fetch_url", "py_source", "skill", "subagent",
-                    "agent_chat", "bg_output", "bg_kill", "todo_write", "finish", "tool_search"):
+                    "bg_output", "bg_kill", "todo_write", "finish", "tool_search"):
+            return False
+        if name == "agent_chat" and not peers.sends(a):
             return False
         if name == SHELL_TOOL and ps_readonly(a.get("command") or ""):
             return False
         if name == "browser" and a.get("action") in browser_tool.READ_ACTIONS and not a.get("task"):
             return False   # looking at a page changes nothing
-        if name == "computer" and a.get("do") in computer.READ_DO:
+        if name == "computer" and computer.reads(a):
             return False
         if name.startswith("mcp__"):
             return True
         if S["mode"] == "plan":     # commands that clearly only read run silently, the rest is asked
-            return (name == SHELL_TOOL and not shell_reads(a.get("command") or "")
+            return (name == "agent_chat" or name == SHELL_TOOL and not shell_reads(a.get("command") or "")
                     or name == "py_run" and not py_reads(a.get("code") or ""))
         if S["mode"] == "accept-edits" and name in EDIT_TOOLS:
             return False  # edits without confirmation, everything else is asked
@@ -4319,7 +4431,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         hook_asks = h["decision"] == "ask" and name != "cloud_code" and not self.plan_refuse(name, a)
         if hook_asks or (h["decision"] != "allow" and self.needs_approval(name, a, permission=k)):
             self.set_busy("Waiting for your answer…")
-            why = permissions.explain(name, key_of(a))
+            why = peers.OFF_WHY if name == "agent_chat" and peers.powers_off(a) else permissions.explain(name, key_of(a))
             body = a.get("command") or a.get("path") or json.dumps(a, ensure_ascii=False)
             if card.diff:
                 body = str(card.diff)[:600]
@@ -4499,7 +4611,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             if name == "web_search":
                 return await web.search(a["query"])
             if name == "fetch_url":
-                return await web.fetch(a["url"])
+                return await web.fetch(a["url"], a.get("find"))
             if name == "py_source":
                 return await asyncio.to_thread(tool_pysrc, a["symbol"], a.get("max_lines"))
             if name == "py_run":
@@ -4542,7 +4654,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     return out
                 return subagent.limit_report(out, a.get("report_chars"))
             if name == "agent_chat":
-                return await subagent.agent_chat(a.get("agent"), a.get("message"), parent_sid=self.sid)
+                return await subagent.agent_chat(a, parent_sid=self.sid)
             if name == "remember":
                 f, line = memory.note(a["note"], a.get("type") or "project", a.get("why") or "",
                                       a.get("apply") or "", a.get("scope") or "project")

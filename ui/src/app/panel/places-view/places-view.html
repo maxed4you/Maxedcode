@@ -1,0 +1,19 @@
+<h3>{{ 'fsDrives' | language }}</h3>
+@for (drive of drives(); track drive.path) {
+  <button type="button" class="place" (click)="state.go(drive.path)">
+    <mx-icon name="drive" />
+    <span class="name">{{ driveName(drive) }}</span>
+    @if (drive.total) {
+      <span class="meter" [class.full]="used(drive) >= 90"><span [style.width.%]="used(drive)"></span></span>
+      <span class="sub">{{ room(drive) }}</span>
+    }
+  </button>
+}
+<h3>{{ 'fsFolders' | language }}</h3>
+@for (folder of folders(); track folder.key) {
+  <button type="button" class="place" [title]="folder.path" (click)="state.go(folder.path)">
+    <mx-icon [name]="folder.icon" />
+    <span class="name">{{ 'place.' + folder.key | language }}</span>
+    <span class="sub path">{{ folder.path }}</span>
+  </button>
+}

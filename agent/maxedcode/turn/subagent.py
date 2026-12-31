@@ -16,7 +16,7 @@ from ..settings import config
 from ..tools import permissions
 from . import batch, compact, state
 from ..tools import READONLY, WRITE_PY, WRITE_PS, BUILTIN, parallel_safe
-from ..tools import runners, web
+from ..tools import peers, runners, web
 from ..tools.fs import disk_text, tool_apply_diff, tool_edit, tool_grep, tool_patch, tool_read, tool_write
 from ..tools.pysrc import tool_pysrc
 from openai import BadRequestError
@@ -271,7 +271,7 @@ async def exec(name, a, allow_write=False, tool_specs=None, browser=None):
         if name == "web_search":
             return await web.search(a["query"])
         if name == "fetch_url":
-            return await web.fetch(a["url"])
+            return await web.fetch(a["url"], a.get("find"))
         if name == "py_run":
             if not allow_write and (WRITE_PY.search(a.get("code") or "") or permissions.dangerous_python(a.get("code") or "")):
                 return "subagent: writing or destructive Python is not allowed"
@@ -553,9 +553,10 @@ async def run(prompt=None, agent=None, allow_write=False, force_readonly=False, 
     else:
         # Standalone path is used by /init and legacy callers without a parent prefix. It deliberately
         # does not occupy the parent's cache slot because its system/schema prefix is different.
-        tool_specs = [t for t in BUILTIN if t["function"]["name"] in SUBAGENT_READONLY]
+        have = [t for t in BUILTIN if t["function"]["name"] != "cloud_code" or cloud.offered()]
+        tool_specs = [t for t in have if t["function"]["name"] in SUBAGENT_READONLY]
         if d and d["tools"] and not force_readonly:
-            tool_specs = [t for t in BUILTIN if t["function"]["name"] in d["tools"]]
+            tool_specs = [t for t in have if t["function"]["name"] in d["tools"]]
         effective_write = False if force_readonly else (allow_write or bool(d and set(d["tools"]) & (SUBAGENT_WRITERS | {"py_run", SHELL_TOOL})))
         active_model = model or ((d or {}).get("model") or config.MODEL)
         base_system = SUB_SYSTEM + (f"\n\n{d['body']}" if d and d.get("body") else "")
@@ -777,85 +778,14 @@ AGENT_CHAT_KEEP = 12      # messages kept per conversation (user+assistant pairs
 AGENT_CHAT_REPORT = 4000  # a reply to another agent may be longer than a subagent report
 
 
-EXTERNAL_CHAT_TIMEOUT = _env_int("AGENT_CHAT_TIMEOUT", 300, 10, 3600)
-EXTERNAL_CHAT_OUT = 8000      # what comes back from an external agent at most
-
-
-def _ext_limits():
-    """(timeout s, output chars) for an external agent: tools.json "agent_chat_timeout" /
-    "agent_chat_out" win over the AGENT_CHAT_TIMEOUT env and the defaults. Read per call, so a
-    restart after editing tools.json applies the new numbers."""
-    s = config.SETTINGS or {}
-
-    def pick(key, default, lo, hi):
-        try:
-            v = int(s.get(key) or 0)
-        except (TypeError, ValueError):
-            v = 0
-        return v if lo <= v <= hi else default
-
-    return (pick("agent_chat_timeout", EXTERNAL_CHAT_TIMEOUT, 10, 3600),
-            pick("agent_chat_out", EXTERNAL_CHAT_OUT, 500, 200000))
-
-
-def _run_external_agent(ext, text):
-    """Run an external agent program (tools.json "agents": e.g. the Claude Code CLI) on one message.
-    The command is the user's own setting; the message goes through {message} or as the last argument.
-    Runs with no window and a hard timeout: a hung program must not hold the turn."""
-    import subprocess
-    timeout, out_limit = _ext_limits()
-    args = [a.replace("{message}", text) for a in ext["args"]]
-    if not any("{message}" in a for a in ext["args"]):
-        args.append(text)
-    try:
-        p = subprocess.run([ext["command"]] + args, capture_output=True, text=True,
-                           timeout=timeout, encoding="utf-8", errors="replace",
-                           cwd=ext["cwd"] or None, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except subprocess.TimeoutExpired:
-        return f"Error: {ext['command']} did not answer within {timeout} s and was stopped."
-    except OSError as exc:
-        return f"Error: {ext['command']} could not start: {exc}"
-    out = (p.stdout or "").strip()
-    err = (p.stderr or "").strip()
-    if p.returncode != 0 and not out:
-        return f"Error: {ext['command']} exited with {p.returncode}: {(err[:500] or 'no output').strip()}"
-    return (out or err[:500] or "(the agent said nothing)")[:out_limit]
-
-
-async def agent_chat(agent, message, parent_sid=None):
-    """Send a message to a named agent and get its reply. Two kinds of agent:
-
-    - a definition in .maxedcode/agents/<name>.md: it runs here, read-only, on the configured model;
-    - an external program from tools.json "agents" (e.g. the Claude Code CLI): its command runs
-      on the message; the conversation so far is handed to it as context, since it is called fresh.
-
-    Each agent keeps its own conversation per caller: a later agent_chat to the same agent sees the
-    previous messages. The file-defined target runs read-only: agent_chat is communication between
-    agents, not a way to make another agent change the disk without the user's approval."""
-    message = str(message or "").strip()
+async def agent_chat(a, parent_sid=None):
+    """The agent_chat tool. A definition in .maxedcode/agents/<name>.md runs here, read-only, on the configured model,
+    and keeps its own conversation per caller; everything else is another coding agent open on this computer (peers)."""
+    agent, message = a.get("agent"), str(a.get("message") or "").strip()
+    if peers.action(a) != "send" or agent not in skills.agents():
+        return await peers.act(a)
     if not message:
         return "Error: agent_chat needs a non-empty message."
-    ext = skills.settings_agents().get(str(agent or "")) if not (agent and skills.agents().get(agent)) else None
-    if ext:
-        key = (str(parent_sid or ""), "ext:" + str(agent).lower())
-        hist = AGENT_CHATS.setdefault(key, [])
-        text = message
-        if hist:
-            text = ("Previous conversation (for context):\n"
-                    + "\n".join(f"{m['role']}: {m['content']}" for m in hist[-AGENT_CHAT_KEEP:])
-                    + f"\n\nNow: {message}")
-        reply = await asyncio.to_thread(_run_external_agent, ext, text)
-        hist.append({"role": "user", "content": message})
-        hist.append({"role": "assistant", "content": str(reply)})
-        del hist[:-AGENT_CHAT_KEEP]
-        return reply
-    d = skills.agents().get(agent) if agent else None
-    if not d:
-        known = ", ".join(sorted(list(skills.agents()) + list(skills.settings_agents()))) \
-            or "none defined yet (.maxedcode/agents/<name>.md, or settings.json \"agents\")"
-        return (f"Error: no agent named {agent!r}. Defined agents: {known}. "
-                'An external program (e.g. the Claude Code CLI) is added in configs/tools.json under "agents": '
-                '{"claude": {"command": "claude", "args": ["-p", "{message}"]}}')
     key = (str(parent_sid or ""), str(agent).lower())
     hist = AGENT_CHATS.setdefault(key, [])
     reply = await run(prompt=message, agent=agent, force_readonly=True, parent_sid=parent_sid,

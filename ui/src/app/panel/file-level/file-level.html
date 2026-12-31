@@ -23,6 +23,7 @@
     [attr.aria-selected]="state.selected()?.path === item.path"
     [attr.aria-expanded]="item.dir ? open : null"
     (click)="state.choose(item)"
+    (focus)="state.selected.set(item)"
     (keydown.enter)="state.choose(item); $event.stopPropagation()"
     (dblclick)="state.enter(item); $event.preventDefault()"
     (contextmenu)="menu($event, item)"
@@ -43,6 +44,16 @@
     } @else {
       <span class="name">{{ item.name }}</span>
     }
+    <button
+      type="button"
+      class="to-chat"
+      tabindex="-1"
+      [title]="'fsToChat' | language"
+      (click)="state.addToChat(item); $event.stopPropagation()"
+      (dblclick)="$event.stopPropagation()"
+    >
+      <mx-icon name="toChat" size="s14" />
+    </button>
     <span class="size">{{ size(item) }}</span>
     <span class="time">{{ time(item) }}</span>
   </div>
@@ -50,6 +61,11 @@
     <mx-file-level [folder]="item.path" [depth]="depth() + 1" />
   }
 }
-@if (loaded() && !rows().length && depth() === 0 && !creating) {
+@if (failure()) {
+  <div class="empty" [style.padding-left.px]="indent() + 2">{{ 'fsNoAccess' | language }} · {{ failure() }}</div>
+} @else if (loaded() && !rows().length && depth() === 0 && !creating) {
   <div class="empty">{{ (state.filter() ? 'fsNoMatch' : 'fsEmpty') | language }}</div>
+}
+@if (more()) {
+  <div class="empty">{{ 'fsMore' | language }} {{ more() }}</div>
 }

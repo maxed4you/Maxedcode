@@ -10,7 +10,7 @@ svg.i {
   flex: none;
   stroke: currentColor;
   fill: none;
-  stroke-width: 1.6;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
   // on the middle of its line, not on the text's baseline
@@ -24,6 +24,11 @@ svg.i {
   &.s14 {
     width: 14px;
     height: 14px;
+  }
+
+  &.s18 {
+    width: 18px;
+    height: 18px;
   }
 
   &.s20 {

@@ -4,48 +4,25 @@
 }
 @if (folderCli.data(); as data) {
   <mx-settings-tabs [tabs]="tabs()" [(shown)]="shown" />
-  <mx-settings-group [hint]="list().hintKey | language">
-    @for (entry of list().entries; track entry.name) {
-      <mx-settings-item
-        [name]="rowName(entry, list().slash)"
-        [sub]="rowLine(entry)"
-        [title]="entry.path || ''"
-        [link]="!!entry.path"
-        (opened)="open(entry)"
-      >
-        @if (entry.command) {
-          <button type="button" class="icon-btn" [title]="'remove' | language" (click)="removeAgent(entry)"><mx-icon name="x" size="s14" /></button>
-        } @else if (entry.path) {
-          <mx-icon name="chevronRight" size="s14" />
-        }
-      </mx-settings-item>
-    } @empty {
-      <mx-settings-item [name]="'none' | language" [empty]="true" />
-    }
-    @if (shown() === 'outside') {
-      <div class="set-add">
-        <input class="field short" spellcheck="false" [placeholder]="'extAgentName' | language" [formField]="agentForm.name" />
-        <input class="field" spellcheck="false" [placeholder]="'extAgentCmd' | language" [formField]="agentForm.command" (keydown.enter)="addAgent()" />
-        <button type="button" class="btn small" [disabled]="!newAgent().name.trim() || !newAgent().command.trim()" (click)="addAgent()">{{ 'add' | language }}</button>
-      </div>
-      @if (presets().length) {
-        <div class="set-free set-buttons">
-          <span class="set-hint">{{ 'presetsHead' | language }}</span>
-          @for (preset of presets(); track preset.name) {
-            <button type="button" class="btn small outline" (click)="addAgent(preset.name, preset.command)">{{ preset.label }}</button>
-          }
-        </div>
-      }
-    }
-  </mx-settings-group>
   @if (shown() === 'outside') {
-    <mx-settings-group [title]="'setLimits' | language">
-      <mx-setting-row [label]="'agentTimeout' | language" [sub]="'agentTimeoutSub' | language">
-        <mx-pick-button [options]="timeouts()" [value]="'' + (data.agent_timeout ?? 300)" (valueChange)="keepLimits({ timeout: $event })" />
-      </mx-setting-row>
-      <mx-setting-row [label]="'agentOut' | language" [sub]="'agentOutSub' | language">
-        <mx-pick-button [options]="lengths()" [value]="'' + (data.agent_out ?? 8000)" (valueChange)="keepLimits({ out: $event })" />
-      </mx-setting-row>
+    <mx-other-agents />
+  } @else {
+    <mx-settings-group [hint]="list().hintKey | language">
+      @for (entry of list().entries; track entry.name) {
+        <mx-settings-item
+          [name]="rowName(entry, list().slash)"
+          [sub]="rowLine(entry)"
+          [title]="entry.path || ''"
+          [link]="!!entry.path"
+          (opened)="open(entry)"
+        >
+          @if (entry.path) {
+            <mx-icon name="chevronRight" size="s14" />
+          }
+        </mx-settings-item>
+      } @empty {
+        <mx-settings-item [name]="'none' | language" [empty]="true" />
+      }
     </mx-settings-group>
   }
   <mx-files-note [paths]="[data.files['tools'], 'cwd: ' + data.cwd]" />

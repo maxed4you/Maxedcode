@@ -3,6 +3,7 @@ simple variable. For the protected-path rule (permissions.protected_write): a gu
 (a path put together at run time is not seen). Text that is only written into another file (`Add-Content .gitignore ".env"`)
 and reads are no targets."""
 import ast
+import os
 import re
 
 _FIRST = {"set-content", "sc", "add-content", "ac", "clear-content", "clc", "out-file"}      # the path, then the text
@@ -27,7 +28,7 @@ def shell_targets(command):
     names = {n.lower(): v[1:-1] for n, v in _ASSIGN.findall(command)}
 
     def text(word):
-        word = word.strip("\"'")
+        word = re.sub(r"(?i)\$\{?env:(\w+)\}?|%(\w+)%", lambda m: os.environ.get(m.group(1) or m.group(2), m.group(0)), word.strip("\"'"))
         m = re.fullmatch(r"\$\{?(\w+)\}?", word)
         return names.get(m.group(1).lower(), word) if m else word
     out = []
@@ -42,6 +43,10 @@ def shell_targets(command):
         head, plain, named, i = words[0].lower(), [], [], 1
         if head == "sed" and any(re.match(r"-\w*i|--in-place", w) for w in words[1:]):
             out += [text(w) for w in words[2:] if not w.startswith("-")]
+        if re.fullmatch(r"(?:cmd|powershell|pwsh|bash|sh)(?:\.exe)?", head):           # the command inside the command
+            out += [t for w in re.findall(r"\"[^\"]*\"|'[^']*'", s) for t in shell_targets(w[1:-1])]
+        elif re.fullmatch(r"(?:python[\d.]*|py)(?:\.exe)?", head) and "-c" in words[1:-1]:
+            out += python_targets(words[words.index("-c") + 1].strip("\"") if words[words.index("-c") + 1][0] == '"' else words[words.index("-c") + 1].strip("'"))
         if head not in _FIRST | _ALL | _LAST:
             continue
         while i < len(words):

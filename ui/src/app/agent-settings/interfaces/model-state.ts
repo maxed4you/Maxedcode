@@ -6,4 +6,6 @@ export interface ModelState {
   local: boolean;
   /** It takes a connection (null: not asked, it is elsewhere). */
   up: boolean | null;
+  /** The context window it told, 0 until then: it is off, or its model still loads. */
+  ctx?: number;
 }

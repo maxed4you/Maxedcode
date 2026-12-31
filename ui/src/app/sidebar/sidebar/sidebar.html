@@ -8,10 +8,10 @@
     </button>
   </div>
   <button class="side-row" [title]="'newChatKey' | language" (click)="newChat()">
-    <mx-icon name="plus" /><span class="label">{{ 'newChat' | language }}</span>
+    <mx-icon name="newChat" size="s18" /><span class="label">{{ 'newChat' | language }}</span>
   </button>
   <label class="side-row side-search">
-    <mx-icon name="search" />
+    <mx-icon name="search" size="s18" />
     <input
       #search
       spellcheck="false"
@@ -34,11 +34,11 @@
     <mx-project-list [filter]="filter()" [hits]="hits()" [showArchived]="showArchived()" />
   </div>
   <div class="rail">
-    <button class="icon-btn" [title]="'newChat' | language" (click)="newChat()"><mx-icon name="plus" /></button>
+    <button class="icon-btn" [title]="'newChat' | language" (click)="newChat()"><mx-icon name="newChat" size="s18" /></button>
     <button #railAdd class="icon-btn" [title]="'addFolder' | language" (click)="showAddProjectMenu(railAdd)">
-      <mx-icon name="folderPlus" />
+      <mx-icon name="folderPlus" size="s18" />
     </button>
-    <button class="icon-btn" [title]="'search' | language" (click)="openSearch()"><mx-icon name="search" /></button>
+    <button class="icon-btn" [title]="'search' | language" (click)="openSearch()"><mx-icon name="search" size="s18" /></button>
   </div>
   <div
     class="resize"
@@ -56,6 +56,6 @@
     }
   }
   <button class="side-foot" (click)="layout.openSettings()">
-    <mx-icon name="gear" /><span class="label">{{ 'settings' | language }}</span>
+    <mx-icon name="gear" size="s18" /><span class="label">{{ 'settings' | language }}</span>
   </button>
 </aside>

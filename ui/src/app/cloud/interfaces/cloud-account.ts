@@ -7,4 +7,6 @@ export interface CloudAccount {
   /** The model the agent asks for. */
   model: string;
   models: string[];
+  /** The models asked before: '' when it answered, else why it did not. A model never asked is not here. */
+  health?: Record<string, string>;
 }

@@ -1,0 +1,23 @@
+<mx-settings-group [hint]="'extAgentsSub' | language">
+  <mx-setting-row [label]="'othersOn' | language" [sub]="'othersOnSub' | language">
+    <mx-toggle-switch
+      [label]="'othersOn' | language"
+      [checked]="folderCli.data()?.other_agents ?? true"
+      (checkedChange)="folderCli.act({ do: 'other-agents', on: $event })"
+    />
+  </mx-setting-row>
+</mx-settings-group>
+<mx-settings-group [title]="'othersOpen' | language">
+  @if (open(); as agents) {
+    @for (agent of agents; track agent.ref) {
+      <mx-settings-item [name]="agent.name || agent.program" [sub]="line(agent)" [title]="agent.cwd" />
+    } @empty {
+      <mx-settings-item [name]="'othersNone' | language" [empty]="true" />
+    }
+    <div class="set-free">
+      <button type="button" class="btn small outline" (click)="look()"><mx-icon name="refresh" size="s14" /> {{ 'othersLook' | language }}</button>
+    </div>
+  } @else {
+    <mx-settings-item [name]="'loading' | language" [empty]="true" />
+  }
+</mx-settings-group>

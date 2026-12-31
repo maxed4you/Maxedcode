@@ -111,9 +111,11 @@ def normalize_tool_output(value, limit=None):
         path.write_text(text, encoding="utf-8", errors="replace")
     except OSError:
         path = None
-    preview_size = min(7800, maximum - 1200)
-    head = text[:preview_size]
-    tail_size = min(900, max(0, maximum - len(head) - 500))
+    # The preview grows with the limit, a third of it is the end: that is where a build or a test run says what failed
+    # (it was 7800 characters of the start and 900 of the end at any limit).
+    shown = min(8700 * max(1, maximum // 12000), maximum - 700)
+    tail_size = shown // 3
+    head = text[:shown - tail_size]
     tail = text[-tail_size:] if tail_size else ""
     marker = (f"\n…[output truncated: {len(text):,} characters; complete output saved to {path}. "
               f"Use read_file on that path with start_line/end_line or grep for a specific excerpt.]"

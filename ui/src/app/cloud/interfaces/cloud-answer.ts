@@ -2,6 +2,8 @@ import { CloudAccount } from './cloud-account';
 
 /** What GET / POST /api/cloud answers: the accounts (the first is the default) and the helper's options. */
 export interface CloudAnswer {
+  /** The agent has the helper; off, it does not know of it (the keys stay). */
+  enabled: boolean;
   accounts: CloudAccount[];
   /** The providers the helper knows: name -> address. */
   providers: Record<string, string>;

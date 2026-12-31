@@ -59,7 +59,14 @@ helpCopy,"the copy button on a reply, chat menu → export","кнопка коп
 cancel,Cancel,Отмена
 showAll,Show all,Показать всё
 showLess,Show less,Свернуть
-cloudIntro,"Cloud models write code from a description: project code, paths and history never leave this PC, and you approve every request (can be turned off below). The same keys as /cloud in the terminal. The agent picks the model for each task.","Облачные модели пишут код по описанию — код проекта, пути и история никуда не уходят, каждый запрос вы подтверждаете (можно отключить ниже). Те же ключи, что /cloud в терминале. Модель для задачи выбирает агент."
+cloudIntro,"When the agent is stuck or the task is hard, it can ask a stronger cloud model. Only the text of its question goes out: paths are cut to file names, keys and pasted files are refused. A model that does not answer is replaced by one that does.","Когда агент застрял или задача сложная, он может спросить облачную модель посильнее. Уходит только текст вопроса: пути обрезаются до имён файлов, ключи и вставленные файлы не отправляются. Если модель не отвечает, вместо неё отвечает другая."
+cloudOn,Help from the cloud,Помощь облака
+cloudOnSub,Off until you turn it on. While it is off the agent does not know of it and it takes no room in the context. The same as /cloud on and off.,"По умолчанию выключено. Пока выключено, агент про облако не знает, и места в контексте оно не занимает. То же, что /cloud on и off."
+cloudOnNoKey,Add a provider key first,Сначала добавьте ключ провайдера
+cloudAnswering,{n} of {all} answer,отвечают {n} из {all}
+cloudSilent,does not answer,не отвечает
+cloudKeyFails,"key stored, no model answers","ключ сохранён, но модели не отвечают"
+cloudTesting,Asking…,Проверяю…
 cloudAccounts,Keys (★ = default),Ключи (★ — по умолчанию)
 cloudNoKey,no key,нет ключа
 cloudMakeDefault,Make default,По умолчанию
@@ -74,7 +81,7 @@ cloudOptions,Options,Параметры
 cloudSub,Subagents,Подагенты
 cloudSubSub,Subagents may ask the cloud too,Подагенты тоже могут просить облако
 cloudAutoSend,Send without asking,Отправлять без подтверждения
-cloudAutoSendSub,"Tasks go to the cloud right away, with no card in the chat or dialog in the terminal (/cloud autosend). The guard against paths, keys and project code stays on.","Задача уходит в облако сразу, без карточки в чате и окна в терминале (/cloud autosend). Защита от путей, ключей и кода проекта остаётся."
+cloudAutoSendSub,"Questions go to the cloud right away, with no card in the chat or dialog in the terminal (/cloud autosend). Paths are still cut, keys and pasted files refused.","Вопрос уходит в облако сразу, без карточки в чате и окна в терминале (/cloud autosend). Пути всё равно обрезаются, ключи и вставленные файлы не отправляются."
 cloudTokens,Max output tokens,Длина ответа
 cloudTokensSub,256-65536; thinking models spend part on reasoning,256–65536; думающие модели тратят часть на размышление
 cloudNotes,What each model is good for,На что годится каждая модель
@@ -164,7 +171,7 @@ about.conn,Which model the agent works with,С какой моделью раб�
 about.launch,Start a model on this computer,Запустить модель на этом компьютере
 about.answers,"How long the model thinks, temperature","Сколько модель думает, температура"
 about.cloud,Keys of cloud models that help the agent,Ключи облачных моделей в помощь агенту
-about.cli,"Skills, commands, subagents, outside agents","Навыки, команды, подагенты, внешние агенты"
+about.cli,"Skills, commands, subagents, other agents","Навыки, команды, подагенты, другие агенты"
 about.mcp,Outside tools for the agent,Внешние инструменты для агента
 about.hooks,Your commands on the agent's events,Ваши команды на события агента
 about.perms,"What to allow, ask about and forbid","Что разрешить, о чём спросить, что запретить"
@@ -183,12 +190,7 @@ setKeptOnLeave,Saved by itself when you leave the field.,"Сохраняется
 setNewRule,New rule,Новое правило
 setRemoved,Removed,Удалено
 mcpRemoveAsk,"Remove the MCP server ""{name}""? Its settings in mcp.json go with it.",Убрать MCP-сервер «{name}»? Его настройки в mcp.json тоже удалятся.
-outsideAgents,Outside agents,Внешние агенты
-setLimits,Limits of an answer,Ограничения ответа
-agentTimeout,Wait for an answer,Ждать ответ
-agentTimeoutSub,How long to wait for the outside agent,Сколько ждать внешнего агента
-agentOut,Length of an answer,Длина ответа
-agentOutSub,"How much of its answer to take, in characters","Сколько взять из его ответа, в символах"
+outsideAgents,Other agents,Другие агенты
 addrTab,Another address,Другой адрес
 hotkeyPress,Press the keys…,Нажмите сочетание…
 hotkeyNone,Not set,Не задано
@@ -325,11 +327,30 @@ fsHidden,Hidden files,Скрытые файлы
 fsNoMatch,Nothing matches,Ничего не найдено
 fsEmpty,The folder is empty,Папка пуста
 fsItems,items,элементов
+fsThisPc,This PC,Этот компьютер
+fsThisPc.mac,This Mac,Этот Mac
+fsThisPc.linux,This computer,Этот компьютер
+fsDrives,Drives,Диски
+fsDrivesTip,"This PC: other drives","Этот компьютер: другие диски"
+fsFolders,Folders,Папки
+fsFree,{free} free of {total},свободно {free} из {total}
+place.chat,This session's folder,Папка этой сессии
+place.home,Home,Домашняя папка
+place.desktop,Desktop,Рабочий стол
+place.documents,Documents,Документы
+place.downloads,Downloads,Загрузки
+fsNoAccess,The folder cannot be opened,Папку не открыть
+fsMore,"Not shown, too many rows:","Не показано, слишком много строк:"
+fsSortTime,Newest first,Сначала новые
+fsSortSize,Largest first,Сначала большие
+fsToChat,Add to the message,Добавить в сообщение
+toChatDone,Added to the message,Добавлено в сообщение
+fileFolder,Its folder in Files,Показать папку в «Файлах»
+termToChat,"The selected text, or the end of the output, into the message",Выделенное или конец вывода — в сообщение
 fsOpenHere,Open the folder here,Открыть папку здесь
 fsPreview,Preview,Просмотр
 fsOpenWith,Open with Windows,Открыть в Windows
 fsReveal,Show in Explorer,Показать в Проводнике
-fsMention,Mention in the message,Упомянуть в сообщении
 fsDelete,Delete to the Recycle Bin,Удалить в корзину
 fsDeleteAsk,Move to the Recycle Bin?,Переместить в корзину?
 dropFolderApp,A dropped folder's path is known only in the app window,Путь папки при перетаскивании виден только в окне приложения
@@ -386,12 +407,18 @@ voiceMute,Microphone off,Выключить микрофон
 voiceUnmute,Microphone on,Включить микрофон
 browser,Browser,Браузер
 browserSub,Browse web pages,Просмотр веб-страниц
+changesSub,What the agent changed in this session,Что агент изменил в этой сессии
 bAddress,Enter an HTTP(S) address,Введите адрес HTTP(S)
 bBack,Back,Назад
 bForward,Forward,Вперёд
 bReload,Reload,Перезагрузить
 bGo,Go,Перейти
 bExternal,Open in system browser,Открыть в системном браузере
+bChatLink,Link,Ссылка
+bChatText,Text,Текст
+bChatTextSub,"What is selected, else the whole page","Выделенное, а если ничего — вся страница"
+bChatPicture,Picture of the page,Снимок страницы
+bChatNothing,The page gave nothing,Со страницы ничего не взялось
 bSandboxOff,Disable sandbox restrictions,Отключить ограничения песочницы
 bSandboxOn,Restore sandbox restrictions,Восстановить ограничения песочницы
 bSandboxWarn,"Sandbox restrictions are disabled; the page can navigate the app, download files and open dialogs.","Ограничения песочницы отключены: страница может уводить окно, скачивать файлы и открывать диалоги."
@@ -575,13 +602,16 @@ commandsHead,Custom commands: /commands,Свои команды — /commands
 commandsSub,.md files in .maxedcode/commands (the project's or ~/.maxedcode). In the chat: /name arguments.,Файлы .md в .maxedcode/commands (проекта или ~/.maxedcode). В чате: /имя аргументы.
 agentsHead,Agents: /agents,Агенты — /agents
 agentsSub,"Definitions in .maxedcode/agents: the subagent tool picks them, and the agent can converse with them through agent_chat.",Описания в .maxedcode/agents: их выбирает инструмент subagent; переписываться с ними агент может через agent_chat.
-extAgentsSub,External agents: programs the agent talks to through agent_chat (e.g. Claude Code: the claude command). Kept in configs\tools.json; the terminal shows them in /agents.,"Внешние агенты — программы, с которыми агент общается через agent_chat (например, Claude Code: команда claude). Хранятся в configs\tools.json; в терминале видны в /agents."
-extAgentName,name,имя
-extAgentCmd,"a command with arguments, e.g. claude -p {message}","команда с аргументами, например claude -p {message}"
-presetsHead,Ready-made — one click adds the agent:,Готовые — один клик добавит агента:
-agentLimits,"External agent answer limits (empty = default: 300 s, 8000 chars):","Лимиты ответа внешнего агента (пусто = по умолчанию: 300 сек, 8000 символов):"
-agentTimeoutPh,"time, seconds 10–3600","время, сек 10–3600"
-agentOutPh,"answer, chars 500–200000","ответ, символов 500–200000"
+extAgentsSub,"Claude Code, Codex, Antigravity and OpenCode that are open on this computer. Ask in the chat: ""when Claude is done, turn the computer off"" or ""ask Codex when it will be free"".","Claude Code, Codex, Antigravity и OpenCode, открытые на этом компьютере. Попросите в чате: «когда Claude закончит, выключи компьютер» или «спроси у Codex, когда он освободится»."
+othersOn,Talk to other agents,Общаться с другими агентами
+othersOnSub,"See who is open and busy, write to them, wait until they are done","Видеть, кто открыт и занят, писать им и ждать, пока закончат"
+othersOpen,Open now,Открыты сейчас
+othersLook,Look again,Посмотреть ещё раз
+othersNone,No other agent is open,Другие агенты не открыты
+othersFree,free,свободен
+othersBusy,busy,занят
+othersAsks,waits for you,ждёт вас
+othersClosed,takes no messages: open it with agy --server,писать нельзя: откройте его как agy --server
 hooksHead,Hooks: /hooks,Хуки — /hooks
 hooksSub,Commands from configs\hooks.json run on agent events (view only).,"Команды из configs\hooks.json, которые запускаются на события агента (только просмотр)."
 toolsHead,Built-in tools: /tools,Встроенные инструменты — /tools
@@ -620,7 +650,7 @@ runActive,Running,Запущено
 runUseIt,Use it,Работать с ним
 runModel,Model,Модель
 runCtx,Context,Контекст
-runCtxSub,"How much text the model holds at once. More: longer without compaction, but more graphics memory. 32K-64K is comfortable.","Сколько текста модель помнит за раз. Больше — дольше без сжатия, но нужно больше видеопамяти. Удобно 32K–64K."
+runCtxSub,"How much text the model holds at once. More: longer without compaction, but more graphics memory. 128K or more is best if it fits; 32K is the least for real work.","Сколько текста модель помнит за раз. Больше — дольше без сжатия, но нужно больше видеопамяти. Лучше всего от 128K, если помещается; для работы нужно хотя бы 32K."
 runSetUp,set up for,настроена на
 runNoLoaded,no model loaded,модель не загружена
 runLoading,Starting,Запускаю
@@ -820,8 +850,10 @@ voice.modeSub,"When no window is connected. In a chat, the chat's own mode appli
 voice.modeAuto,All but the irreversible,"Всё, кроме необратимого"
 voice.modeManual,Ask aloud,Спрашивать голосом
 voice.modePlan,Only look,Только смотреть
+voice.early,Start while I speak,Начинать пока я говорю
+voice.earlySub,"Opens a program or goes to its window before you finish the phrase. In Auto, with a local model that takes two requests at once","Открывает программу или переходит в её окно раньше, чем вы договорили. В режиме «Авто», с локальной моделью, которая берёт два запроса сразу"
 voice.computer,Control of the computer,Управление компьютером
-voice.computerSub,"Open programs, press buttons, type, set the volume. From the next message on","Открывать программы, нажимать кнопки, печатать, менять громкость. Со следующего сообщения"
+voice.computerSub,"Open programs, press buttons, type, set the volume. Esc stops it, and it gives way when you take the mouse. From the next message on","Открывать программы, нажимать кнопки, печатать, менять громкость. Esc останавливает, а если взяться за мышь, агент уступит. Со следующего сообщения"
 voice.mic,Microphone,Микрофон
 voice.speaker,Speakers,Колонки
 voice.def,System default,Как в системе
@@ -919,6 +951,8 @@ user,User,Пользователь
 unit.b,B,Б
 unit.kb,KB,КБ
 unit.mb,MB,МБ
+unit.gb,GB,ГБ
+unit.tb,TB,ТБ
 explorer.mac,Finder,Finder
 explorer.linux,File manager,Файловый менеджер
 apps.explorer.mac,Finder (default),Finder (по умолчанию)
@@ -1053,6 +1087,7 @@ modal.delete,Delete,Удалить
 forkFilesYes,Put the files back too,Вернуть и файлы
 forkFilesNo,Only the chat,Только чат
 modelDown.title,{label} is not running,{label} не запущен
+modelDown.looking,The model server does not answer. Looking for what can start it…,"Сервер модели не отвечает. Смотрю, чем его запустить…"
 modelDown.theServer,The model server,Сервер модели
 modelDown.text,"The agent sends its requests to {base}, where nothing answers now. Start a model and the agent uses it. Your message stays in the input and goes by itself once the model is ready.","Агент отправляет запросы на {base}, но там сейчас никто не отвечает. Запустите модель, и агент будет работать с ней. Ваше сообщение осталось в поле ввода и уйдёт само, когда модель будет готова."
 modelDown.settings,Settings: {file},Настройки: {file}

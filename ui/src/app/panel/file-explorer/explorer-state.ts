@@ -1,9 +1,6 @@
 import { Service, inject, signal } from '@angular/core';
-import { mention } from '../../chat/message/mention';
-import { Drafts } from '../../chat/composer/drafts';
-import { OpenChats } from '../../chat/session/open-chats';
+import { ToChat } from '../../chat/composer/to-chat';
 import { Language } from '../../language/language';
-import { Layout } from '../../layout/layout';
 import { errorText } from '../../server/error-text';
 import { ServerApi } from '../../server/server-api';
 import { copyText } from '../../shared/clipboard';
@@ -13,6 +10,7 @@ import { Menus } from '../../shared/menu/menus';
 import { Toasts } from '../../shared/toast/toasts';
 import { WindowMemory } from '../../window-memory/window-memory';
 import { FileItem } from '../interfaces/file-item';
+import { FileSort } from '../interfaces/file-sort';
 import { NewItem } from '../interfaces/new-item';
 import { PathInfo } from '../interfaces/path-info';
 import { Panel } from '../panel';
@@ -32,15 +30,14 @@ export class ExplorerState {
   private readonly toasts = inject(Toasts);
   private readonly menus = inject(Menus);
   private readonly panel = inject(Panel);
-  private readonly drafts = inject(Drafts);
-  private readonly openChats = inject(OpenChats);
-  private readonly layout = inject(Layout);
+  private readonly toChat = inject(ToChat);
   private readonly memory = inject(WindowMemory);
   private history: string[] = [];
   private position = -1;
 
   /** The folder the explorer was opened on (the server lists only inside it or below). */
   readonly root = signal('');
+  /** '' is the "This PC" page: the drives and the user's own folders. */
   readonly folder = signal('');
   readonly canGoBack = signal(false);
   readonly canGoForward = signal(false);
@@ -48,6 +45,8 @@ export class ExplorerState {
   readonly filter = signal('');
   /** Dot files and service folders are shown too (remembered). */
   readonly hidden = signal(this.memory.get('fsHidden', false));
+  /** The rows' order (remembered); folders come first in each. */
+  readonly sort = signal(this.memory.get<FileSort>('fsSort', 'name'));
   readonly selected = signal<FileItem | null>(null);
   /** Folders opened in place (lower case paths): a reload keeps them open. */
   readonly opened = signal(new Set<string>());
@@ -69,6 +68,7 @@ export class ExplorerState {
       this.position = this.history.length - 1;
     }
     this.folder.set(folder);
+    this.filter.set('');
     this.opened.set(new Set());
     this.selected.set(null);
     this.canGoBack.set(this.position > 0);
@@ -84,8 +84,7 @@ export class ExplorerState {
   }
 
   up(): void {
-    const above = parentFolder(this.folder());
-    if (above && !samePath(above, this.folder())) this.go(above);
+    if (this.folder()) this.go(parentFolder(this.folder())); // over a drive: "This PC"
   }
 
   reload(): void {
@@ -95,6 +94,22 @@ export class ExplorerState {
   toggleHidden(): void {
     this.hidden.update((shown) => !shown);
     this.memory.set('fsHidden', this.hidden());
+  }
+
+  sortMenu(anchor: HTMLElement): void {
+    const labels: Record<FileSort, string> = { name: 'sortName', time: 'fsSortTime', size: 'fsSortSize' };
+    this.menus.show(
+      anchor,
+      (Object.keys(labels) as FileSort[]).map((sort) => ({
+        label: this.language.text(labels[sort]),
+        checked: this.sort() === sort,
+        run: () => {
+          this.sort.set(sort);
+          this.memory.set('fsSort', sort);
+        },
+      })),
+      { align: 'right' },
+    );
   }
 
   /** A path typed into the path bar: a folder is shown, a file opens in the preview. */
@@ -111,7 +126,7 @@ export class ExplorerState {
   choose(item: FileItem): void {
     this.selected.set(item);
     if (!item.dir) {
-      this.panel.openFile(item.path);
+      this.panel.openFile(item.path, true);
       return;
     }
     const key = item.path.toLowerCase();
@@ -141,10 +156,10 @@ export class ExplorerState {
         ? { label: t('fsOpenHere'), icon: 'folderOpen', run: () => this.go(item.path) }
         : { label: t('fsPreview'), icon: 'file', run: () => this.panel.openFile(item.path) },
       { label: t('fsOpenWith'), icon: 'external', run: () => this.act({ do: 'start', path: item.path }) },
-      { label: t('fsReveal'), icon: 'folderColor', run: () => this.act({ do: 'reveal', path: item.path }) },
+      { label: t('fsReveal'), icon: 'folderOut', run: () => this.act({ do: 'reveal', path: item.path }) },
       { label: t('newTerm'), icon: 'terminal', run: () => this.panel.openTerminal(folder) },
       SEPARATOR,
-      { label: t('fsMention'), icon: 'plus', run: () => this.mention(item.path) },
+      { label: t('fsToChat'), icon: 'toChat', run: () => this.addToChat(item) },
       { label: t('copyAnyPath'), icon: 'copy', run: () => this.copy(item.path) },
       SEPARATOR,
       { label: t('fsNewFile'), icon: 'filePlus', run: () => this.create('touch', folder) },
@@ -166,7 +181,8 @@ export class ExplorerState {
         { label: t('fsNewFolder'), icon: 'folderPlus', run: () => this.create('mkdir', folder) },
         SEPARATOR,
         { label: t('newTerm'), icon: 'terminal', run: () => this.panel.openTerminal(folder) },
-        { label: t('fsReveal'), icon: 'folderColor', run: () => this.revealFolder() },
+        { label: t('fsToChat'), icon: 'toChat', run: () => this.toChat.path(folder, true) },
+        { label: t('fsReveal'), icon: 'folderOut', run: () => this.revealFolder() },
         { label: t('copyPath'), icon: 'copy', run: () => this.copy(folder) },
       ],
       { align: 'below' },
@@ -207,22 +223,24 @@ export class ExplorerState {
     if (ok) await this.act({ do: 'delete', path: item.path });
   }
 
-  /** The keys of a chosen row: F2 renames, Delete deletes, Enter opens. */
+  /** The keys: F2 renames the chosen row, Delete deletes it, Enter opens it, right and left open and close a folder;
+   * Backspace goes up. */
   key(event: KeyboardEvent): void {
     const item = this.selected();
-    if (!item) return;
-    if (event.key === 'F2') this.renaming.set(item.path);
+    if (event.key === 'Backspace') this.up();
+    else if (!item) return;
+    else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && item.dir) {
+      if (this.isOpen(item) !== (event.key === 'ArrowRight')) this.choose(item);
+    } else if (event.key === 'F2') this.renaming.set(item.path);
     else if (event.key === 'Delete') void this.remove(item);
     else if (event.key === 'Enter') this.choose(item);
     else return;
     event.preventDefault();
   }
 
-  private mention(path: string): void {
-    const session = this.openChats.current();
-    const text = this.drafts.of(session)().text;
-    this.drafts.change(session, { text: (text && !text.endsWith(' ') ? text + ' ' : text) + mention(path) });
-    this.layout.focusInput();
+  /** The row goes into the open chat's input. */
+  addToChat(item: FileItem): void {
+    this.toChat.path(item.path, item.dir);
   }
 
   private async copy(text: string): Promise<void> {

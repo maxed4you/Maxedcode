@@ -4,11 +4,13 @@ Measured on Strata (2026-10-27): a new prompt token cost ~13.5 ms, more than a g
 so absolute paths in headers, echoed excerpts and "OK" validation lines were a large part of each step.
 """
 import contextlib
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from maxedcode import util
 from maxedcode.settings import config
 from maxedcode.tools import fs, runners, undo
 
@@ -105,7 +107,25 @@ class ShortResultTests(unittest.TestCase):
             self.assertEqual(config.output_limit("read_file"), 48_000)
         with patch.object(config, "CTX_WINDOW", 80_000):
             self.assertEqual(config.output_limit("read_file"), 24_000)
-        self.assertEqual(config.output_limit("powershell"), config.TOOL_OUTPUT_LIMIT)
+        with patch.object(config, "CTX_WINDOW", 65536):
+            self.assertEqual(config.output_limit("powershell"), config.TOOL_OUTPUT_LIMIT)
+
+    def test_a_cut_output_keeps_a_real_part_of_its_end(self):
+        text = "start\n" + "compiling\n" * 3000 + "error: missing symbol foo\n" + "note: see above\n" * 100
+        self.assertIn("error: missing symbol foo", util.normalize_tool_output(text, 12000))
+
+    def test_a_large_window_gets_longer_command_output(self):
+        text = "\n".join(f"line {i}" for i in range(2000))            # ~18k characters
+        with patch.dict(os.environ), patch.object(config, "CTX_WINDOW", 131072):
+            os.environ.pop("AGENT_TOOL_OUTPUT_LIMIT", None)
+            self.assertEqual(config.output_limit("powershell"), 2 * config.TOOL_OUTPUT_LIMIT)
+            self.assertEqual(util.normalize_tool_output(text, config.output_limit("powershell")), text)
+            os.environ.pop("AGENT_PS_OUT_MAX", None)
+            self.assertGreater(len(runners._head_tail(text, 4000)), 7500)    # a failed command
+            with patch.object(config, "CTX_WINDOW", 32768):
+                self.assertLess(len(runners._head_tail(text, 4000)), 5000)
+            os.environ["AGENT_TOOL_OUTPUT_LIMIT"] = "12000"           # a value the user set stays
+            self.assertEqual(config.output_limit("powershell"), config.TOOL_OUTPUT_LIMIT)
 
 
 class NativeStderrRecordTests(unittest.TestCase):

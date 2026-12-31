@@ -12,6 +12,19 @@ from unittest.mock import patch
 from maxedcode.models import cloud
 
 
+_TEMP = tempfile.TemporaryDirectory()
+_HEALTH = patch.object(cloud, "HEALTH_PATH", __import__("pathlib").Path(_TEMP.name) / "cloud_health.json")
+
+
+def setUpModule():
+    _HEALTH.start()         # what answered in an earlier run changes the order of the models
+
+
+def tearDownModule():
+    _HEALTH.stop()
+    _TEMP.cleanup()
+
+
 class CloudPrivacyTests(unittest.TestCase):
     def setUp(self):
         # A run from tests AI sets MAXEDCODE_CLOUD=off; config tests check the file itself, without this switch.
@@ -21,11 +34,11 @@ class CloudPrivacyTests(unittest.TestCase):
 
     def test_rejects_secrets_local_paths_and_pasted_source(self):
         blocked = [
-            r"Write code using C:\Users\alex\project\main.py",
             "api_key=AIza123456789012345678901234567890",
-            "Implement this:\n```python\nprint('private')\n```",
+            "Implement this:\n```python\n" + "print('private')\n" * 40 + "```",
             "<file_attachment path='secret.txt'>private contents</file_attachment>",
             "password=hunter2",
+            "api key: abcdef123456 is mine",
         ]
         for task in blocked:
             with self.subTest(task=task), self.assertRaises(ValueError):
@@ -34,6 +47,22 @@ class CloudPrivacyTests(unittest.TestCase):
     def test_accepts_short_standalone_specification(self):
         task = "Write a pure Python function that groups a list of integers by parity. Include type hints and two unit tests."
         self.assertEqual(cloud.validate_task(task), task)
+
+    def test_ordinary_tasks_go_and_paths_are_cut_to_their_last_name(self):
+        for task, sent in (
+            (r"Write code using C:\Users\alex\project\main.py", "Write code using main.py"),
+            (r'Open "C:\My Work\big app\a b.txt" once', 'Open "a b.txt" once'),
+            (r"It runs in C:\Users\alex, or /home/alex.", "It runs in the home folder, or the home folder."),
+            ("Write src/utils/date.ts exporting formatDate", "Write date.ts exporting formatDate"),
+            ("Parse /var/log/nginx/access.log by status", "Parse access.log by status"),
+        ):
+            self.assertEqual(cloud.validate_task(task), sent)
+        for task in ("Write debounce(fn, ms). Example:\n```ts\ndebounce(save, 200)\n```",
+                     "Write a login form.\nPassword: masked input, min 8 characters.",
+                     "def connect(\n    password: str\n) with a retry",
+                     "Client for GET /users/{id}/posts and https://api.example.com/v1/items.json and/or CSV",
+                     "Fetch \"/api/users/{id}\" with n/2 items per page"):
+            self.assertEqual(cloud.validate_task(task), task)
 
     def test_requires_https_for_non_local_provider(self):
         with self.assertRaises(ValueError):
@@ -66,7 +95,7 @@ class CloudPrivacyTests(unittest.TestCase):
                         cloud.set_option(name, bad)
                 cfg = cloud.load_config()
             self.assertEqual((cfg["model"], cfg["max_tokens"], cfg["allow_subagents"], cfg["enabled"]),
-                             ("gemini-3.1-flash-lite", 16384, False, True))
+                             ("gemini-3.1-flash-lite", 16384, False, False))      # a key alone does not turn it on
             self.assertEqual(cfg["base_url"], "https://example.com/v1/")
 
     def test_autosend_is_off_by_default_and_set_from_cli_and_window(self):
@@ -195,7 +224,7 @@ class CloudRequestIsolationTests(unittest.IsolatedAsyncioTestCase):
                "auto_approve": True}
         with patch.object(cloud, "load_config", return_value=cfg):
             result = await cloud.generate_code("Write a small Python utility function.")
-            blocked = await cloud.generate_code("Fix C:\\Users\\me\\project\\main.py")
+            blocked = await cloud.generate_code("Log in with\npassword=hunter2")
         self.assertIn("Cloud draft", result)
         self.assertIn("privacy guard", blocked)
         self.assertEqual(len(self.payloads), 1)
@@ -243,8 +272,90 @@ class CloudAccountsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(cloud.provider_for_key("sk-ant-abc"), "anthropic")
 
 
+class CloudHealthTests(unittest.IsolatedAsyncioTestCase):
+    """The helper finds a model that answers by itself, and is out of the agent's tools while it is off."""
+
+    CFG = {"enabled": True, "allow_subagents": True, "auto_approve": True, "max_tokens": 1024, "notes": {},
+           "accounts": [{"id": "default", "label": "gemini", "base_url": "https://a.example/v1/", "model": "flash-3",
+                         "models": ["flash-3", "pro-9", "flash-3-lite", "banana-image"]},
+                        {"id": "k2", "label": "other", "base_url": "https://b.example/v1/", "model": "seek", "models": ["seek"]}]}
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.cfg = json.loads(json.dumps(self.CFG))
+        for p in (patch.object(cloud, "HEALTH_PATH", __import__("pathlib").Path(temp.name) / "health.json"),
+                  patch.object(cloud, "load_config", side_effect=lambda: self.cfg),
+                  patch.object(cloud, "get_api_key", return_value="k"),
+                  patch.dict(os.environ, {"MAXEDCODE_CLOUD": ""})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    async def ask(self, answers, model=None):
+        calls = []
+
+        async def fake_ask(account, key, task, limit):
+            calls.append(account["use"])
+            why = answers.get(account["use"], "")
+            return (why, True) if why else ("answer of " + account["use"], False)
+        with patch.object(cloud, "_ask", fake_ask):
+            out = await cloud.run_tool({"task": "Write a function that adds two integers.", "model": model})
+        return calls, out
+
+    async def test_a_model_that_does_not_answer_is_replaced_and_not_asked_again(self):
+        busy = {"flash-3": "InternalServerError: 503 high demand"}
+        calls, out = await self.ask(busy)
+        self.assertEqual(calls, ["flash-3", "flash-3-lite"])        # the likest name of those never asked
+        self.assertIn("answer of flash-3-lite", out)
+        self.assertIn("503", out)
+        calls, _ = await self.ask(busy)
+        self.assertEqual(calls, ["flash-3-lite"])                   # no minute lost on the busy one
+        with patch.object(cloud.time, "time", return_value=__import__("time").time() + cloud.PASSING + 5):
+            self.assertEqual((await self.ask({}))[0], ["flash-3"])   # an overload passes
+
+    async def test_a_refused_key_ends_its_models_and_all_dead_says_so(self):
+        calls, out = await self.ask({m: "AuthenticationError: Error code: 401 - bad key" for m in ("flash-3", "pro-9", "flash-3-lite", "seek")})
+        self.assertEqual(calls, ["flash-3", "seek"])
+        self.assertTrue(out.startswith("Cloud API error"))
+        self.assertIn("go on without it", out)
+
+    async def test_check_tells_who_answers_and_the_list_shows_it(self):
+        async def probe(url, model, key, timeout):
+            return "Connection successful" if model == "flash-3-lite" else "Connection failed: E: 429 limit: 0"
+        account = self.cfg["accounts"][0]
+        with patch.object(cloud, "test_connection", probe):
+            found = await cloud.check_account(account, "k")
+        self.assertNotIn("banana-image", found)
+        self.assertIn("1 of 3 models answer: flash-3-lite", cloud.check_report(account, found))
+        listing = cloud.catalog()
+        self.assertIn("flash-3-lite  [answers]", listing)
+        self.assertIn("pro-9  [does not answer now]", listing)
+        self.assertEqual(cloud.snapshot()["accounts"][0]["health"]["flash-3-lite"], "")
+        self.assertIn("limit: 0", cloud.snapshot()["accounts"][0]["health"]["pro-9"])
+
+    def test_off_takes_the_tool_and_its_hint_away(self):
+        from maxedcode.tools.catalog import session_catalog
+        from maxedcode.turn import loopguard
+        names = lambda: [t["function"]["name"] for t in session_catalog()]
+        self.assertIn("cloud_code", names())
+        self.assertIn("cloud_code", loopguard.second_opinion())
+        self.cfg["enabled"] = False
+        self.assertNotIn("cloud_code", names())
+        self.assertEqual(loopguard.second_opinion(), "")
+
+
 class CloudWindowTests(unittest.TestCase):
     """Settings -> Cloud in the window and /cloud in the CLI change the same file through the same functions."""
+
+    def test_a_refusal_says_the_providers_own_reason_and_goes_to_the_next_key(self):
+        class Refused(Exception):
+            def __init__(self, text, body):
+                super().__init__(text)
+                self.response = SimpleNamespace(json=lambda: body)
+        gemini = Refused("Error code: 404", [{"error": {"code": 404, "message": "This model is no longer available, key k-1"}}])
+        said = cloud._reason(gemini, "k-1")
+        self.assertIn("no longer available, key [REDACTED]", said)
+        self.assertEqual(cloud._reason(ValueError("bad"), "k-1"), "ValueError: bad")
 
     def test_a_long_model_list_is_kept_and_the_agent_sees_a_short_one(self):
         models = [f"vendor/model-{i:03}" for i in range(300)]
@@ -275,6 +386,8 @@ class CloudWindowTests(unittest.TestCase):
                 second = snap["accounts"][1]["id"]
                 snap = cloud.apply_change({"do": "default", "id": second})
                 self.assertEqual((snap["accounts"][0]["label"], cloud.load_config()["model"]), ("groq", "m-big"))
+                self.assertFalse(snap["enabled"] or cloud.offered())      # keys added, a default chosen: still off
+                self.assertTrue(cloud.switch(True) and cloud.offered())
                 cloud.apply_change({"do": "note", "model": "m-big", "note": "strong coder"})
                 self.assertIn("m-big  [default]  via groq, gemini: strong coder", cloud.catalog())
                 # another model of the second key: the default key stays the default one

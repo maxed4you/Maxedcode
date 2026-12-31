@@ -19,7 +19,7 @@ import { ChatSessions } from '../../session/chat-sessions';
 import { WindowSettings } from '../../../window-settings/window-settings';
 
 /** The programs that can open a folder, with their icon in the "Open in" menu. */
-const APP_ICONS: Record<string, string> = { explorer: 'folderColor', gitbash: 'terminal', terminal: 'terminal' };
+const APP_ICONS: Record<string, string> = { explorer: 'folderOut', gitbash: 'terminal', terminal: 'terminal' };
 
 /**
  * The open chat's head: its title and folder, the chat / trace switch, the "open the folder in" button with its
@@ -82,7 +82,7 @@ export class ChatHeader {
       { heading: this.language.text('chatWorksIn') },
       { label: folder, icon: 'folder', title: folder, run: () => this.openFolder() },
       '-',
-      { label: this.language.text('openFolder'), icon: 'folderColor', run: () => this.openFolder() },
+      { label: this.language.text('openFolder'), icon: 'folderOut', run: () => this.openFolder() },
       { label: this.language.text('copyPath'), icon: 'copy', run: () => this.copyPath() },
     ]);
   }

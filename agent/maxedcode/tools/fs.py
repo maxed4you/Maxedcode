@@ -14,7 +14,7 @@ import re
 import shutil
 import subprocess
 import time
-from . import undo
+from . import gitignore, undo
 from ..settings import config
 from . import permissions
 from ..settings.config import MAX_FILES, NO_VISION, SETTINGS
@@ -25,7 +25,7 @@ READ_LINE_MAX = 2000           # one shown line at most, like DeepSeek Harness r
 GREP_FILES_MAX = 20000         # python grep fallback: files walked at most
 GREP_TIME_MAX = 30             # ... and seconds (ripgrep has the same 30 s timeout above)
 GLOB_WALK_MAX = 200_000        # glob: folder entries walked at most
-_TOOL_OUTPUT_RE = re.compile(r"^tool-output-\d+-\d+(?:-\d+)?\.txt$")
+_TOOL_OUTPUT_RE = re.compile(r"^(?:tool-output-\d+-\d+(?:-\d+)?|history-[\w-]{1,120})\.txt$")
 
 
 def _trusted_tool_output_file(p):
@@ -235,7 +235,7 @@ def _python_check(path):
     if p.suffix.lower() != ".py":
         return ""
     try:
-        source = p.read_text(encoding="utf-8", errors="replace")
+        source = p.read_text(encoding="utf-8-sig", errors="replace")      # PowerShell 5.1 writes a BOM; Python accepts it
     except OSError as e:
         return f"\n[Python validation] Could not read the written file: {e}"
     try:
@@ -709,6 +709,26 @@ def find_similar_lines(search, content, threshold=None):
     return {"ratio": round(best[0], 3), "line": best[1], "text": best[2]}
 
 
+def _slip(search, match):
+    """Where a nearly right old_text differs. "similarity 99%" alone was answered with the same text again (bench K5: one
+    missing bracket, three edits)."""
+    a, b = search.replace("\r\n", "\n").strip("\n"), match["text"].strip("\n")
+    if match["ratio"] < 0.9 or len(a) > 4000:
+        return ""
+    ops = [o for o in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if o[0] != "equal"]
+    if not 1 <= len(ops) <= 3:
+        return ""
+
+    def said(s):
+        return "nothing" if not s else repr(s if len(s) <= 40 else s[:37] + "...")
+    out = []
+    for _, i1, i2, j1, j2 in ops:
+        row = b.count("\n", 0, j1)
+        out.append(f"line {match['line'] + row}, column {j1 - (b.rfind(chr(10), 0, j1) + 1) + 1}: the file has {said(b[j1:j2])}, "
+                   f"your old_text has {said(a[i1:i2])}")
+    return "Difference: " + "; ".join(out) + ". Check new_text for the same slip. "
+
+
 def _fuzzy_hint(search, content):
     match = find_similar_lines(search, content)
     if not match:
@@ -716,7 +736,7 @@ def _fuzzy_hint(search, content):
     shown = match["text"]
     if len(shown) > 1200:
         shown = shown[:1197] + "..."
-    return (f"\nDid you mean the fragment at line {match['line']} (similarity {match['ratio']:.0%})? "
+    return (f"\nDid you mean the fragment at line {match['line']} (similarity {match['ratio']:.0%})? " + _slip(search, match) +
             "No fuzzy edit was applied; copy the exact fragment or include more context:\n"
             f"<did_you_mean line=\"{match['line']}\">\n{shown}\n</did_you_mean>")
 
@@ -804,6 +824,41 @@ def _indent(line):
     return line[:len(line) - len(line.lstrip())]
 
 
+def _reindent(want, have, new):
+    """new_text with the indentation of the file. Every line of old_text shows which indent of the model stands for which
+    indent of the file (4 spaces -> a tab, "" -> 2 spaces); one shift taken from the first line alone mixed tabs with
+    spaces and moved YAML keys that were right already."""
+    pairs = {}
+    for w, h in zip(want, have):
+        if w.strip():
+            pairs.setdefault(_indent(w), _indent(h))
+    tabs = any("\t" in h for h in pairs.values()) and not any("\t" in w for w in pairs)
+    steps = sorted({len(w) for w in pairs if w} | {abs(len(a) - len(b)) for a in pairs for b in pairs if a != b})
+    unit = steps[0] if steps else 4
+    uneven = len({len(h) - len(w) for w, h in pairs.items()}) > 1
+    out = []
+    for line in new.split("\n"):
+        ind = _indent(line)
+        if line.strip() and ind not in pairs and uneven and ind in pairs.values():
+            pass                                # already the file's own indent: only old_text was off
+        elif line.strip() and ind not in pairs:
+            base = max((w for w in pairs if ind.startswith(w)), key=len, default=None)
+            if base is None:                    # less indented than any line of old_text: shifted as its shallowest line
+                low = min(pairs, key=len)
+                cut = len(low) - len(ind)
+                shallow = pairs[low]
+                line = shallow[:max(0, len(shallow) - (cut // unit if tabs else cut))] + line[len(ind):]
+            else:
+                rest = ind[len(base):]
+                if tabs and set(rest) == {" "}:
+                    rest = "\t" * (len(rest) // unit) + " " * (len(rest) % unit)
+                line = pairs[base] + rest + line[len(ind):]
+        elif line.strip():
+            line = pairs[ind] + line[len(ind):]
+        out.append(line)
+    return "\n".join(out)
+
+
 def tolerant_match(text, old, new):
     """old_text that matches whole lines only up to whitespace/typography -> (exact old, new, note).
 
@@ -827,10 +882,7 @@ def tolerant_match(text, old, new):
         exact = "\n".join(lines[i:i + n])
         new = new.strip("\n")
         if norm is not str.rstrip:
-            first = next(k for k, x in enumerate(want) if x.strip())
-            have, had = _indent(lines[i + first]), _indent(want[first])
-            new = "\n".join((have + x[len(had):] if x.startswith(had) else x) if x.strip() else x
-                            for x in new.split("\n"))
+            new = _reindent(want, lines[i:i + n], new)
         return exact, new, f" (old_text matched with {note}; next time copy it exactly)"
     return None
 
@@ -972,7 +1024,7 @@ def tool_patch(path, blocks):
         ok = len(blocks) - len(failed)
         head = (f"Error: {len(failed)} of {len(blocks)} block(s) did not match; nothing was applied, the file was "
                 f"not changed" + (f" (the other {ok} matched: send them again together with the fixed ones)" if ok else ""))
-        return head + ".\n" + "\n".join(failed) + _stale_note(path)
+        return _edit_failure(path, head + ".\n" + "\n".join(failed) + _stale_note(path))
     if text == raw.replace("\r\n", "\n"):
         return NO_CHANGE.format(path=path, what="every block replaces text with the same text")
     conflict = _conflict_error(text)
@@ -1201,6 +1253,19 @@ GREP_NAMED_MAX = 500_000_000   # a file passed as the path itself
 
 
 def tool_grep(pattern, path=".", glob=None, context=None, output_mode="content"):
+    """Search the files; the folders git ignores only when nothing else matches (then the result says so)."""
+    root = Path(path or ".")
+    ignored = gitignore.ignored_dirs(root) if root.is_dir() else frozenset()
+    if not ignored:
+        return _grep(pattern, path, glob, context, output_mode)
+    out = _grep(pattern, path, glob, context, output_mode, ignored)
+    if out.startswith("No matches."):
+        everywhere = _grep(pattern, path, glob, context, output_mode, use_rg=False)
+        return everywhere if everywhere.startswith("No matches") else "[only in folders git ignores: copies, build output]\n" + everywhere
+    return out if out.startswith("Error") else out + gitignore.note(root, ignored, SKIP_DIRS)
+
+
+def _grep(pattern, path=".", glob=None, context=None, output_mode="content", ignored=frozenset(), use_rg=True):
     mode = output_mode or "content"
     if mode not in ("content", "files_with_matches", "count"):
         return "Error: output_mode must be content, files_with_matches or count"
@@ -1223,7 +1288,7 @@ def tool_grep(pattern, path=".", glob=None, context=None, output_mode="content")
     # ripgrep if it is on PATH: much faster, then pure python as fallback
     # Inside the allowed part of AppData (Local\Programs, Local\Temp) the "!**/AppData/**" glob would cut everything: python walks it there.
     rg = shutil.which("rg") if (not SETTINGS.get("protected_paths") and not _trusted_tool_output_file(root)
-                                and "appdata" not in str(root).lower()) else None
+                                and "appdata" not in str(root).lower() and use_rg) else None
     if rg:
         flags = {"content": ["-i", "--heading", "--line-number"],
                  "files_with_matches": ["-i", "--files-with-matches"],
@@ -1263,7 +1328,8 @@ def tool_grep(pattern, path=".", glob=None, context=None, output_mode="content")
             return
         for d, ds, fs in os.walk(root):
             # Sorted, as in tool_glob: Linux lists a folder in hash order, so a cut search kept random files.
-            ds[:] = sorted(x for x in ds if x not in SKIP_DIRS and not blocked(Path(d) / x, read=True))
+            ds[:] = sorted(x for x in ds if x not in SKIP_DIRS and not gitignore.is_ignored(Path(d) / x, ignored)
+                           and not blocked(Path(d) / x, read=True))
             for f in sorted(fs):
                 # found by a walk, not named: a secret must not reach a cloud model on the way (rg leaves them out too)
                 if not blocked(Path(d) / f, allow_tool_output_read=True, read=True) and not permissions.leaks(f):
@@ -1385,7 +1451,19 @@ def _split_abs_glob(pattern):
 
 
 def tool_glob(pattern, path=".", limit=100):
-    """Return matching file paths only, keeping recursive listing out of the context."""
+    """Return matching file paths only, keeping recursive listing out of the context. The folders git ignores come last: only
+    when nothing else matches."""
+    split = _split_abs_glob(pattern)
+    root = Path((split[0] if split else path) or ".")
+    ignored = gitignore.ignored_dirs(root) if root.is_dir() else frozenset()
+    out = _glob(pattern, path, limit, ignored)
+    if ignored and out.startswith("No matches."):
+        everywhere = _glob(pattern, path, limit)
+        return everywhere if everywhere.startswith("No matches") else "[only in folders git ignores: copies, build output]\n" + everywhere
+    return out
+
+
+def _glob(pattern, path=".", limit=100, ignored=frozenset()):
     split = _split_abs_glob(pattern)
     if split:
         path, pattern = split
@@ -1411,7 +1489,8 @@ def tool_glob(pattern, path=".", limit=100):
             stop = (f"\n[search stopped after {walked:,} entries ({'entry' if walked > GLOB_WALK_MAX else 'time'} "
                     "limit): the results are partial. Narrow path or the pattern]")
             break
-        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not blocked(Path(directory) / d, read=True))
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not gitignore.is_ignored(Path(directory) / d, ignored)
+                         and not blocked(Path(directory) / d, read=True))
         for filename in sorted(files):
             item = Path(directory) / filename
             if blocked(item, read=True):

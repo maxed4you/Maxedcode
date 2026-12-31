@@ -80,6 +80,33 @@ function openTab(id, url) {
   contents.loadURL(url).catch(() => {})
 }
 
+const TEXT_OF_PAGE = `String(getSelection()).trim() || (document.body ? document.body.innerText : '')`
+const GRAB_TIMEOUT_MS = 5000
+
+/**
+ * What the chat gets of a tab: 'text' -> the selected text, else the page's own; 'picture' -> a PNG of what is seen.
+ * null when there is nothing (no such tab, a page that does not answer).
+ */
+async function grab(id, what) {
+  const tab = tabs.get(String(id || ''))
+  if (!tab) return null
+  const contents = tab.view.webContents
+  const late = new Promise(resolve => setTimeout(() => resolve(null), GRAB_TIMEOUT_MS))
+  try {
+    if (what === 'text') {
+      // a world of its own: the page's scripts can neither see nor change what is asked
+      return await Promise.race([contents.executeJavaScriptInIsolatedWorld(999, [{ code: TEXT_OF_PAGE }]), late])
+    }
+    // the menu it was chosen from hid the tab: a hidden one has no picture
+    for (let n = 0; n < 40 && !tab.view.getVisible(); n++) await new Promise(resolve => setTimeout(resolve, 50))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const image = await Promise.race([contents.capturePage(), late])
+    return image && !image.isEmpty() ? image.toPNG() : null
+  } catch (error) {
+    return null
+  }
+}
+
 /** Lays the tab over its area of the page, or hides it (another tab, a menu or dialog over it ...). */
 function placeTab(tab, message) {
   if (!message.visible) {
@@ -123,4 +150,4 @@ function report(id) {
   })
 }
 
-module.exports = { attach, handle }
+module.exports = { attach, handle, grab }

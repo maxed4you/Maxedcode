@@ -131,13 +131,11 @@
               </mx-setting-row>
             }
             <mx-setting-row [label]="'voice.voice' | language">
-              <mx-pick-button [options]="voices()" [value]="value('voice')" (valueChange)="setNumber('voice', $event)" />
-              @if (info.running) {
-                <button type="button" class="btn small outline" (click)="sample()">{{ 'voice.sample' | language }}</button>
-              }
+              <mx-pick-button [options]="voices()" [value]="value('voice')" (valueChange)="setHeard('voice', $event)" />
+              <button type="button" class="btn small outline" (click)="sample()">{{ 'voice.sample' | language }}</button>
             </mx-setting-row>
             <mx-setting-row [label]="'voice.speed' | language">
-              <mx-choice-bar [label]="'voice.speed' | language" [options]="speeds" [value]="value('speed')" (valueChange)="setNumber('speed', $event)" />
+              <mx-choice-bar [label]="'voice.speed' | language" [options]="speeds" [value]="value('speed')" (valueChange)="setHeard('speed', $event)" />
             </mx-setting-row>
             <mx-setting-row [label]="'voice.barge' | language" [sub]="'voice.bargeSub' | language">
               <mx-choice-bar [label]="'voice.barge' | language" [options]="barges()" [value]="value('barge')" (valueChange)="set({ barge: $event })" />
@@ -175,6 +173,11 @@
             <mx-setting-row [label]="'voice.computer' | language" [sub]="'voice.computerSub' | language">
               <mx-toggle-switch [label]="'voice.computer' | language" [checked]="computer()" (checkedChange)="setComputer($event)" />
             </mx-setting-row>
+            @if (computer()) {
+              <mx-setting-row [label]="'voice.early' | language" [sub]="'voice.earlySub' | language">
+                <mx-toggle-switch [label]="'voice.early' | language" [checked]="!!setting('early')" (checkedChange)="set({ early: $event })" />
+              </mx-setting-row>
+            }
           </mx-settings-group>
         }
       }

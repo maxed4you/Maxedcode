@@ -44,6 +44,18 @@ export function plainToolName(name: string): string {
 
 const SUMMARY_KEYS = ['command', 'pattern', 'query', 'url', 'path', 'file_path', 'prompt', 'task', 'name', 'note', 'id', 'code'];
 
+const DESK_KEYS = ['control', 'ref', 'name', 'keys', 'text', 'level', 'window'];
+
+/** A desktop call as "open Calculator → click Five": each step's action and what it is about. */
+function deskSteps(a: ToolArgs): string {
+  const steps = Array.isArray(a['steps']) ? (a['steps'] as (ToolArgs | null)[]) : [a];
+  return steps
+    .map((step) => [step?.['do'], DESK_KEYS.map((key) => step?.[key]).find((value) => value !== undefined && value !== '')])
+    .map((parts) => parts.filter((part) => part !== undefined).join(' '))
+    .join(' → ')
+    .replace(/\s+/g, ' ');
+}
+
 /** What a step is about, in one short line: its command, pattern, path ... */
 export function argSummary(name: string, args: unknown): string {
   const a = parseArgs(args);
@@ -53,6 +65,7 @@ export function argSummary(name: string, args: unknown): string {
     const current = todos.find((x) => x?.status === 'in_progress');
     return `${done}/${todos.length}` + (current ? ' · ' + String(current.content ?? '') : '');
   }
+  if (name === 'computer') return deskSteps(a).slice(0, 200);
   for (const key of SUMMARY_KEYS) {
     const value = a[key];
     if (typeof value === 'string' && value.trim()) return value.replace(/\s+/g, ' ').slice(0, 200);

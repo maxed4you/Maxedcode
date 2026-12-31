@@ -14,10 +14,10 @@ from ..tools.permissions import protected
 from ..util import SKIP_DIRS, hash_cwd, tok
 
 DEFAULT_BUDGET = 1024
-_CACHE_VERSION = 1
+_CACHE_VERSION = 2
 _MAX_FILE_BYTES = 1_000_000
 _SKIP = SKIP_DIRS | {".git", ".hg", ".svn", "node_modules", ".venv", "venv"}
-_ENTRY_PRIORITY = {"local_agent.py": 9.0, "__init__.py": 2.0, "config.py": 8.0,
+_ENTRY_PRIORITY = {"local_agent.py": 9.0, "__init__.py": 0.5, "config.py": 8.0,
                    "app.py": 7.0, "headless.py": 7.0, "permissions.py": 6.0,
                    "schemas.py": 5.0, "catalog.py": 5.0}
 
@@ -35,7 +35,7 @@ def _parse_symbols(path: Path):
     try:
         if path.stat().st_size > _MAX_FILE_BYTES:
             return [], []
-        source = path.read_text(encoding="utf-8", errors="replace")
+        source = path.read_text(encoding="utf-8-sig", errors="replace")
         tree = ast.parse(source, filename=str(path))
     except SyntaxError as e:
         return [f"! SyntaxError L{e.lineno or 1}: {e.msg}"], []
@@ -43,12 +43,17 @@ def _parse_symbols(path: Path):
         return [], []
 
     result = []
-    imports = []
+    imports, used = [], []           # what the map shows (packages), and every module by its full name, for the ranking
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             imports.extend(alias.name.split(".")[0] for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            imports.append(node.module.split(".")[0])
+            used.extend(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                imports.append(node.module.split(".")[0])
+            stem = "." * node.level + (node.module or "")
+            used.append(stem)
+            used.extend(stem + ("" if stem.endswith(".") else ".") + alias.name for alias in node.names)
     if imports:
         result.append("imports " + ", ".join(dict.fromkeys(imports[:8])))
 
@@ -62,7 +67,7 @@ def _parse_symbols(path: Path):
                 except Exception:
                     args = "..."
                 prefix = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
-                result.append(f"{prefix} {parent + '.' if parent else ''}{node.name}({args}) L{node.lineno}")
+                result.append(f"{prefix} {parent}{node.name}({args}) L{node.lineno}")
             elif isinstance(node, ast.ClassDef):
                 bases = []
                 for base in node.bases[:3]:
@@ -71,10 +76,10 @@ def _parse_symbols(path: Path):
                     except Exception:
                         pass
                 suffix = "(" + ", ".join(bases) + ")" if bases else ""
-                result.append(f"class {parent + '.' if parent else ''}{node.name}{suffix} L{node.lineno}")
+                result.append(f"class {parent}{node.name}{suffix} L{node.lineno}")
                 visit(node.body, parent + node.name + ".")
     visit(tree.body)
-    return result, sorted(set(imports))
+    return result, sorted(set(used))
 
 
 def _symbols(path: Path, root: Path):
@@ -117,10 +122,11 @@ def _write_cache(path: Path, records: dict):
 
 
 def _iter_python_files(base: Path):
-    files = []
+    from ..tools import gitignore
+    files, ignored = [], gitignore.ignored_dirs(base)
     for current_name, dirs, names in os.walk(base):
         current = Path(current_name)
-        dirs[:] = sorted(d for d in dirs if d not in _SKIP and not protected(str(current / d)))
+        dirs[:] = sorted(d for d in dirs if d not in _SKIP and not gitignore.is_ignored(current / d, ignored) and not protected(str(current / d)))
         for name in sorted(names):
             if not name.endswith(".py"):
                 continue
@@ -189,17 +195,30 @@ def build_repo_map(root=".", budget_tokens=None, messages=None):
         records[rel] = record
         by_rel[rel] = record
     # Assign a relative module-name-to-path map so imports increase referenced-module scores.
-    module_to_rel = {}
+    # A package may lie deeper than the root (agent/maxedcode): every ending of its name counts while only one file has it.
+    module_to_rel, shared = {}, set()
     for rel in by_rel:
-        module = _module_name(rel)
-        module_to_rel[module] = rel
-        module_to_rel[module.rsplit(".", 1)[-1]] = rel
+        parts = _module_name(rel).split(".")
+        for i in range(len(parts)):
+            ending = ".".join(parts[i:])
+            if ending in module_to_rel and i:
+                shared.add(ending)
+            if not i or ending not in module_to_rel:
+                module_to_rel[ending] = rel
+    full = {_module_name(rel) for rel in by_rel}
     refs = Counter()
     for rel, record in by_rel.items():
+        package = rel[:-3].split("/")[:-1]
+        targets = set()
         for imported in record["imports"]:
-            target = module_to_rel.get(imported)
-            if target and target != rel:
-                refs[target] += 1
+            level = len(imported) - len(imported.lstrip("."))
+            name = imported[level:]
+            if level:
+                name = ".".join([*package[:len(package) - level + 1], *([name] if name else [])])
+            if name in full or name not in shared:
+                targets.add(module_to_rel.get(name))
+        for target in targets - {None, rel}:
+            refs[target] += 1
 
     mentions = _mentioned_text(messages)
     ranked = []

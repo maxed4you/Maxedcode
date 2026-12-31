@@ -81,9 +81,15 @@ class FillTests(unittest.TestCase):
 
 
 class ThresholdTests(unittest.TestCase):
-    def test_large_window_keeps_compact_at(self):
-        for w in (49_152, 65_536, 131_072):
+    def test_middle_window_keeps_compact_at(self):
+        for w in (49_152, 65_536):
             self.assertEqual(compact.threshold(w), config.COMPACT_AT)
+
+    def test_large_window_compacts_later_and_leaves_room_for_a_long_summary(self):
+        for w, at in ((131_072, 91), (262_144, 93), (1_048_576, 94)):
+            self.assertEqual(compact.threshold(w), at)
+            self.assertTrue(compact.inplace_fits(w * at // 100, w))
+            self.assertGreaterEqual(compact.inplace_room(w), 10_000)
 
     def test_small_window_compacts_while_the_inplace_summary_still_fits(self):
         for w in (16_384, 24_576, 32_768):

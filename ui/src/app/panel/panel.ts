@@ -12,6 +12,7 @@ import { browserAddress } from './browser-address';
 import { START_PAGE } from './constants/start-page';
 import { PanelTab, PanelTabKind } from './interfaces/panel-tab';
 import { PathInfo } from './interfaces/path-info';
+import { samePath } from './path-parts';
 
 /** The tabs kept over a reload of the window: what they show is found again from their target. */
 const KEPT_KINDS: PanelTabKind[] = ['files', 'file', 'browser'];
@@ -67,8 +68,11 @@ export class Panel {
   }
 
   close(id: string): void {
-    this.tabs.update((tabs) => tabs.filter((tab) => tab.id !== id));
-    if (this.active() === id) this.active.set(START_PAGE);
+    const at = this.tabs().findIndex((tab) => tab.id === id);
+    const left = this.tabs().filter((tab) => tab.id !== id);
+    this.tabs.set(left);
+    // the tab that took its place, else the one before it
+    if (this.active() === id) this.active.set((left[at] ?? left[at - 1])?.id ?? START_PAGE);
     this.keep();
   }
 
@@ -79,12 +83,29 @@ export class Panel {
   }
 
   openFiles(folder = this.chatFolder()): void {
-    const id = 'files:' + folder.toLowerCase();
-    this.open({ id, kind: 'files', label: this.language.text('files') + ' · ' + fileName(folder), target: folder });
+    const there = this.tabs().find((tab) => tab.kind === 'files' && samePath(tab.target, folder));
+    this.open(there ?? { id: this.newId('files'), kind: 'files', label: this.filesLabel(folder), target: folder });
   }
 
-  openFile(path: string): void {
-    this.open({ id: 'file:' + path.toLowerCase(), kind: 'file', label: fileName(path), target: path });
+  /** The explorer of a tab went to another folder. */
+  filesMoved(id: string, folder: string): void {
+    this.rename(id, this.filesLabel(folder), folder);
+  }
+
+  /** `passing`: a look at a file from the explorer, in the place of the one looked at before. */
+  openFile(path: string, passing = false): void {
+    const id = 'file:' + path.toLowerCase();
+    if (passing && !this.tabs().some((tab) => tab.id === id)) {
+      const before = this.tabs().findIndex((tab) => tab.passing);
+      if (before >= 0) this.tabs.update((tabs) => tabs.filter((_, n) => n !== before));
+    }
+    this.open({ id, kind: 'file', label: fileName(path), target: path, passing });
+  }
+
+  /** The tab stays when the next file is looked at. */
+  keepTab(id: string): void {
+    this.tabs.update((tabs) => tabs.map((tab) => (tab.id === id && tab.passing ? { ...tab, passing: false } : tab)));
+    this.keep();
   }
 
   /** A path the chat mentioned: a folder opens as a file tree, a file in the preview. */
@@ -125,6 +146,11 @@ export class Panel {
     this.keep();
   }
 
+  /** The folder's name; a drive's letter; "This PC" above them. */
+  private filesLabel(folder: string): string {
+    return folder ? fileName(folder) || folder : this.language.text('fsThisPc');
+  }
+
   private terminalTab(folder: string, command?: string, terminalId?: string): PanelTab {
     this.terminals += 1;
     const id = this.newId('terminal');
@@ -139,7 +165,7 @@ export class Panel {
 
   private keep(): void {
     const kept = this.tabs().filter((tab) => KEPT_KINDS.includes(tab.kind));
-    this.memory.set('panelTabs', kept.map(({ id, kind, label, target }) => ({ id, kind, label, target })));
+    this.memory.set('panelTabs', kept.map(({ id, kind, label, target, passing }) => ({ id, kind, label, target, passing })));
     this.memory.set('panelActive', this.active());
   }
 }

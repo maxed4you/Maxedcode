@@ -9,6 +9,8 @@ export interface PanelTab {
   label: string;
   /** files / file: the path; browser: the address it opened with; terminal: the folder it starts in. */
   target: string;
+  /** file: opened by a click in the explorer: the next file clicked there takes its place (a double click keeps it). */
+  passing?: boolean;
   /** terminal: a command typed into it once it starts. */
   command?: string;
   /** terminal: the server's terminal it shows (one that survived a reload of the page). */

@@ -188,7 +188,7 @@ class Service:
             t.submit(str(a.get("text") or "").strip()[:4000])
         elif what == "say":
             t.hush()
-            t.say(str(a.get("text") or "")[:1000])
+            t.say(str(a.get("text") or "")[:1000], aloud=a.get("aloud") is True)
         elif what == "mute":
             t.mute(bool(a.get("on")))
         elif what == "approve":
@@ -215,6 +215,9 @@ class Service:
                 if self.session:
                     threading.Timer(0.1, self.quit.set).start()
                     return {"ok": True, "ended": True}
+        elif what == "mode":                             # the attached chat's permission mode
+            if t.brain is not t.local:
+                t.brain.mode = str(a.get("mode") or "")
         elif what == "keep":                             # from now on it stays, whoever started it
             self.session = False
         elif what == "turn":

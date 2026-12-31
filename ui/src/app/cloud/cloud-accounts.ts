@@ -15,9 +15,19 @@ export class CloudAccounts {
   readonly data = signal<CloudAnswer | null>(null);
   /** What the last change said: an error, or a test's result (`ok`). */
   readonly note = signal<{ text: string; ok: boolean } | null>(null);
+  /** The id of the account whose models are being asked now ('' = none): it takes up to a minute. */
+  readonly testing = signal('');
 
   async load(): Promise<void> {
     this.data.set(await this.server.get<CloudAnswer>('/api/cloud').catch(() => null));
+  }
+
+  /** Asks every model of an account for one word: which of them answer. */
+  async test(id: string): Promise<void> {
+    if (this.testing()) return;
+    this.testing.set(id);
+    await this.act({ do: 'test', id });
+    this.testing.set('');
   }
 
   /** A change: { do: 'add' | 'remove' | 'default' | 'test' | 'refresh' | 'model' | 'options' | 'note', ... }. */
@@ -27,7 +37,7 @@ export class CloudAccounts {
       this.note.set({ text: this.language.text('opFailed'), ok: false });
       return false;
     }
-    this.data.set(answer);
+    if (answer.accounts) this.data.set(answer);
     this.note.set(answer.error || answer.test ? { text: answer.error || answer.test!, ok: !answer.error } : null);
     return !answer.error;
   }

@@ -13,7 +13,7 @@ export default [
     '/api/settings': { values: {}, effective: { model: 'qwen3', effort: 'medium' }, server: { online: false, models: [], ctx: 32768, kind: '' } },
     '/api/efforts': { efforts: ['off', 'low', 'medium', 'high'] },
     '/api/update': { version: '1.0.0', latest: '', ready: '', newer: false, installed: false, auto: true, error: '' },
-    '/api/cli': { cwd: '', skills: [], commands: [], agents: [], tools: [], mcp: [], hooks: [], rules: { allow: [], deny: [], ask: [] }, memory: [], files: {}, agent_timeout: null, agent_out: null },
+    '/api/cli': { cwd: '', skills: [], commands: [], agents: [], tools: [], mcp: [], hooks: [], rules: { allow: [], deny: [], ask: [] }, memory: [], files: {}, other_agents: true },
     '/api/apps': ['explorer'],
   }),
 ];

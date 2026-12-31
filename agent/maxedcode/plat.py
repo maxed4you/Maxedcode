@@ -15,6 +15,13 @@ IS_MAC = sys.platform == "darwin"
 IS_LINUX = sys.platform.startswith("linux")
 
 
+def keep_colors():
+    """Claude Code sets NO_COLOR for the commands it runs. The terminal or the window opened from it (and every
+    terminal in that window) inherited it and was grey. A NO_COLOR the user set, without Claude Code, stays."""
+    if os.environ.get("CLAUDECODE"):
+        os.environ.pop("NO_COLOR", None)
+
+
 def _detached(cmd, cwd=None):
     """Starts a program that outlives nothing of ours: its own session, no stdin/stdout tied to this process."""
     try:

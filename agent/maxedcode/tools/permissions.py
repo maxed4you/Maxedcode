@@ -14,13 +14,15 @@ from ..settings.config import PERMS_FILE, PROTECTED, SETTINGS, load_json
 from .. import shelltool
 from ..models import servers
 from ..settings import config
+from . import deletes
 
 READ = ("read_file", "grep")
 WRITE = ("edit_file", "write_file", "patch", "apply_diff")
 
 # "git", its global options ("-C repo", "-c k=v", "--git-dir=x") and the space before the subcommand:
 # `git -C repo reset --hard` is the same reset as `git reset --hard`.
-_GIT = r"\bgit(?:\s+-[cC]\s+(?!-)\S+|\s+-[\w-]+(?:=\S+)?)*\s+"
+_GIT = r"\bgit(?:\.exe)?[\"']?(?:\s+-[cC]\s+(?:\"[^\"\n]*\"|'[^'\n]*'|(?!-)\S+)|\s+-[\w-]+(?:=\S+)?)*\s+"
+_AT = r"(?:^|[;|&({\n]|\b(?:cmd(?:\.exe)?\s+/c))\s*[\"']?"      # command position: `echo format c:` is not one
 # Commands that need an explicit human OK even in AUTO mode / are refused in headless mode.
 DANGEROUS = [
     (r"\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]*\|\s*(sh|bash|zsh|iex|Invoke-Expression|pwsh|powershell|python\d*)\b",
@@ -31,12 +33,23 @@ DANGEROUS = [
     (_GIT + r"push\b(?:[^\n]*(?:--force\b|--force-with-lease)|[^\n;|&]*\s(?:-[a-z]*f[a-z]*\b|\+\w))", "force push"),
     (_GIT + r"update-ref\b[^\n]*\s-d\b", "deletes a Git reference"),
     (_GIT + r"reset\b[^\n;|&]*\s--hard\b", "discards uncommitted work"),
-    (_GIT + r"clean\b[^\n]*\s-\w*f", "deletes untracked files"),
+    (_GIT + r"clean\b[^\n;|&]*\s(?:-\w*f|--force\b)", "deletes untracked files"),
+    (_GIT + r"reset\b[^\n;|&]*\s--(?:merge|keep)\b", "discards uncommitted work"),
+    # the whole tree at once; `git checkout -- one_file` stays ordinary work
+    (_GIT + r"checkout\b[^\n;|&]*\s(?:\.|:/|\*)(?=\s|$|[;|&])", "discards uncommitted work"),
+    (_GIT + r"restore\b(?![^\n;|&]*\s(?:--staged|-S)\b(?![^\n;|&]*\s(?:--worktree|-W)\b))[^\n;|&]*\s(?:\.|:/|\*)(?=\s|$|[;|&])", "discards uncommitted work"),
+    (_GIT + r"(?:checkout|switch)\b[^\n;|&]*\s(?:--force\b|--discard-changes\b|(?-i:-f)\b)", "discards uncommitted work"),
+    (_GIT + r"stash\s+(?:drop|clear)\b", "discards uncommitted work"),
+    (_GIT + r"branch\b[^\n;|&]*\s(?:(?-i:-D)\b|--delete\s+--force\b)", "deletes a Git reference"),
+    (_GIT + r"push\b[^\n;|&]*\s(?:--delete\b|(?-i:-d)\b|--mirror\b|--prune\b|:[\w./-]+)", "deletes a branch on the server"),
     # `ri` / `rd` are PowerShell's own aliases of Remove-Item; only in command position (not a word in a text)
     (r"\brm\s+-\w*[rf]\w*\s|\b(?:Remove-Item|(?<![\w-])ri)\b[^\n]*\s-r\w*\b|\brmdir\s+/s|\bdel\s+/[sq]|\brd\s+/s",
      "recursive or forced delete"),
     (r"\b(?:Remove-Item|del|erase|rm|rmdir)\b|(?:^|[;|&({\n])\s*(?:ri|rd)\b", "deletes existing files"),
-    (r"\b(Format-Volume|diskpart|mkfs)\b|\bdd\s+if=", "disk-level operation"),
+    (r"\b(Format-Volume|diskpart|mkfs|Clear-Disk|Initialize-Disk|Remove-Partition)\b|\bdd\s+if=|" + _AT + r"format(?:\.com)?\s+[a-z]:", "disk-level operation"),
+    (_AT + r"(?:Stop-Computer|Restart-Computer)\b|" + _AT + r"shutdown(?:\.exe)?\s+[^\n;|&]*[/-][srphg]\b", "shuts down or restarts the computer"),
+    (_AT + r"reg(?:\.exe)?\s+delete\b|" + _AT + r"setx(?:\.exe)?\s+(?:/m\s+)?[\"']?path\b|SetEnvironmentVariable\s*\(\s*[\"']path[\"'][^\n]*(?:User|Machine)",
+     "changes the registry or the PATH of the system"),
 ]
 DANGEROUS_DELETE = r"\b(?:Remove-Item|ri|del|erase|rm|rmdir|rd)\b"
 # Linux/macOS only (the bash tool), checked before DANGEROUS so `sudo rm x` reports sudo, not a plain delete.
@@ -56,12 +69,15 @@ POSIX_SERIOUS = {"fork bomb", "runs a command as root", "shuts down or restarts 
 # Ordinary work (writing an output file, editing a file) runs silently in AUTO.
 # Ordinary deletes ("recursive or forced delete", "deletes existing files", "deletes or renames files from
 # Python") are NOT here on purpose: AUTO mode runs them without asking. MANUAL mode still confirms them.
-# Only wiping a drive root / home / system folder keeps confirming even in AUTO.
+# A delete that leaves the project and the temp folder, or whose place the command does not show, keeps confirming
+# even in AUTO (deletes.py), and so does wiping a drive root / home / system folder.
 CATASTROPHIC = "deletes a drive root, home or system folder"
+OUTSIDE = "deletes files outside the project"
 SERIOUS = {
     "downloads and executes remote code", "executes downloaded code", "downloads and then runs something",
     "force push", "deletes a Git reference", "discards uncommitted work", "deletes untracked files",
-    "disk-level operation", CATASTROPHIC,
+    "disk-level operation", CATASTROPHIC, OUTSIDE, "deletes a branch on the server",
+    "shuts down or restarts the computer", "changes the registry or the PATH of the system",
 } | (POSIX_SERIOUS if shelltool.POSIX else set())
 
 # Plain-language wording for the confirmation dialog: what the call actually does.
@@ -78,6 +94,7 @@ PLAIN = {
     "disk-level operation": "works with the disk itself",
     "deletes or renames files from Python": "deletes or renames files",
     CATASTROPHIC: "deletes a whole drive, your home folder or a system folder",
+    OUTSIDE: "deletes something outside this project",
     "writes files from Python": "writes a file",
     "fork bomb": "starts processes until the computer freezes (fork bomb)",
     "runs a command as root": "runs a command as root (sudo)",
@@ -90,6 +107,8 @@ def explain(name, key):
     if leaks(key):
         return SECRET_WHY
     why = dangerous(name, key) or (dangerous_python(key) if name == "py_run" else None)
+    if why == OUTSIDE:
+        return f"{PLAIN[OUTSIDE]}: {outside(name, key)}"
     if why:
         return PLAIN.get(why, why)
     if name in WRITE:
@@ -100,6 +119,8 @@ def explain(name, key):
         return "works in your own browser, where you are logged in: it can open pages, click and type"
     if name == "computer":
         return "acts on your screen: it can open programs, press buttons and type in them"
+    if name == "agent_chat":
+        return "writes to another agent open on this computer, which can act on it"
     if name.startswith("mcp__"):
         return "calls an external MCP tool, which can do things outside this project"
     return "runs a command"
@@ -139,7 +160,7 @@ def _deletes_only_cache(command):
     words = [w.strip().strip('"\'') for w in re.split(r"\s+", rest) if w.strip()]
     words = [w for i, w in enumerate(words) if not (i and re.fullmatch(_VALUE_FLAGS, words[i - 1], re.I))]
     targets = [w for w in words if not w.startswith("-") and not re.fullmatch(r"/[A-Za-z]+", w)]
-    if not targets:
+    if not targets or any(".." in t for t in targets):      # __pycache__\\..\\Documents is not a cache
         return False
     cache_target = re.compile(r"(?i)^(?:.*[\\/])?(?:__pycache__|\.pytest_cache)(?:[\\/].*)?$|^(?:.*[\\/])?[^\\/]+\.pyc$")
     return all(cache_target.fullmatch(t) for t in targets)
@@ -237,8 +258,38 @@ def posix_catastrophic(command):
     return None
 
 
-def dangerous(name, command):
-    """Reason string if a shell-tool command is risky, else None."""
+def outside(name, command):
+    """The place outside the project and temp this call deletes from, else None. The live shell may stand in another
+    folder than the project (a `cd` in an earlier call), and some commands run in a shell of their own: both count."""
+    if name == "py_run":
+        return deletes.outside_delete_python(command)
+    if not re.search(_MAY_DELETE, command or "", re.I):
+        return None
+    from . import runners
+    here = os.getcwd()
+    places = [here] + [p for p in [runners.shell_location()] if p and os.path.normcase(p) != os.path.normcase(here)]
+    return next((bad for bad in (deletes.outside_delete(command, here, p) for p in places) if bad), None)
+
+
+# Words without which no command deletes: the check below runs only for these.
+_MAY_DELETE = r"\b(?:Remove-Item|ri|del|erase|rm|rmdir|rd|unlink|shred|robocopy|Delete|Move-Item|move|mv|mi|rmtree|remove|(?:rm|rmdir|unlink)Sync)\b|\s-delete\b|\s-e(?:c|nc\w*)?\s"
+
+
+_TEXT = r"(\"[^\"\n]*\"|'[^'\n]*')"
+
+
+def _without_texts(command):
+    """The command without texts that are only data: a commit message, a printed line. "git push --force" in them runs nothing.
+    A text with $( ) in it, or one that goes into a pipe, stays."""
+    def blank(m):
+        return m.group(0) if "$(" in m.group(2) or "`" in m.group(2) else m.group(1) + '""'
+    command = re.sub(r"(?i)(\bgit\b[^\n;|&]*?\s(?:-[a-z]*m|--message)[\s=]+)" + _TEXT, blank, command)
+    return re.sub(r"(?im)((?:^|[;{\n])\s*(?:Write-Output|Write-Host|echo)\s+)" + _TEXT + r"(?=\s*(?:$|[;}\n]))", blank, command)
+
+
+def dangerous(name, command, place=True):
+    """Reason string if a shell-tool command is risky, else None. place=False: do not judge where a delete lands (the text
+    is not a command but Python code with commands in it)."""
     if name != shelltool.NAME or not command:
         return None
     if catastrophic_delete(command):
@@ -250,7 +301,10 @@ def dangerous(name, command):
             return why
     rest = _without_cache_deletes(command)
     if rest is not None:
-        return dangerous(name, rest) if rest.strip() else None
+        return dangerous(name, rest, place) if rest.strip() else None
+    if place and outside(name, command):
+        return OUTSIDE
+    command = _without_texts(command)
     for pat, why in DANGEROUS:
         if re.search(pat, command, re.I):
             if why in ("recursive or forced delete", "deletes existing files") and _deletes_only_cache(command):
@@ -298,12 +352,19 @@ def dangerous_python(code, auto=False):
         return CATASTROPHIC
     if shelltool.POSIX and _PYTHON_DESTRUCTIVE.search(source) and _PY_CATASTROPHIC_POSIX.search(source):
         return CATASTROPHIC
+    commands = []
+    if deletes.outside_delete_python(source, commands=commands):
+        return OUTSIDE
+    started = next((why for why in (dangerous(shelltool.NAME, c, place=False) for c in commands) if why in SERIOUS), None)
+    if started:
+        return started
     if _PYTHON_DESTRUCTIVE.search(source):
         return "deletes or renames files from Python"
     # Catch risky commands embedded in a Python snippet instead of allowing py_run to bypass the
     # PowerShell command guard. Ordinary subprocess-based test invocations remain allowed.
-    if dangerous(shelltool.NAME, source):
-        return dangerous(shelltool.NAME, source)
+    why = dangerous(shelltool.NAME, source, place=False)
+    if why:
+        return why
     if auto:
         return None
     if _PYTHON_WRITES.search(source):
@@ -325,6 +386,7 @@ _SECRET = re.compile(
     r"(?=$|[\s'\"),;|&:])", re.I)
 # JavaScript that reads an environment variable (process.env.TEMP) names no .env file.
 _ENV_VAR = re.compile(r"(?<![\\/'\"`\w.])(process|import\.meta|Deno|Bun)\.env(?=\.[A-Za-z_$]|\[)")
+_ENV_TEMPLATE = re.compile(r"\.env\.(?:example|sample|template|dist|defaults?)\b", re.I)      # holds no secrets
 SECRET_WHY = "reads a file with passwords or keys, and the model is not on this PC: its text would be sent there"
 
 
@@ -347,7 +409,7 @@ def protected(key, read=False):
     scripts instead). Writing to these paths stays refused."""
     if read:
         return None
-    key = _ENV_VAR.sub(r"\1_env", str(key or ""))
+    key = _ENV_TEMPLATE.sub("_env_template", _ENV_VAR.sub(r"\1_env", str(key or "")))
     keys = [key or ""]
     if ".." in keys[0]:      # Temp\..\..\Roaming\... got past the AppData rule
         keys.append(os.path.normpath(keys[0]))
@@ -471,22 +533,34 @@ def exact_key(name, args, key):
     if name == "computer":               # the button's name and its program: number 3 is another button in another window
         from . import computer
         return computer.key(args)
-    if name == "browser" or name.startswith("mcp__"):
+    if name in ("browser", "agent_chat") or name.startswith("mcp__"):
         return json.dumps(args, ensure_ascii=False, sort_keys=True)
     return key
 
 
 def check_call(name, args, key):
     """check(), and a rule saved for exactly these arguments (exact_key) counts as an allow."""
+    if name == "computer" and args.get("do") == "steps":
+        from . import computer               # each step on its own: a list is not a way round a rule
+        found = [check_call(name, x, str(x.get("do") or "")) for x in computer.steps_of(args)]
+        return next((r for r in ("deny", "ask") if r in found), "allow" if found and set(found) == {"allow"} else None)
     r, exact = check(name, key), exact_key(name, args, key)
     return "allow" if r is None and exact != key and check(name, exact) == "allow" else r
+
+
+def only_reads(command):
+    """A command that clearly only reads may name a protected path: `Get-Content` of a library under AppData was refused
+    with "reading is allowed" in the answer, and the model went round the rule through py_run."""
+    from . import ps_readonly
+    return ps_readonly(str(command or ""))
 
 
 def check(name, key, k=None):
     """Return deny > ask > allow > no matching rule; protected paths are always denied.
     A rule like tool(pattern) may match either the tool name or its read/write/run kind."""
     k = k or kind(name)
-    if protected(key, read=k == "read" or name in ("glob", "py_source")) or protected_write(name, key):
+    reads = k == "read" or name in ("glob", "py_source") or name == shelltool.NAME and only_reads(key)
+    if protected(key, read=reads) or protected_write(name, key):
         return "deny"
     r = load()
     for rule in r["deny"]:

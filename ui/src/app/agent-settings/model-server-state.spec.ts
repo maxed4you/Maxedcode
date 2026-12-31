@@ -22,10 +22,12 @@ const OFF = { base: DOWN.base, kind: 'basalt', local: true, up: false };
 /** The dialog as a stand-in: it keeps what was asked and answers with the button whose result is `pick`. */
 class FakeModal {
   asked: DialogData | null = null;
+  times = 0;
   pick = 'later';
 
   openModal(data: DialogData): Promise<unknown> {
     this.asked = data;
+    this.times++;
     const button = data.buttons.find((b) => b.action('') === this.pick);
     return Promise.resolve(button?.action(''));
   }
@@ -57,6 +59,14 @@ describe('ModelServerState', () => {
     expect(asked.title).toBe('modelDown.title');
     expect(asked.buttons.map((b) => b.action(''))).toEqual(['again', 'launch', 'conn', 'folder', 'later']);
     expect(asked.buttons[0].kind).toBe('main');
+  });
+
+  it('Send pressed again while it is looked up: one question, not one over the other', async () => {
+    const { state, modal, server } = setUp({ '/api/model-state': OFF, '/api/model-down': DOWN });
+    await Promise.all([state.ready(() => undefined), state.ready(() => undefined), state.ready(() => undefined)]);
+    await new Promise((done) => setTimeout(done));
+    expect(modal.times).toBe(1);
+    expect(server.got.filter((p) => p === '/api/model-down').length).toBe(1);
   });
 
   it('"start again" starts the same model with the same context', async () => {
@@ -104,5 +114,25 @@ describe('ModelServerState', () => {
     const before = server.got.filter((p) => p === '/api/settings').length;
     await state.ready(() => undefined).catch(() => undefined);
     expect(server.got.filter((p) => p === '/api/settings').length).toBe(before + 1);
+  });
+
+  it('the window opened while the model loads: its context is read once the server tells it', async () => {
+    const answers: Record<string, unknown> = {
+      '/api/model-state': { ...OFF, up: true, ctx: 0 },
+      '/api/settings': { effective: { model: 'm' }, server: { online: true, kind: 'basalt', ctx: 65536 } },
+      '/api/efforts': {},
+    };
+    const { state, server } = setUp(answers);
+    const settings = TestBed.inject(AgentSettings);
+    await settings.load();
+    const reads = () => server.got.filter((p) => p === '/api/settings').length;
+    const before = reads();
+    await state.ready(() => undefined);
+    expect(reads()).toBe(before);
+    answers['/api/model-state'] = { ...OFF, up: true, ctx: 131072 };
+    answers['/api/settings'] = { effective: { model: 'm' }, server: { online: true, kind: 'basalt', ctx: 131072 } };
+    await state.ready(() => undefined);
+    await state.ready(() => undefined);
+    expect([reads(), settings.contextSize()]).toEqual([before + 1, 131072]);
   });
 });

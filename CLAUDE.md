@@ -3,7 +3,7 @@
 Guidance for Claude Code and other coding agents working in this repository.
 
 ## What it is
-**maxedcode** is a coding agent for Windows, macOS and Linux (x64 and ARM64) in the style of Claude Code / Cline CLI: a full-screen TUI built on `textual`, an app window (Electron + an Angular page) and a browser extension. It works with any OpenAI-compatible API: local servers (llama.cpp, Ollama, LM Studio, vLLM, Strata), a server on the network, or a cloud API (OpenAI, Claude, Gemini, OpenRouter ...). Any model works, from big cloud ones to small local ones with a small context (32768 tokens by default), so much of the code goes into saving context, keeping the prompt cache warm and repairing malformed tool calls.
+**maxedcode** is a coding agent for Windows, macOS and Linux (x64 and ARM64) in the style of Claude Code / Cline CLI: a full-screen TUI built on `textual`, an app window (Electron + an Angular page) and a browser extension. It works with any OpenAI-compatible API: local servers (llama.cpp, Ollama, LM Studio, vLLM, Strata), a server on the network, or a cloud API (OpenAI, Claude, Gemini, OpenRouter ...). The main target is an open model with a context of 128k tokens or more, often quantized, on one graphics card; big cloud models and small windows (32k, 64k) work too, their limits follow the window (`config.output_limit`, `config.read_output_limit`, `compact.threshold`). When a server does not tell its window, 32768 is assumed: a guess too high would overflow it. Much of the code goes into using the context well, keeping the prompt cache warm and repairing malformed tool calls.
 
 Developed on Python 3.14 (3.10+ supported), Windows + PowerShell 5.1; the agent is Python, the window's page is Angular
 (`ui/`, Node.js 24 to build it), the window around it is Electron (`desktop/electron/`). Comments, docstrings, the system prompt and UI text are in English (Russian text in the code appears only in regexes that recognize Russian user phrases).
@@ -81,6 +81,10 @@ and at startup there were 7 such requests (maxed hung for 14 s). When the local 
 and no other one runs to follow, the TUI says so at start (`AgentApp.server_down`: the settings file, then a choice:
 start it again from launch.json's recent starts, /local, /server, open connection.json); a message sent while it is off
 (`local_server_down`) stays in the input and gets the same choice.
+A server that comes up later, or still loaded its model when asked, is read by itself (`config.CTX_KNOWN` = it told its window):
+the TUI looks every 3 s (`AgentApp.watch_server`, closes the "is not running" question) and before a turn (`window_unread`);
+until the server has answered once it also looks for another one on this PC every 12 s (`follow_other`, `launch.follow_target`);
+headless asks again after the first reply, the window's server asks in the background and gives `ctx` in `/api/model-state`.
 ```
 python local_agent.py --print "prompt" [--json]   # headless, no UI, everything auto-approved
 python run_all_tests.py                    # regression tests (see CONTRIBUTING.md)
@@ -144,7 +148,10 @@ new version is first tried on a PC with it on. Refused or not downloaded: an `--
   agent's turns run as headless subprocesses.
 A folder dropped into the window gives its real path (`Desktop.pathsOfFiles`); dropped on the sidebar, it opens as a
 project. Right panel (`ui/src/app/panel`): files of the chat's folder, file preview, a real terminal (`webapp/pty.py`:
-ConPTY on Windows, a pseudo terminal on POSIX; drawn by xterm.js), a browser and the chat's changes with notes.
+ConPTY on Windows, a pseudo terminal on POSIX; drawn by xterm.js), a browser and the chat's changes with notes. Above a
+drive the explorer shows "This PC" (`/api/places`, `webapp/places.py`: drives, the user's folders). Whatever a tab gives
+to the chat goes through `ToChat` (`chat/composer/to-chat.ts`: a file card, a quote with its source, a picture) into the
+input, never sent by itself; a `data-quote="<path>"` element lets text selected in it be quoted with its lines.
 Chats without a project each get their own folder `~\.maxedcode\chats\<id>` (created per turn; an empty one is deleted;
 old chats from `Documents\maxedcode` are moved at server start, `move_shared_chats`). A new project —
 `~\.maxedcode\projects\<name>`; the window's localStorage keeps its own chat folders and project names.
@@ -303,9 +310,21 @@ agent/
    │  ├─ fs.py           read_file (+folder overview, LRU cache), edit_file/patch/apply_diff/write_file, grep, diff; after writing .py — ast.parse + ruff/pyflakes
    │  ├─ runners.py      powershell (120 s timeout), py_run (60 s), background tasks bg_* with auto-notification on completion
    │  ├─ web.py          web_search (ddgs), fetch_url
-   │  ├─ computer.py     the user's Windows desktop (`computer_tool`, off by default): windows as numbered text through UI
-   │  │                  Automation (computer_uia.ps1), click/type/key/scroll/open/volume/screenshot; never maxedcode's own
-   │  │                  window, terminals, password fields, Win+R
+   │  ├─ computer.py     the user's Windows desktop (`computer_tool`, off by default): windows as text through UI
+   │  │                  Automation (computer_uia.ps1; a window without controls: Windows' own OCR). A step of the model costs
+   │  │                  seconds, a look 20-300 ms, so the tool looks itself: an action answers with what changed (settle, tell),
+   │  │                  `control` names a control and waits for it, `steps` runs up to 12 calls and stops at the first failure,
+   │  │                  a number stays with its control and is shown only where the name is not enough (Qwen4 mixed up numbers and
+   │  │                  digits, and made numbers up: one that was not shown is refused). Buttons are pressed without the mouse. Without `window` it stays in the
+   │  │                  window of its last action, whatever the user opens. Never maxedcode's own window, terminals, password
+   │  │                  fields, Win+R; permissions judge each of the steps
+   │  ├─ computer_input.py  its mouse, keyboard and clipboard; Watch = low-level hooks while it acts: Esc stops it, the user's
+   │  │                  mouse or keys make it give way (own input carries MARK)
+   │  ├─ peers.py        the other coding agents open on this computer, for agent_chat (do = list / send / wait) and Settings →
+   │  │                  Tools (`/api/peers`): Claude Code (`claude agents --json`, a short `claude -p` passes the message on),
+   │  │                  Codex (its databases, `codex queue`), Antigravity (its database, a hidden `agy --server`; a window on
+   │  │                  its own takes no messages), OpenCode (its service's API). A message carries a tag, the answer is what
+   │  │                  the conversation says after it. Only looks never start a program; sending asks in Manual and Plan
    │  ├─ pysrc.py        py_source — source of a library object
    │  ├─ mcp.py          MCP server client (names mcp__<server>__<tool>), servers from configs/mcp.json
    │  ├─ mcp_auth.py     OAuth sign-in of an MCP server ("auth": "oauth" / {"type": "oauth", "scopes": [...]}): the browser
@@ -337,6 +356,10 @@ agent/
    │                     approval counts only as a plain "да"/"yes" in silence. While a turn runs, talker.py answers what is said
    │                     in a free slot of the model server (TALK) or passes it to the turn (PASS); without a free slot a ready
    │                     phrase comes at once and the turn is asked the same after its step, as a /btw (<voice-aside>). Settings: configs/voice.json.
+   │                     early.py — the first step while the user still speaks: a short request without thinking gets the words so far
+   │                     and may name a program to open or an open window (only names from its lists count); the turn's message then
+   │                     says what is done. The list of programs is a finished exchange of its own, so the server reads it once
+   │                     (Qwen4 in Basalt: 0.3 s an answer instead of 1.6). Only with computer_tool, in Auto, a local model and a second slot; setting `early`.
    │                     Off is off: started by the talk button (`start` with `session`) it ends with that talk, or 60 s after its window is gone;
    │                     from Settings / `maxed voice` / "Start with the window" it stays. stop() also ends one that still loads; Service.end
    │                     ends the process when the orb or a device hangs. No Tk menu in orb.py: an open one holds the main loop.

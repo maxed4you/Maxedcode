@@ -19,6 +19,7 @@ import traceback
 from . import languages, text as words
 from .audio import chime
 from .brain import Local
+from .early import Early
 from .talker import ASIDE, Talker, split, tagged
 
 LESSON = 60                              # seconds without a word that end the learning of a voice
@@ -81,6 +82,7 @@ class Talk:
         self.brain = self.local
         self.speak()
         self.talker = Talker(cfg)
+        self.early = Early(cfg, self.talker, emit)
         self.job, self.asides, self.siding = None, [], 0
         self.waiting, self.asked = {}, 0          # asked of the turn itself, answered after its step: {id: words}
         self.acked, self.told, self.sound_at = True, 0, 0.0      # "one second" said; progress phrases said; last heard from
@@ -141,8 +143,9 @@ class Talk:
             self.emit("error", text=f"speakers: {e}")
 
     # ── speaking ──
-    def say(self, text):
-        if not text or not self.cfg["speak"]:
+    def say(self, text, aloud=False):
+        """aloud: even with "Answer aloud" off (the sample of a voice)."""
+        if not text or not (aloud or self.cfg["speak"]):
             return
         with self.cond:
             self.queue.append((self.gen, text))
@@ -233,7 +236,8 @@ class Talk:
     def on_approval(self, rid, tool, data):
         t = self.phrases
         what = t[ASKS.get(tool, "other")].format(path=re.split(r"[\\/]", str(data.get("path") or ""))[-1], tool=tool)
-        detail = str(data.get("command") or data.get("code") or data.get("path") or data.get("task") or
+        steps = [x for x in data.get("steps") or [] if isinstance(x, dict)]
+        detail = str("; ".join(" ".join(map(str, x.values())) for x in steps) or data.get("command") or data.get("code") or data.get("path") or data.get("task") or
                      " ".join(str(v) for v in data.values()))[:600]
         with self.lock:
             self.approval = {"id": rid, "text": t["ask"].format(what=what), "detail": detail}
@@ -268,6 +272,7 @@ class Talk:
     def called(self):
         """By name, the hotkey or a button: listen now."""
         self.hush()
+        self.early.over()
         self.gag = self.brain.busy
         self.dictating = 0.0
         self.awake_until = time.monotonic() + CALLED
@@ -280,6 +285,7 @@ class Talk:
         with self.lock:
             self.heard = text
             self.emit("heard", text=text)
+            did = self.early.over()
             if self.brain.busy:
                 self.gag = bool(self.streamed)           # the step being written answers the old words
                 self.count = 0
@@ -291,7 +297,7 @@ class Talk:
             self.awake_until = time.monotonic() + SIDE_FOLLOW
             self.count, self.answered, self.answer, self.gag, self.streamed = 0, False, "", False, ""
             self.cut = words.Sentences()
-        self.brain.start(text, asides)
+        self.brain.start(text, asides, **({"did": did} if did else {}))
 
     def begin(self, text):
         """A turn starts (its own, or the attached window's)."""
@@ -416,6 +422,7 @@ class Talk:
         """"Stop": the voice and the running turn; if neither, back to sleep. Said over the second voice it only
         silences that one: the job goes on, a "stop" in silence ends it."""
         was = self.speaking
+        self.early.over()
         if was and self.by_side and self.brain.busy and not self.approval:
             self.said, self.deadline = "", None
             self.hush()
@@ -434,6 +441,7 @@ class Talk:
 
     def sleep(self):
         self.said, self.deadline, self.awake_until, self.engaged = "", None, 0.0, False
+        self.early.over()
         self.sound("sleep")
 
     def dictate(self, on):
@@ -495,9 +503,25 @@ class Talk:
         return False
 
     # ── listening ──
+    @property
+    def mode(self):
+        """The permission mode of the turns that answer: its own, or the attached chat's."""
+        return self.cfg["mode"] if self.brain is self.local else getattr(self.brain, "mode", "")
+
+    def first_step(self, so_far):
+        """The words of a request while it is said: its first step may be clear already (early.py)."""
+        if self.learning or self.muted or self.dictating or self.approval or self.speaking or self.brain.busy:
+            return
+        if not self.awake:
+            called, so_far = words.wake(so_far, self.names(), self.lex) if self.cfg["wake"] else (False, "")
+            if not called:
+                return
+        self.early.hear(f"{self.said} {so_far}".strip(), self.mode)
+
     def on_words(self, words):
         """What is said so far: to the window and the mark as it comes, while it dictates or listens. Not while it
         speaks itself: the microphone may hear its own voice then."""
+        self.first_step(words)
         if self.learning or self.muted or not (self.dictating or self.awake) or self.speaking and not self.dictating:
             return
         self.hearing = words
@@ -523,6 +547,7 @@ class Talk:
                                   awake=self.awake, busy=self.brain.busy, approval=bool(self.approval),
                                   speaking=self.speaker.saying(), barge=self.cfg["barge"])
         if what == "ignore":
+            self.early.over()
             self.mistaken = time.monotonic() + 10
             return self.speaker.duck(False)
         if not self.allowed(what, samples):
@@ -549,6 +574,8 @@ class Talk:
         if not self.said:
             self.brain.warm()
         self.said = (self.said + " " + said).strip()
+        if not self.brain.busy:
+            self.early.hear(self.said, self.mode, whole=True)
         # 0.25 s of silence and the recognizer's own time have passed already
         gone = 0.25 + getattr(self.ear, "took", 0.15)
         self.deadline = time.monotonic() + max(0.0, (self.cfg["pause"] if words.finished(said) else MORE + 0.4) - gone)
@@ -578,7 +605,7 @@ class Talk:
         self.make_way(now)
         if self.learning:
             self.on_line(now)
-        if self.said and self.deadline and now >= self.deadline and not self.ear.talking:
+        if self.said and self.deadline and now >= self.deadline and not self.ear.talking and not self.early.deciding():
             text, self.said, self.deadline = self.said, "", None
             self.submit(text)
         if self.said and self.ear.talking:
@@ -596,8 +623,9 @@ class Talk:
             self.attach(None)
             self.emit("attached", name="")
         self.brain.tick()
-        if self.cfg["side"] and self.awake and not self.brain.busy:
+        if (self.cfg["side"] or self.cfg["early"]) and self.awake and not self.brain.busy:
             self.talker.refresh()                        # who answers is known before the first job
+            self.early.prepare(self.mode)
         self.speaker.tick()
         self.show()
 

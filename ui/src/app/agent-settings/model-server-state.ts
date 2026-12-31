@@ -12,11 +12,12 @@ import { ModelState } from './interfaces/model-state';
 import { contextLabel } from './model-names';
 
 const LOOK_EVERY = 5000; // ms between two looks at the model server on this computer
+const SAY_AFTER = 300; // ms: what can start it is not known by then, so the window says that it looks
 
 /**
  * Whether the agent's model server answers: looked at every 5 seconds while the window is open (only a server on
  * this computer, a cloud is never asked that often), so "connected" turns off when it is stopped and on when it
- * runs again. A message sent while it is off stays in the input, and the person is asked what to start, as the
+ * runs again; the same once it tells its context window, which it cannot while its model loads. A message sent while it is off stays in the input, and the person is asked what to start, as the
  * terminal does: the same start again, another model here, another server, the settings folder. Once a model started here
  * is ready, the message goes by itself.
  */
@@ -30,6 +31,14 @@ export class ModelServerState {
   private readonly layout = inject(Layout);
   private readonly toasts = inject(Toasts);
   private timer: ReturnType<typeof setInterval> | undefined;
+  /** What can start the server again: looked up (seconds) as soon as it is off, so the question comes at once. */
+  private offer: Promise<ModelDown | null> | null = null;
+  private offerFor = '';
+  /** The message that waits for the answer; null: nothing is asked now. */
+  private asking: (() => void) | null = null;
+
+  /** The context window the server told last: the settings are read again when it tells another one. */
+  private told = 0;
 
   /** The model server on this computer takes a connection; null: it is elsewhere, or not looked at yet. */
   readonly up = signal<boolean | null>(null);
@@ -53,25 +62,52 @@ export class ModelServerState {
     return false;
   }
 
+  /** One question at a time: Send pressed again while it is looked up or open only changes the message that waits. */
   private async askWhatToStart(send: () => void): Promise<void> {
-    const offer = await this.server.get<ModelDown>('/api/model-down').catch(() => null);
-    if (offer?.down) await this.offerStart(offer, send);
+    const asked = !!this.asking;
+    this.asking = send;
+    if (asked) return;
+    const saying = setTimeout(() => this.toasts.show(this.language.text('modelDown.looking'), 30_000), SAY_AFTER);
+    try {
+      const known = await this.offer;
+      const offer = known?.down ? known : await this.lookUpOffer();
+      clearTimeout(saying);
+      this.toasts.message.set(null);
+      if (offer?.down) await this.offerStart(offer);
+    } finally {
+      clearTimeout(saying);
+      this.asking = null;
+      this.offer = null; // a start changes it
+    }
+  }
+
+  private lookUpOffer(): Promise<ModelDown | null> {
+    return this.server.get<ModelDown>('/api/model-down').catch(() => null);
   }
 
   private async look(): Promise<ModelState | null> {
     const state = await this.server.get<ModelState>('/api/model-state').catch(() => null);
     if (!state) return null;
     this.up.set(state.local ? state.up : null);
-    const shown = this.agentSettings.modelServer()?.online;
-    if (state.local && shown !== undefined && state.up !== shown) {
-      // stopped or started outside the window: the settings and Start models show it now
+    if (!state.local || state.up || this.offerFor !== state.base) this.offer = null;
+    if (state.local && !state.up && !this.launcher.busy()) {
+      this.offerFor = state.base;
+      this.offer ??= this.lookUpOffer();
+    }
+    const shown = this.agentSettings.modelServer();
+    if (!shown) return state;
+    const told = state.ctx ?? 0;
+    const news = !!told && told !== this.told && (told !== shown.ctx || !shown.online || !this.agentSettings.model());
+    this.told = told;
+    if (news || (state.local && state.up !== shown.online)) {
+      // stopped or started outside the window, or its model is loaded now: the settings and Start models show it
       await this.agentSettings.load().catch(() => undefined);
       if (this.launcher.data()) void this.launcher.load();
     }
     return state;
   }
 
-  private async offerStart(offer: ModelDown, send: () => void): Promise<void> {
+  private async offerStart(offer: ModelDown): Promise<void> {
     const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
     const label = offer.label || t('modelDown.theServer');
     const buttons: DialogButtonData[] = [];
@@ -89,7 +125,7 @@ export class ModelServerState {
     );
     const content = t('modelDown.text', { base: offer.base }) + '\n' + t('modelDown.settings', { file: offer.settings ?? '' });
     const pick = await this.modal.openModal<string>({ title: t('modelDown.title', { label }), content, buttons });
-    this.launcher.whenStarted(pick === 'again' || pick === 'launch' ? send : null);
+    this.launcher.whenStarted(pick === 'again' || pick === 'launch' ? this.asking : null);
     if (pick === 'again' && offer.again) {
       const again = offer.again;
       this.toasts.show(t('modelDown.starting', { label: again.label }), 6000);

@@ -315,6 +315,18 @@ class FileWatchTests(unittest.TestCase):
         self.assertFalse(any(p.endswith("a/b") for p in got))
 
 
+class ColorTests(unittest.TestCase):
+    def test_no_color_of_claude_code_is_dropped_the_users_own_stays(self):
+        from maxedcode import plat
+        with patch.dict(os.environ, {"NO_COLOR": "1", "CLAUDECODE": "1"}):
+            plat.keep_colors()
+            self.assertNotIn("NO_COLOR", os.environ)
+        with patch.dict(os.environ, {"NO_COLOR": "1"}):
+            os.environ.pop("CLAUDECODE", None)
+            plat.keep_colors()
+            self.assertEqual(os.environ["NO_COLOR"], "1")
+
+
 class PtyTests(unittest.TestCase):
     def test_the_platform_terminal_is_selected(self):
         from maxedcode.webapp import pty

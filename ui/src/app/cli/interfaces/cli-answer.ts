@@ -16,8 +16,7 @@ export interface CliAnswer {
   memory: MemoryFile[];
   /** Where each list is kept: rules, mcp, settings. */
   files: Record<string, string>;
-  /** Limits of the outside subagents: seconds, and characters of their answer. */
-  agent_timeout: number | null;
-  agent_out: number | null;
+  /** The agent may talk to the other coding agents open on this computer. */
+  other_agents: boolean;
   error?: string;
 }

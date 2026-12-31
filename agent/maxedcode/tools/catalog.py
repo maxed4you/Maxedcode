@@ -7,6 +7,8 @@ prefix.
 """
 from copy import deepcopy
 import os
+import re
+from ..models import cloud
 from ..settings import config
 from ..settings.config import COMPACT_CATALOG
 from .schemas import BUILTIN
@@ -24,20 +26,20 @@ _SHORT = {
     "py_run": "Run Python code in a separate process (60 second limit).",
     "tool_search": "Load an MCP tool schema by its exact advertised name.",
     "py_source": "Show source code for a Python symbol.",
-    "web_search": "Search the web for titles, links and snippets.",
-    "fetch_url": "Fetch a web page and return readable text.",
+    "web_search": "Search the web: links, and from the top pages the passages that answer the query.",
+    "fetch_url": "Fetch a web page as text; with find only the passages about it and the fitting links.",
     "ask_user": "Ask the user a concise question with optional choices.",
     "browser": "Do a task in the user's own browser (logins, tabs); a browser helper does it and reports. Helper: action=... steps.",
-    "computer": "Work on the user's Windows desktop: windows, read, screenshot, open programs, click, type, key, scroll, volume. Read a window before acting in it.",
-    "subagent": "Run a focused read-only investigation; background=true returns an id immediately.",
-    "cloud_code": "Cloud model writes one specified piece of code from a spec (never project code); action=list to pick the model, note to save what a model is good for; every draft is approved.",
+    "computer": "Work on the user's Windows desktop: windows, read, screenshot, wait, open programs, close windows, click, type, key, scroll, volume; several in one call with steps. An action answers with what it changed.",
+    "subagent": "Run a focused investigation in a context of its own, or independent parts of the work through tasks.",
+    "cloud_code": "Ask a stronger cloud model: a hard algorithm, regex or query from a spec, or a question about an error you could not fix in two tries. It sees only task: describe the case in words, never project code, paths or secrets. Check its answer yourself.",
     "bg_output": "Read a background job's output; wait=N blocks until it ends (max N s).",
     "bg_kill": "Stop a background job.",
     "todo_write": "Create or update the dynamic task checklist for substantial work.",
     "remember": "Save a memory note for future sessions.",
     "skill": "Load the complete text of a named skill.",
     "exit_plan_mode": "Present a plan and request approval before implementation.",
-    "agent_chat": "Message another named agent (.maxedcode/agents) and get its reply; it remembers the conversation.",
+    "agent_chat": "Other coding agents open on this computer (Claude Code, Codex, Antigravity, OpenCode): do=list shows who is open and busy, send writes to one and returns its answer, wait returns when it is done. Also a .maxedcode/agents name.",
     "code_mode": "Run restricted async Python orchestration; external actions must use tools.<name>(...).",
     "finish": "Finish the current turn with a final response.",
 }
@@ -51,6 +53,8 @@ def builtin_catalog(include_search=True):
         result = [spec for spec in result if spec.get("function", {}).get("name") != "code_mode"]
     if not config.BROWSER_TOOL:
         result = [spec for spec in result if spec.get("function", {}).get("name") != "browser"]
+    if not cloud.offered():
+        result = [spec for spec in result if spec.get("function", {}).get("name") != "cloud_code"]
     if not config.COMPUTER_TOOL:
         result = [spec for spec in result if spec.get("function", {}).get("name") != "computer"]
     # Stable outer schema order is part of the cacheable system+tools prefix.
@@ -65,7 +69,7 @@ def builtin_catalog(include_search=True):
             # Keep required/type/enum metadata; descriptions are redundant with the signature.
             for prop in params.values():
                 if isinstance(prop, dict) and isinstance(prop.get("description"), str):
-                    prop["description"] = prop["description"].split(". ", 1)[0].rstrip(".")
+                    prop["description"] = re.split(r"(?<!e\.g)(?<!i\.e)\. ", prop["description"], maxsplit=1)[0].rstrip(".")
     return result
 
 

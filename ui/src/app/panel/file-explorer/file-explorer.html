@@ -5,8 +5,11 @@
   <button type="button" class="icon-btn" [disabled]="!state.canGoForward()" [title]="'bForward' | language" (click)="state.forward()">
     <mx-icon name="chevronRight" />
   </button>
-  <button type="button" class="icon-btn" [title]="'fsUp' | language" (click)="state.up()">
+  <button type="button" class="icon-btn" [disabled]="!state.folder()" [title]="'fsUp' | language" (click)="state.up()">
     <mx-icon name="arrowUp" />
+  </button>
+  <button type="button" class="icon-btn" [class.on]="!state.folder()" [title]="'fsDrivesTip' | language" (click)="state.go('')">
+    <mx-icon name="drive" />
   </button>
   @if (typing()) {
     <mx-inline-rename [value]="state.folder()" (saved)="state.goTo($event)" (closed)="typing.set(false)" />
@@ -17,6 +20,8 @@
           <span class="sep">›</span>
         }
         <button type="button" class="crumb" (click)="state.go(part.path); $event.stopPropagation()">{{ part.name }}</button>
+      } @empty {
+        <span class="crumb">{{ 'fsThisPc' | language }}</span>
       }
     </div>
   }
@@ -24,8 +29,12 @@
     <mx-icon name="refresh" />
   </button>
 </div>
+@if (state.folder()) {
 <div class="bar tools">
-  <input class="filter" spellcheck="false" [placeholder]="'fsFilter' | language" (input)="filterBy($event)" />
+  <input class="filter" spellcheck="false" [placeholder]="'fsFilter' | language" [value]="state.filter()" (input)="filterBy($event)" (keydown.escape)="state.filter.set('')" />
+  <button #sortButton type="button" class="icon-btn" [class.on]="state.sort() !== 'name'" [title]="'sort' | language" (click)="state.sortMenu(sortButton)">
+    <mx-icon name="sort" />
+  </button>
   <button type="button" class="icon-btn" [title]="'fsNewFile' | language" (click)="state.create('touch', state.folder())">
     <mx-icon name="filePlus" />
   </button>
@@ -36,10 +45,15 @@
     <mx-icon name="eye" />
   </button>
   <button type="button" class="icon-btn" [title]="'explorer' | language" (click)="state.revealFolder()">
-    <mx-icon name="folderColor" />
+    <mx-icon name="folderOut" />
   </button>
 </div>
-<div class="tree" tabindex="0" (keydown)="state.key($event)" (contextmenu)="emptyMenu($event)">
-  <mx-file-level [folder]="state.folder()" [depth]="0" (counted)="count.set($event)" />
+}
+<div class="tree" #tree tabindex="0" (keydown)="treeKey($event)" (contextmenu)="emptyMenu($event)">
+  @if (state.folder()) {
+    <mx-file-level [folder]="state.folder()" [depth]="0" (counted)="count.set($event)" />
+  } @else {
+    <mx-places-view (counted)="count.set($event)" />
+  }
 </div>
 <div class="foot">{{ count() }} {{ 'fsItems' | language }}</div>

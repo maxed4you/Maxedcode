@@ -240,6 +240,8 @@ ipcMain.on('browser-tab', (event, message) => {
   if (fromOwnPage(event)) browserTabs.handle(message)
 })
 
+ipcMain.handle('browser-tab-grab', (event, id, what) => (fromOwnPage(event) ? browserTabs.grab(id, what) : null))
+
 // the page heard a question (askPage) and shows its dialog; later its answer
 ipcMain.on('page-heard', (event, id) => {
   if (fromOwnPage(event)) pageQuestions.get(id)?.heard()

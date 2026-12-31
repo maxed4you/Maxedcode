@@ -100,14 +100,20 @@ class Talker:
     # ── asking ──
     def ask(self, text, status, before=()):
         """The reply's pieces as they are written. status: what the working copy does; before: [(user, reply)]."""
-        to = self.to
         said = "".join(f"User: {q}\nYou: {a}\n" for q, a in list(before)[-4:])
-        body = {"model": to["model"], "stream": True, "temperature": 0.5, **to["off"],
-                "messages": [{"role": "system", "content": RULES},
+        return self._stream([{"role": "system", "content": RULES},
                              {"role": "user", "content": f"<status>\n{status}\n</status>\n" + (f"Said before:\n{said}" if said else "")
-                              + f"The user says now: {text}"}]}
+                              + f"The user says now: {text}"}], 160, 0.5)
+
+    def reply(self, messages, most):
+        """A whole short answer, without thinking and always the same one (early.py)."""
+        return "".join(self._stream(messages, most, 0.0))
+
+    def _stream(self, messages, most, temperature):
+        to = self.to
+        body = {"model": to["model"], "stream": True, "temperature": temperature, **to["off"], "messages": messages}
         if not to["cloud"]:
-            body["max_tokens"] = 160
+            body["max_tokens"] = most
         req = urllib.request.Request(to["base"].rstrip("/") + "/chat/completions", data=json.dumps(body).encode("utf-8"), headers={
             "Content-Type": "application/json", **servers.UA, **({"Authorization": f"Bearer {to['key']}"} if to["key"] not in ("", "local") else {})})
         send = servers.NOPROXY.open if servers.is_local(servers.host_of(to["base"])) else urllib.request.urlopen

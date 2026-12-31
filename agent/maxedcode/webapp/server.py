@@ -36,6 +36,7 @@ from .. import plat, util
 from ..settings import sections, texts, trust
 from ..voice import web as voice
 from . import app_config
+from .places import places
 from .pty import Pty
 
 # The window's page: the Angular app of ui/ in the repository, built into webapp/ui (`npm run build` in ui/; the
@@ -662,7 +663,7 @@ def rename(sid, cwd, title):
     path = util.session_path(sid, cwd or None)
     data = json.loads(path.read_text(encoding="utf-8"))
     data["title"] = data["name"] = title
-    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    util.write_json(path, data)          # write_text emptied the file when the history held a lone surrogate
     return {"id": sid, "title": title}
 
 
@@ -794,13 +795,36 @@ def settings(body=None):
     return module("maxedcode.settings.appsettings", "set" if body is not None else "get", body=body)
 
 
+WINDOW_ASKS = 120       # a server that answers but never tells its window is asked this many times (10 minutes)
+WINDOW = {"base": None, "ctx": 0, "asks": 0, "asking": False}       # what the model server told of its window
+
+
 def model_state():
     """The agent's model server as the settings name it now, and whether it takes a connection: only one on this PC
-    is asked (0.5 s at most, launch.is_down), a cloud's or another PC's is never called every few seconds."""
+    is asked (0.5 s at most, launch.is_down), a cloud's or another PC's is never called every few seconds.
+    ctx: its window, 0 until it tells it (off, or its model still loads); the page reads the settings again then."""
     from ..models import launch, servers
-    base, kind = launch.current_server()
+    base, kind, key, model = launch.server_settings()
     local = launch.is_local(base) and not servers.offline()
-    return {"base": base, "kind": kind, "local": local, "up": (not servers.port_down(base)) if local else None}
+    up = (not servers.port_down(base)) if local else None
+    if base != WINDOW["base"] or up is False:
+        WINDOW.update(base=base, ctx=0, asks=0)
+    elif not (WINDOW["ctx"] or WINDOW["asking"]) and WINDOW["asks"] < WINDOW_ASKS and not servers.offline() \
+            and servers.is_local(servers.host_of(base)):
+        WINDOW["asking"] = True         # beside this request: a server that loads may take seconds to answer
+        threading.Thread(target=ask_window, args=(base, kind, key, model), daemon=True).start()
+    return {"base": base, "kind": kind, "local": local, "up": up, "ctx": WINDOW["ctx"]}
+
+
+def ask_window(base, kind, key, model):
+    from ..models import servers
+    try:
+        info = servers.describe(base, key, kind, model)
+        if WINDOW["base"] == base:
+            WINDOW["asks"] += bool(info["online"])
+            WINDOW["ctx"] = (info["online"] and info["ctx"]) or 0
+    finally:
+        WINDOW["asking"] = False
 
 
 def cli(cwd, body=None):
@@ -956,22 +980,37 @@ def _open_in_posix(target, app, exe):
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".pytest_cache", ".mypy_cache", "dist", "build"}
 
 
+HIDDEN_ATTRIBUTE = 2            # Windows: FILE_ATTRIBUTE_HIDDEN (pagefile.sys, $Recycle.Bin, System Volume Information)
+MOST_ROWS = 2000
+
+
 def list_dir(path, root, hidden=False):
-    """One folder level for the file panel: folders first, then files (service folders and dot files only when
-    `hidden` asks for them)."""
+    """One folder level for the file panel: folders first, then files (service folders, dot files and what Windows
+    hides only when `hidden` asks for them). A folder that cannot be read says so: `error`."""
     base, p = Path(folder(root)), Path(str(path or root))
     if not p.is_absolute():
         p = base / p
-    out = []
-    with suppress(OSError):
-        for e in sorted(p.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower())):
-            if not hidden and (e.name.startswith(".") or e.is_dir() and e.name in SKIP_DIRS):
+    out, error = [], ""
+    try:
+        for e in p.iterdir():
+            if not hidden and e.name.startswith("."):
                 continue
             with suppress(OSError):
-                st = e.stat()
-                out.append({"name": e.name, "path": str(e), "dir": e.is_dir(),
-                            "size": 0 if e.is_dir() else st.st_size, "mtime": st.st_mtime})
-    return {"path": str(p), "parent": str(p.parent) if p.parent != p else "", "items": out[:2000]}
+                own = e.lstat()          # a junction's own attributes ("Documents and Settings" is hidden, its target is not)
+                if not hidden and getattr(own, "st_file_attributes", 0) & HIDDEN_ATTRIBUTE:
+                    continue
+                with suppress(OSError):  # a file only the system may open (pagefile.sys) still has a row
+                    own = e.stat()
+                is_dir = e.is_dir()
+                if is_dir and not hidden and e.name in SKIP_DIRS:
+                    continue
+                out.append({"name": e.name, "path": str(e), "dir": is_dir,
+                            "size": 0 if is_dir else own.st_size, "mtime": own.st_mtime})
+    except OSError as problem:
+        error = problem.strerror or str(problem)
+    out.sort(key=lambda x: (not x["dir"], x["name"].lower()))
+    return {"path": str(p), "parent": str(p.parent) if p.parent != p else "", "items": out[:MOST_ROWS],
+            "more": max(0, len(out) - MOST_ROWS), "error": error}
 
 
 RAW_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".svg"}
@@ -1127,12 +1166,24 @@ class Handler(BaseHTTPRequestHandler):
                 return True
         return False
 
+    def foreign(self):
+        """A request sent by another page: SameSite=Strict lets every port of 127.0.0.1 through, so a page of any local dev
+        server could start an Auto turn with this window's cookie. The page itself is same-origin, the launcher sends neither
+        header."""
+        site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+        origin = self.headers.get("Origin")
+        if site in ("same-site", "cross-site") and (self.command == "POST" or urlparse(self.path).path.startswith("/api/")):
+            return True
+        return bool(origin) and urlparse(origin).netloc.lower() != (self.headers.get("Host") or "").lower()
+
     def guarded(self, route):
         """A request that fails gets a JSON error instead of a dropped connection (the page waited for an
         answer); a page that went away is no error."""
         self.replied = False            # one handler serves every request of a kept-alive connection
         self.consumed = False
         try:
+            if self.foreign():
+                return self.send(403, {"error": "request from another page"})
             route()
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
@@ -1284,6 +1335,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, sorted(open_apps()))
         if url.path == "/api/ls":
             return self.send(200, list_dir(query.get("path"), query.get("root"), query.get("hidden") == "1"))
+        if url.path == "/api/peers":         # Settings -> Tools: the other coding agents open on this computer
+            return self.send(200, module("maxedcode.tools.peers", "page", timeout=60))
+        if url.path == "/api/places":
+            return self.send(200, places())
         if url.path == "/api/raw":
             with suppress(OSError):
                 img = raw_image(query.get("path"))
@@ -1385,7 +1440,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"error": str(error)})
             return self.send(200, {"ok": True})
         if path == "/api/cloud":            # {"do": add|remove|default|refresh|note|options|test, ...}; a key only on stdin
-            return self.send(200, module("maxedcode.models.cloud", "set", body=data))
+            return self.send(200, module("maxedcode.models.cloud", "set", body=data, timeout=120))
         if path == "/api/update":           # {"check": true}: look for a newer version now and download it
             from .. import update
             if data.get("install"):         # install it now; {"force": true}: download the latest one again first

@@ -259,8 +259,10 @@ class Mouth:
 
     KEEP = 60                            # short phrases that are said again and again ("one second"): made once
 
-    def __init__(self, cfg):
+    def __init__(self, cfg, warm=True):
         self.made, self.ready = {}, {}
+        if not warm:
+            return
         with suppress(Exception):
             self.say(pack(chosen(cfg))["say"]["wait"], cfg)      # warmed up before the first answer
 

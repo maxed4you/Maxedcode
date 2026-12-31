@@ -24,7 +24,7 @@ from contextlib import suppress
 
 from ..settings import config
 from ..shelltool import NAME as SHELL_TOOL
-from ..util import sent_reasoning, split_think, tok
+from ..util import sent_reasoning, split_think, tok, tool_output_dir
 
 ANCHOR_RE = re.compile(r'<compact id="([^"]+)"')
 
@@ -259,7 +259,8 @@ def used_tokens(est, server_used, saved_tok, est_sent=0):
 def fill_pct(est, server_used, saved_tok, window, est_sent=0):
     """Fill as a percentage of the context window."""
     used = used_tokens(est, server_used, saved_tok, est_sent)
-    return min(100, used * 100 // window) if window else 0
+    config.FILL = min(100, used * 100 // window) if window else 0
+    return config.FILL
 
 
 def cut_index(msgs, head, keep=None, budget=None):
@@ -305,6 +306,40 @@ def step_cut(msgs, cut):
     rebuilt history differs from the cached one right after the prefix. Never moves cut backwards."""
     last = next((i for i in range(len(msgs) - 1, cut - 1, -1) if msgs[i].get("role") == "assistant"), cut)
     return max(cut, last)
+
+
+def asked_upto(msgs, head):
+    """Where the in-place summary request ends: before the last step, which stays word for word anyway. Everything before it is
+    the prompt the server has read already, below the compaction threshold, so the request fits whatever the last step brought
+    (a big read used to push it over, and the lossy transcript with its middle cut out was summarized instead)."""
+    last = step_cut(msgs, head + 1)
+    return last if last > head + 1 else len(msgs)
+
+
+def upto_tokens(est_part, est, server_used, saved_tok, est_sent=0):
+    """Tokens of the first part of the history, measured by the server's count of the last request when it covers it."""
+    if server_used and est_sent and est_part <= est_sent:
+        return max(est_part, int((server_used - saved_tok) * est_part / est_sent))
+    return used_tokens(est_part, server_used, saved_tok, est_sent) if est_part < est else used_tokens(est, server_used, saved_tok, est_sent)
+
+
+TAIL_SHARE = 6              # % of a large window for the steps kept word for word before the last one
+
+
+def kept_from(msgs, head, cut, window=None):
+    """Start of the messages kept word for word after an in-place summary. A small window keeps the last step; a large one
+    also the steps before it, about TAIL_SHARE % of the window: the last errors, commands and decisions in their own words."""
+    w = int(window or config.CTX_WINDOW)
+    if w < config.LARGE_WINDOW:
+        return cut
+    room, start = w * TAIL_SHARE // 100, cut
+    for i in range(cut - 1, head + max(1, (cut - head) // 2), -1):     # at least half of the history is compressed
+        room -= est_tokens(msgs[i:i + 1], 0, 0)
+        if room < 0:
+            break
+        if msgs[i].get("role") == "assistant" or msgs[i].get("role") == "user":
+            start = i
+    return start
 
 
 def without_tail(msgs, head):
@@ -509,16 +544,82 @@ def open_files(files, kept=()):
     return "\n\n".join(out)
 
 
-def anchor_body(summary, msgs, kept=()):
+SAVED_RE = re.compile(r"<also_saved>\n?(.*?)\n?</also_saved>", re.S)
+_SAVED_OUTPUT = re.compile(r"[^\s\"'<>|]*tool-output-\d+-\d+(?:-\d+)?\.txt")
+
+
+def write_history(msgs, sid):
+    """Appends the compressed messages in full to a text file the model may grep; its path, or None. A summary drops exact
+    lines (a port, an error text, a signature), and the only way back was to run the command again."""
+    name = re.sub(r"[^\w-]+", "-", str(sid or ""))[:100].strip("-")
+    if not name:
+        return None
+    parts = []
+    for m in msgs:
+        c = m.get("content") or ""
+        if isinstance(c, list):
+            c = "\n".join(p.get("text", "") for p in c if p.get("type") == "text")
+        c = split_think(str(c))[1].strip()
+        if m.get("role") == "user" and c.startswith("<compact"):
+            continue                    # the earlier summary: its messages are in the file already
+        calls = "".join(f"\n-> {(t.get('function') or {}).get('name')}({(t.get('function') or {}).get('arguments', '')})"
+                        for t in m.get("tool_calls") or [])
+        if c or calls:
+            parts.append(f"=== {m.get('role')} ===\n{c}{calls}\n")
+    try:
+        path = tool_output_dir() / f"history-{name}.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8", errors="replace") as f:
+            f.write("\n".join(parts) + "\n")
+        return path
+    except OSError:
+        return None
+
+
+def also_saved(msgs, history=None):
+    """What must not be lost and is known exactly: background tasks still running, saved outputs, the full text."""
+    from ..tools.runners import running_bg
+    lines, said, commands = [], [], {}
+    for m in msgs:
+        c = str(m.get("content") or "")
+        for t in m.get("tool_calls") or []:
+            commands[t.get("id")] = str(_call_args(t).get("command") or _call_args(t).get("code") or "")
+        if m.get("role") == "tool" or c.startswith("<compact"):
+            said.append((c, commands.get(m.get("tool_call_id"), "")))
+    earlier = "\n".join(x.group(1) for c, _ in said for x in [SAVED_RE.search(c)] if x)
+    for hid in running_bg():
+        what = next((cmd for c, cmd in said if cmd and re.search(rf"\b{re.escape(str(hid))}\b", c)), "")
+        old = next((x for x in earlier.splitlines() if x.startswith(f"- running: {hid} ")), "")
+        lines.append(f"- running: {hid} " + (_line_cut(" ".join(what.split()), 200) if what else old.partition(f"{hid} ")[2]) if what or old
+                     else f"- running: {hid} (background task)")
+    paths = list(dict.fromkeys(p for c, _ in said for p in _SAVED_OUTPUT.findall(c)))[-8:]
+    lines += [f"- saved output: {p}" for p in paths]
+    if history:
+        lines.append(f"- full text of everything compressed: {history} (grep it for an exact detail instead of repeating a command)")
+    return "\n".join(lines)
+
+
+def completed(summary, msgs):
+    """A summary that stopped before its Next Move, with that part added from the history itself."""
+    if not filled(summary) or "# Next Move" in summary:
+        return summary
+    return summary.rstrip() + "\n\n(The summary stopped early. From the history itself:)\n# Work State" + basic_summary(msgs).split("# Work State", 1)[1]
+
+
+def anchor_body(summary, msgs, kept=(), history=None):
     """Anchor text: summary + verbatim user requests (carried over from the previous anchor) + the files
-    read/changed according to the tool calls + the text of those in work (kept: the messages that stay)."""
-    summary = OPEN_RE.sub("", FILES_RE.sub("", REQUESTS_RE.sub("", str(summary or "")))).strip()
+    read/changed according to the tool calls + what runs or is saved elsewhere + the text of the files in work
+    (kept: the messages that stay; history: write_history()'s file)."""
+    summary = SAVED_RE.sub("", OPEN_RE.sub("", FILES_RE.sub("", REQUESTS_RE.sub("", str(summary or ""))))).strip()
     reqs = user_requests(msgs)
     files = files_touched(msgs)
     if reqs:
         summary += "\n\n# User Requests (verbatim, oldest first)\n<user_requests>\n- " + "\n- ".join(reqs) + "\n</user_requests>"
     if files:
         summary += "\n\n# Files (from the tool calls)\n<files_touched>\n" + files + "\n</files_touched>"
+    saved = also_saved(msgs, history)
+    if saved:
+        summary += "\n\n# Running and saved (exact)\n<also_saved>\n" + saved + "\n</also_saved>"
     texts = open_files(files, kept)
     if texts:
         summary += ("\n\n# Files in work, read from disk just now (current: do not read them again)\n<open_files>\n" + texts +
@@ -560,8 +661,15 @@ INPLACE_ROOM = max(1500, int(getattr(config, "COMPACT_INPLACE_ROOM", 3000)))   #
 INPLACE_THINK = 1024
 
 
+def inplace_room(window=None):
+    """Room for the summary request, its thinking and the summary: 3000 tokens gave a day's work in a 128k window the same few
+    lines as a 32k one."""
+    w = int(window or config.CTX_WINDOW)
+    return INPLACE_ROOM if w < config.LARGE_WINDOW else max(INPLACE_ROOM, min(16_000, w * 8 // 100))
+
+
 def inplace_fits(est, window=None):
-    return est + INPLACE_ROOM <= int(window or config.CTX_WINDOW)
+    return est + inplace_room(window) <= int(window or config.CTX_WINDOW)
 
 
 def threshold(window=None):
@@ -573,12 +681,24 @@ def threshold(window=None):
     w = int(window or config.CTX_WINDOW)
     if w <= 0:
         return config.COMPACT_AT
-    room = (w - INPLACE_ROOM - 512) * 100 // w
-    return max(50, min(config.COMPACT_AT, room))
+    room = (w - inplace_room(w) - 512) * 100 // w
+    # A large window fills further before it: 91% of 128k, 93% of 256k
+    return max(50, min(94 if w >= config.LARGE_WINDOW else config.COMPACT_AT, room))
+
+
+def detail(window=None):
+    """How long the summary may be. Said only in a large window: a small one has no room for more."""
+    w = int(window or config.CTX_WINDOW)
+    if w < config.LARGE_WINDOW:
+        return ""
+    return (f"\n\nLength: this is a long session and there is room for about {(inplace_room(w) - 2500) // 1000 * 1000} tokens. Be thorough, lose "
+            "nothing the work still needs: every change with its file and function; every value, signature, line number, version and "
+            "command that was found out; every decision with its reason; what was tried and failed, with the error text; every open "
+            "question and every wish of the user. Leave out only what is finished and will not matter again.")
 
 
 def inplace_request(prompt):
-    return {"role": "user", "content": "<compact_request>\n" + prompt +
+    return {"role": "user", "content": "<compact_request>\n" + prompt + detail() + "\n\nThe last step after this point is kept word for word." +
             "\n\nDo not call any tools and do not continue the task: reply with the summary only.\n</compact_request>"}
 
 
@@ -611,7 +731,8 @@ def transcript(msgs, window=None, reserve_tok=None, shrink=1.0):
     recompaction would cut what the previous ones kept.
     """
     parts = []
-    cap_line = max(200, int(900 * shrink))
+    large = int(window or config.CTX_WINDOW) >= config.LARGE_WINDOW
+    cap_line = max(200, int((3000 if large else 900) * shrink))
     cap_args = max(200, int(TOOL_OUTPUT_MAX_CHARS * shrink))
     for m in msgs:
         c = m.get("content") or ""
@@ -638,7 +759,7 @@ def transcript(msgs, window=None, reserve_tok=None, shrink=1.0):
     text = "\n".join(p for p in parts if not p.startswith("user: <compact"))
     w = int(window or config.CTX_WINDOW)
     room = max(1000, w - int(reserve_tok or 0))
-    budget = min(config.COMPACT_MAX_CHARS, max(3000, room * 3))
+    budget = min(max(config.COMPACT_MAX_CHARS, w * 3 // 4 if large else 0), max(3000, room * 3))
     for step in (1.0,) + SHRINK_STEPS:
         cut = fit_output(text, max(1000, int(budget * step) - len(lead)))
         cut = lead + "\n" + cut if lead else cut

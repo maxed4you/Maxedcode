@@ -12,6 +12,9 @@
     <input #field spellcheck="false" [placeholder]="'bAddress' | language" [value]="address()" />
     <button type="submit" class="icon-btn go" [title]="'bGo' | language"><mx-icon name="link" /></button>
   </div>
+  <button #chatButton type="button" class="icon-btn" [disabled]="blank()" [title]="'fsToChat' | language" (click)="toChatMenu(chatButton)">
+    <mx-icon name="toChat" />
+  </button>
   <button type="button" class="icon-btn" [disabled]="blank()" [title]="'bExternal' | language" (click)="openOutside()">
     <mx-icon name="external" />
   </button>

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, inject, viewChild } from '@angular/core';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Layout } from '../../layout/layout';
 import { Icon } from '../../shared/icon/icon';
@@ -38,6 +38,22 @@ export class SidePanel {
   protected readonly layout = inject(Layout);
   protected readonly startPage = START_PAGE;
   protected readonly icons = TAB_ICONS;
+
+  private readonly tabBar = viewChild.required<ElementRef<HTMLElement>>('tabBar');
+
+  constructor() {
+    // the shown tab is in sight, however many there are
+    afterRenderEffect(() => {
+      this.panel.active();
+      this.panel.tabs();
+      this.tabBar().nativeElement.querySelector('.on')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    });
+  }
+
+  /** The mouse wheel goes along the tabs (the strip shows no scroll bar). */
+  protected scrollTabs(event: WheelEvent): void {
+    if (!event.deltaX) this.tabBar().nativeElement.scrollLeft += event.deltaY;
+  }
 
   /** At most two thirds of the window. */
   protected readonly widest = () => Math.round(innerWidth * 0.66);

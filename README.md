@@ -7,7 +7,7 @@
 
 An open-source coding agent for local models and OpenAI-compatible APIs, including NVIDIA NIM. It reads and edits your project, runs PowerShell and
 Python, searches files and the web, and remembers your chats. Use any model you like: a small one on your own PC or a
-big one in the cloud. It works with LM Studio, Ollama, llama.cpp, vLLM, Jan, Strata, a server on another PC in your
+big one in the cloud, best with a context of 128k tokens or more. It works with LM Studio, Ollama, llama.cpp, vLLM, Jan, Strata, a server on another PC in your
 network, cloud APIs (OpenAI, NVIDIA NIM, Claude, Gemini, DeepSeek, Groq, Mistral, xAI, OpenRouter ...) or any OpenAI-compatible
 URL.
 
@@ -26,13 +26,15 @@ You get three things:
 
 ## Why maxedcode
 
-Most coding agents are tuned for one big cloud model. maxedcode is tuned so that **any** model does good work, and
-so that a small local model on a home PC is still useful:
+Most coding agents are tuned for one big cloud model. maxedcode is tuned for the models people run at home today: open
+models with a context of 128k tokens and more, often quantized to fit one graphics card. Any other model works too:
 
 - **Fast on local servers.** The prompt stays byte-identical between requests, so llama.cpp, LM Studio, Ollama and
   vLLM reuse their prompt cache instead of reading the whole conversation again on every step.
-- **Small contexts work.** It runs well in a 32k context: compact tool results, a token-budgeted repository map,
-  automatic compaction of long chats, and folder docs and rules loaded only when a file is touched.
+- **Made for 128k and up.** Whole files and long command output go to the model in one step, a long task fits without
+  losing its start, and the window isn't wasted: compact tool results, a token-budgeted repository map, folder docs and
+  rules loaded only when a file is touched, automatic compaction when a chat outgrows it. Smaller windows (32k, 64k) still
+  work: the limits shrink with them.
 - **Broken tool calls get fixed.** Malformed JSON, wrong argument names, leaked markup and repeated calls are
   repaired or caught before they waste a step. PowerShell commands are checked before they run.
 - **Big models get room.** With a large model and context it plans the work, delegates parts to subagents, checks
@@ -40,8 +42,8 @@ so that a small local model on a home PC is still useful:
 - **Windows first, the others too.** A persistent PowerShell session, CRLF-safe edits, cp1251 / UTF-8 detection, no
   WSL needed; the app window and its terminal work the same on Linux and macOS, on x64 and ARM64.
 
-Tested with models from small quantized ones (Qwen3 in IQ2/IQ3 on a 32-49k context) up to large ones such as
-Qwen 3.8 Flash Next.
+Tested with quantized models on a home PC (Qwen4 35B A3B and Muse Glimmer 1.5 30B with a 128k-256k context, Qwen 3.8 Flash
+Next) and with smaller ones on 32-49k.
 
 ### Features
 
@@ -168,7 +170,7 @@ configs\            every setting, and nothing else
 
 `configs\` holds every setting you can change. Each section of Settings has its own file with every option in it, the
 ones you never changed too: `general.json`, `chat.json`, `connection.json` (the model server), `answers.json`,
-`cloud.json`, `tools.json` (outside agents), `mcp.json`, `hooks.json`, `permissions.json`, `voice.json`, `browser.json`.
+`cloud.json`, `tools.json` (other agents), `mcp.json`, `hooks.json`, `permissions.json`, `voice.json`, `browser.json`.
 Next to each file is its schema (`general.schema.json` ...): what every option means, the values it takes and its
 default; VS Code and other editors show it as hints while you type. `null` means "not set". Change the `.json`, not the
 schema: every version writes its schemas again. Also there: `settings.json` (rare options that are not in the window),
@@ -187,9 +189,9 @@ On Linux / macOS the folder (`~/.local/share/maxedcode`) holds `README.txt`, `co
 
 | server | notes |
 |---|---|
-| LM Studio | load the model with a large enough context (`lms load <model> --context-length 32768`) |
+| LM Studio | load the model with a large enough context (`lms load <model> --context-length 131072`) |
 | Ollama | setup offers to raise `OLLAMA_CONTEXT_LENGTH` (the default 4096 is too small) |
-| llama.cpp | `-c` is split between `-np` slots: `-c 65536 -np 2` gives each slot 32768 |
+| llama.cpp | `-c` is split between `-np` slots: `-c 262144 -np 2` gives each slot 131072 |
 | vLLM, Jan | found on this PC by setup; any OpenAI-compatible server works through its URL |
 | Strata | `127.0.0.1:8080`; model and context are read at every start |
 | another PC | type its address in any form: `192.168.0.10`, `192.168.0.10:1234`, `http://pc:8080/v1` (the port and `/v1` are found); that server must listen on the network |
@@ -197,8 +199,8 @@ On Linux / macOS the folder (`~/.local/share/maxedcode`) holds `README.txt`, `co
 | anything else | any OpenAI-compatible URL, with or without a key |
 
 Choose or change the server in setup, with `maxed configure`, with `/server` in the CLI, or in the app under
-**Settings → Connection**. A 32k context is enough; more is better. The bigger the model, the more you can hand it at
-once.
+**Settings → Connection**. Give the model 128k of context or more if your memory allows it; 32k is the least for real work.
+The bigger the model, the more you can hand it at once.
 
 ## Safety
 

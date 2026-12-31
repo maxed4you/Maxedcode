@@ -559,10 +559,10 @@ class ServerDown(unittest.TestCase):
     def test_only_a_server_on_this_computer_is_asked(self):
         from maxedcode.webapp import server
         asked = []
-        with patch.object(launch, "current_server", lambda: ("https://api.openai.com/v1", "openai")), \
+        with patch.object(launch, "server_settings", lambda: ("https://api.openai.com/v1", "openai", "", None)), \
                 patch.object(servers, "port_down", lambda base: asked.append(base) or True):
-            self.assertEqual(server.model_state(), {"base": "https://api.openai.com/v1", "kind": "openai", "local": False, "up": None})
-        with patch.object(launch, "current_server", lambda: ("http://127.0.0.1:8080/v1", "basalt")), \
+            self.assertEqual(server.model_state(), {"base": "https://api.openai.com/v1", "kind": "openai", "local": False, "up": None, "ctx": 0})
+        with patch.object(launch, "server_settings", lambda: ("http://127.0.0.1:8080/v1", "basalt", "", None)), \
                 patch.object(servers, "offline", lambda: False), patch.object(servers, "port_down", lambda base: asked.append(base) or True):
             self.assertEqual(server.model_state()["up"], False)
         self.assertEqual(asked, ["http://127.0.0.1:8080/v1"])

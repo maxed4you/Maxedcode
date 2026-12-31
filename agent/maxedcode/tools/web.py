@@ -10,6 +10,8 @@ import gzip
 import html
 import json
 import re
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,12 +28,21 @@ except ImportError:
 from ..settings.config import FETCH_MAX_CHARS, FETCH_TIMEOUT, NO_FETCH_TIMEOUT, SETTINGS, WEB_SEARCH_ENGINES
 from ..shelltool import POSIX
 from ..util import clip, save_full
+from . import webfind
 
 OPEN = {}          # url -> response, so an outside cancel can close it
-# The usual chain of search engines, asked in turn until one finds something. "auto" is ddgs's own mix (Wikipedia
-# and Grokipedia first, then the other engines in random order); it often finds nothing for a query another engine
-# answers at once (measured: 2 of 5 queries; Yahoo answered all 5), so Yahoo and then Bing follow it.
-USUAL_ENGINES = ("auto", "yahoo", "bing")
+# Asked at once; the answers are merged. One after another with ddgs's own "auto" first, a search waited 2 s for an engine that
+# found nothing in 4 of 6 queries (2026-12-31); these three together answered all 6, in the time of the slowest one.
+USUAL_ENGINES = ("yahoo", "bing", "google")
+LAST_ENGINES = ("auto",)       # when none of them answers
+ENGINE_WAIT = 6.0              # seconds for one round of engines
+SECOND_WAIT = 1.0              # ... and for the others once one of them has answered
+OPEN_PAGES = 4                 # pages of the top results that are read for the passages that answer the query
+OPEN_WAIT = 4.0                # seconds for all of them together
+PASSAGE_CHARS = 700            # of one page
+PAGE_KEEP = 600                # seconds a page is kept: a second question to it costs no download
+SEARCH_CHARS = 7000            # of one answer
+PAGES = {}                     # url -> (time, text, links as html)
 FETCH_MAX_BYTES = 10_000_000   # a page body at most; an endless or huge response no longer fills memory
 TEXT_TYPES = ("json", "xml", "html", "javascript", "ecmascript", "yaml", "toml", "csv", "markdown", "x-sh",
               "x-python", "x-www-form-urlencoded")
@@ -148,10 +159,72 @@ def _hf_model(repo, get):
     return "\n".join(out)
 
 
-def engines_in_order(picked=None):
-    """The engine picked in the settings first (unset or unknown: auto), then the usual chain without it."""
-    picked = picked if picked in WEB_SEARCH_ENGINES else "auto"
-    return [picked] + [engine for engine in USUAL_ENGINES if engine != picked]
+def rounds(picked=None):
+    """The engines, round by round: the one picked in the settings alone (it may be a choice of privacy), then the usual ones
+    together, then what is left."""
+    first = [picked] if picked in WEB_SEARCH_ENGINES and picked != "auto" else []
+    return [r for r in ([first, [e for e in USUAL_ENGINES if e not in first], list(LAST_ENGINES)]) if r]
+
+
+def _thread(call, *args):
+    """call(*args) in a daemon thread -> a future. Not the default pool: a run that ends would wait for a page nobody needs."""
+    loop = asyncio.get_running_loop()
+    future = loop.create_future()
+
+    def done(value, error):
+        if not future.done():
+            future.set_exception(error) if error else future.set_result(value)
+
+    def work():
+        value = error = None
+        try:
+            value = call(*args)
+        except Exception as e:
+            error = e
+        with suppress(RuntimeError):            # the loop is closed: nobody waits any more
+            loop.call_soon_threadsafe(done, value, error)
+    threading.Thread(target=work, daemon=True).start()
+    return future
+
+
+async def _ask(engines, query):
+    """One round -> (lists of results, last error). Once an engine has answered, the others get SECOND_WAIT more."""
+    waiting = {_thread(lambda e=engine: DDGS().text(query, max_results=8, backend=e)): engine for engine in engines}
+    lists, error, until = {}, None, time.monotonic() + ENGINE_WAIT
+    while waiting and time.monotonic() < until:
+        done, _ = await asyncio.wait(waiting, timeout=max(0.01, until - time.monotonic()), return_when=asyncio.FIRST_COMPLETED)
+        for f in done:
+            engine = waiting.pop(f)
+            if f.exception():                   # ddgs says "No results found." with an exception too
+                if error is None or "no results" in str(error).lower():
+                    error = f.exception()
+                continue
+            found = with_address(f.result())
+            if found:
+                lists[engine] = found
+                until = min(until, time.monotonic() + SECOND_WAIT)
+    for f in waiting:
+        f.cancel()
+    return [lists[e] for e in engines if e in lists], error
+
+
+async def _read_top(results, query):
+    """{address: passages} of the first pages that open in time. The snippets alone sent the model to a page in every second
+    search: another full model step for one number."""
+    urls = [x["href"] for x in results[:OPEN_PAGES + 2] if webfind.public(x["href"])][:OPEN_PAGES]
+    jobs = {_thread(_page, u, OPEN_WAIT): u for u in urls}
+    if not jobs:
+        return {}
+    done, late = await asyncio.wait(jobs, timeout=OPEN_WAIT)
+    for f in late:
+        f.cancel()
+    out = {}
+    for f in done:
+        if not f.exception() and not f.result()[0].startswith("Error") and not webfind.is_wall(f.result()[0]):
+            text = webfind.passages(f.result()[0], query, PASSAGE_CHARS, count=2, size=350)
+            if text:
+                out[jobs[f]] = text
+    return out
 
 
 def with_address(results):
@@ -163,18 +236,17 @@ async def search(query):
     if DDGS is None:
         return ("Error: web search is unavailable - the ddgs library is not installed in this Python. "
                 "Fix: pip install ddgs (or run install.py again), then restart the program.")
-    # An engine that refuses (a rate limit, a bot check) or finds nothing is followed by the next one, so a search
-    # gets an answer whenever any engine answers; at the end a clear line instead of a traceback, otherwise a weak
-    # model gives up searching and goes looking on the disk.
+    # An engine that refuses (a rate limit, a bot check) or finds nothing does not end the search while another one is left; at
+    # the end a clear line instead of a traceback, otherwise a weak model gives up searching and goes looking on the disk.
     last_error = None
-    for engine in engines_in_order(SETTINGS.get("web_search")):
-        try:
-            found = with_address(await asyncio.to_thread(DDGS().text, query, max_results=6, backend=engine))
-        except Exception as e:                 # ddgs says "No results found." with an exception too
-            last_error = e
-            continue
-        if found:
-            return clip("\n\n".join(f"{x['title']}\n{x['href']}\n{x['body']}" for x in found))
+    for engines in rounds(SETTINGS.get("web_search")):
+        lists, error = await _ask(engines, query)
+        last_error = error or last_error
+        if lists:
+            found = webfind.merge(lists)
+            read = await _read_top(found, query)
+            return clip("\n\n".join(f"{x.get('title')}\n{x['href']}\n" + str(x.get("body") or "")[:300 if x["href"] in read else 600] +
+                                    (f"\nFrom the page:\n{read[x['href']]}" if x["href"] in read else "") for x in found), SEARCH_CHARS)
     if last_error is not None and "no results" not in str(last_error).lower():
         return (f"Error: web search failed ({type(last_error).__name__}: {str(last_error)[:200]}). Retry once with "
                 "other words, or fetch_url a known site directly (e.g. https://huggingface.co/api/models?search=NAME "
@@ -190,66 +262,120 @@ def _not_text(headers):
     return ctype
 
 
-async def fetch(url):
-    def get(u):
-        req = urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"})
-        # A socket timeout limits silence, not the whole download: a slow but live page still arrives,
-        # a server that stopped answering no longer holds the turn forever (headless cannot cancel it).
-        timeout = None if NO_FETCH_TIMEOUT else FETCH_TIMEOUT
-        try:
-            resp = urllib.request.urlopen(req, timeout=timeout)
-        except Exception as e:
-            return f"Error: fetch failed: {type(e).__name__}: {e}"
-        OPEN[url] = resp
-        try:
-            ctype = _not_text(resp.headers)
-            if ctype:
-                size = resp.headers.get("Content-Length") or "unknown"
-                if POSIX:
-                    return (f"Error: fetch_url got {ctype} ({size} bytes), not a text page. Download it with bash "
-                            f"(curl -L -o <file> <url>) and inspect the file with py_run.")
-                return (f"Error: fetch_url got {ctype} ({size} bytes), not a text page. Download it with powershell "
-                        f"(Invoke-WebRequest -Uri <url> -OutFile <file>) and inspect the file with py_run.")
-            data = resp.read(FETCH_MAX_BYTES + 1)
-            cut = len(data) > FETCH_MAX_BYTES
-            text = _decode(data[:FETCH_MAX_BYTES], resp.headers)
-            return text + (f"\n…[download stopped at {FETCH_MAX_BYTES // 1_000_000} MB]" if cut else "")
-        except Exception as e:
-            return f"Error: fetch stopped: {type(e).__name__}: {e}"
-        finally:
-            OPEN.pop(url, None)
-            with suppress(Exception):
-                resp.close()
+HEADERS = {"User-Agent": "Mozilla/5.0", "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,text/plain;q=0.8,*/*;q=0.5",
+           "Accept-Language": "en,ru;q=0.8,*;q=0.5", "Accept-Encoding": "gzip, deflate"}
 
+
+def _get(u, timeout=None, key=None):
+    """The text of an address, or a line that starts with "Error"."""
+    # A socket timeout limits silence, not the whole download: a slow but live page still arrives,
+    # a server that stopped answering no longer holds the turn forever (headless cannot cancel it).
+    timeout = timeout or (None if NO_FETCH_TIMEOUT else FETCH_TIMEOUT)
+    try:
+        resp = urllib.request.urlopen(urllib.request.Request(u, headers=HEADERS), timeout=timeout)
+    except Exception as e:
+        return f"Error: fetch failed: {type(e).__name__}: {e}"
+    if key:
+        OPEN[key] = resp
+    try:
+        ctype = _not_text(resp.headers)
+        if ctype:
+            size = resp.headers.get("Content-Length") or "unknown"
+            if POSIX:
+                return (f"Error: fetch_url got {ctype} ({size} bytes), not a text page. Download it with bash "
+                        f"(curl -L -o <file> <url>) and inspect the file with py_run.")
+            return (f"Error: fetch_url got {ctype} ({size} bytes), not a text page. Download it with powershell "
+                    f"(Invoke-WebRequest -Uri <url> -OutFile <file>) and inspect the file with py_run.")
+        data = resp.read(FETCH_MAX_BYTES + 1)
+        cut = len(data) > FETCH_MAX_BYTES
+        text = _decode(data[:FETCH_MAX_BYTES], resp.headers)
+        return text + (f"\n…[download stopped at {FETCH_MAX_BYTES // 1_000_000} MB]" if cut else "")
+    except Exception as e:
+        return f"Error: fetch stopped: {type(e).__name__}: {e}"
+    finally:
+        if key:
+            OPEN.pop(key, None)
+        with suppress(Exception):
+            resp.close()
+
+
+def _page(url, timeout=None, key=None):
+    """(text of a page, its html for the links). Kept for PAGE_KEEP seconds: search opens the top pages, and a question to
+    one of them, or a second question, is answered without a download."""
+    url = str(url or "")
+    kept = PAGES.get(url)
+    if kept and time.monotonic() - kept[0] < PAGE_KEEP:
+        return kept[1], kept[2]
+    text, raw = webfind.known_site(url, lambda u: _get(u, timeout, key)), ""
+    if text is None:
+        raw = _get(url, timeout, key)
+        if raw.startswith("Error: fetch"):
+            return raw, ""
+        # JSON (API responses) doesn't go through HTML cleanup
+        text = raw if raw.lstrip()[:1] in "[{" or not re.search(r"<\w+[^>]*>", raw[:5000]) else _clean(raw)
+    while len(PAGES) >= 40:
+        PAGES.pop(next(iter(PAGES)), None)
+    PAGES[url] = (time.monotonic(), text, raw)
+    return text, raw
+
+
+# The site refuses programs, or the page is gone: the Internet Archive may have a copy (33 of 74 failed fetches)
+_REFUSED = re.compile(r"HTTP Error (?:401|403|404|406|410|429|451|5\d\d)")
+
+
+def _archive(url, error, key):
+    """An archived copy of a public page that did not open, or the error."""
+    if not _REFUSED.search(error) or not webfind.public(url) or "web.archive.org" in url:
+        return error, ""
+    raw = _get(webfind.archived(url), 15, key)
+    if raw.startswith("Error"):
+        return error + " There is no archived copy either: use another source from the search results.", ""
+    return f"[The page itself did not open ({_REFUSED.search(error).group(0)}). This is its newest copy in the Internet Archive: it may be old.]\n" + _clean(raw), raw
+
+
+async def fetch(url, find=None):
+    """A page's text; with `find` only the passages that answer it and the links that lead further."""
     def f():
         repo = HF_REPO.match(str(url or ""))
         if repo:
             with suppress(Exception):
-                summary = _hf_model(repo.group(1), get)
+                summary = _hf_model(repo.group(1), lambda u: _get(u, None, url))
                 if summary:
                     return clip(summary)
         search = HF_SEARCH.match(str(url or ""))
         if search:
             with suppress(Exception):
-                found = json.loads(get(f"https://huggingface.co/api/models?search={search.group(1)}"
-                                       "&sort=downloads&limit=15"))
+                found = json.loads(_get(f"https://huggingface.co/api/models?search={search.group(1)}"
+                                        "&sort=downloads&limit=15", None, url))
                 return clip("\n".join([f"[Hugging Face models matching '{urllib.parse.unquote_plus(search.group(1))}', "
                                        "most downloaded first; fetch_url https://huggingface.co/<id> for files and card]"]
                                       + [f"{m.get('id')}  downloads {m.get('downloads')}  likes {m.get('likes')}  "
                                          f"updated {str(m.get('lastModified') or m.get('createdAt'))[:10]}"
                                          for m in found]) if found else "No Hugging Face models found.")
-        raw = get(url)
-        if raw.startswith("Error: fetch"):
-            return raw
-        # JSON (API responses) doesn't go through HTML cleanup
-        text = raw if raw.lstrip()[:1] in "[{" else _clean(raw)
+        text, raw = _page(url, None, url)
+        if text.startswith("Error: fetch") or webfind.is_wall(text):
+            text, raw = _archive(str(url), text if text.startswith("Error") else
+                                 "Error: fetch failed: HTTP Error 403: the site shows a check for robots instead of the page.", url)
+            if text.startswith("Error"):
+                return text
+        question = str(find or "").strip()
+        if question and len(text) > 2500:
+            got = webfind.passages(text, question, 4000)
+            more = webfind.links(raw, str(url), question, 8) if raw else []
+            tail = ("\n\nLinks on this page that fit:\n" + "\n".join(more)) if more else ""
+            if got:
+                return f"[passages about \"{question[:80]}\"; the page has {len(text):,} characters, fetch_url without find gives it whole]\n{got}{tail}"
+            return f"[no word of \"{question[:80]}\" is on this page ({len(text):,} characters). It starts so:]\n{text[:1500]}{tail}"
+        if raw and len(text) < 1500:            # an index, or a page drawn by a script: the way on is in its links
+            more = webfind.links(raw, str(url), question, 25)
+            text += ("\n\nLinks on this page:\n" + "\n".join(more)) if more else ""
         if len(text) > FETCH_MAX_CHARS:
             # Room for the marker: a result over the tool output limit was cut a second time.
             keep = FETCH_MAX_CHARS - 400
             head = keep * 2 // 3            # a page's end is more often links and references than its start
             full = save_full(text)
-            return text[:head] + f"\n…[middle cut: {len(text)} chars total" + \
-                (f", full text saved to {full}, read_file it" if full else "") + "]\n" + text[-(keep - head):]
+            return text[:head] + f"\n…[middle cut: {len(text)} chars total; fetch_url with find=\"words\" gives the passages about them" + \
+                (f"; full text saved to {full}" if full else "") + "]\n" + text[-(keep - head):]
         return text
     return await asyncio.to_thread(f)
 

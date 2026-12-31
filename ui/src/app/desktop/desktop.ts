@@ -9,6 +9,7 @@ interface DesktopBridge {
   notify(title: string, text: string): void;
   setTheme(preference: string, isDark: boolean): void;
   browserTab(message: object): void;
+  grabBrowserTab?(id: string, what: 'text' | 'picture'): Promise<string | Uint8Array | null>;
   onBrowserTabState(callback: (state: BrowserTabState) => void): void;
   onCloseAsked(answer: (running: number) => Promise<string>): void;
 }
@@ -54,6 +55,18 @@ export class Desktop {
 
   browserTab(message: object): void {
     this.bridge?.browserTab(message);
+  }
+
+  /** The text of a browser tab: what is selected there, else the whole page's. */
+  async textOfBrowserTab(id: string): Promise<string> {
+    const text = await this.bridge?.grabBrowserTab?.(id, 'text');
+    return typeof text === 'string' ? text : '';
+  }
+
+  /** What a browser tab shows, as a PNG file; null when the window could not take it. */
+  async pictureOfBrowserTab(id: string, name: string): Promise<File | null> {
+    const png = await this.bridge?.grabBrowserTab?.(id, 'picture');
+    return png && typeof png !== 'string' ? new File([new Uint8Array(png)], name, { type: 'image/png' }) : null;
   }
 
   /** The window asks before it closes while turns run: `answer` gives stop | background | cancel. */

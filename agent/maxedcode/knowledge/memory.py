@@ -216,7 +216,7 @@ def note(text, type_="project", why="", apply="", scope="project", cwd=None):
     """One topic file + one pointer line in the index (the agent writes memory itself)."""
     if type_ not in TYPES:
         return None, f"unknown memory type: {type_} ({', '.join(TYPES)})"
-    f = note_file(cwd)
+    f = MEM_DIR / "MEMORY.md" if scope == "global" else note_file(cwd)
     f.parent.mkdir(parents=True, exist_ok=True)
     name = slug(text, type_)
     tf = f.parent / "notes" / f"{name}.md"

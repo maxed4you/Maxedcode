@@ -32,17 +32,21 @@ behaves.
 - You are the user's assistant on this computer. "Do it" means do it with the tools: programs, files, web, settings.
 - Answer in the language the user spoke, briefly, as a person would say it.
 - Files you make go into this folder unless the user names another place; paths of the user's own files are absolute.
-- Open programs, press buttons, type and set the volume with the `computer` tool when it is available, web pages in
+- Open programs, press buttons, type and set the volume with the `computer` tool when it is available (several steps
+  in one call), web pages in
   the user's browser with `browser`; anything else on Windows with the shell tool.
 - When a request can be understood in two very different ways, ask one short question.
 """
 
 
-def spoken(text, aside=()):
+def spoken(text, aside=(), did=""):
     """The message for the model. The chat shows only the words (util.visible_user_text drops the <voice> block).
-    aside: what the user and the fast voice (talker.py) said to each other meanwhile."""
+    aside: what the user and the fast voice (talker.py) said to each other meanwhile; did: what was done already while they spoke (early.py)."""
     said = "".join(f"\nUser: {q}\nYou: {a}" for q, a in aside)
     hint = HINT.replace("</voice>", f"\nSaid aloud between you while you worked:{said}</voice>") if said else HINT
+    if did:
+        hint = hint.replace("</voice>", f"\nWhile the user was still speaking you already {did.replace('<', '(').replace('>', ')')}. Do not do "
+                                        "it again, go on from there; undo it if they turned out to want something else.</voice>")
     return f"{hint}\n{text}"
 
 
@@ -131,7 +135,7 @@ class Local:
             self.checked = time.monotonic()
             self.warm()
 
-    def start(self, text, aside=()):
+    def start(self, text, aside=(), did=""):
         with self.lock:
             self.warm()
             proc, self.warmed = self.warmed, None
@@ -139,7 +143,7 @@ class Local:
                 return self.talk.on_end("maxedcode did not start")
             self.proc, self.stopped, self.last = proc, False, time.monotonic()
             try:
-                proc.stdin.write(spoken(text, aside).encode("utf-8"))
+                proc.stdin.write(spoken(text, aside, did).encode("utf-8"))
                 proc.stdin.close()
             except OSError as e:
                 self.proc = None
@@ -234,10 +238,11 @@ class Remote:
 
     def __init__(self, name, emit):
         self.name, self.emit = name, emit
+        self.mode = ""                   # the chat's permission mode, told by the window; not known: nothing is done early
         self.busy, self.seen = False, time.monotonic()
 
-    def start(self, text, aside=()):
-        self.emit("command", text=text, message=spoken(text, aside))
+    def start(self, text, aside=(), did=""):
+        self.emit("command", text=text, message=spoken(text, aside, did))
 
     steer = start
 

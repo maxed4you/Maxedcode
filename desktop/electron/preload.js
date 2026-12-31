@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('maxedcodeDesktop', {
 
   /** Browser tabs of the right panel (see browser-tabs.js). */
   browserTab: message => ipcRenderer.send('browser-tab', message),
+  /** The text ('text') or a PNG ('picture') of a browser tab, for the chat. */
+  grabBrowserTab: (id, what) => ipcRenderer.invoke('browser-tab-grab', String(id || ''), String(what || '')),
   onBrowserTabState: callback => ipcRenderer.on('browser-tab-state', (event, state) => callback(state)),
 
   /** The window asks before it closes while a turn runs: the page's own dialog answers stop | background | cancel. */

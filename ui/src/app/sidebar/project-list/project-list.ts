@@ -149,7 +149,7 @@ export class ProjectList {
         { label: t('renameProject'), icon: 'pencil', run: () => this.renaming.set(folderKey(folder)) },
         hasOwnName && { label: t('resetName'), icon: 'refresh', run: () => this.projects.rename(folder, '') },
         SEPARATOR,
-        { label: t('openFolder'), icon: 'folderColor', run: () => this.projects.openInFileManager(folder) },
+        { label: t('openFolder'), icon: 'folderOut', run: () => this.projects.openInFileManager(folder) },
         { label: t('copyPath'), icon: 'copy', run: () => this.copyPath(folder) },
         !isChatsFolder && SEPARATOR,
         !isChatsFolder && { label: t('hideFolder'), icon: 'x', run: () => this.projects.hide(folder) },

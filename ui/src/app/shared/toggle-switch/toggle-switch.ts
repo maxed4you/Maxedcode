@@ -10,4 +10,6 @@ export class ToggleSwitch {
   readonly checked = model.required<boolean>();
   /** What it switches, for screen readers. */
   readonly label = input('');
+  /** It cannot be switched now. */
+  readonly disabled = input(false);
 }

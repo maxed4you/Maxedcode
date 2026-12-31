@@ -23,7 +23,21 @@ export class CloudAccountCard {
   /** The first account: the one the helper asks first. */
   readonly isDefault = input(false);
 
-  protected readonly modelOptions = computed(() => this.account().models.map((model) => ({ value: model, label: model })));
+  protected readonly modelOptions = computed(() => {
+    const health = this.account().health ?? {};
+    return this.account().models.map((model) => ({ value: model, label: health[model] ? model + ' · ' + this.language.text('cloudSilent') : model }));
+  });
+  private readonly asked = computed(() => Object.values(this.account().health ?? {}));
+  /** Of the models asked, how many answered. */
+  protected readonly answering = computed(() => {
+    const asked = this.asked();
+    return asked.length
+      ? this.language.text('cloudAnswering', { n: asked.filter((why) => !why).length, all: asked.length })
+      : '';
+  });
+  /** The key is there, but nothing asked with it answered: why. */
+  protected readonly failure = computed(() => (this.asked().length && this.asked().every((why) => why) ? this.asked()[0] : ''));
+  protected readonly testing = computed(() => this.cloud.testing() === this.account().id);
 
   protected async remove(): Promise<void> {
     const ok = await this.modal.confirm({
