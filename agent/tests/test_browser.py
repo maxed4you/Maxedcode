@@ -6,6 +6,7 @@ import os
 import re
 import struct
 import tempfile
+import time
 import threading
 import unittest
 from pathlib import Path
@@ -273,6 +274,132 @@ class PanelTests(unittest.TestCase):
             self.assertEqual(json.loads((Path(d) / "a123.json").read_text())["decision"], "allow")
 
 
+    def test_a_message_and_a_mode_reach_the_running_turn_and_unread_ones_come_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / "agent.py"
+            # reads the first message as headless does, leaves the second
+            fake.write_text("import json, os, pathlib, time\nc = pathlib.Path(os.environ['AGENT_CONTROL_DIR'])\nprint('{\"type\": \"up\"}', flush=True)\n"
+                            "for _ in range(200):\n    time.sleep(.05)\n    if len(list(c.glob('steer-*.json'))) == 2 and (c / 'mode.json').exists(): break\n"
+                            "f = sorted(c.glob('steer-*.json'))[0]\nprint(json.dumps({'type': 'steer', 'text': json.loads(f.read_text(encoding='utf-8'))['shown'],"
+                            " 'mode': json.loads((c / 'mode.json').read_text())['mode']}))\nf.unlink()\n", encoding="utf-8")
+
+            def send(message):
+                self.sent.append(message)
+                if (message.get("event") or {}).get("type") == "up":
+                    runs.handle({"type": "steer", "run": "p1", "text": "<said>also the price</said>", "shown": "also the price"})
+                    runs.handle({"type": "steer", "run": "p1", "text": "and the colour"})
+                    runs.handle({"type": "mode", "run": "p1", "mode": "auto"})
+            with patch.object(host, "shared_folder", return_value=Path(d) / "chats"), patch.object(host, "APPROVALS", Path(d) / "a"), \
+                    patch.object(host, "CONTROL", Path(d) / "control"):
+                runs = host.Runs(SimpleNamespace(send=send), agent=fake)
+                runs.run({"type": "run", "run": "p1", "session": "app-1", "prompt": "x"})
+                self.assertFalse((Path(d) / "control" / "app-1").exists())
+                runs.handle({"type": "steer", "run": "p1", "text": "too late"})
+        events = [m["event"] for m in self.sent]
+        self.assertEqual(events[1], {"type": "steer", "text": "also the price", "mode": "auto"})
+        self.assertEqual([e["items"][0]["text"] for e in events if e["type"] == "steer_left"], ["and the colour", "too late"])
+
+
+class FakeVoice:
+    """maxedcode.voice.client as the host uses it."""
+
+    def __init__(self, ready=True, up=False):
+        self.up, self.calls, self.told = up, [], []
+        self.install = SimpleNamespace(ready=lambda: ready)
+
+    def running(self):
+        return self.up
+
+    def start(self, session=False):
+        self.calls.append(("start", session))
+        self.up = True
+        return ""
+
+    def call(self, do, **a):
+        self.calls.append((do, a))
+        return {"ok": True}
+
+    def events(self, start=-1, wait=20, who=""):
+        until = time.monotonic() + min(wait, 0.2)
+        while time.monotonic() < until and not self.told:
+            time.sleep(0.01)
+        out, self.told = self.told, []
+        return {"next": 1, "events": out}
+
+
+class VoiceTests(unittest.TestCase):
+    """The panel talks with maxedcode's voice as the window does."""
+
+    def setUp(self):
+        self.sent, self.approved = [], []
+        self.bridge = SimpleNamespace(send=self.sent.append)
+
+    def voice(self, client):
+        v = host.Voice(self.bridge, SimpleNamespace(approve=lambda *a: self.approved.append(a)), client=lambda: client)
+        self.addCleanup(v.off)
+        return v
+
+    def until(self, check):
+        end = time.monotonic() + 5
+        while not check() and time.monotonic() < end:
+            time.sleep(0.01)
+        self.assertTrue(check())
+
+    def test_not_installed_is_said_and_nothing_starts(self):
+        client = FakeVoice(ready=False)
+        self.voice(client).press("talk", {"windowId": 3})
+        self.assertEqual((self.sent[-1]["error"], self.sent[-1]["on"], self.sent[-1]["to"]), ("install", False, 3))
+        self.assertEqual(client.calls, [])
+
+    def test_a_talk_starts_the_voice_passes_what_is_said_and_ends_with_it(self):
+        client = FakeVoice()
+        v = self.voice(client)
+        v.press("talk", {"windowId": 3, "mode": "plan"})
+        self.assertEqual([c[0] for c in client.calls], ["start", "attach", "mode", "listen"])
+        self.assertTrue(self.sent[-1]["on"])
+        client.told = [{"type": "command", "text": "read it", "message": "<spoken>read it"}, {"type": "approve", "id": "a1", "ok": True}]
+        self.until(lambda: self.approved)
+        self.assertEqual(self.approved, [("a1", "allow")])
+        self.assertEqual([m["event"]["text"] for m in self.sent if m.get("event")], ["read it"])
+        client.told = [{"type": "attached", "name": "window"}]          # the app window took it over
+        self.until(lambda: not v.on)
+        self.assertFalse(self.sent[-1]["on"])
+
+    def test_the_turn_is_read_aloud_in_order(self):
+        client = FakeVoice(up=True)
+        v = self.voice(client)
+        v.press("talk", {"windowId": 3})
+        v.started("p1", "read it")
+        for event in ({"type": "delta", "text": "It "}, {"type": "delta", "text": "is"}, {"type": "assistant", "message": {"content": "It is"}},
+                      {"type": "approval", "id": "a1", "tool": "browser", "input": {}}, {"type": "result", "result": "It is"},
+                      {"type": "exit", "code": 0}):
+            v.line("p1", event)
+            v.line("other", event)
+        said = lambda: [a for do, a in client.calls if do == "turn"]
+        self.until(lambda: said() and said()[-1]["phase"] == "end")
+        self.assertEqual([a["phase"] for a in said()], ["start", "delta", "message", "approval", "result", "end"])
+        self.assertEqual(said()[1]["text"], "It is")
+
+    def test_dictation_ends_by_itself_and_the_microphone_button_mutes_in_a_talk(self):
+        client = FakeVoice(up=True)
+        v = self.voice(client)
+        v.press("dictate", {"windowId": 3})
+        self.assertTrue(v.dictating)
+        client.told = [{"type": "dictation", "text": "hello"}, {"type": "state", "state": "sleep"}]
+        self.until(lambda: not v.dictating)
+        self.assertIn("hello", [m["event"]["text"] for m in self.sent if m.get("event")])
+        v.press("talk", {"windowId": 3})
+        v.press("dictate", {"windowId": 3})
+        self.assertEqual(client.calls[-1], ("mute", {"on": True}))
+        v.press("off", {})
+        self.assertEqual(client.calls[-1], ("detach", {"name": v.name}))
+
+    def test_the_real_client_has_what_the_host_calls(self):
+        client = host.voice_client()
+        for name in ("running", "start", "stop", "call", "events", "install"):
+            self.assertTrue(hasattr(client, name), name)
+
+
 class LangTests(unittest.TestCase):
     """The side panel speaks the window's language: the window's server writes it, the host passes it on."""
 
@@ -310,7 +437,8 @@ class LangTests(unittest.TestCase):
         for name in ("panel.js", "background.js", "page.js"):
             used |= set(re.findall(r"\b(?:t|w|getMessage)\('(\w+)'\)", read(name)))
         # the panel also names keys in tables (modes, scroll directions, approval reasons); its storage keys are not texts
-        used |= set(re.findall(r"'([a-z]+[A-Z]\w*)'", read("panel.js"))) - {"appLang", "panelChat", "panelMode", "panelSession", "panelEffort"}
+        used |= set(re.findall(r"'([a-z]+[A-Z]\w*)'", read("panel.js"))) - {"appLang", "panelChat", "panelMode", "panelSession", "panelEffort",
+                                                                            "viewBox"}
         self.assertGreater(len(used), 40)
         self.assertEqual(used - keys["en"], set())
         self.assertNotIn("lang", keys["en"])                   # panel.js keeps the chosen language under dict.lang

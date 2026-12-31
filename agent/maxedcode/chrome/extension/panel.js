@@ -19,6 +19,9 @@ let mode = 'manual'
 let effort = ''                // reasoning depth of the turns ('' = maxedcode's own saved default)
 let turn = null                // the running turn (Turn)
 let windowId = null
+let voice = { on: false, dictating: false, state: '' }   // the talk with maxedcode's voice (host.py Voice), when it is this panel's
+let dictatedBefore = null      // the input as it was before the phrase being dictated: its words so far follow it
+let waiting = []               // messages sent to the running turn that it has not read: [{text, el}]
 
 // ── setup ──
 
@@ -28,7 +31,10 @@ function translate(redraw) {
   document.querySelectorAll('[data-ph]').forEach(function (n) { n.placeholder = t(n.dataset.ph) })
   document.querySelectorAll('[data-title]').forEach(function (n) { n.title = t(n.dataset.title) })
   document.querySelectorAll('[data-tf]').forEach(function (n) { const f = texts.get(n); if (f) n.textContent = f() })
-  if (redraw) setStatus(status)            // its texts are set from status, not from data-t
+  if (!redraw) return
+  setStatus(status)                        // its texts are set from status, not from data-t
+  drawSeats()
+  drawVoice()
 }
 
 // A text built from translated parts (a step label, an error with details): kept as a function, so translate()
@@ -59,7 +65,11 @@ async function useLang(lang) {
 }
 translate()
 chrome.storage.local.get('appLang').then(function (s) { if (s.appLang) useLang(s.appLang) })
-chrome.windows.getCurrent().then(function (w) { windowId = w.id })
+chrome.windows.getCurrent().then(function (w) {
+  windowId = w.id
+  if (port) port.postMessage({ type: 'here', windowId: windowId })
+  showPage()
+})
 
 chrome.storage.local.get(['panelSession', 'panelChat', 'panelMode', 'panelEffort']).then(function (s) {
   session = s.panelSession || null
@@ -73,12 +83,14 @@ chrome.storage.local.get(['panelSession', 'panelChat', 'panelMode', 'panelEffort
 function connect() {
   port = chrome.runtime.connect({ name: 'panel' })
   port.onMessage.addListener(onMessage)
+  if (windowId !== null) port.postMessage({ type: 'here', windowId: windowId })
   port.onDisconnect.addListener(function () { port = null; setTimeout(connect, 500) })
 }
 
 function onMessage(msg) {
   if (msg.type === 'state') {
     setStatus(msg)
+    if (msg.voice) onVoice(msg.voice)
     const c = msg.current
     // a turn that went on while the panel was closed: draw it from the background's copy
     if (c && session && c.session === session && !(turn && turn.id === c.run)) {
@@ -94,10 +106,28 @@ function onMessage(msg) {
     setStatus(msg)
   } else if (msg.type === 'lang') {
     useLang(msg.lang)
+  } else if (msg.type === 'voice') {
+    onVoice(msg)
+  } else if (msg.type === 'agent' && msg.event.type === 'steer_left') {
+    unread(msg.event.items || [])
+  } else if (msg.type === 'agent' && msg.event.type === 'steer') {
+    taken(msg.event.text)
   } else if (msg.type === 'agent' && turn && msg.run === turn.id) {
     turn.event(msg.event)
   }
 }
+
+// "This page" is the tab the user looks at: its title is in the strip at the top
+function showPage() {
+  if (windowId === null) return
+  chrome.tabs.query({ active: true, windowId: windowId }).then(function (tabs) {
+    const tab = tabs[0]
+    $('page').textContent = (tab && (tab.title || tab.url)) || ''
+    $('page').title = (tab && tab.url) || ''
+  }, function () {})
+}
+chrome.tabs.onActivated.addListener(showPage)
+chrome.tabs.onUpdated.addListener(function (_id, change) { if (change.title || change.url) showPage() })
 
 function setStatus(s) {
   status = s
@@ -121,38 +151,100 @@ function setStatus(s) {
 }
 
 $('on').onchange = function () { port && port.postMessage({ type: 'on', on: $('on').checked }) }
-$('menu-btn').onclick = function () { $('menu').hidden = !$('menu').hidden }
+$('menu-btn').onclick = function () {
+  $('menu').hidden = !$('menu').hidden
+  $('menu-btn').setAttribute('aria-expanded', String(!$('menu').hidden))
+}
 $('new').onclick = function () {
   if (turn) return
   session = null
   chat = []
   save()
-  document.querySelectorAll('.turn, .user').forEach(function (n) { n.remove() })
+  document.querySelectorAll('#log > .turn, #log > .side').forEach(function (n) { n.remove() })
   $('empty').hidden = false
   $('input').focus()
 }
-document.querySelectorAll('#modes button').forEach(function (b) { b.onclick = function () { setMode(b.dataset.mode) } })
+
+// ── the two choices in the input: the mode, and how long the agent thinks ──
+
+const MODES = { plan: ['plan', 'planSub'], manual: ['ask', 'askSub'], auto: ['auto', 'autoSub'] }
+// Reasoning depth of the agent's turns, like the CLI's /effort; '' = maxedcode's own saved default
+const EFFORTS = { '': 'efDefault', off: 'efOff', low: 'efLow', medium: 'efMedium', high: 'efHigh', ultra: 'efUltra' }
 
 function setMode(m) {
-  mode = ['plan', 'manual', 'auto'].indexOf(m) >= 0 ? m : 'manual'
-  document.querySelectorAll('#modes button').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === mode) })
-  $('mode-sub').dataset.t = { plan: 'planSub', manual: 'askSub', auto: 'autoSub' }[mode]
-  $('mode-sub').textContent = t($('mode-sub').dataset.t)
+  mode = MODES[m] ? m : 'manual'
   chrome.storage.local.set({ panelMode: mode })
+  // a running turn takes it from its next step, the voice knows what may be done early
+  if (port && (turn || voice.on)) port.postMessage({ type: 'mode', run: turn ? turn.id : '', mode: mode })
+  drawSeats()
 }
 
-// Reasoning depth of the agent's turns, like the CLI's /effort: the pill shows the level in English
-// (off reads as "none", as the CLI's picker does) and a click cycles to the next one;
-// '' = maxedcode's own saved default
-const EFFORTS = ['', 'off', 'low', 'medium', 'high', 'ultra']
 function setEffort(e) {
-  effort = EFFORTS.indexOf(e) >= 0 ? e : ''
-  var pill = $('effort')
-  pill.textContent = effort ? (effort === 'off' ? 'none' : effort) : 'default'
-  pill.classList.toggle('set', !!effort)
+  effort = e in EFFORTS ? e : ''
   chrome.storage.local.set({ panelEffort: effort })
+  drawSeats()
 }
-$('effort').onclick = function () { setEffort(EFFORTS[(EFFORTS.indexOf(effort) + 1) % EFFORTS.length]) }
+
+function drawSeats() {
+  $('mode').firstElementChild.textContent = t(MODES[mode][0])
+  $('effort').firstElementChild.textContent = effort ? t(EFFORTS[effort]) : t('effort')
+}
+
+$('mode').onclick = function () {
+  choose($('mode'), Object.keys(MODES).map(function (m) { return { value: m, name: t(MODES[m][0]), sub: t(MODES[m][1]) } }), mode, setMode)
+}
+$('effort').onclick = function () {
+  choose($('effort'), Object.keys(EFFORTS).map(function (e) { return { value: e, name: t(EFFORTS[e]) } }), effort, setEffort)
+}
+
+// A small menu over a button of the input: one row per choice
+function choose(button, rows, now, pick) {
+  const pop = $('pop'), open = button.getAttribute('aria-expanded') === 'true'
+  closeMenu()
+  if (open) return
+  pop.textContent = ''
+  rows.forEach(function (row) {
+    const b = el('button', row.value === now ? 'on' : '')
+    b.setAttribute('role', 'menuitemradio')
+    b.setAttribute('aria-checked', String(row.value === now))
+    const text = el('span', 'txt', row.name)
+    if (row.sub) text.appendChild(el('span', 'sub', row.sub))
+    b.append(text, check())
+    b.onclick = function () { closeMenu(); pick(row.value); $('input').focus() }
+    pop.appendChild(b)
+  })
+  button.setAttribute('aria-expanded', 'true')
+  pop.hidden = false
+  const at = button.getBoundingClientRect()
+  pop.style.left = Math.max(12, Math.min(at.left, innerWidth - pop.offsetWidth - 12)) + 'px'
+  pop.style.bottom = innerHeight - at.top + 6 + 'px'
+  ;(pop.querySelector('.on') || pop.firstChild).focus()
+}
+
+function closeMenu() {
+  $('pop').hidden = true
+  ;['mode', 'effort'].forEach(function (id) { $(id).setAttribute('aria-expanded', 'false') })
+}
+
+function check() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  path.setAttribute('d', 'm5 12 5 5 9-10')
+  svg.appendChild(path)
+  return svg
+}
+
+document.addEventListener('mousedown', function (e) { if (!e.target.closest('#pop, .seat')) closeMenu() })
+document.addEventListener('keydown', function (e) {
+  const pop = $('pop')
+  if (pop.hidden) return
+  if (e.key === 'Escape') { closeMenu(); $('input').focus() }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  e.preventDefault()
+  const rows = [...pop.children], i = rows.indexOf(document.activeElement)
+  rows[(i + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length].focus()
+})
+addEventListener('resize', closeMenu)
 
 // ── sending ──
 
@@ -165,15 +257,36 @@ input.addEventListener('input', function () {
   input.style.height = Math.min(input.scrollHeight, 200) + 'px'
   updateSend()
 })
-$('send').onclick = send
+$('send').onclick = function () {
+  if (turn && !input.value.trim()) stop()      // with words in the input the running turn gets them
+  else send()
+}
+$('box').addEventListener('mousedown', function (e) { if (e.target === $('box') || e.target.classList.contains('bar')) { e.preventDefault(); input.focus() } })
+document.querySelectorAll('#ideas button').forEach(function (b) { b.onclick = function () { say(b.textContent) } })
+
+function stop() {
+  if (turn && port) port.postMessage({ type: 'stop', run: turn.id })
+}
 
 function send() {
-  if (turn) {                      // the button is Stop while a turn runs
-    port && port.postMessage({ type: 'stop', run: turn.id })
-    return
-  }
   const text = input.value.trim()
-  if (!text || !port || !status.ready) return
+  if (!text || !say(text)) return
+  input.value = ''
+  input.dispatchEvent(new Event('input'))
+}
+
+// A message for the chat: a new turn, or one more message for the turn that runs (it reads it after its step).
+// prompt: what the model gets when that is more than what is shown (a phrase said aloud). False: not connected.
+function say(text, prompt) {
+  if (!port || !status.ready || !status.on) return false
+  if (turn) {
+    const bubble = el('div', 'user waiting', text)
+    bubble.title = t('waits')
+    turn.add(bubble)
+    waiting.push({ text: text, el: bubble })
+    port.postMessage({ type: 'steer', run: turn.id, text: prompt || text, shown: text })
+    return true
+  }
   const first = !session
   if (!session) {
     session = 'app-' + stamp()
@@ -185,21 +298,121 @@ function send() {
   turn = new Turn(text, id)
   entry.el = turn.box
   save()
-  port.postMessage({ type: 'run', run: id, session: session, prompt: text, mode: mode, effort: effort, first: first, windowId: windowId })
-  input.value = ''
-  input.style.height = 'auto'
+  port.postMessage({ type: 'run', run: id, session: session, prompt: prompt || text, shown: text, mode: mode, effort: effort, first: first, windowId: windowId })
   busy(true)
+  return true
 }
 
-function busy(on) {
-  $('send').classList.toggle('busy', on)
-  $('send').dataset.title = on ? 'stop' : 'send'
-  $('send').title = t($('send').dataset.title)
+// The running turn has read a message sent to it: it is part of the chat from here on
+function taken(text) {
+  const i = waiting.findIndex(function (m) { return m.text === text })
+  const seen = i >= 0 ? waiting.splice(i, 1)[0] : { el: null }
+  if (seen.el) seen.el.remove()
+  if (turn) turn.event({ type: 'steer', text: text })
+}
+
+// The turn ended before it read them: they are the next turn; after Stop they wait in the input
+let left = []
+function unread(items) {
+  waiting.forEach(function (m) { m.el.remove() })
+  waiting = []
+  left = left.concat(items)
+  if (!turn) sendLeft(false)
+}
+
+function sendLeft(stopped) {
+  if (!left.length) return
+  const shown = left.map(function (m) { return m.shown }).join('\n'), text = left.map(function (m) { return m.text }).join('\n')
+  left = []
+  if (stopped || !say(shown, text)) {
+    input.value = [shown, input.value].filter(Boolean).join('\n')
+    input.dispatchEvent(new Event('input'))
+  }
+}
+
+// ── the voice: maxedcode's own (Settings → Voice), its microphone and speakers; the host talks with it ──
+
+$('talk').onclick = function () { press('talk') }
+$('mic').onclick = function () { press('dictate') }
+
+function press(what) {
+  if (!port || !status.ready || !status.on) return
+  dictatedBefore = null
+  port.postMessage({ type: 'voice', do: what, mode: mode, windowId: windowId })
+}
+
+function onVoice(msg) {
+  const mine = msg.to === undefined || msg.to === null || msg.to === windowId
+  voice = mine ? { on: !!msg.on, dictating: !!msg.dictating, state: msg.state || '' } : { on: false, dictating: false, state: '' }
+  drawVoice()
+  if (!mine) return
+  if (msg.error) toast(msg.error === 'install' ? t('voiceInstall') : msg.error === 'busy' ? t('voiceBusy') : t('voiceFailed') + ': ' + msg.error)
+  const e = msg.event
+  if (!e) return
+  if (e.type === 'command') {
+    hear('')
+    say(e.text || e.message, e.message)
+  } else if (e.type === 'stop') stop()
+  else if (e.type === 'side' && !e.passed) aside(e.text, e.answer)
+  else if (e.type === 'hearing') e.dictation ? dictate(e.text || '', false) : hear(e.text || '')
+  else if (e.type === 'dictation') dictate(e.text || '', true)
+}
+
+function drawVoice() {
+  const muted = voice.on && voice.state === 'off'
+  $('talk').className = 'round' + (voice.on ? ' on v-' + voice.state : voice.state === 'starting' ? ' starting' : '')
+  $('mic').className = 'round' + (voice.dictating ? ' on v-dictate' : muted ? ' muted' : '')
+  $('talk').dataset.title = voice.on ? 'talkEnd' : voice.state === 'starting' ? 'voiceStarting' : 'talk'
+  $('mic').dataset.title = !voice.on ? 'dictate' : muted ? 'micOn' : 'micOff'
+  ;['talk', 'mic'].forEach(function (id) {
+    $(id).title = t($(id).dataset.title)
+    $(id).setAttribute('aria-label', $(id).title)
+    $(id).setAttribute('aria-pressed', String($(id).classList.contains('on')))
+  })
+  if (!voice.on) hear('')
+}
+
+// The words of the phrase being said in a talk, so far
+function hear(words) {
+  $('hearing').hidden = !words
+  $('words').textContent = words
+}
+
+// Dictated words follow what the input had; the words so far are replaced as they grow
+function dictate(words, whole) {
+  if (dictatedBefore === null) dictatedBefore = input.value
+  input.value = words ? (dictatedBefore + (dictatedBefore && !/\s$/.test(dictatedBefore) ? ' ' : '') + words) : dictatedBefore
+  if (whole || !words) dictatedBefore = null
+  input.dispatchEvent(new Event('input'))
+  if (whole) input.focus()
+}
+
+// Said while the turn works and answered by the voice itself: shown, not in the chat's history
+function aside(question, answer) {
+  const box = el('div', 'side', [question, answer].filter(Boolean).join(' → '))
+  if (turn) turn.add(box)
+  else { $('log').appendChild(box); scroll() }
+}
+
+let toasting = null
+function toast(text) {
+  $('toast').textContent = text
+  $('toast').hidden = false
+  clearTimeout(toasting)
+  toasting = setTimeout(function () { $('toast').hidden = true }, 8000)
+}
+
+function busy() {
   updateSend()
 }
 
 function updateSend() {
-  $('send').disabled = !turn && (!input.value.trim() || !status.ready)
+  const stops = !!turn && !input.value.trim()
+  $('send').classList.toggle('busy', stops)
+  $('send').dataset.title = stops ? 'stop' : 'send'
+  $('send').title = t($('send').dataset.title)
+  $('send').disabled = !stops && (!input.value.trim() || !status.ready)
+  document.querySelectorAll('#ideas button').forEach(function (b) { b.disabled = !status.ready || !status.on })
 }
 
 function stamp() {
@@ -257,6 +470,7 @@ Turn.prototype.event = function (e, replay) {
   if (e.type === 'tool_result') return this.result(e)
   if (e.type === 'approval') return this.approval(e, replay)
   if (e.type === 'approval_result') return this.approved(e)
+  if (e.type === 'steer') return this.add(el('div', 'user', e.text))
   if (e.type === 'notice') return this.add(tf(el('div', 'note'), function () { return noticeText(e) }))
   if (e.type === 'result') {
     fill(e)
@@ -368,7 +582,9 @@ Turn.prototype.exit = function (e, replay) {
     this.add(tf(el('div', 'error'), function () { return exitText(e) }))
   }
   this.finish()
-  if (!replay) save()
+  if (replay) return
+  save()
+  sendLeft(e.stopped)
 }
 
 Turn.prototype.finish = function () {

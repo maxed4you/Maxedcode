@@ -30,7 +30,7 @@
     "message": "Allow maxedcode to use this browser"
   },
   "allowSub": {
-    "message": "The agent reads pages and clicks or types in them when a task needs it. In Ask mode it asks first."
+    "message": "The agent reads pages and clicks or types in them when a task needs it. In Manual mode it asks first."
   },
   "newChat": {
     "message": "New chat"
@@ -38,14 +38,11 @@
   "settings": {
     "message": "Settings"
   },
-  "emptyHead": {
-    "message": "Ask about this page or what to do in the browser"
-  },
   "emptySub": {
-    "message": "Your local maxedcode does it: it reads the page, clicks and types. Chats are also in the maxedcode app."
+    "message": "It reads this page, clicks and types for you. Everything runs on your maxedcode; the chats are in its app too."
   },
   "placeholder": {
-    "message": "Ask about or act on this page…"
+    "message": "Ask about this page or say what to do"
   },
   "send": {
     "message": "Send"
@@ -54,7 +51,7 @@
     "message": "Plan"
   },
   "ask": {
-    "message": "Ask"
+    "message": "Manual"
   },
   "auto": {
     "message": "Auto"
@@ -69,7 +66,7 @@
     "message": "acts without asking"
   },
   "effortTitle": {
-    "message": "How much the agent thinks before answering — click to cycle: default, none, low, medium, high, ultra"
+    "message": "How much the agent thinks before it answers"
   },
   "thinking": {
     "message": "Thinking"
@@ -181,5 +178,71 @@
   },
   "dirBottom": {
     "message": "to the bottom"
+  },
+  "ideaSum": {
+    "message": "Summarize this page briefly"
+  },
+  "ideaTranslate": {
+    "message": "Translate the main text of this page into English"
+  },
+  "ideaTabs": {
+    "message": "Look at my open tabs and say what each is about"
+  },
+  "modeTitle": {
+    "message": "What the agent may do without asking"
+  },
+  "effort": {
+    "message": "Effort"
+  },
+  "efDefault": {
+    "message": "Default"
+  },
+  "efOff": {
+    "message": "Off"
+  },
+  "efLow": {
+    "message": "Low"
+  },
+  "efMedium": {
+    "message": "Medium"
+  },
+  "efHigh": {
+    "message": "High"
+  },
+  "efUltra": {
+    "message": "Ultra"
+  },
+  "waits": {
+    "message": "The agent reads it after its current step"
+  },
+  "talk": {
+    "message": "Talk to the agent"
+  },
+  "talkEnd": {
+    "message": "End the talk"
+  },
+  "dictate": {
+    "message": "Dictate into the input"
+  },
+  "micOff": {
+    "message": "Microphone off"
+  },
+  "micOn": {
+    "message": "Microphone on"
+  },
+  "hearing": {
+    "message": "Hearing"
+  },
+  "voiceStarting": {
+    "message": "Starting the voice; click to cancel"
+  },
+  "voiceInstall": {
+    "message": "The voice is not set up yet: maxedcode app, Settings → Voice."
+  },
+  "voiceBusy": {
+    "message": "Jarvis is busy with something else"
+  },
+  "voiceFailed": {
+    "message": "The voice did not start"
   }
 }

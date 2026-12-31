@@ -19,6 +19,7 @@ let opened = null            // {opener, id, at}: a tab a click opened (target=_
 const shown = new Map()      // tab id -> timer that hides its frame
 const trail = new Map()      // tab id -> pages the agent read there, for back
 const panels = new Set()     // open side panels (ports)
+let voice = null             // the talk with maxedcode's voice, as the host last told it: {to, on, dictating, state}
 let current = null           // the panel's turn: {run, session, events, done}; a reopened panel replays it
 const EVENTS_KEEP = 4000
 let words = null             // messages of the maxedcode window's language (setLang); none: the browser's language
@@ -55,9 +56,9 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(functi
 chrome.runtime.onConnect.addListener(function (p) {
   if (p.name !== 'panel') return
   panels.add(p)
-  p.onDisconnect.addListener(function () { panels.delete(p) })
+  p.onDisconnect.addListener(function () { panels.delete(p); setTimeout(endTalkUnseen, 1500) })
   p.onMessage.addListener(function (msg) { fromPanel(p, msg) })
-  status().then(function (s) { p.postMessage(Object.assign({ type: 'state', current: current }, s)) })
+  status().then(function (s) { p.postMessage(Object.assign({ type: 'state', current: current, voice: voice }, s)) })
 })
 connect()
 
@@ -67,18 +68,27 @@ function toPanels(msg) {
   panels.forEach(function (p) { try { p.postMessage(msg) } catch (e) { /* closed */ } })
 }
 
+// The talk belongs to the panel of one window: closed for good, it ends (a microphone nobody sees must not stay open)
+function endTalkUnseen() {
+  if (!voice || !(voice.on || voice.dictating || voice.state) || !port) return
+  if (![...panels].some(function (p) { return p.windowId === voice.to })) port.postMessage({ type: 'voice', do: 'off' })
+}
+
 async function fromPanel(p, msg) {
+  if (msg.type === 'here') { p.windowId = msg.windowId; return }
   if (msg.type === 'on') return chrome.storage.local.set({ on: !!msg.on })
+  if (msg.type === 'voice') { if (port && ready) port.postMessage(msg); return }
   if (!port || !ready) return p.postMessage({ type: 'agent', run: msg.run, event: { type: 'exit', code: -1, error: 'not connected' } })
   if (msg.type === 'stop') return port.postMessage({ type: 'stop', run: msg.run })
   if (msg.type === 'approve') return port.postMessage({ type: 'approve', id: msg.id, decision: msg.decision })
+  if (msg.type === 'steer' || msg.type === 'mode') return port.postMessage(msg)
   if (msg.type !== 'run') return
   // "this page" is the tab the user looks at when sending: the agent starts there
   const active = await chrome.tabs.query({ active: true, windowId: msg.windowId })
   const tab = active[0]
   if (tab && !blocked(tab.url)) setAgentTab(tab.id)
   current = { run: msg.run, session: msg.session, events: [], done: false }
-  port.postMessage({ type: 'run', run: msg.run, session: msg.session, prompt: msg.prompt, mode: msg.mode,
+  port.postMessage({ type: 'run', run: msg.run, session: msg.session, prompt: msg.prompt, shown: msg.shown, mode: msg.mode,
     effort: msg.effort, first: msg.first, tab: tab ? { id: tab.id, title: tab.title, url: tab.url } : null })
 }
 
@@ -100,7 +110,7 @@ async function connect() {
   p.onMessage.addListener(fromHost)
   p.onDisconnect.addListener(function () {
     lastError = (chrome.runtime.lastError && chrome.runtime.lastError.message) || ''
-    if (port === p) { port = null; ready = false; badge() }
+    if (port === p) { port = null; ready = false; voice = null; toPanels({ type: 'voice', on: false }); badge() }
     setTimeout(connect, 15000)
   })
   p.postMessage({ type: 'hello', browser: browserName(), version: chrome.runtime.getManifest().version })
@@ -111,6 +121,8 @@ function disconnect() {
   if (port) port.disconnect()
   port = null
   ready = false
+  voice = null
+  toPanels({ type: 'voice', on: false })
   shown.forEach(function (_t, id) { frame(id, false) })
   badge()
 }
@@ -123,6 +135,10 @@ function fromHost(msg) {
     }
     toPanels(msg)
     return
+  }
+  if (msg.type === 'voice') {
+    voice = { to: msg.to, on: msg.on, dictating: msg.dictating, state: msg.state }
+    return toPanels(msg)
   }
   if (msg.type === 'lang' || msg.type === 'ready') setLang(msg.lang)
   if (msg.type === 'lang') return

@@ -8,45 +8,56 @@
 </head>
 <body>
   <header>
-    <img src="icons/icon32.png" alt="">
-    <span class="title">maxedcode</span>
     <span class="dot" id="dot"></span>
-    <span class="grow"></span>
+    <span class="page" id="page"></span>
     <button class="icon" id="new" data-title="newChat">
-      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M12 4.5H7.5a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3V12"/><path d="M17.7 4.2a1.75 1.75 0 0 1 2.5 2.5l-7.4 7.4-3.3.8.8-3.3z"/></svg>
     </button>
-    <button class="icon" id="menu-btn" data-title="settings">
+    <button class="icon" id="menu-btn" data-title="settings" aria-expanded="false">
       <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
     </button>
   </header>
-  <div class="menu" id="menu" hidden>
-    <label class="switch-row"><input type="checkbox" id="on"><span><span data-t="allow"></span><br><span class="sub" data-t="allowSub"></span></span></label>
+  <div class="settings" id="menu" hidden>
+    <label class="switch-row">
+      <span class="info"><span class="name" data-t="allow"></span><span class="sub" data-t="allowSub"></span></span>
+      <input type="checkbox" id="on" role="switch">
+    </label>
   </div>
   <div class="banner" id="banner" hidden></div>
   <main id="log">
     <div class="empty" id="empty">
-      <img src="icons/icon48.png" alt="">
-      <p data-t="emptyHead"></p>
+      <div class="brand"><img src="icons/icon128.png" alt=""><span>maxedcode</span></div>
       <p class="sub" data-t="emptySub"></p>
+      <div class="ideas" id="ideas">
+        <button data-t="ideaSum"></button>
+        <button data-t="ideaTranslate"></button>
+        <button data-t="ideaTabs"></button>
+      </div>
     </div>
   </main>
   <footer>
     <div class="big" id="big" hidden><span id="big-text"></span><button id="big-new" data-t="newChat"></button></div>
-    <div class="box">
+    <div class="note" id="toast" role="status" hidden></div>
+    <div class="box" id="box">
+      <div class="hearing" id="hearing" aria-live="polite" hidden><span class="label" data-t="hearing"></span><span class="words" id="words"></span></div>
       <textarea id="input" rows="2" data-ph="placeholder"></textarea>
-      <button class="send" id="send" data-title="send">
-        <svg viewBox="0 0 24 24" class="arrow"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
-        <svg viewBox="0 0 24 24" class="square"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
-      </button>
-    </div>
-    <div class="modes" id="modes">
-      <button data-mode="plan" data-t="plan"></button>
-      <button data-mode="manual" data-t="ask"></button>
-      <button data-mode="auto" data-t="auto"></button>
-      <button id="effort" class="effort" data-title="effortTitle"></button>
-      <span class="mode-sub" id="mode-sub"></span>
+      <div class="bar">
+        <button class="seat" id="mode" data-title="modeTitle" aria-haspopup="menu"><span></span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+        <button class="seat quiet" id="effort" data-title="effortTitle" aria-haspopup="menu"><span></span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+        <span class="grow"></span>
+        <button class="round" id="mic" data-title="dictate">
+          <svg viewBox="0 0 24 24" class="mic-on"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+          <svg viewBox="0 0 24 24" class="mic-off"><path d="M9 9v2a3 3 0 0 0 4.6 2.5M15 10V6a3 3 0 0 0-5.7-1.3M5.5 11.5a6.5 6.5 0 0 0 10.3 5.3M18.5 11.5a6.5 6.5 0 0 1-.7 2.9M12 18v3M4 4l16 16"/></svg>
+        </button>
+        <button class="round" id="talk" data-title="talk"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
+        <button class="send" id="send" data-title="send">
+          <svg viewBox="0 0 24 24" class="arrow"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
+          <svg viewBox="0 0 24 24" class="square"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+        </button>
+      </div>
     </div>
   </footer>
+  <div class="pop" id="pop" role="menu" hidden></div>
   <script src="panel.js"></script>
 </body>
 </html>

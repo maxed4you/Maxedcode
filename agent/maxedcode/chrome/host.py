@@ -1,4 +1,5 @@
-"""Native messaging host of the maxedcode browser extension. Chrome starts it (stdlib only, no maxedcode imports).
+"""Native messaging host of the maxedcode browser extension. Chrome starts it (stdlib only; maxedcode's voice client is
+imported when a talk starts, never before).
 
 Chrome talks to it over stdin/stdout: a 4-byte little-endian length, then UTF-8 JSON.
 
@@ -8,14 +9,19 @@ Two directions:
   ~/.maxedcode-app/browser/<pid>.json (tools/browser.py reads it).
 - The extension's side panel talks to the agent: {"type": "run"} starts one turn of maxedcode
   (local_agent.py --print --output-format stream-json) in the shared folder, and its events come back as
-  {"type": "agent", "run", "event"}; "stop" ends it, "approve" answers its approval card (the window's protocol).
+  {"type": "agent", "run", "event"}; "stop" ends it, "approve" answers its approval card, "steer" gives the running
+  turn one more message, "mode" switches its mode from the next step (the window's protocol, its control folder).
+- "voice" connects the panel to maxedcode's voice (Voice below): what is said comes back as {"type": "voice", ...}, the
+  panel's turns are read aloud.
 
 Chrome stops the host when the extension disconnects; stdin then ends, a running turn stops and the file is removed.
 """
 import json
 import os
+import queue
 import re
 import secrets
+import shutil
 import socketserver
 import struct
 import subprocess
@@ -34,6 +40,7 @@ HERE = Path(__file__).resolve().parent
 VERSION_FILE = HERE / "extension" / "manifest.json"
 AGENT = HERE.parents[1] / "local_agent.py"                       # this copy of maxedcode
 APPROVALS = Path.home() / ".maxedcode-app" / "approvals"         # as the window's server: headless polls these
+CONTROL = Path.home() / ".maxedcode-app" / "control"             # the running turn's mid-turn asks (AGENT_CONTROL_DIR)
 WORKSPACE_FILE = Path.home() / ".maxedcode-app" / "workspace.txt"
 # Chats without a project, each in its own folder <chats>\<session> (as webapp/server.py work_dir). The window
 # moves chats out of the old shared Documents\maxedcode, so a panel chat run there split into two copies.
@@ -171,7 +178,7 @@ class Bridge:
                 if on_focus:
                     on_focus()
                 continue
-            if kind in ("run", "stop", "approve"):
+            if kind in ("run", "stop", "approve", "steer", "mode", "voice"):
                 if on_panel:
                     on_panel(message)
                 continue
@@ -202,7 +209,9 @@ class Runs:
 
     def __init__(self, bridge, agent=AGENT):
         self.bridge, self.agent = bridge, agent
+        self.voice = Voice(bridge, self)
         self.procs = {}
+        self.sessions = {}        # run -> its chat, while it runs
         self.stopped = set()      # runs the user stopped: they end as "stopped", not as a failure
 
     def handle(self, message):
@@ -213,9 +222,56 @@ class Runs:
             self.stop(str(message.get("run") or ""))
         elif kind == "approve":
             self.approve(str(message.get("id") or ""), str(message.get("decision") or "deny"))
+        elif kind == "steer":
+            self.steer(message)
+        elif kind == "mode":
+            self.switch_mode(str(message.get("run") or ""), str(message.get("mode") or ""))
+        elif kind == "voice":
+            self.voice.handle(message)
 
     def emit(self, run, event):
+        self.voice.line(run, event)
         self.bridge.send({"type": "agent", "run": run, "event": clip_event(event)})
+
+    def control(self, run, name, data):
+        """A file for the running turn, read after its current step (headless control_poll) -> False: no such turn."""
+        session = self.sessions.get(run)
+        if not session:
+            return False
+        try:
+            path = CONTROL / session / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError:
+            return False
+        return True
+
+    def steer(self, message):
+        """A message typed or said while the turn works. One no turn takes any more goes back to the panel."""
+        run, text = str(message.get("run") or ""), str(message.get("text") or "").strip()
+        shown = str(message.get("shown") or text)
+        rid = f"steer-{time.time_ns()}"
+        if text and not self.control(run, rid + ".json", {"id": rid, "text": text, "shown": shown}):
+            self.emit(run, {"type": "steer_left", "items": [{"text": text, "shown": shown}]})
+
+    def switch_mode(self, run, mode):
+        self.voice.mode(mode)
+        if mode in MODES:
+            self.control(run, "mode.json", {"mode": mode})
+
+    def unread(self, session):
+        """The messages the turn ended without reading, oldest first; the chat's control folder is emptied."""
+        left = []
+        for path in sorted((CONTROL / session).glob("steer-*.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                left.append({"text": str(data["text"]), "shown": str(data.get("shown") or data["text"])})
+            except (OSError, ValueError, KeyError):
+                continue
+        shutil.rmtree(CONTROL / session, ignore_errors=True)
+        return left
 
     def prompt(self, message):
         tab = message.get("tab") or {}
@@ -243,6 +299,8 @@ class Runs:
         try:
             if not re.fullmatch(r"app-[\w-]{1,80}", session, re.ASCII):
                 raise OSError(f"bad session id: {session!r}")
+            self.unread(session)                 # what a killed turn left there is not this one's
+            env["AGENT_CONTROL_DIR"] = str(CONTROL / session)
             proc = subprocess.Popen(self.command(message), cwd=str(chat_folder(session)), env=env,
                                     **({} if os.name == "nt" else {"start_new_session": True}),
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -255,6 +313,8 @@ class Runs:
             self.emit(run, {"type": "exit", "code": -1, "why": "start", "error": str(error)})
             return
         self.procs[run] = proc
+        self.sessions[run] = session
+        self.voice.started(run, str(message.get("shown") or message.get("prompt") or ""))
         errors = []
         threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True).start()
         for line in proc.stdout:
@@ -267,6 +327,10 @@ class Runs:
                 continue
         code = proc.wait()
         self.procs.pop(run, None)
+        self.sessions.pop(run, None)
+        left = self.unread(session)
+        if left:
+            self.emit(run, {"type": "steer_left", "items": left})
         try:
             chat_folder(session).rmdir()      # only when the turn left it empty, as the window does
         except OSError:
@@ -275,7 +339,7 @@ class Runs:
         if run in self.stopped:      # killed by Stop: the panel says "stopped" for code 1 without an error
             self.stopped.discard(run)
             code, tail = 1, ""
-        self.emit(run, {"type": "exit", "code": code, "error": tail if code else ""})
+        self.emit(run, {"type": "exit", "code": code, "error": tail if code else "", "stopped": code == 1 and not tail})
 
     def stop(self, run):
         proc = self.procs.get(run)
@@ -299,8 +363,236 @@ class Runs:
         (APPROVALS / f"{rid}.json").write_text(json.dumps({"decision": decision}), encoding="utf-8")
 
     def stop_all(self):
+        self.voice.off()
         for run in list(self.procs):
             self.stop(run)
+
+
+def voice_client():
+    """maxedcode.voice.client of this copy (stdlib only, but it is not next to this file: Chrome starts us with -I)."""
+    if str(HERE.parents[1]) not in sys.path:
+        sys.path.insert(0, str(HERE.parents[1]))
+    from maxedcode.voice import client
+    return client
+
+
+class Voice:
+    """The panel's talk with maxedcode's voice, the process that owns the microphone and the speakers (maxedcode/voice), as
+    the window has it: what is said goes to the panel, its turn is read aloud. Everything the panel shows comes as
+    {"type": "voice", "to": <its window>, "on": talking, "dictating", "state", "event"}."""
+    TEXT_EVERY = 0.12       # s: streamed text goes to the voice in pieces
+    THINK_EVERY = 2.5       # s: the reasoning goes to the second voice this often at most
+
+    def __init__(self, bridge, runs, client=voice_client):
+        self.bridge, self.runs, self.client = bridge, runs, client
+        self.name = f"browser-{os.getpid()}"
+        self.on, self.dictating, self.state = False, False, ""
+        self.to = None                  # the browser window whose panel talks
+        self.run = ""                   # the turn that is read aloud
+        self.lines = queue.Queue()
+        self.thought, self.thought_at = "", 0.0
+        self.mark = None                # the one loop that follows the voice's events
+        self.lock = threading.Lock()    # one button at a time
+        self.reader = None
+
+    def handle(self, message):
+        what = message.get("do")
+        if what == "mode":
+            return self.mode(str(message.get("mode") or ""))
+        threading.Thread(target=self.press, args=(what, message), daemon=True).start()
+
+    def press(self, what, message):
+        """A button of the panel: talk (starts or ends one), dictate (into the input; in a talk: the microphone), off."""
+        if self.lock.locked():          # it loads: a click meanwhile (or the panel closed) takes it back
+            if self.state == "starting":
+                self.client().stop()
+            return
+        if what == "off":
+            return self.off()
+        with self.lock:
+            try:
+                if what == "talk":
+                    self.off() if self.on else self.talk(message)
+                elif what == "dictate" and self.on:
+                    self.client().call("mute", on=self.state != "off")
+                elif what == "dictate":
+                    self.dictate(message)
+            except Exception as error:  # a voice of another version, a broken file: said, the panel's chat goes on
+                log(f"voice: {type(error).__name__}: {error}")
+                self.over(error=str(error) or type(error).__name__)
+
+    def tell(self, **more):
+        try:
+            self.bridge.send({"type": "voice", "to": self.to, "on": self.on, "dictating": self.dictating, "state": self.state, **more})
+        except OSError:
+            pass                        # the browser is gone
+
+    def ready(self, client):
+        """The voice runs; not installed: the panel says where to turn it on."""
+        if client.running():
+            return True
+        if not client.install.ready():
+            self.tell(error="install")
+            return False
+        self.state = "starting"
+        self.tell()
+        from maxedcode.settings import sections
+        error = client.start(session=not sections.get("voice").get("auto_start"))
+        self.state = ""
+        if error:
+            self.over(error="" if error == "stopped" else error)
+        return not error
+
+    def talk(self, message):
+        client = self.client()
+        self.to = message.get("windowId")
+        if self.dictating:
+            client.call("dictate", on=False)
+            self.dictating = False
+        if not self.ready(client):
+            return
+        start = (client.events(-1, 0) or {}).get("next", -1)
+        got = client.call("attach", name=self.name) or {"error": "it does not answer"}
+        if got.get("error"):
+            return self.over(error=got["error"])
+        self.on = True
+        self.mode(str(message.get("mode") or ""))
+        self.follow(client, start)
+        client.call("listen")
+        self.tell()
+
+    def dictate(self, message):
+        client = self.client()
+        self.to = message.get("windowId")
+        if self.dictating:
+            self.dictating = False
+            client.call("dictate", on=False)
+            return self.tell()
+        if not self.ready(client):
+            return
+        start = (client.events(-1, 0) or {}).get("next", -1)
+        got = client.call("dictate", on=True) or {"error": "it does not answer"}
+        if got.get("error"):
+            return self.over(error=got["error"])
+        self.dictating = True
+        self.follow(client, start)
+        self.tell()
+
+    def off(self):
+        """The talk ends (its button, the panel closed, the browser closed); a voice started for it ends too."""
+        was_on, was_dictating = self.on, self.dictating
+        if was_on or was_dictating:
+            client = self.client()
+            self.over()
+            if was_dictating:
+                client.call("dictate", on=False)
+            if was_on:
+                client.call("detach", name=self.name)
+
+    def over(self, **more):
+        self.on = self.dictating = False
+        self.state, self.run, self.mark = "", "", None
+        self.tell(**more)
+
+    def mode(self, mode):
+        if self.on and mode in MODES:
+            self.client().call("mode", mode=mode)
+
+    # ── what it heard ──
+
+    def follow(self, client, start):
+        self.mark = mark = object()
+        threading.Thread(target=self.listen, args=(client, start, mark), daemon=True).start()
+
+    def listen(self, client, at, mark):
+        while self.mark is mark:
+            got = client.events(at, 20, self.name)
+            if self.mark is not mark:
+                return
+            if got is None or "events" not in got:
+                return self.over()      # it was closed
+            at = got["next"]
+            for event in got["events"]:
+                self.heard(event)
+
+    def heard(self, event):
+        kind = event.get("type")
+        if kind == "approve":           # "yes" / "no" said to an approval card
+            self.runs.approve(str(event.get("id") or ""), "allow" if event.get("ok") else "deny")
+        elif kind == "quit" or kind == "attached" and self.on and event.get("name") != self.name:
+            self.over()                 # closed, or another window took it over
+        elif kind == "state":
+            self.state = str(event.get("state") or "")
+            if self.dictating and self.state not in ("dictate", "speak"):
+                self.dictating = False
+                if not self.on:
+                    self.mark = None
+            self.tell()
+        elif kind == "error":
+            self.tell(error=(str(event.get("text") or "").strip().splitlines() or [""])[-1])
+        elif kind in ("command", "stop", "hearing", "dictation", "side"):
+            self.tell(event=event)
+
+    # ── the panel's turn, read aloud ──
+
+    def started(self, run, prompt):
+        if self.on:
+            self.run = run
+            if not (self.reader and self.reader.is_alive()):
+                self.reader = threading.Thread(target=self.read, daemon=True)
+                self.reader.start()
+            self.lines.put({"phase": "start", "prompt": prompt})
+
+    def line(self, run, event):
+        """One event of a turn: what the voice is told about it."""
+        if not self.on or run != self.run:
+            return
+        kind = event.get("type")
+        if kind == "delta":
+            if event.get("reset"):
+                self.lines.put({"phase": "reset"})
+            elif event.get("text"):
+                self.lines.put({"phase": "delta", "text": str(event["text"])})
+            if event.get("reasoning"):
+                self.thought = (self.thought + str(event["reasoning"]))[-1500:]
+                if time.monotonic() - self.thought_at > self.THINK_EVERY:
+                    self.lines.put({"phase": "think", "text": self.thought})
+                    self.thought, self.thought_at = "", time.monotonic()
+        elif kind == "assistant":
+            message = event.get("message") or {}
+            calls = [{"name": (c.get("function") or {}).get("name"), "arguments": str((c.get("function") or {}).get("arguments") or "")[:200]}
+                     for c in message.get("tool_calls") or []]
+            self.lines.put({"phase": "message", "text": str(message.get("content") or ""), "calls": calls})
+        elif kind == "result":
+            self.lines.put({"phase": "result", "text": str(event.get("result") or "")})
+        elif kind == "approval":
+            self.lines.put({"phase": "approval", "id": event.get("id"), "tool": event.get("tool"), "input": event.get("input") or {}})
+        elif kind == "approval_result":
+            self.lines.put({"phase": "approved"})
+        elif kind == "exit":
+            self.lines.put({"phase": "end", "error": "?" if event.get("code") and not event.get("stopped") else "",
+                            "stopped": bool(event.get("stopped"))})
+            self.run = ""
+
+    def read(self):
+        """Sends the lines one after another (a sentence must not overtake the one before it), text in pieces."""
+        client, after = self.client(), None
+        while True:
+            line, after = after or self.lines.get(), None
+            until = time.monotonic() + self.TEXT_EVERY
+            while line["phase"] == "delta" and after is None:
+                try:
+                    more = self.lines.get(timeout=max(0.0, until - time.monotonic()))
+                except queue.Empty:
+                    break
+                if more["phase"] == "delta":
+                    line = {**line, "text": line["text"] + more["text"]}
+                else:
+                    after = more
+            try:
+                client.call("turn", **line)
+            except Exception as error:      # the turn itself never waits for its voice
+                log(f"voice: {type(error).__name__}: {error}")
 
 
 def serve(bridge, token):
