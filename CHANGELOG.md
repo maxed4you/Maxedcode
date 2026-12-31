@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
 
 - Start models opens over the input, from the model button: the last starts, every model and own way of the programs on this PC,
   the context and Start in one small window. The full settings are one click further.
@@ -81,6 +81,12 @@
 - Installing packages is no longer stopped as "one check too many".
 - The app window answers only its own page, not other pages open on this computer.
 - Renaming a chat can no longer empty its file; a global memory note goes to the global memory.
+- npm: `npm install -g maxedcode`, then `maxedcode`: the first start installs by itself, with nothing asked, and goes on to
+  what you typed. It takes the model server that runs on this computer; the setup window is `maxedcode setup` now.
+- The second Windows window (WebView2, C#) is gone: the app window is Electron. Where Electron cannot be had, the app opens
+  in a window of Edge or in your browser.
+
+From Katana (https://github.com/flashpuller/Katana, Apache-2.0), which is based on maxedcode 2.0.0:
 
 - App window, narrow: the chat keeps its place (long names are cut, buttons stay whole), the sidebar folds and opens
   over the chat, the side panel opens under the chat's header, the settings' sections are icons. A sidebar whose width
@@ -89,16 +95,10 @@
 - Windows: starting Ollama no longer opens a row of terminal windows.
 - The chat's menu ("More actions") opens the console of the model server that runs (Strata, Basalt, llama.cpp ...) in the
   browser; a new chat has it too. A button's tooltip no longer comes back over the menu it opened.
-- npm: `npm install -g maxedcode`, then `maxedcode`: the first start installs by itself, with nothing asked, and goes on to
-  what you typed. It takes the model server that runs on this computer; the setup window is `maxedcode setup` now.
-- The second Windows window (WebView2, C#) is gone: the app window is Electron. Where Electron cannot be had, the app opens
-  in a window of Edge or in your browser.
 - For developers: one build for every system, a click on `build.cmd` (Windows) or `build.command` (macOS, Linux); the
   results are in `build/`.
 - For developers: the agent's modules are in folders by domain (`turn`, `models`, `settings`, `knowledge`, `tools`, `tui`,
   `webapp`); `python -m maxedcode.launch` is now `python -m maxedcode.models.launch`, and so on.
-
-These changes come from Katana (https://github.com/flashpuller/Katana, Apache-2.0), which is based on maxedcode 2.0.0.
 
 ## 2.0.1
 
