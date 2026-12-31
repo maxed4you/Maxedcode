@@ -4,11 +4,7 @@
 }
 @if (folderCli.data(); as data) {
   <mx-settings-group [title]="'setNewRule' | language">
-    <div class="set-add">
-      <mx-pick-button [options]="kindOptions()" [formField]="ruleForm.kind" />
-      <input class="field" spellcheck="false" [placeholder]="'rulePh' | language" [formField]="ruleForm.rule" (keydown.enter)="add()" />
-      <button type="button" class="btn small" [disabled]="!newRule().rule.trim()" (click)="add()">{{ 'add' | language }}</button>
-    </div>
+    <mx-rule-form />
   </mx-settings-group>
   @for (group of groups(); track group.kind) {
     <mx-settings-group [title]="group.title">

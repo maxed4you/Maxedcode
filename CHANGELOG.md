@@ -8,6 +8,9 @@
 - Settings take the whole window: a map of all sections with how each is set now, a search that leads to the very row, tabs
   in the long sections (Connection, Tools, Voice). Everything is kept at once, there is no Save button; a removed rule or
   agent can be taken back, removing an MCP server asks first. The voice is turned on in Settings → Voice.
+- Settings are clicked, not typed: the voice's hotkey is set by pressing it, numbers have - and +, limits are picked from a list,
+  a permission rule is put together from a tool and a command, ready-made MCP servers are one click, a key has a Paste button.
+- A model that always thinks (Muse Glimmer) says so under the effort track instead of silently having no Off.
 
 - App window, narrow: the chat keeps its place (long names are cut, buttons stay whole), the sidebar folds and opens
   over the chat, the side panel opens under the chat's header, the settings' sections are icons. A sidebar whose width

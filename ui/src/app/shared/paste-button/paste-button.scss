@@ -1,0 +1,7 @@
+@use 'controls';
+
+@include controls.buttons;
+
+:host {
+  flex: none;
+}

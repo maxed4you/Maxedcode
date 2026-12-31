@@ -1,0 +1,17 @@
+@if (value() && !disabled()) {
+  <button type="button" class="btn" [title]="'byDefault' | language" (click)="changed.emit('')"><mx-icon name="refresh" size="s14" /></button>
+}
+<div class="box" [class.off]="disabled()">
+  <button type="button" class="btn" [title]="'less' | language" [disabled]="disabled() || number() <= min()" (click)="by(-1)">−</button>
+  <input
+    #field
+    inputmode="decimal"
+    spellcheck="false"
+    [attr.aria-label]="label()"
+    [disabled]="disabled()"
+    [placeholder]="usual()"
+    [value]="value()"
+    (change)="typed(field)"
+  />
+  <button type="button" class="btn" [title]="'more' | language" [disabled]="disabled() || number() >= max()" (click)="by(1)">+</button>
+</div>

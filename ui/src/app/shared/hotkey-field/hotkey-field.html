@@ -1,0 +1,19 @@
+<button
+  type="button"
+  class="keys"
+  [class.listening]="listening()"
+  [attr.aria-label]="label()"
+  (click)="listen()"
+  (keydown)="pressed($event)"
+  (keyup)="released($event)"
+  (blur)="stop()"
+>
+  @if (listening()) {
+    {{ heldShown() ? heldShown() + ' + …' : ('hotkeyPress' | language) }}
+  } @else {
+    {{ shown() || ('hotkeyNone' | language) }}
+  }
+</button>
+@if (value() && !listening()) {
+  <button type="button" class="clear" [title]="'remove' | language" (click)="value.set('')"><mx-icon name="x" size="s14" /></button>
+}

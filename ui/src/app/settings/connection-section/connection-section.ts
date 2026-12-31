@@ -9,6 +9,7 @@ import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Launcher } from '../../launch/launcher';
 import { Layout } from '../../layout/layout';
+import { PasteButton } from '../../shared/paste-button/paste-button';
 import { PickButton } from '../../shared/pick-button/pick-button';
 import { ConnectionNow } from '../connection-now/connection-now';
 import { SectionHead } from '../section-head/section-head';
@@ -29,7 +30,7 @@ function sameServer(a: string, b: string): boolean {
  * a cloud API with its provider, key and model.
  */
 @Component({
-  imports: [ConnectionNow, FormField, LanguagePipe, PickButton, SectionHead, ServerRow, SettingRow, SettingsGroup, SettingsTabs],
+  imports: [ConnectionNow, FormField, LanguagePipe, PasteButton, PickButton, SectionHead, ServerRow, SettingRow, SettingsGroup, SettingsTabs],
   selector: 'mx-connection-section',
   styleUrl: './connection-section.scss',
   templateUrl: './connection-section.html',
@@ -117,6 +118,16 @@ export class ConnectionSection implements OnInit {
   protected startIt(server: FoundServer): void {
     this.launcher.shownKind.set(server.kind ?? '');
     this.layout.openSettings('launch');
+  }
+
+  protected pasteKey(key: string): void {
+    this.cloud.update((now) => ({ ...now, api_key: key }));
+  }
+
+  /** The servers of the other computers: found, they are in the first tab, one click each. */
+  protected async lookOnNetwork(): Promise<void> {
+    await this.servers.scanNetwork();
+    this.shown.set('here');
   }
 
   protected recentName(recent: RecentServer): string {

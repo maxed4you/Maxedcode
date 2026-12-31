@@ -1,23 +1,27 @@
 <div class="set-editor">
   <label class="set-field">
+    <span>{{ 'cloudKeyLbl' | language }}</span>
+    <span class="with-button">
+      <input class="field" type="password" autocomplete="off" [placeholder]="'cloudKeyPh' | language" [formField]="accountForm.key" (keydown.enter)="add()" />
+      <mx-paste-button (pasted)="put({ key: $event })" />
+    </span>
+  </label>
+  <label class="set-field">
     <span>{{ 'cloudProvider' | language }}</span>
     <mx-pick-button [options]="providerOptions()" [formField]="accountForm.provider" />
   </label>
-  <label class="set-field">
-    <span>{{ 'cloudBaseUrl' | language }}</span>
-    <input class="field" spellcheck="false" [placeholder]="'cloudBasePh' | language" [formField]="accountForm.endpoint" />
-  </label>
-  <label class="set-field">
-    <span>{{ 'cloudKeyLbl' | language }}</span>
-    <input class="field" type="password" autocomplete="off" [placeholder]="'cloudKeyPh' | language" [formField]="accountForm.key" />
-  </label>
-  <label class="set-field">
-    <span>{{ 'cloudModelLbl' | language }}</span>
-    <input class="field" spellcheck="false" [placeholder]="'cloudModelPh' | language" [formField]="accountForm.model" />
-  </label>
-  <p class="set-hint">{{ 'cloudKeySafe' | language }}</p>
+  @if (account().provider === custom) {
+    <label class="set-field">
+      <span>{{ 'cloudBaseUrl' | language }}</span>
+      <span class="with-button">
+        <input class="field" spellcheck="false" [placeholder]="'cloudBasePh' | language" [formField]="accountForm.endpoint" />
+        <mx-paste-button (pasted)="put({ endpoint: $event })" />
+      </span>
+    </label>
+  }
+  <p class="set-hint">{{ 'cloudModelLater' | language }} {{ 'cloudKeySafe' | language }}</p>
   <div class="acts">
     <button type="button" class="btn small outline" (click)="closed.emit()">{{ 'cancel' | language }}</button>
-    <button type="button" class="btn small" (click)="add()">{{ 'add' | language }}</button>
+    <button type="button" class="btn small" [disabled]="!account().key.trim() || (account().provider === custom && !account().endpoint.trim())" (click)="add()">{{ 'add' | language }}</button>
   </div>
 </div>

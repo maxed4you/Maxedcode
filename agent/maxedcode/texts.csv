@@ -186,10 +186,32 @@ mcpRemoveAsk,"Remove the MCP server ""{name}""? Its settings in mcp.json go with
 outsideAgents,Outside agents,Внешние агенты
 setLimits,Limits of an answer,Ограничения ответа
 agentTimeout,Wait for an answer,Ждать ответ
-agentTimeoutSub,"Seconds, 10–3600","Секунд, 10–3600"
+agentTimeoutSub,How long to wait for the outside agent,Сколько ждать внешнего агента
 agentOut,Length of an answer,Длина ответа
-agentOutSub,"Characters, 500–200000","Символов, 500–200000"
+agentOutSub,"How much of its answer to take, in characters","Сколько взять из его ответа, в символах"
 addrTab,Another address,Другой адрес
+hotkeyPress,Press the keys…,Нажмите сочетание…
+hotkeyNone,Not set,Не задано
+less,Less,Меньше
+more,More,Больше
+paste,Paste,Вставить
+pasteEmpty,There is no text on the clipboard,В буфере обмена нет текста
+minutes,min,мин
+ruleDo_allow,Allow,Разрешать
+ruleDo_ask,Ask,Спрашивать
+ruleDo_deny,Forbid,Запрещать
+ruleFor_run,Commands,Команды
+ruleFor_write,Any change of files,Любые правки файлов
+ruleFor_read,Any reading of files,Любое чтение файлов
+ruleByHand,Write the rule by hand…,Написать правило вручную…
+ruleCommand,how the command begins,с чего начинается команда
+ruleAny,any command,любая команда
+cloudModelLater,The model is picked on its card once the key is added.,"Модель выберете на карточке, когда ключ добавится."
+mcpPresets,Ready-made (Node.js is needed):,Готовые (нужен Node.js):
+mcpFiles,Files of a folder…,Файлы папки…
+mcpPlaywright,Playwright browser,Браузер Playwright
+mcpContext7,Library docs (Context7),Документация библиотек (Context7)
+mcpFolder,The folder this server may work in,"Папка, в которой сможет работать этот сервер"
 setHowTo,How to connect,Как подключить
 setOnce,One download,Нужно скачать один раз
 voice.tabJarvis,Jarvis,Джарвис

@@ -23,15 +23,14 @@
     <mx-settings-group [title]="'setSampling' | language" [hint]="(noSampling() ? 'noSampling' : 'setSamplingSub') | language">
       @for (field of sampling; track field.key) {
         <mx-setting-row [label]="field.key === 'temperature' ? ('temperature' | language) : field.key" [sub]="field.hintKey | language">
-          <input
-            class="field num"
-            inputmode="decimal"
-            spellcheck="false"
-            [attr.aria-label]="field.key"
-            [disabled]="noSampling()"
-            [placeholder]="placeholder(field.key)"
+          <mx-number-field
+            [label]="field.key"
             [value]="saved()[field.key]"
-            (change)="keep(field.key, $any($event.target).value)"
+            [usual]="placeholder(field.key)"
+            [step]="field.step"
+            [max]="field.max"
+            [disabled]="noSampling()"
+            (changed)="keep(field.key, $event)"
           />
         </mx-setting-row>
       }

@@ -4,6 +4,7 @@
 @include settings.look;
 @include controls.tags;
 
-.set-add {
+.set-add,
+.set-free {
   border-top: 1px solid var(--line);
 }

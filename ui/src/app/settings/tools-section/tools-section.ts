@@ -6,8 +6,10 @@ import { LanguagePipe } from '../../language/language-pipe';
 import { Layout } from '../../layout/layout';
 import { Panel } from '../../panel/panel';
 import { Icon } from '../../shared/icon/icon';
+import { PickButton } from '../../shared/pick-button/pick-button';
 import { Toasts } from '../../shared/toast/toasts';
 import { FilesNote } from '../files-note/files-note';
+import { numberOptions } from '../number-options';
 import { SectionHead } from '../section-head/section-head';
 import { SettingRow } from '../setting-row/setting-row';
 import { SettingsGroup } from '../settings-group/settings-group';
@@ -40,7 +42,7 @@ const UNDO_TIME = 7000; // ms
  * each. A row with a file opens it; outside agents (programs such as Claude Code) are added and removed here.
  */
 @Component({
-  imports: [FilesNote, FormField, Icon, LanguagePipe, SectionHead, SettingRow, SettingsGroup, SettingsItem, SettingsTabs],
+  imports: [FilesNote, FormField, Icon, LanguagePipe, PickButton, SectionHead, SettingRow, SettingsGroup, SettingsItem, SettingsTabs],
   selector: 'mx-tools-section',
   styleUrl: './tools-section.scss',
   templateUrl: './tools-section.html',
@@ -75,6 +77,16 @@ export class ToolsSection {
     return PRESETS.filter((preset) => !names.has(preset.name));
   });
 
+  /** How long to wait for an outside agent, and how much of its answer to take. */
+  protected readonly timeouts = computed(() =>
+    numberOptions([60, 120, 300, 600, 1800, 3600], this.folderCli.data()?.agent_timeout, (n) =>
+      n % 60 ? `${n} ${this.language.text('voice.sec')}` : `${n / 60} ${this.language.text('minutes')}`,
+    ),
+  );
+  protected readonly lengths = computed(() =>
+    numberOptions([2000, 8000, 20000, 50000, 200000], this.folderCli.data()?.agent_out, (n) => n.toLocaleString(this.language.code())),
+  );
+
   /** The outside agent being added. */
   protected readonly newAgent = signal({ name: '', command: '' });
   protected readonly agentForm = form(this.newAgent);
@@ -108,7 +120,7 @@ export class ToolsSection {
     }
   }
 
-  /** The outside agents' limits: each is kept when its field is left (empty: the usual one). */
+  /** The outside agents' limits: each is kept as it is picked. */
   protected async keepLimits(change: { timeout?: string; out?: string }): Promise<void> {
     const data = this.folderCli.data();
     const now = { timeout: String(data?.agent_timeout ?? ''), out: String(data?.agent_out ?? ''), ...change };

@@ -1,0 +1,49 @@
+@use 'controls';
+
+:host {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  border-radius: var(--r-s);
+  box-shadow: inset 0 0 0 1px var(--line2);
+
+  &:focus-within {
+    box-shadow: inset 0 0 0 1px var(--muted);
+  }
+
+  &.off {
+    opacity: 0.5;
+  }
+}
+
+.btn {
+  @include controls.icon-button(30px);
+  font-size: 16px;
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+input {
+  width: 52px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  text-align: center;
+  color: var(--strong);
+  font-variant-numeric: tabular-nums;
+
+  &::placeholder {
+    color: var(--faint);
+    opacity: 1;
+  }
+}

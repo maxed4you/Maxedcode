@@ -16,7 +16,7 @@
   flex-direction: column;
   gap: 6px;
 
-  > span {
+  > span:first-child {
     font-size: 12px;
     line-height: 18px;
     font-weight: 500;
@@ -25,6 +25,8 @@
 
   .field {
     width: 100%;
+    flex: 1;
+    min-width: 0;
   }
 
   mx-pick-button {
@@ -42,5 +44,11 @@
 .acts {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
+}
+
+// a field and the button that fills it
+.with-button {
+  display: flex;
   gap: 8px;
 }

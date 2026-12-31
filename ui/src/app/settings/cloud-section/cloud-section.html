@@ -20,7 +20,7 @@
       <mx-toggle-switch [label]="'cloudAutoSend' | language" [checked]="data.auto_approve" (checkedChange)="cloud.act({ do: 'options', auto_approve: $event })" />
     </mx-setting-row>
     <mx-setting-row [label]="'cloudTokens' | language" [sub]="'cloudTokensSub' | language">
-      <input class="field num" inputmode="numeric" [attr.aria-label]="'cloudTokens' | language" [value]="data.max_tokens ?? ''" (change)="cloud.act({ do: 'options', max_tokens: $any($event.target).value })" />
+      <mx-pick-button [options]="lengths()" [value]="'' + (data.max_tokens ?? 8192)" (valueChange)="cloud.act({ do: 'options', max_tokens: $event })" />
     </mx-setting-row>
   </mx-settings-group>
 

@@ -4,6 +4,7 @@ import { EffortTrack } from '../../chat/composer/effort-track/effort-track';
 import { fitEffort } from '../../chat/composer/fit-effort';
 import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
+import { NumberField } from '../../shared/number-field/number-field';
 import { Toasts } from '../../shared/toast/toasts';
 import { SectionHead } from '../section-head/section-head';
 import { SettingRow } from '../setting-row/setting-row';
@@ -11,16 +12,16 @@ import { SettingsGroup } from '../settings-group/settings-group';
 
 /** The sampling fields of the terminal's /sampling: empty is what the model's settings or the defaults give. */
 const SAMPLING = [
-  { key: 'temperature', hintKey: 'temperatureSub' },
-  { key: 'top_p', hintKey: 'topPSub' },
-  { key: 'top_k', hintKey: 'topKSub' },
-  { key: 'min_p', hintKey: 'minPSub' },
+  { key: 'temperature', hintKey: 'temperatureSub', step: 0.1, max: 2 },
+  { key: 'top_p', hintKey: 'topPSub', step: 0.05, max: 1 },
+  { key: 'top_k', hintKey: 'topKSub', step: 5, max: 1000 },
+  { key: 'min_p', hintKey: 'minPSub', step: 0.01, max: 1 },
 ] as const;
 const SLIDE_WAIT = 350; // ms: the level is kept once the slider has stopped
 
 /** Settings -> Answers: the default effort level and the sampling of the model; each change goes to answers.json at once. */
 @Component({
-  imports: [EffortTrack, LanguagePipe, SectionHead, SettingRow, SettingsGroup],
+  imports: [EffortTrack, LanguagePipe, NumberField, SectionHead, SettingRow, SettingsGroup],
   selector: 'mx-answers-section',
   styleUrl: './answers-section.scss',
   templateUrl: './answers-section.html',
@@ -71,7 +72,7 @@ export class AnswersSection implements OnDestroy {
   }
 
   protected async keep(key: string, value: string): Promise<void> {
-    if (await this.save(key, value.trim().replace(',', '.'))) this.toasts.show(this.language.text('saved'));
+    if (await this.save(key, value)) this.toasts.show(this.language.text('saved'));
   }
 
   private async saveEffort(): Promise<void> {

@@ -1,0 +1,31 @@
+@use 'controls';
+
+:host {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.keys {
+  min-width: 170px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--r-s);
+  box-shadow: inset 0 0 0 1px var(--line2);
+  text-align: center;
+  color: var(--strong);
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &.listening {
+    box-shadow: inset 0 0 0 1px var(--accent);
+    color: var(--accent-hi);
+    outline: 0;
+  }
+}
+
+.clear {
+  @include controls.icon-button;
+}

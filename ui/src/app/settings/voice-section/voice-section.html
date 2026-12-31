@@ -64,7 +64,7 @@
               <input class="field" spellcheck="false" [attr.aria-label]="'voice.word' | language" [placeholder]="info.names ?? ''" [formField]="fieldsForm.word" (change)="set({ word: fields().word })" />
             </mx-setting-row>
             <mx-setting-row [label]="'voice.hotkey' | language" [sub]="'voice.hotkeySub' | language">
-              <input class="field" spellcheck="false" [attr.aria-label]="'voice.hotkey' | language" [formField]="fieldsForm.hotkey" (change)="set({ hotkey: fields().hotkey })" />
+              <mx-hotkey-field [label]="'voice.hotkey' | language" [value]="value('hotkey')" (valueChange)="set({ hotkey: $event })" />
             </mx-setting-row>
             <mx-setting-row [label]="'voice.orb' | language" [sub]="'voice.orbSub' | language">
               <mx-pick-button [options]="orbs()" [value]="value('orb')" (valueChange)="set({ orb: $event })" />

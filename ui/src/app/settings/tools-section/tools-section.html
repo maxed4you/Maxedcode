@@ -41,10 +41,10 @@
   @if (shown() === 'outside') {
     <mx-settings-group [title]="'setLimits' | language">
       <mx-setting-row [label]="'agentTimeout' | language" [sub]="'agentTimeoutSub' | language">
-        <input class="field num" inputmode="numeric" placeholder="300" [attr.aria-label]="'agentTimeout' | language" [value]="data.agent_timeout ?? ''" (change)="keepLimits({ timeout: $any($event.target).value })" />
+        <mx-pick-button [options]="timeouts()" [value]="'' + (data.agent_timeout ?? 300)" (valueChange)="keepLimits({ timeout: $event })" />
       </mx-setting-row>
       <mx-setting-row [label]="'agentOut' | language" [sub]="'agentOutSub' | language">
-        <input class="field num" inputmode="numeric" placeholder="8000" [attr.aria-label]="'agentOut' | language" [value]="data.agent_out ?? ''" (change)="keepLimits({ out: $any($event.target).value })" />
+        <mx-pick-button [options]="lengths()" [value]="'' + (data.agent_out ?? 8000)" (valueChange)="keepLimits({ out: $event })" />
       </mx-setting-row>
     </mx-settings-group>
   }

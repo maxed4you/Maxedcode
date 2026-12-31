@@ -26,6 +26,14 @@
       <input class="field" spellcheck="false" [placeholder]="'mcpCmd' | language" [formField]="serverForm.command" (keydown.enter)="add()" />
       <button type="button" class="btn small" [disabled]="!newServer().name.trim() || !newServer().command.trim()" (click)="add()">{{ 'add' | language }}</button>
     </div>
+    @if (presets().length) {
+      <div class="set-free set-buttons">
+        <span class="set-hint">{{ 'mcpPresets' | language }}</span>
+        @for (preset of presets(); track preset.name) {
+          <button type="button" class="btn small outline" [title]="preset.command" (click)="addPreset(preset)">{{ preset.textKey | language }}</button>
+        }
+      </div>
+    }
   </mx-settings-group>
   <mx-files-note [paths]="[data.files['mcp']]" />
 } @else {

@@ -5,6 +5,7 @@ import { Language } from '../../language/language';
 import { LanguagePipe } from '../../language/language-pipe';
 import { Layout } from '../../layout/layout';
 import { ChoiceBar } from '../../shared/choice-bar/choice-bar';
+import { HotkeyField } from '../../shared/hotkey-field/hotkey-field';
 import { PickOption } from '../../shared/pick-button/interfaces/pick-option';
 import { PickButton } from '../../shared/pick-button/pick-button';
 import { Toasts } from '../../shared/toast/toasts';
@@ -39,7 +40,7 @@ const WAVE = Array.from({ length: 64 }, (_, n) => {
  * (the language, the owner's voice, the microphone), how it speaks, what it says while the agent works, what it may do.
  */
 @Component({
-  imports: [ChoiceBar, FormField, LanguagePipe, PickButton, SectionHead, SettingRow, SettingsGroup, SettingsTabs, ToggleSwitch],
+  imports: [ChoiceBar, FormField, HotkeyField, LanguagePipe, PickButton, SectionHead, SettingRow, SettingsGroup, SettingsTabs, ToggleSwitch],
   selector: 'mx-voice-section',
   styleUrl: './voice-section.scss',
   templateUrl: './voice-section.html',
@@ -67,11 +68,8 @@ export class VoiceSection implements OnInit, OnDestroy {
   protected readonly computer = computed(() => !!this.agentSettings.answer()?.values['computer_tool']);
   protected readonly setting = (key: string) => this.info()?.settings[key];
 
-  /** The text fields, as saved until changed (saved when left). */
-  protected readonly fields = linkedSignal(() => ({
-    word: String(this.info()?.settings['word'] ?? ''),
-    hotkey: String(this.info()?.settings['hotkey'] ?? ''),
-  }));
+  /** Its name, as saved until changed (saved when left). */
+  protected readonly fields = linkedSignal(() => ({ word: String(this.info()?.settings['word'] ?? '') }));
   protected readonly fieldsForm = form(this.fields);
 
   protected readonly languageOptions = computed<PickOption[]>(() => {

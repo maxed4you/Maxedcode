@@ -43,9 +43,16 @@
               [formField]="typedForm.address"
               (keydown.enter)="connectTyped()"
             />
+            <mx-paste-button (pasted)="typed.set({ address: $event })" />
             <button type="button" class="btn small" [disabled]="!typed().address.trim()" (click)="connectTyped()">{{ 'connect' | language }}</button>
           </div>
           <p class="set-hint under">{{ addressNote() || ('addrSub' | language) }}</p>
+          <div class="set-free set-buttons">
+            <button type="button" class="btn small outline" [disabled]="servers.onNetwork() === 'busy'" (click)="lookOnNetwork()">
+              {{ (servers.onNetwork() === 'busy' ? 'lanBusy' : 'lanFind') | language }}
+            </button>
+            <span class="set-hint">{{ 'lanSub' | language }}</span>
+          </div>
         </mx-settings-group>
         @if (answer.server.recent?.length) {
           <mx-settings-group [title]="'recentServers' | language">
@@ -67,6 +74,7 @@
           @if (provider()) {
             <mx-setting-row [label]="'apiKey' | language" [sub]="'apiKeySub' | language">
               <input class="field" type="password" autocomplete="off" [attr.aria-label]="'apiKey' | language" [placeholder]="keyPlaceholder()" [formField]="cloudForm.api_key" />
+              <mx-paste-button (pasted)="pasteKey($event)" />
             </mx-setting-row>
             <mx-setting-row [label]="'model' | language" [sub]="(!providerInUse() ? 'modelAfter' : cloud().model ? '' : answer.server.online ? 'modelCloud' : 'cloudNoAnswer') | language">
               @if (providerInUse()) {

@@ -1,0 +1,27 @@
+<div class="set-add">
+  <mx-pick-button [options]="kindOptions()" [(value)]="kind" />
+  <mx-pick-button [options]="toolOptions()" [value]="tool()" (valueChange)="pickTool($event)" />
+  @if (withCommand() || tool() === byHand) {
+    <input
+      #field
+      class="field"
+      spellcheck="false"
+      [attr.aria-label]="(tool() === byHand ? 'rulePh' : 'ruleCommand') | language"
+      [placeholder]="(tool() === byHand ? 'rulePh' : 'ruleCommand') | language"
+      [value]="text()"
+      (input)="pickCommand(field.value)"
+      (keydown.enter)="add()"
+    />
+  } @else {
+    <span class="grow"></span>
+  }
+  <button type="button" class="btn small" [disabled]="!rule()" (click)="add()">{{ 'add' | language }}</button>
+</div>
+@if (withCommand()) {
+  <div class="set-free set-buttons">
+    <button type="button" class="chip" [class.on]="any()" (click)="pickCommand('', true)">{{ 'ruleAny' | language }}</button>
+    @for (command of commands; track command) {
+      <button type="button" class="chip" [class.on]="text() === command" (click)="pickCommand(command)">{{ command }}</button>
+    }
+  </div>
+}
