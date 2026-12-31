@@ -232,6 +232,45 @@ class Ours(unittest.TestCase):
         self.assertEqual(cmds, [["lms", "unload", "gemma"]])      # the server holds the user's model: it stays up
 
 
+class LeftRunning(unittest.TestCase):
+    """A model started from here outlives the window and the terminal: both say so and can turn it off."""
+    BASE = "http://127.0.0.1:8080/v1"
+
+    def ours(self, record, loaded=()):
+        state = {"ours": record, "way": {"auto:basalt": "builtin"}, "model": {"auto:basalt": "D:\\models\\Qwen4.basalt"}}
+        with patch.object(launch, "load_state", lambda: state), patch.object(launch, "listener", lambda port: 7), \
+                patch.object(launch.engines, "get", lambda kind, st=None: {"name": "Basalt"}), \
+                patch.object(servers, "port_down", lambda *a, **k: False), patch.object(servers, "loaded_models", lambda *a, **k: list(loaded)):
+            return launch.ours_now()
+
+    def test_it_is_named_as_people_know_it(self):
+        self.assertEqual(self.ours({"kind": "auto:basalt", "server": "basalt", "base": self.BASE, "pid": 7}),
+                         {"kind": "auto:basalt", "base": self.BASE, "label": "Basalt", "model": "Qwen4"})
+
+    def test_one_started_again_by_hand_is_not_ours(self):
+        self.assertIsNone(self.ours({"kind": "auto:basalt", "server": "basalt", "base": self.BASE, "pid": 8}))
+
+    def test_a_model_lm_studio_has_let_go_holds_nothing(self):
+        record = {"kind": "lmstudio", "server": "lmstudio", "base": "http://127.0.0.1:1234/v1", "model": "gemma", "pid": 7}
+        self.assertIsNone(self.ours(record, [("users-own", 8192)]))
+        self.assertEqual(self.ours(record, [("gemma", 8192)])["model"], "gemma")
+
+    def test_turning_it_off_never_touches_anything_else(self):
+        with patch.object(launch, "mine", lambda *a, **k: None), patch.object(launch, "release") as release, patch.object(launch, "stop") as stop:
+            self.assertTrue(launch.stop_ours()["ok"])
+        release.assert_not_called()
+        stop.assert_not_called()
+
+    def test_the_window_waits_for_a_model_that_loads_and_names_it(self):
+        from maxedcode.webapp import server
+        job = {"do": "start", "kind": "auto:basalt", "model": "D:\\models\\Qwen4.basalt", "result": None}
+        with patch.dict(server.LAUNCH, {"job": job}):
+            self.assertEqual((server.starting(), server.model_left()), (True, "Qwen4"))
+        with patch.dict(server.LAUNCH, {"job": {**job, "result": {"ok": True}}}), \
+                patch.object(launch, "ours_now", lambda: {"label": "Basalt", "model": "Qwen4"}):
+            self.assertEqual((server.starting(), server.model_left()), (False, "Basalt · Qwen4"))
+
+
 class BeforeStart(unittest.TestCase):
     """What a start would close is told before it: the window and /local ask about it."""
     BASE = "http://127.0.0.1:8080/v1"
@@ -637,7 +676,7 @@ class ServerDown(unittest.TestCase):
         asked = []
         with patch.object(launch, "server_settings", lambda: ("https://api.openai.com/v1", "openai", "", None)), \
                 patch.object(servers, "port_down", lambda base: asked.append(base) or True):
-            self.assertEqual(server.model_state(), {"base": "https://api.openai.com/v1", "kind": "openai", "local": False, "up": None, "ctx": 0, "model": ""})
+            self.assertEqual(server.model_state(), {"base": "https://api.openai.com/v1", "kind": "openai", "local": False, "up": None, "ctx": 0, "model": "", "ours": None})
         with patch.object(launch, "server_settings", lambda: ("http://127.0.0.1:8080/v1", "basalt", "", None)), \
                 patch.object(servers, "offline", lambda: False), patch.object(servers, "port_down", lambda base: asked.append(base) or True):
             self.assertEqual(server.model_state()["up"], False)

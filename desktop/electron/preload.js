@@ -37,7 +37,7 @@ contextBridge.exposeInMainWorld('maxedcodeDesktop', {
     ipcRenderer.send('page-heard', question.id)
     let choice = 'cancel'
     try {
-      choice = String(await answer(Number(question.running) || 0))
+      choice = String(await answer(Number(question.running) || 0, String(question.model || '')))
     } finally {
       ipcRenderer.send('page-answer', question.id, choice)
     }

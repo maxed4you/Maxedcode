@@ -25,7 +25,7 @@ export interface LaunchServer {
   /** An own engine of the user (its form can be edited). */
   engine?: EngineDraft & { recipe?: string; auto?: boolean };
   /** "other": the servers that run and no program here starts. */
-  running_list?: { label?: string; model?: string; base: string }[];
+  running_list?: { label?: string; model?: string; ctx?: number; base: string }[];
   /** Folders it looks for model files in. */
   dirs?: string[];
   download?: string;

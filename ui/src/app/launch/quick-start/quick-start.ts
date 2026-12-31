@@ -10,6 +10,7 @@ import { LaunchRecent } from '../interfaces/launch-recent';
 import { LaunchServer } from '../interfaces/launch-server';
 import { QuickGroup } from '../interfaces/quick-group';
 import { QuickRow } from '../interfaces/quick-row';
+import { QuickRunning } from '../interfaces/quick-running';
 import { StartRequest } from '../interfaces/start-request';
 import { Launcher } from '../launcher';
 import { recentStart } from '../recent-start';
@@ -48,7 +49,16 @@ export class QuickStart implements OnInit {
   private readonly pickedKey = signal('');
   private readonly pickedContext = signal(0);
 
-  protected readonly running = computed(() => (this.launcher.data()?.servers ?? []).filter((s) => s.running));
+  protected readonly running = computed<QuickRunning[]>(() => {
+    const data = this.launcher.data();
+    return (data?.servers ?? [])
+      .filter((s) => s.running)
+      .flatMap((s) =>
+        s.kind === 'other' && s.running_list?.length
+          ? s.running_list.map((one) => ({ base: one.base, text: this.loadedText(one, one.label), fromHere: one.base === data?.ours?.base }))
+          : [{ base: s.base, text: this.loadedText(s.loaded, s.label), fromHere: !!s.by_app }],
+      );
+  });
   protected readonly recent = computed(() => (this.typed().words.trim() ? [] : (this.launcher.data()?.recent ?? []).slice(0, 3)));
   /** Every program that can start something: the one that runs first, then the one started last. */
   private readonly all = computed<QuickGroup[]>(() => {
@@ -82,12 +92,6 @@ export class QuickStart implements OnInit {
 
   ngOnInit(): void {
     void this.launcher.load();
-  }
-
-  protected loadedText(server: LaunchServer): string {
-    const { label, model, ctx } = server.loaded ?? {};
-    const what = [model ? shortModelName(model) : '', model && ctx ? contextLabel(ctx) : ''].filter(Boolean).join(' · ');
-    return [what || this.language.text('runNoLoaded'), server.label || label].filter(Boolean).join(' · ');
   }
 
   protected sizeOf(row: QuickRow): string {
@@ -137,6 +141,11 @@ export class QuickStart implements OnInit {
         .filter((way) => way.type !== 'builtin')
         .map((way) => ({ key: `${server.kind}|way|${way.id}`, server, way: way.id, name: this.wayName(way.name, way.config), model: null })),
     ];
+  }
+
+  private loadedText({ model, ctx }: LaunchServer['loaded'], program = ''): string {
+    const what = model ? [shortModelName(model), ctx ? contextLabel(ctx) : ''] : [this.language.text('runNoLoaded')];
+    return [...what, program].filter(Boolean).join(' · ');
   }
 
   private wayName(name = '', config = false): string {

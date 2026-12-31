@@ -74,6 +74,7 @@ let pageUrl = null              // the page address with its access token, once 
 let pageOrigin = null
 let closeConfirmed = false      // the user agreed to close (or nothing was running)
 let stopTurnsOnClose = false    // "stop it and close" was chosen
+let modelOffOnClose = false     // "turn it off and close": the model started from here
 const pageQuestions = new Map() // questions the page answers with its own dialog: id -> { heard, answer }
 let questionCount = 0
 const notifications = new Set() // kept until closed, or a click on one would be lost
@@ -276,17 +277,42 @@ async function onCloseRequested(event) {
     return
   }
   event.preventDefault()
-  // A turn still running: closing the window used to leave the agent working unseen. Ask what to do.
-  const running = await server.runningTurns(pageUrl)
-  if (running > 0) {
-    // the page's own dialog; the system's only when the page cannot answer
-    let answer = await askPage('ask-close', { running })
-    if (!answer) answer = ['stop', 'background', 'cancel'][(await dialog.showMessageBox(mainWindow, closeQuestion(running))).response]
-    if (answer !== 'stop' && answer !== 'background') return     // Cancel: the window stays open
-    stopTurnsOnClose = answer === 'stop'
+  // A turn still running, or a model started from here: closing the window used to leave them unseen. Ask what to do.
+  const { running, model } = await server.leftRunning(pageUrl)
+  if (running > 0 || model) {
+    // the page's own dialogs; the system's only when the page cannot answer
+    const answer = await askPage('ask-close', { running, model }) || await askSystem(running, model)
+    if (!CLOSE_ANSWERS.includes(answer)) return     // Cancel: the window stays open
+    stopTurnsOnClose = answer.startsWith('stop')
+    modelOffOnClose = answer.endsWith('model-off')
   }
   closeConfirmed = true
   mainWindow.close()
+}
+
+/** The answers that close the window (App.askToClose in the page gives the same). */
+const CLOSE_ANSWERS = ['stop', 'background', 'close', 'stop+model-off', 'model-off']
+
+/** The same questions as the page's, in the system's message boxes. An answer finished in the background needs the model. */
+async function askSystem(running, model) {
+  const ask = async (question, answers) => answers[(await dialog.showMessageBox(mainWindow, question)).response]
+  const turns = running > 0 ? await ask(closeQuestion(running), ['stop', 'background', 'cancel']) : 'close'
+  if (!model || turns === 'background' || turns === 'cancel') return turns
+  const left = await ask(modelQuestion(model), ['off', 'stays', 'cancel'])
+  if (left === 'cancel') return left
+  if (left === 'stays') return turns
+  return turns === 'stop' ? 'stop+model-off' : 'model-off'
+}
+
+function modelQuestion(model) {
+  return {
+    type: 'question',
+    buttons: [text('window.modelOff'), text('window.modelStays'), text('window.cancel')],
+    defaultId: 0,
+    cancelId: 2,
+    message: text('window.modelLeft'),
+    detail: text('window.modelLeftDetail', { model }),
+  }
 }
 
 function closeQuestion(running) {
@@ -340,7 +366,7 @@ function pageLanguage() {
 }
 
 async function onAllWindowsClosed() {
-  if (pageUrl) await server.tellWindowClosed(pageUrl, stopTurnsOnClose)
+  if (pageUrl) await server.tellWindowClosed(pageUrl, stopTurnsOnClose, modelOffOnClose)
   for (const note of notifications) note.close()   // a click on one after the window is gone would start an empty Electron
   app.quit()
 }

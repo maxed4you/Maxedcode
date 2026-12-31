@@ -2953,7 +2953,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             if x["running"]:
                 lo = x.get("loaded") or {}
                 return "running" + (f": {lo['model']}" if lo.get("model") else ", no model loaded") + \
-                    (f" · {context_k(lo['ctx'])}" if lo.get("ctx") else "")
+                    (f" · {context_k(lo['ctx'])}" if lo.get("ctx") else "") + (" · started from here" if x.get("by_app") else "")
             if not x["installed"] and not x["ways"]:
                 return f"not installed - {x['about']}"
             return f"not running · {len(x['models'])} models" + (f" · {len(x['ways']) - 1} own ways" if len(x["ways"]) > 1 else "")

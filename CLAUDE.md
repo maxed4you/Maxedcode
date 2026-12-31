@@ -376,7 +376,11 @@ agent/
    │                     A click on the orb is the same (Service.tap); the hotkey (press) and the stop button of the orb's bar silence and stop it.
    │                     Talked over (Talk.make_way): quieter at once, paused after HOLD, then dropped or read on from the same place
    ├─ chrome/            the user's own browser: extension/ (MV3, trimmed-down OpenSidekick), host.py (native messaging,
-   │                     port for the agent), `python -m maxedcode.chrome on|off|status`; tool — tools/browser.py
+   │                     port for the agent), `python -m maxedcode.chrome on|off|status`; tool — tools/browser.py. The panel looks as
+   │                     the window (panel.css repeats the colours of ui/src/styles.scss) and talks through maxedcode/voice:
+   │                     host.py Voice attaches as "browser-<pid>", reads the turn aloud, ends when the panel closes; messages and
+   │                     the mode of a running turn go through AGENT_CONTROL_DIR, as the window's. A changed extension gets a new
+   │                     version in manifest.json: the browser reloads it then
    ├─ bundled_skills/    built-in skills (<name>/SKILL.md); only name+description in context, body loaded by the skill tool
    ├─ util.py            T()/s() — tool schemas, clip, repair_json, tok, split_think, build_content, dur,
    │                     clipboard, frontmatter, sessions (per cwd: list/save/load/delete_session, session_title,

@@ -404,6 +404,28 @@ def mine(kind=None, base=None):
     return o if not pid or listener(_port(o["base"])) == pid else None
 
 
+def ours_now():
+    """The model a start from here brought up that still holds memory: it outlives the window and the terminal, so both
+    show it and the window asks about it when it closes. -> {"kind", "base", "label", "model"} or None."""
+    o = mine()
+    if not o:
+        return None
+    kind, st = o.get("server") or o.get("kind"), load_state()
+    if kind in servers.JIT_KINDS and not any(servers.same_model(o.get("model"), m[0]) for m in servers.loaded_models(o["base"], kind=kind) or []):
+        return None                     # LM Studio / Ollama have let it go by themselves
+    engine = engines.get(o.get("kind")) if engines.is_engine(o.get("kind")) else None
+    builtin = (st.get("way") or {}).get(o.get("kind")) == "builtin"
+    return {"kind": o.get("kind"), "base": o["base"], "label": (engine or {}).get("name") or servers.LABELS.get(kind, ""),
+            "model": short_model(o.get("model") or (builtin and (st.get("model") or {}).get(o.get("kind"))) or "")}
+
+
+def stop_ours(say=None):
+    """Turns off what a start from here brought up, and only that (release): the user's own models stay."""
+    o = mine()
+    ok = not o or release(o, say or (lambda text, pct=None: None))
+    return {"ok": bool(ok), "text": "stopped" if ok else "it still answers"}
+
+
 def keep_ours(record):
     """Remembers the server a start from here brought up (see ours())."""
     st = load_state()
@@ -2012,6 +2034,9 @@ def main(argv):
     if command == "down":
         print(json.dumps(down_answer(), ensure_ascii=False))
         return 0
+    if command == "stop-ours":          # the window closed and its model goes too (webapp.server)
+        stop_ours()
+        return 0
 
     def say(text, pct=None):
         print(json.dumps({"text": text, **({"pct": pct} if pct is not None else {})}, ensure_ascii=False), flush=True)
@@ -2019,7 +2044,8 @@ def main(argv):
         print(json.dumps(start(body.get("kind"), body.get("model"), body.get("ctx"), body.get("script"), say,
                                way=body.get("way"), opts=body.get("opts"), close=body.get("close")), ensure_ascii=False), flush=True)
     elif command == "stop":
-        print(json.dumps({"done": True, **stop(body.get("kind"), say, body.get("base"))}, ensure_ascii=False), flush=True)
+        ended = stop_ours(say) if body.get("ours") else stop(body.get("kind"), say, body.get("base"))
+        print(json.dumps({"done": True, **ended}, ensure_ascii=False), flush=True)
     else:
         if command == "set" and body.get("do") == "way-save" and body.get("command"):
             save_way(body.get("kind") or OTHER, body.get("name"), body["command"], body.get("base") or "", body.get("id"))

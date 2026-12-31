@@ -787,7 +787,7 @@ def launch_begin(data):
                 return launch_job()
         if what not in ("start", "stop"):
             return {"error": "do: start, stop or cancel"}
-        body = {k: data.get(k) for k in ("kind", "model", "ctx", "script", "way", "opts", "base", "close")}
+        body = {k: data.get(k) for k in ("kind", "model", "ctx", "script", "way", "opts", "base", "close", "ours")}
         proc = subprocess.Popen([sys.executable, "-m", "maxedcode.models.launch", what], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
                                 errors="replace", cwd=str(Path.home()), env=agent_env(), **POPEN_GROUP,
@@ -818,6 +818,47 @@ def launch_begin(data):
     return launch_job()
 
 
+def starting():
+    """A model loads now: the server stays until it is up (its start is kept then, and can be stopped later)."""
+    job = LAUNCH["job"]
+    return bool(job and job["do"] == "start" and job["result"] is None)
+
+
+OURS = {"key": None, "at": 0.0, "value": None}
+
+
+def ours_state():
+    """launch.ours_now() for the look every 5 s: whose process it is costs a netstat, so that is asked again only when
+    the start or its server changed, or after a minute."""
+    from ..models import launch, servers
+    o = launch.ours()
+    if not o or servers.port_down(o["base"]):
+        OURS.update(key=None, value=None)
+        return None
+    key = (o["base"], o.get("pid"), o.get("model"))
+    if OURS["key"] != key or time.monotonic() - OURS["at"] > 60:
+        OURS.update(value=launch.ours_now(), key=key, at=time.monotonic())
+    return OURS["value"]
+
+
+def model_left():
+    """The model a closing window would leave in memory, in words ("" = none): one started from here, or loading."""
+    from ..models import launch
+    if starting():
+        job = LAUNCH["job"]
+        return launch.short_model(job.get("model") or "") or job["kind"]
+    ours = launch.ours_now()
+    return " · ".join(filter(None, [ours["label"], ours["model"]])) if ours else ""
+
+
+def turn_model_off():
+    """The window closes and its model goes with it: in a process of its own, so nobody waits for it."""
+    launch_begin({"do": "cancel"})
+    subprocess.Popen([sys.executable, "-m", "maxedcode.models.launch", "stop-ours"], stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(Path.home()), env=agent_env(), **POPEN_GROUP,
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
 def settings(body=None):
     """Settings -> Connection and Answers (maxedcode.settings.appsettings)."""
     if body:
@@ -833,7 +874,8 @@ def model_state():
     """The agent's model server as the settings name it now, and whether it takes a connection: only one on this PC
     is asked (0.5 s at most, launch.is_down), a cloud's or another PC's is never called every few seconds.
     ctx, model: its window and its model, 0 and "" until it tells them (off, or its model still loads; the name may
-    come after the window); the page reads the settings again then."""
+    come after the window); the page reads the settings again then. ours: a model started from here that still runs,
+    the agent's or not (ours_state)."""
     from ..models import launch, servers
     base, kind, key, model = launch.server_settings()
     local = launch.is_local(base) and not servers.offline()
@@ -844,7 +886,8 @@ def model_state():
             and servers.is_local(servers.host_of(base)):
         WINDOW["asking"] = True         # beside this request: a server that loads may take seconds to answer
         threading.Thread(target=ask_window, args=(base, kind, key, model), daemon=True).start()
-    return {"base": base, "kind": kind, "local": local, "up": up, "ctx": WINDOW["ctx"], "model": WINDOW["model"]}
+    return {"base": base, "kind": kind, "local": local, "up": up, "ctx": WINDOW["ctx"], "model": WINDOW["model"],
+            "ours": ours_state()}
 
 
 def ask_window(base, kind, key, model):
@@ -1398,20 +1441,22 @@ class Handler(BaseHTTPRequestHandler):
             if not is_token((parse_qs(url.query).get("t") or [""])[-1]):
                 return self.send(401, {"error": "unauthorized"})
             query = parse_qs(url.query)
-            if query.get("check"):               # the window asks before closing whether a turn still runs
-                return self.send(200, {"running": len(RUNS)})
+            if query.get("check"):               # the window asks before closing: turns, and a model left in memory
+                return self.send(200, {"running": len(RUNS), "model": model_left()})
             if query.get("stop"):                # "stop it and close": every running turn ends now
                 with RUNS_LOCK:
                     runs = list(RUNS.values())
                 for run in runs:
                     run.stop()
+            if query.get("model"):               # "turn it off and close"
+                turn_model_off()
             QUIT_WHEN_IDLE.set()
             if query.get("browser"):
                 QUIT_STICKY.set()
             if query.get("now"):                 # a real window closed: no grace for a page coming back
                 QUIT_NOW.set()
             self.send(200, {"running": len(RUNS)})
-            if QUIT_NOW.is_set() and not RUNS:   # nothing runs: gone at once, the next start is a new server
+            if QUIT_NOW.is_set() and not RUNS and not starting():   # nothing runs: gone at once, the next start is a new server
                 threading.Thread(target=self.server.shutdown, daemon=True).start()   # (and installs an update)
             return None
         if not self.authorized():
@@ -1843,6 +1888,8 @@ def quit_when_idle(httpd):
     window's host kept running), then exits once no page has come back for IDLE_GRACE seconds."""
     while True:
         time.sleep(2)
+        if starting():
+            continue
         if QUIT_NOW.is_set() and not RUNS:
             httpd.shutdown()
             return

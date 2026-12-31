@@ -78,11 +78,40 @@ export class App implements OnInit {
     this.updates.start();
     this.status.start();
     this.modelServerState.watch();
-    this.desktop.onCloseAsked((running) => this.askToClose(running));
+    this.desktop.onCloseAsked((running, model) => this.askToClose(running, model));
   }
 
-  /** The window closes while turns run: stop them, let them finish in the background, or stay open. */
-  private askToClose(running: number): Promise<string> {
+  /**
+   * The window closes and would leave something running: chats that still work, a model started from here. The answer
+   * is one of CLOSE_ANSWERS in desktop/electron/main.js, or 'cancel'.
+   */
+  protected async askToClose(running: number, model: string): Promise<string> {
+    const turns = running ? await this.askAboutTurns(running) : 'close';
+    if (!model || turns === 'background' || turns === 'cancel') return turns; // an answer in the background needs the model
+    const left = await this.askAboutModel(model);
+    if (left === 'cancel') return left;
+    if (left === 'stays') return turns;
+    return turns === 'stop' ? 'stop+model-off' : 'model-off';
+  }
+
+  /** It holds graphics memory after the window is gone: turn it off, or leave it ready for the next time. */
+  private askAboutModel(model: string): Promise<string> {
+    const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
+    return this.modal
+      .openModal<string>({
+        title: t('window.modelLeft'),
+        content: t('window.modelLeftDetail', { model }),
+        buttons: [
+          { name: t('window.modelOff'), kind: 'main', action: () => 'off' },
+          { name: t('window.modelStays'), action: () => 'stays' },
+          { name: t('window.cancel'), action: () => 'cancel' },
+        ],
+      })
+      .then((answer) => answer ?? 'cancel');
+  }
+
+  /** Turns run: stop them, let them finish in the background, or stay open. */
+  private askAboutTurns(running: number): Promise<string> {
     const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
     return this.modal
       .openModal<string>({

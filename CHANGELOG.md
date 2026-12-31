@@ -7,6 +7,11 @@
 - Before a model starts, the window asks and names what runs now: close it and start, start beside it, or cancel. A model started
   by hand used to stay in graphics memory beside the new one without a word; now it can be closed from here too, but only when you
   say so. It also says when an answer being written would be cut off. `/local` asks the same when a model runs already.
+- A model started from maxedcode does not stop with the window. Now that is shown: the model menu and the small start window say
+  "started from here" and turn it off, closing the window asks whether the model goes too, and the terminal names it when it quits.
+- The browser extension looks as the app does: black, the same font, icons and input, the mode and the effort as menus in it. New
+  there: talking and dictating with maxedcode's own voice (answers are read aloud, closing the panel ends the talk), messages and a
+  mode switch while the agent works, the page in use named at the top, ready-made actions on an empty chat.
 - Two servers of one program (a second Basalt, say) are both shown as running.
 - `/btw` no longer covers the chat. In the window it is a card over the input, in the terminal a panel over it: the running work
   stays in view and the input stays free. The window now shows it step by step, as the terminal does: waiting for the step to

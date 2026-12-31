@@ -1,9 +1,12 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { AgentSettings } from '../../../agent-settings/agent-settings';
+import { ModelServerState } from '../../../agent-settings/model-server-state';
 import { SERVER_KINDS } from '../../../agent-settings/constants/server-kinds';
 import { contextLabel, shortAddress, shortModelName } from '../../../agent-settings/model-names';
 import { LanguagePipe } from '../../../language/language-pipe';
+import { Launcher } from '../../../launch/launcher';
 import { QuickStart } from '../../../launch/quick-start/quick-start';
+import { StartQuestion } from '../../../launch/start-question';
 import { Layout } from '../../../layout/layout';
 import { Icon } from '../../../shared/icon/icon';
 import { ChatSession } from '../../session/chat-session';
@@ -29,12 +32,16 @@ export class ModelMenu {
   private readonly agentSettings = inject(AgentSettings);
   private readonly layout = inject(Layout);
   private readonly injector = inject(Injector);
+  private readonly question = inject(StartQuestion);
+  protected readonly launcher = inject(Launcher);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
 
   readonly session = input.required<ChatSession>();
   /** The button it opens from: it sits above it, right-aligned. */
   readonly anchor = input.required<HTMLElement>();
   readonly closed = output<void>();
+  /** A model started from here that still runs: it does not stop with the window, so it is turned off here. */
+  protected readonly ours = inject(ModelServerState).ours;
   /** The small start window is shown in the menu's place. */
   protected readonly starting = signal(false);
 
@@ -59,6 +66,11 @@ export class ModelMenu {
   protected open(section: string): void {
     this.closed.emit();
     this.layout.openSettings(section);
+  }
+
+  protected turnOff(base: string): void {
+    this.closed.emit();
+    void this.question.turnOff(base);
   }
 
   protected showStart(on: boolean): void {

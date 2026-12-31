@@ -1,4 +1,5 @@
 import { Service, inject, signal } from '@angular/core';
+import { LeftRunning } from '../launch/interfaces/left-running';
 import { Launcher } from '../launch/launcher';
 import { Language } from '../language/language';
 import { Layout } from '../layout/layout';
@@ -44,6 +45,8 @@ export class ModelServerState {
 
   /** The model server on this computer takes a connection; null: it is elsewhere, or not looked at yet. */
   readonly up = signal<boolean | null>(null);
+  /** A model started from here that still holds memory, whatever server the agent uses now. */
+  readonly ours = signal<LeftRunning | null>(null);
 
   watch(): void {
     if (this.timer) return;
@@ -91,6 +94,7 @@ export class ModelServerState {
     const state = await this.server.get<ModelState>('/api/model-state').catch(() => null);
     if (!state) return null;
     this.up.set(state.local ? state.up : null);
+    this.ours.set(state.ours ?? null);
     if (!state.local || state.up || this.offerFor !== state.base) this.offer = null;
     if (state.local && !state.up && !this.launcher.busy()) {
       this.offerFor = state.base;

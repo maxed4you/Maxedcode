@@ -46,7 +46,23 @@
   gap: 10px;
   padding: 4px 12px 8px;
   font-size: 12px;
+  line-height: 18px;
   color: var(--muted);
+
+  .info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .name {
+    color: var(--strong);
+  }
+
+  .btn {
+    margin-right: -8px; // its words end where the rows end
+  }
 }
 
 .state-dot {

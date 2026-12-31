@@ -1,3 +1,5 @@
+import { LeftRunning } from '../../launch/interfaces/left-running';
+
 /** GET /api/model-state: the agent's model server as the settings name it now, and whether it takes a connection. */
 export interface ModelState {
   base: string;
@@ -10,4 +12,6 @@ export interface ModelState {
   ctx?: number;
   /** The model it told, '' until then: a server that loads may name it after the context. */
   model?: string;
+  /** A model started from here that still runs, the agent's or not. */
+  ours?: LeftRunning | null;
 }

@@ -70,6 +70,12 @@ describe('StartQuestion', () => {
     expect(asked[0].buttons[0].kind).toBe('danger');
   });
 
+  it('turns off only what was started from here', async () => {
+    await start({ running: [], beside: true }, '');
+    await TestBed.inject(StartQuestion).turnOff(BY_HAND.base);
+    expect(server.posted.at(-1)!.body).toEqual({ do: 'stop', ours: true });
+  });
+
   it('starts nothing when what runs cannot be told', async () => {
     expect(await start(undefined, 'start.close')).toBe(false);
     expect(asked).toEqual([]);

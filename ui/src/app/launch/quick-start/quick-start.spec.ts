@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { settled } from '../../../testing/settled';
 import { fakeServer } from '../../server/fake-server';
 import { StartRequest } from '../interfaces/start-request';
+import { Launcher } from '../launcher';
 import { StartQuestion } from '../start-question';
 import { QuickStart } from './quick-start';
 
@@ -56,9 +57,22 @@ describe('QuickStart', () => {
   });
 
   it('shows what runs and the programs that can start something, the running one first', () => {
-    expect(page.querySelector('.now')?.textContent).toBe('Glimmer · 128K · Basalt');
+    expect(page.querySelector('.now .name')?.textContent).toBe('Glimmer · 128K · Basalt');
+    expect(page.querySelector('.now .who')?.textContent).toBe('byHand');
+    expect(page.querySelector('.now .btn')).toBeNull();
     expect([...page.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['engRecent', 'Basalt', 'llama.cpp']);
     expect(startButton()).toBeNull();
+  });
+
+  it('a model started from here says so and can be turned off', async () => {
+    const launcher = TestBed.inject(Launcher);
+    launcher.data.update((data) => ({ ...data!, servers: data!.servers.map((s) => (s.running ? { ...s, by_app: true, base: 'http://127.0.0.1:8080/v1' } : s)) }));
+    const off: string[] = [];
+    TestBed.inject(StartQuestion).turnOff = async (base) => void off.push(base);
+    await fixture.whenStable();
+    expect(page.querySelector('.now .who')?.textContent).toBe('start.fromHere');
+    page.querySelector<HTMLButtonElement>('.now .btn')!.click();
+    expect(off).toEqual(['http://127.0.0.1:8080/v1']);
   });
 
   it('a model picked shows its contexts; Start asks with the one chosen', async () => {

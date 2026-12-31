@@ -139,3 +139,8 @@ else:
         sys.exit(f"Missing Python package ({e.name}). Install them: python install.py --configure --first-run "
                  f"(or: pip install openai ddgs textual \"mcp>=2\" pillow rich)")
     AgentApp().run(mouse=os.environ.get("AGENT_MOUSE", "1") != "0")
+    from maxedcode.models import launch
+    left = launch.ours_now()            # a model started from here outlives the terminal: said, so it is not forgotten
+    if left:
+        print(f"Still running, started from maxedcode: {' · '.join(filter(None, [left['label'], left['model']]))}. It holds graphics "
+              "memory; to turn it off: /local stop here, or the model menu in the app window.")

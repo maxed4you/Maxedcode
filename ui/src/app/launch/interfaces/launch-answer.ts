@@ -10,7 +10,7 @@ export interface LaunchAnswer {
   job: LaunchJob | null;
   recent: LaunchRecent[];
   /** The program maxedcode started last: a start of another one closes it. */
-  ours: { kind: string; label?: string } | null;
+  ours: { kind: string; label?: string; base?: string } | null;
   /** The program started last. */
   last: string;
   /** The disks were looked through already. */

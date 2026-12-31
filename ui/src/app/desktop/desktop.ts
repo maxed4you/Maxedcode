@@ -11,7 +11,7 @@ interface DesktopBridge {
   browserTab(message: object): void;
   grabBrowserTab?(id: string, what: 'text' | 'picture'): Promise<string | Uint8Array | null>;
   onBrowserTabState(callback: (state: BrowserTabState) => void): void;
-  onCloseAsked(answer: (running: number) => Promise<string>): void;
+  onCloseAsked(answer: (running: number, model: string) => Promise<string>): void;
 }
 
 declare global {
@@ -70,7 +70,7 @@ export class Desktop {
   }
 
   /** The window asks before it closes while turns run: `answer` gives stop | background | cancel. */
-  onCloseAsked(answer: (running: number) => Promise<string>): void {
+  onCloseAsked(answer: (running: number, model: string) => Promise<string>): void {
     this.bridge?.onCloseAsked?.(answer);
   }
 

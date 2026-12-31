@@ -48,6 +48,16 @@ export class StartQuestion {
     }
   }
 
+  /** Turns off the model started from here, and only that; asked first when an answer is being written with it. */
+  async turnOff(base: string): Promise<void> {
+    if (this.launcher.busy()) return;
+    const t = (key: string) => this.language.text(key);
+    if (this.cutsAnswer([base]) && !(await this.modal.confirm({ title: t('start.offModel'), content: t('start.offAsk'), confirmLabel: t('start.off'), danger: true }))) {
+      return;
+    }
+    await this.launcher.act({ do: 'stop', ours: true });
+  }
+
   private ask(request: StartRequest, before: BeforeStart): Promise<string | undefined> {
     const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
     const title = t('start.ask', { what: request.name + (request.ctx ? ' · ' + contextLabel(request.ctx) : '') });
@@ -56,7 +66,7 @@ export class StartQuestion {
       return this.modal.openModal<string>({ title, content: t('start.nothing'), buttons: [cancel, { name: t('runStart'), kind: 'main', action: () => 'start' }] });
     }
     const beside = before.beside && before.running.some((one) => !one.ends);
-    const cutsAnswer = before.running.some((one) => this.agentUses(one.base)) && this.chats.list().some((chat) => chat.running);
+    const cutsAnswer = this.cutsAnswer(before.running.map((one) => one.base));
     const lines = [t('start.now'), ...before.running.map((one) => '• ' + this.describe(one))];
     if (cutsAnswer) lines.push('', t('start.cutsAnswer'));
     if (beside) lines.push('', t('start.both'));
@@ -71,8 +81,10 @@ export class StartQuestion {
     return [model, one.label, one.by_app ? '' : this.language.text('byHand')].filter(Boolean).join(', ');
   }
 
-  private agentUses(base: string): boolean {
+  /** An answer is being written now with one of these servers. */
+  private cutsAnswer(bases: string[]): boolean {
     const plain = (address: string) => address.replace(/\/+$/, '').toLowerCase();
-    return plain(this.agentSettings.address()) === plain(base);
+    const used = plain(this.agentSettings.address());
+    return bases.some((base) => plain(base) === used) && this.chats.list().some((chat) => chat.running);
   }
 }

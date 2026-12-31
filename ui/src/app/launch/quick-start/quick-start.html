@@ -4,8 +4,17 @@
   <button type="button" class="icon-btn" [title]="'start.settings' | language" (click)="settings.emit()"><mx-icon name="sliders" /></button>
 </div>
 @if (launcher.data(); as data) {
-  @for (server of running(); track server.kind) {
-    <div class="now"><span class="state-dot ok"></span><span class="name">{{ loadedText(server) }}</span></div>
+  @for (one of running(); track one.base) {
+    <div class="now">
+      <span class="state-dot ok"></span>
+      <span class="info">
+        <span class="name">{{ one.text }}</span>
+        <span class="who">{{ (one.fromHere ? 'start.fromHere' : 'byHand') | language }}</span>
+      </span>
+      @if (one.fromHere) {
+        <button type="button" class="btn small danger" [disabled]="launcher.busy()" (click)="question.turnOff(one.base)">{{ 'start.off' | language }}</button>
+      }
+    </div>
   }
   @if (searchable()) {
     <input class="field" spellcheck="false" autocomplete="off" [placeholder]="'start.find' | language" [attr.aria-label]="'start.find' | language" [formField]="search.words" />

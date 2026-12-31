@@ -393,7 +393,7 @@ class ServerForTheBrowserTests(unittest.TestCase):
             check = window.urllib.request.Request(url.replace("/?t=", "/api/quit?t=") + "&check=1", data=b"",
                                                   method="POST")
             with window.NOPROXY.open(check, timeout=5) as r:
-                self.assertEqual(json.loads(r.read()), {"running": 0})
+                self.assertEqual(json.loads(r.read()), {"running": 0, "model": ""})
             self.assertFalse(server.QUIT_WHEN_IDLE.is_set())        # asking is not closing
             window.quit_server(url)
             serving.join(timeout=5)

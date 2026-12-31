@@ -19,5 +19,14 @@
     </button>
     <button class="mi" (click)="open('conn')"><mx-icon name="link" /><span class="txt">{{ 'connTab' | language }}…</span></button>
     <button class="mi" (click)="showStart(true)"><mx-icon name="play" /><span class="txt">{{ 'runWindow' | language }}…</span></button>
+    @if (ours(); as ours) {
+      <button class="mi off" [disabled]="launcher.busy()" (click)="turnOff(ours.base)">
+        <mx-icon name="square" />
+        <span class="txt">
+          {{ 'start.offModel' | language }}
+          <span class="sub">{{ ours.model || ours.label }}, {{ 'start.fromHere' | language }}</span>
+        </span>
+      </button>
+    }
   }
 </div>

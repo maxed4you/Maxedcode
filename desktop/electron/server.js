@@ -135,24 +135,25 @@ function quitUrl(pageUrl, query) {
   return pageUrl.replace('/?t=', '/api/quit?t=') + '&' + query
 }
 
-/** How many chats still run a turn (0 when the server does not answer). */
-async function runningTurns(pageUrl) {
+/** What closing would leave behind: how many chats still run a turn, and a model started from here ('' = none). */
+async function leftRunning(pageUrl) {
   try {
-    const answer = await request(quitUrl(pageUrl, 'check=1'), 'POST')
-    return JSON.parse(answer.body).running || 0
+    const { running, model } = JSON.parse((await request(quitUrl(pageUrl, 'check=1'), 'POST')).body)
+    return { running: running || 0, model: model || '' }
   } catch (error) {
-    return 0
+    return { running: 0, model: '' }      // the server does not answer
   }
 }
 
 /**
- * The window closed. The server exits as soon as no turn runs (with stopTurns, running turns are stopped first),
+ * The window closed. The server exits as soon as no turn runs (with stopTurns, running turns are stopped first; with
+ * modelOff, the model started from here is turned off),
  * so the next start gets a fresh server and a downloaded update installs. If it cannot be told, the server this
  * window started is stopped.
  */
-async function tellWindowClosed(pageUrl, stopTurns) {
+async function tellWindowClosed(pageUrl, stopTurns, modelOff) {
   try {
-    await request(quitUrl(pageUrl, 'now=1' + (stopTurns ? '&stop=1' : '')), 'POST')
+    await request(quitUrl(pageUrl, 'now=1' + (stopTurns ? '&stop=1' : '') + (modelOff ? '&model=1' : '')), 'POST')
   } catch (error) {
     stopStartedServer()
   }
@@ -172,4 +173,4 @@ function stopStartedServer() {
   }
 }
 
-module.exports = { ensureServer, runningTurns, tellWindowClosed }
+module.exports = { ensureServer, leftRunning, tellWindowClosed }

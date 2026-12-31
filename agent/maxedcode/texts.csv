@@ -737,6 +737,10 @@ start.cutsAnswer,The agent is answering in a chat: closing the model cuts the an
 start.both,"Started beside, both hold graphics memory: it may not be enough.","Если запустить рядом, видеопамять займут обе: её может не хватить."
 start.close,Close and start,Закрыть и запустить
 start.beside,Start beside it,"Запустить рядом, не закрывая"
+start.fromHere,started from here,запущена отсюда
+start.off,Turn it off,Выключить
+start.offModel,Turn the model off,Выключить модель
+start.offAsk,The agent is answering in a chat: turning the model off cuts the answer off.,"Агент сейчас отвечает в чате: если выключить модель, ответ прервётся."
 start.settings,All start settings,Все настройки запуска
 start.find,Find a model,Найти модель
 start.notFound,Nothing found,Ничего не найдено
@@ -910,6 +914,10 @@ window.openAgain,Close the window and open it again.,Закройте окно �
 window.stopAndClose,Stop and close,Остановить и закрыть
 window.letItFinish,Let it finish in the background,Пусть доделает в фоне
 window.cancel,Cancel,Отмена
+window.modelLeft,Turn the model off too?,Выключить и модель?
+window.modelLeftDetail,"{model} was started from here. It does not stop with the window: left on, it keeps holding graphics memory, and is ready at once next time.","{model} запущена отсюда. Вместе с окном она не выключается: если оставить, она займёт видеопамять, зато в следующий раз будет готова сразу."
+window.modelOff,Turn it off and close,Выключить и закрыть
+window.modelStays,Leave it running,Оставить работать
 window.stillWorking,maxedcode is still working (chats: {n}).,maxedcode ещё работает (чатов: {n}).
 window.stillWorkingDetail,"If it finishes in the background, open the window again to see the result.","Если оставить работу в фоне, откройте окно снова, чтобы увидеть результат."
 moreChats,More {n},Ещё {n}

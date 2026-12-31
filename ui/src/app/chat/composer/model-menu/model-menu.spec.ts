@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatSession } from '../../session/chat-session';
+import { ModelServerState } from '../../../agent-settings/model-server-state';
 import { ModelMenu } from './model-menu';
 
 describe('ModelMenu', () => {
@@ -31,6 +32,14 @@ describe('ModelMenu', () => {
     page.querySelector<HTMLButtonElement>('mx-quick-start .icon-btn')!.click();
     await fixture.whenStable();
     expect(page.querySelector('mx-effort-picker')).not.toBeNull();
+  });
+
+  it('a model started from here can be turned off, one started by hand is not offered', async () => {
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('.off')).toBeNull();
+    TestBed.inject(ModelServerState).ours.set({ kind: 'auto:basalt', base: 'http://127.0.0.1:8080/v1', label: 'Basalt', model: 'Qwen4' });
+    await fixture.whenStable();
+    expect(page.querySelector('.off .sub')?.textContent).toContain('Qwen4');
   });
 
   it('a click in the question before a start does not close it, one outside does', () => {
