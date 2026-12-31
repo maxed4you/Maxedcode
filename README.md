@@ -5,24 +5,37 @@
 [![npm](https://img.shields.io/npm/v/maxedcode.svg)](https://www.npmjs.com/package/maxedcode)
 [![tests](https://github.com/maxed4you/Maxedcode/actions/workflows/tests.yml/badge.svg)](https://github.com/maxed4you/Maxedcode/actions/workflows/tests.yml)
 
-An open-source coding agent for local models and OpenAI-compatible APIs, including NVIDIA NIM. It reads and edits your project, runs PowerShell and
-Python, searches files and the web, and remembers your chats. Use any model you like: a small one on your own PC or a
-big one in the cloud, best with a context of 128k tokens or more. It works with LM Studio, Ollama, llama.cpp, vLLM, Jan, Strata, a server on another PC in your
-network, cloud APIs (OpenAI, NVIDIA NIM, Claude, Gemini, DeepSeek, Groq, Mistral, xAI, OpenRouter ...) or any OpenAI-compatible
-URL.
+An open-source coding agent for local models and OpenAI-compatible APIs. It reads and edits your project, runs PowerShell
+and Python, searches files and the web, works in your browser, talks with you by voice and remembers your chats. Use any
+model you like: a small one on your own PC or a big one in the cloud, best with a context of 128k tokens or more.
 
-You get three things:
-
-- **maxedcode app**: its own window with chats, projects, the files of the project, a real terminal, a browser and the
-  changes of each chat; the same on Windows, macOS and Linux
-- **maxedcode CLI**: the same agent in any terminal (`maxed`), plus `maxed --print "..."` for scripts and CI
-- **browser extension**: the agent works in your own Chrome / Edge
+It works with LM Studio, Ollama, llama.cpp, vLLM, Jan, Basalt, Strata, a server on another PC in your network, cloud APIs
+(OpenAI, NVIDIA NIM, Claude, Gemini, DeepSeek, Groq, Mistral, xAI, OpenRouter ...) or any OpenAI-compatible URL.
 
 ![maxedcode app: a chat with the agent's steps, and the chat's changes in the panel on the right](.github/assets/app.png)
 
+## One agent, three places
+
+| | |
+|---|---|
+| **maxedcode app** | A window of its own: chats and projects, and a side panel with the project's files, a real terminal, a browser and the changes of each chat. The same on Windows, macOS and Linux |
+| **maxedcode CLI** | The same agent in any terminal (`maxed`), and `maxed --print "..."` for scripts and CI |
+| **Browser extension** | A side panel in your own Chrome or Edge: the agent reads the page you are on, clicks and types in it |
+
 | maxedcode CLI | browser extension |
 |---|---|
-| [![maxedcode CLI in a terminal](.github/assets/cli.png)](.github/assets/cli.png) | [![the maxedcode side panel next to a web page](.github/assets/browser.png)](.github/assets/browser.png) |
+| [![maxedcode CLI: two failing tests found, fixed and checked](.github/assets/cli.png)](.github/assets/cli.png) | [![the maxedcode side panel finds a section of a web page and explains it](.github/assets/browser.png)](.github/assets/browser.png) |
+
+They are one program, not three:
+
+- **One setup.** The model server, the reasoning effort, permissions, memory, skills and MCP servers are set once and work in all
+  three. Start a model from the app: the browser panel uses it at once, the terminal from its next start.
+- **Chats go on.** A chat from the browser panel is in the app's list, so it can be continued there. The terminal keeps
+  its own history (`/history`).
+- **One voice.** Talk to the agent from the app, the terminal or the browser panel.
+- **One look.** The same black, thin lines and single accent everywhere; the app and the browser panel also have a light theme.
+
+The pictures show real runs of Muse Glimmer 1.5 30B, quantized to about 2 bits, on one 12 GB graphics card.
 
 ## Why maxedcode
 
@@ -51,13 +64,17 @@ Next) and with smaller ones on 32-49k.
 |---|---|
 | **Modes** | Plan, Manual, Accept edits, Auto. Allow / deny / ask rules per tool and command, protected paths |
 | **Tools** | read / edit / patch / write files, grep, PowerShell, Python, background tasks, web search and fetch, browser |
-| **Voice** | `maxed voice`: say "Jarvis" and talk; 32 languages, speech recognition and the voice run on your PC. It can answer only your voice. Turn it on in Settings → Voice (its models, 320 MB to 1 GB, are installed from there). New, tried on Windows only |
+| **Start models** | start and stop a model of LM Studio, Ollama, llama.cpp, Basalt, Strata or your own engine from the app or with `/local`; it asks before it closes one that works |
+| **While it works** | send a message and the agent reads it at its next step, switch the mode, or ask something on the side with `/btw` |
+| **Voice** | say "Jarvis" and talk; 32 languages, speech recognition and the voice run on your PC. It can answer only your voice. Turn it on in Settings → Voice (its models, 320 MB to 1 GB, are installed from there). New, tried on Windows only |
+| **Your computer** | the agent opens programs, presses buttons and types in their windows; Esc stops it. Windows only, off until you turn it on in Settings → Voice |
+| **Other agents** | it sees Claude Code, Codex, Antigravity and OpenCode open on this PC, writes to them and waits for them: "when Claude is done, run the tests" |
 | **Undo** | a checkpoint before every edit: `/undo` and rewind to any earlier message |
 | **Memory** | `MEMORY.md` files per project and per user, path-scoped rules, `@imports` |
-| **Extend** | skills, custom slash commands, subagents, hooks (7 events), MCP servers |
+| **Extend** | skills, custom slash commands, subagents, hooks (7 events), MCP servers (with sign-in in the browser) |
 | **Headless** | `--print` with `text`, `json` or `stream-json` output, `--continue`, `--allowed-tools`, `--max-turns` |
-| **Interface** | English or Russian (Settings → General); every text is one row of `agent/maxedcode/texts.csv`, so a language is one more column |
-| **Cloud help** | `/cloud` asks a cloud model about a task while the project code stays on your PC |
+| **Interface** | the app and the browser panel in English or Russian, the terminal in English; every text of the app is one row of `agent/maxedcode/texts.csv`, so a language is one more column |
+| **Cloud help** | `/cloud` asks a cloud model about a task while the project code stays on your PC. Off until you turn it on |
 
 ## What you need
 
@@ -168,6 +185,10 @@ program\            everything else
 configs\            every setting, and nothing else
 ```
 
+[![Settings: a map of all sections with how each is set now, and a search](.github/assets/settings.png)](.github/assets/settings.png)
+
+Settings in the app show every section at a glance, with a search that leads to the very row. A change is kept at once.
+
 `configs\` holds every setting you can change. Each section of Settings has its own file with every option in it, the
 ones you never changed too: `general.json`, `chat.json`, `connection.json` (the model server), `answers.json`,
 `cloud.json`, `tools.json` (other agents), `mcp.json`, `hooks.json`, `permissions.json`, `voice.json`, `browser.json`.
@@ -192,6 +213,7 @@ On Linux / macOS the folder (`~/.local/share/maxedcode`) holds `README.txt`, `co
 | LM Studio | load the model with a large enough context (`lms load <model> --context-length 131072`) |
 | Ollama | setup offers to raise `OLLAMA_CONTEXT_LENGTH` (the default 4096 is too small) |
 | llama.cpp | `-c` is split between `-np` slots: `-c 262144 -np 2` gives each slot 131072 |
+| Basalt | found on your disks; start its models from the app or with `/local` |
 | vLLM, Jan | found on this PC by setup; any OpenAI-compatible server works through its URL |
 | Strata | `127.0.0.1:8080`; model and context are read at every start |
 | another PC | type its address in any form: `192.168.0.10`, `192.168.0.10:1234`, `http://pc:8080/v1` (the port and `/v1` are found); that server must listen on the network |
@@ -213,7 +235,8 @@ maxedcode runs commands and edits files on your PC, so read what it is about to 
   `AppData`, plus your own `protected_paths`) is refused. Allow / deny / ask rules in `settings.json` tighten this
   further.
 - Nothing leaves your PC except the requests to the model server you chose, web search / fetch when the agent uses
-  them, and `/cloud` requests you approve (they carry the task, not your code).
+  them, pages opened in your browser, MCP servers you added, messages to other agents you have open (their models may be in the
+  cloud), and `/cloud` requests (they carry the task, not your code).
 
 maxedcode is provided as is, without warranty or liability: see [SECURITY.md](SECURITY.md).
 
@@ -221,6 +244,11 @@ maxedcode is provided as is, without warranty or liability: see [SECURITY.md](SE
 
 Open the app, go to **Settings → Browser**, turn it on, then press **Open the step-by-step guide**. The
 guide shows, with screenshots, which folder to load in `chrome://extensions` (Developer mode → Load unpacked).
+
+Then **Ctrl+E** opens the panel next to any page. Ask about the page, or say what to do on it: the agent reads, scrolls,
+clicks and types in your own browser, where you are already signed in. The tab it works in has a frame and a **Stop** button. The panel has
+Plan, Manual and Auto modes; in Manual, where it starts, it asks before it clicks or types. You can also dictate or talk, once the voice is set up in
+the app.
 
 ## Update / uninstall
 
