@@ -117,10 +117,11 @@ export class AnswerState {
     this.showText();
   }
 
-  /** The model called tools: text written before them was part of the work, not the answer. */
+  /** The model called tools: text written before them was part of the work, not the answer - unless it asks the user
+   * (ask_user ends the turn): then it is what the question is about, and stays. */
   addCalls(calls: ToolCall[]): void {
     const said = this.fullText.slice(this.textMark).trim();
-    if (said) {
+    if (said && !calls.some((call) => call.name === 'ask_user')) {
       this.fullText = this.fullText.slice(0, this.textMark);
       this.showText(true);
       this.work.update((items) => [...items, { kind: 'reply', text: said }]);

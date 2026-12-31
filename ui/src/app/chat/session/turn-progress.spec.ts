@@ -102,4 +102,14 @@ describe('TurnProgress', () => {
     progress.apply(step('Which?', [{ id: 'q', name: 'ask_user', args: { question: 'Which?', options: ['a', 'b'] } }]));
     expect(progress.question).toEqual(['a', 'b']);
   });
+
+  it('the text before a question is shown once, with the question after it', () => {
+    const { answer, progress } = setUp();
+    progress.apply(step('I found two ways.', [{ id: 'q', name: 'ask_user', args: { question: 'Which?', options: ['a', 'b'] } }]));
+    progress.apply({ type: 'result', result: 'I found two ways.\n\nWhich?\n- a\n- b' });
+    answer.ask(progress.question);
+    answer.end();
+    expect(answer.text()).toBe('I found two ways.\n\nWhich?');
+    expect(answer.work().filter((item) => item.kind === 'reply')).toEqual([]);
+  });
 });

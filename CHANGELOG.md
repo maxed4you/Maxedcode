@@ -12,6 +12,7 @@
 - The browser extension looks as the app does: black, the same font, icons and input, the mode and the effort as menus in it. New
   there: talking and dictating with maxedcode's own voice (answers are read aloud, closing the panel ends the talk), messages and a
   mode switch while the agent works, the page in use named at the top, ready-made actions on an empty chat.
+- An answer that ends on a question shows the text before the question once; opened again later, the chat still shows the question.
 - Two servers of one program (a second Basalt, say) are both shown as running.
 - `/btw` no longer covers the chat. In the window it is a card over the input, in the terminal a panel over it: the running work
   stays in view and the input stays free. The window now shows it step by step, as the terminal does: waiting for the step to

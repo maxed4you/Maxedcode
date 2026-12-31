@@ -570,6 +570,9 @@ Turn.prototype.approved = function (e) {
 Turn.prototype.answer = function (text) {
   text = clean(text)
   this.gotAnswer = true
+  // a turn that ends on a question: the result is the text shown already with the question after it
+  const shown = (this.texts[this.texts.length - 1] || '').trim()
+  if (shown && text !== shown && text.startsWith(shown)) text = text.slice(shown.length).trim()
   if (!text || this.texts.some(function (x) { return x.trim() === text.trim() })) return
   const block = el('div', 'text')
   block.innerHTML = markdown(text)

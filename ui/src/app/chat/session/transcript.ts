@@ -49,6 +49,7 @@ export function transcriptEntries(items: SavedMessage[], times: ChatTimes | null
       if (calls.length) {
         answer.addCalls(calls);
         for (const call of calls) replayHelper(answer, call.id, times);
+        for (const call of calls) if (call.name === 'ask_user') addQuestion(answer, call.args);
       } else answer.boundary();
     } else if (message.role === 'tool' && answer) {
       answer.toolResult(message.id ?? '', message.content ?? '', message.ms || times?.tools?.[message.id ?? ''] || 0);
@@ -57,6 +58,13 @@ export function transcriptEntries(items: SavedMessage[], times: ChatTimes | null
   closeAnswer();
   if (question.length && last) (last as AnswerState).ask(question);
   return entries;
+}
+
+/** The question itself, after the text written before it: the turn's result, which a saved chat does not keep. */
+function addQuestion(answer: AnswerState, args: unknown): void {
+  const question = String(parseArgs(args)['question'] ?? '').trim();
+  const shown = answer.textSoFar.trim();
+  if (question && !shown.includes(question)) answer.addText((shown ? '\n\n' : '') + question);
 }
 
 function optionsOf(args: unknown): string[] {

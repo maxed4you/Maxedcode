@@ -190,9 +190,11 @@ export class TurnProgress {
     this.usage = (line['usage'] as TokenUsage) ?? this.usage;
     this.timing = (line['timing'] as TurnTiming) ?? null;
     const answer = String(line['result'] ?? '').trim();
-    if (answer && !this.answer.textSoFar.includes(answer)) {
-      this.answer.addText((this.answer.textSoFar.trim() ? '\n\n' : '') + answer);
-    }
+    const shown = this.answer.textSoFar.trim();
+    if (!answer || shown.includes(answer)) return;
+    // a turn that ends on a question: the result is the text shown already with the question after it
+    if (shown && answer.startsWith(shown)) this.answer.addText(answer.slice(shown.length));
+    else this.answer.addText((shown ? '\n\n' : '') + answer);
   }
 
   private exited(code: number, stderr: string): void {
