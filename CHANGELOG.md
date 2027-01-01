@@ -6,7 +6,9 @@
   first 200 lines were, without the rules at the end of a long file. When something has no room, the model is told which sections.
 - `/init` in the terminal improves the instruction file that is there. It used to replace it with at most 1,500 characters and to
   forget the conversation. The terminal, the window and `--print` now do the same.
-- Notes the agent keeps for a folder are still read after the folder, or one above it, gets a CLAUDE.md.
+- Notes the agent keeps for a project (`#text`, `/memory`, `remember`) stay in your own memory folder. They were written into the
+  project's CLAUDE.md, where the whole team got them. They are read in subfolders of the repository too, and no longer
+  disappear when the project gets a CLAUDE.md. A project with its own `.maxedcode/memory.md` or `MEMORY.md` keeps them there.
 - Instruction files: `.claude/CLAUDE.md` and `.claude/rules` are read too; `@file` imports work inside a line and no longer in code;
   files saved by Notepad or PowerShell 5.1 are understood; work on another project's files brings that project's rules; an edited
   file is told to the model once, not with every message.

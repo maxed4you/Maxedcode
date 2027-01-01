@@ -68,8 +68,9 @@ class LoadTests(Base):
         self.assertIn("IMPORTED", memory.text(self.root))
         self.put("CLAUDE.md", "правило один", "utf-16")
         self.assertIn("правило один", memory.text(self.root))
+        self.put("MEMORY.md", "first", "utf-16")
         memory.note("second", cwd=self.root)
-        self.assertIn("second", (self.root / "CLAUDE.md").read_text(encoding="utf-16"))
+        self.assertIn("second", (self.root / "MEMORY.md").read_text(encoding="utf-16"))
 
     def test_imports_inside_a_line_and_not_in_code(self):
         self.put("docs/r.md", "IMPORTED")
@@ -95,6 +96,23 @@ class LoadTests(Base):
         self.put("CLAUDE.md", "rules")
         self.assertIn("the door is blue", memory.text(self.root))
         self.assertIn("rules", memory.text(self.root))
+
+    def test_a_note_never_goes_into_the_project_s_instructions(self):
+        self.put(".git/HEAD", "")
+        self.put("CLAUDE.md", "rules")
+        self.put("src/a.py", "")
+        before = sorted(self.root.rglob("*"))
+        memory.note("prefers tabs", cwd=self.root)
+        self.assertEqual((self.root / "CLAUDE.md").read_text(encoding="utf-8"), "rules")
+        self.assertEqual(sorted(self.root.rglob("*")), before)
+        self.assertIn("prefers tabs", memory.text(self.root))
+        self.assertIn("prefers tabs", memory.text(self.root / "src"))     # started in a subfolder of the repository
+        self.assertNotIn("prefers tabs", memory.text(self.root.parent))
+
+    def test_a_project_s_own_memory_index_is_used(self):
+        f = self.put(".maxedcode/memory.md", "index")
+        memory.note("prefers tabs", cwd=self.root)
+        self.assertIn("prefers tabs", f.read_text(encoding="utf-8"))
 
     def test_another_project_gives_its_rules_when_touched(self):
         (self.root / "chat").mkdir()

@@ -520,9 +520,9 @@ class UndoTests(unittest.TestCase):
 class SmallTests(unittest.TestCase):
     def test_note_after_a_file_without_a_final_newline(self):
         d = Path(tempfile.mkdtemp(dir=TMP))
-        (d / "CLAUDE.md").write_text("last rule", encoding="utf-8")
+        (d / "MEMORY.md").write_text("last rule", encoding="utf-8")
         f, line = memory.note("use tabs", cwd=d)
-        self.assertEqual((d / "CLAUDE.md").read_text(encoding="utf-8").splitlines(), ["last rule", line])
+        self.assertEqual((d / "MEMORY.md").read_text(encoding="utf-8").splitlines(), ["last rule", line])
 
     def test_py_run_prints_unicode(self):
         out = asyncio.run(runners.run_py("print('Привет ✓')"))

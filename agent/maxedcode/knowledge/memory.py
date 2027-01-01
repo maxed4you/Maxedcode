@@ -73,13 +73,6 @@ def scope_dir(f):
     return d.parent if d.name in DOT_DIRS else d
 
 
-def instruction_file(d):
-    """THE instruction file of one folder (where a new note goes): .maxedcode/memory.md, then MEMORY.md /
-    AGENTS.md / CLAUDE.md / CLAUDE.local.md."""
-    files = instruction_files(d)
-    return files[0] if files else None
-
-
 def instruction_files(d):
     """Every instruction file of one folder, in that order; a file with the same text as an earlier one, or
     one that only imports an earlier one (CLAUDE.md = "@AGENTS.md"), is left out.
@@ -111,22 +104,27 @@ def project_root(cwd=None):
 
 
 def project_files(cwd=None):
-    """Instruction files from the topmost folder down to cwd (the deeper file wins), then the notes kept for cwd
-    in the memory folder. Those were read only while no folder above had an instruction file: a CLAUDE.md made
-    later (/init), or one in a parent folder, hid every note."""
+    """Instruction files from the topmost folder down to cwd (the deeper file wins), then the agent's notes in the
+    memory folder: those of the repository's root, so a start in a subfolder knows them too, down to those of cwd.
+    They were read only while no folder above had an instruction file: a CLAUDE.md made later hid every note."""
     cwd = Path(cwd or os.getcwd())
-    out = [f for d in reversed([cwd] + list(cwd.parents)) for f in instruction_files(d)]
-    notes = MEM_DIR / hash_cwd(cwd) / "MEMORY.md"
-    return out + [notes] if notes.is_file() or not out else out
+    ups = [cwd] + list(cwd.parents)
+    out = [f for d in reversed(ups) for f in instruction_files(d)]
+    ups = ups[:ups.index(project_root(cwd)) + 1]
+    notes = [MEM_DIR / hash_cwd(d) / "MEMORY.md" for d in reversed(ups)]
+    return out + [f for f in notes if f.is_file()] or [notes[-1]]
 
 def index_files(cwd=None):
     """[global, project…]. Project files read later, so they are worth more."""
     return [MEM_DIR / "MEMORY.md"] + project_files(cwd)
 
 def note_file(cwd=None):
-    """Where a new note is written: the instruction file of cwd, else the memory folder of this project."""
-    f = instruction_file(Path(cwd or os.getcwd()))
-    return f or MEM_DIR / hash_cwd(Path(cwd or os.getcwd())) / "MEMORY.md"
+    """Where a new note is written: the project's own memory index when it keeps one (.maxedcode/memory.md, MEMORY.md),
+    else the memory folder of this PC. Never CLAUDE.md / AGENTS.md: notes went there, with a notes/ folder beside it,
+    and a person's habits ended up in the team's repository. A rule for everybody is an ordinary edit of that file."""
+    cwd = Path(cwd or os.getcwd())
+    own = [f for f in (cwd / ".maxedcode" / "memory.md", cwd / "MEMORY.md") if f.is_file()]
+    return own[0] if own else MEM_DIR / hash_cwd(cwd) / "MEMORY.md"
 
 def topics(f):
     """Topic files lie next to the index, but only in memory folders: not in the project root (README.md ...)."""
