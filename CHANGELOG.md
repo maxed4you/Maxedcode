@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- CLAUDE.md and AGENTS.md are read whole as far as the model's window allows (about 65,000 characters at 128k of context). Only the
+  first 200 lines were, without the rules at the end of a long file. When something has no room, the model is told which sections.
+- `/init` in the terminal improves the instruction file that is there. It used to replace it with at most 1,500 characters and to
+  forget the conversation. The terminal, the window and `--print` now do the same.
+- Notes the agent keeps for a folder are still read after the folder, or one above it, gets a CLAUDE.md.
+- Instruction files: `.claude/CLAUDE.md` and `.claude/rules` are read too; `@file` imports work inside a line and no longer in code;
+  files saved by Notepad or PowerShell 5.1 are understood; work on another project's files brings that project's rules; an edited
+  file is told to the model once, not with every message.
+- Path rules: `**/*.{ts,tsx}` and `src/**/*.ts` match what they should, and `*.py` no longer matches `.pyc`.
 - Temporary chats in the app, with a ghost: the button beside "New session" or Ctrl+Shift+N. Such a chat is never written to
   the disk: no history, no search, no memory, no drafts, and notifications do not quote it. It lives in the app's memory until you
   close it or the app. Files that tools need on the way, and the chat's own folder when it has no project, are deleted with it.

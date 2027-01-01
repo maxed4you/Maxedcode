@@ -2325,27 +2325,11 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                     s.append("rules: " + ", ".join(f"{f} ({', '.join(p)})" for p, b, f in r))
                 await self.note("\n".join(s) or "memory is empty", "cyan")
         elif cmd == "/init":
-            cwd = Path(os.getcwd())
-            f = memory.instruction_file(cwd) or cwd / "CLAUDE.md"
-            old = f.read_text(encoding="utf-8", errors="replace") if f.exists() else ""
-            draft = await subagent.run(
-                f"Look at the project in {cwd}: its folder tree, README, config and test files. Write the text of a "
-                "project instruction file for an agent: how to run and test this project, what lives in which folder "
-                "(the map an agent can navigate by), the conventions and what to avoid. Up to 120 lines of plain "
-                "markdown, facts only, nothing you did not read. Return only the file text, no comments.",
-                parent_session=self.sid)
-            if not draft:
-                await self.note("the subagent found nothing to write about", "red")
-                return
-            choice = await self.push_screen(
-                Pick(f"{'Improve' if old.strip() else 'Create'} {f}?", ["Yes, write it", "No, keep as is"],
-                     False, clip(draft)), wait_for_dismiss=True)
-            if not choice or not choice.startswith("Yes"):
-                return
-            f.parent.mkdir(parents=True, exist_ok=True)
-            f.write_text(draft, encoding="utf-8")
-            self.build_mem()          # the new instruction file goes into the memory message
-            await self.note(f"written {f} ({len(draft.splitlines())} lines), memory rebuilt", "cyan")
+            # A turn of its own, as in the window. A subagent used to draft the text: its report was cut at 1500
+            # characters and replaced a longer file, and the memory rebuilt after it dropped the conversation.
+            if self.busy:
+                return self.notify("Generation is running. Esc — interrupt.", severity="warning")
+            await self.turn(state.INIT_PROMPT, shown="/init")
         elif cmd == "/editor":
             prompt = self.query_one(Prompt)
             draft = await self.push_screen(EditorScreen(arg), wait_for_dismiss=True)

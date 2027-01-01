@@ -22,6 +22,7 @@ from ..models import cloud
 from ..tools import permissions
 from . import compact, subagent, state
 from ..knowledge import instruction_state
+from .state import INIT_PROMPT
 from ..models import llmretry
 from ..settings import config, trust
 from . import batch, ultra
@@ -756,10 +757,6 @@ LOCAL_COMMANDS = {
 
 
 RUN_PROMPT = "Continue: implement what you planned in the plan. No new plan."
-INIT_PROMPT = ("Look at the project in the current folder: its folder tree, README, config and test files. Write (or improve, "
-               "if it exists) its instruction file for an agent, CLAUDE.md or AGENTS.md: how to run and test this project, "
-               "what lives in which folder, the conventions and what to avoid. Up to 120 lines of plain markdown, facts only, "
-               "nothing you did not read.")
 
 
 def expand_command(prompt):

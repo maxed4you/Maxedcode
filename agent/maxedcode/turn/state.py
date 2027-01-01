@@ -33,7 +33,7 @@ CMDS = {"/new": "New session", "/compact": "Compress history into a summary: /co
     "/allow": "Permission rule: /allow tool or tool(pattern)", "/deny": "Permission rule: /deny tool or tool(pattern)",
     "/permissions": "Show allow/deny/ask rules (permissions.json)", "/quit": "Quit",
     "/memory": "Memory files and notes: /memory shows what is loaded · /memory <text> saves a project note",
-    "/init": "Draft the project instruction file (CLAUDE.md/AGENTS.md) from the project map, then write it after confirmation",
+    "/init": "Write the project instruction file, or improve the one that is there (CLAUDE.md/AGENTS.md)",
     "/cache": "Prefix cache: cached tokens of the last request + hit rate from /metrics",
     "/voice": "Talk to this session: /voice connects the microphone and reads answers aloud (/voice off, /voice stop)",
     "/skill": "Load a skill: /skill name args (no name: list skills; own skills live in .maxedcode/skills)",
@@ -57,6 +57,12 @@ TITLES = {"powershell": "PowerShell", "bash": "Bash", "read_file": "Reading file
           "todo_write": "Plan", "remember": "Memory note", "skill": "Skill", "exit_plan_mode": "Plan",
  "agent_chat": "Agent chat",
           "subagent": "Subagent", "cloud_code": "Cloud code draft", "bg_output": "Background task", "bg_kill": "Background task"}
+# /init of the terminal, --print and the window (ui/.../command-prompts.ts has the same words)
+INIT_PROMPT = ("Look at the project in the current folder: its folder tree, README, config and test files. Write its instruction file "
+               "for an agent: how to run and test this project, what lives in which folder, the conventions and what to avoid. "
+               "If AGENTS.md or CLAUDE.md is there, improve that one and do not add a second: edit it in place, keep every rule "
+               "a person wrote in it, word for word. If neither is there, create CLAUDE.md. New text: up to 120 lines of plain "
+               "markdown, facts only, nothing you did not read, and nothing one look at the file tree tells.")
 COMPACT_PROMPT = ("Summarize the conversation for continuation by the same coding agent. "
                   "Return only the summary; do not answer the user or perform new work.\n\n"
                   "# Objective\nState the concrete user goal and acceptance criteria. Quote the user's own words where the exact wording matters, and every correction or preference the user gave.\n"

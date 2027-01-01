@@ -80,6 +80,7 @@ SUITES = [
     ("Terminal shortcuts in any keyboard layout", "test_shortcut_layouts.py"),
     ("The terminal's look: one palette, /help in columns, tool cards without JSON", "test_tui_look.py"),
     ("DeepSeek Harness findings: line endings, encodings, saved output, retries, instructions", "test_dsh_findings.py"),
+    ("Instruction files: CLAUDE.md / AGENTS.md whole, imports, notes, rules, /init", "test_instruction_files.py"),
     ("Cline findings: resumed prefix, cut replies, patch errors, compaction files, MCP names", "test_cline_findings.py"),
     ("Desktop window: webapp, --session, live deltas, tool result ids, --btw, Plan/Auto, settings", "test_desktop_engine.py"),
     ("Voice: wake word, stop / yes / no, echo, sentences to say, the conversation's steps", "test_voice.py"),
