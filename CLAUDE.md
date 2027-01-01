@@ -333,7 +333,10 @@ agent/
    │  │                  seconds, a look 20-300 ms, so the tool looks itself: an action answers with what changed (settle, tell),
    │  │                  `control` names a control and waits for it, `steps` runs up to 12 calls and stops at the first failure,
    │  │                  a number stays with its control and is shown only where the name is not enough (Qwen4 mixed up numbers and
-   │  │                  digits, and made numbers up: one that was not shown is refused). Buttons are pressed without the mouse. Without `window` it stays in the
+   │  │                  digits, and made numbers up: one that was not shown is refused). Buttons are pressed without the mouse. What is told is what a
+   │  │                  person sees (`tidy`): a nameless button is called by the text in it, a field by its label, a row is one line with its
+   │  │                  cells, a disabled control says so; a long list is cut in its middle, never the buttons and fields (`squeeze`). A name
+   │  │                  is also looked for out of view (scrolled to), among the texts and in the picture of the window (`find_control`). Without `window` it stays in the
    │  │                  window of its last action, whatever the user opens. Never maxedcode's own window, terminals, password
    │  │                  fields, Win+R; permissions judge each of the steps
    │  ├─ computer_input.py  its mouse, keyboard and clipboard; Watch = low-level hooks while it acts: Esc stops it, the user's

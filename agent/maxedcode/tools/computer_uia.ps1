@@ -1,6 +1,11 @@
 # UI Automation for tools/computer.py: one JSON request per line in, one JSON answer per line out.
-# {"do": "read", "hwnds": [N, ...], "max": N} -> {"items": [{t: type, n: name, v: value, r: [l,t,r,b], e: enabled, p: password,
-#     s: state, i: id, w: hwnd}], "more": bool}      popups of a window go before it: they lie over it
+# {"do": "read", "hwnds": [N, ...], "max": N, "all": bool, "text": N} -> {"items": [{t: type, n: name, v: value, r: [l,t,r,b],
+#     e: enabled, p: password, s: state, i: id, w: hwnd, h: what a nameless one has instead of a name, ro: read only, o: scrolled
+#     out of view}], "more": bool}      popups of a window go before it: they lie over it; all: also what is out of view;
+#     text: characters of a value
+# {"do": "reveal", "id": ID}  scrolls it into view -> {"done": bool}
+# {"do": "seek", "hwnd": N, "name": NAME}  a row a long list has not made yet, by its whole name -> {"done": bool}
+# {"do": "set", "id": ID, "value": N}  a slider -> {"done": bool}
 # {"do": "press", "id": ID}  presses it without the mouse -> {"done": pattern used, "" when it has none}
 # {"do": "value", "id": ID}  ("" = the focused one) -> {"v": text, "p": password, "known": bool, "t": type}
 # {"do": "apps"} -> {"apps": [[name, AppsFolder id], ...]}: all the Start menu shows
@@ -13,28 +18,104 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, UIAutomationClient
 # (the by-name way fails on its first call there: the table of providers goes in directly)
 try { [Windows.Automation.ClientSettings]::RegisterClientSideProviders([UIAutomationClientsideProviders.UIAutomationClientSideProviders]::ClientSideProviderDescriptionTable) }
 catch { try { [Windows.Automation.ClientSettings]::RegisterClientSideProviders([UIAutomationClientsideProviders.UIAutomationClientSideProviders]::ClientSideProviderDescriptionTable) } catch { } }
-# real pixels on a scaled screen, as computer.py counts them
-Add-Type -Namespace Mx -Name Dpi -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);'
+# Dpi: real pixels on a scaled screen, as computer.py counts them. Tree: the found elements as items (a loop of PowerShell
+# took 0.25 ms for each, and a window is read again and again while it settles)
+Add-Type -ReferencedAssemblies UIAutomationClient, UIAutomationTypes, WindowsBase -TypeDefinition @'
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Windows.Automation;
+namespace Mx {
+    public static class Dpi { [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c); }
+    public class Live { public AutomationElement e; public long w; public string t; }
+    public static class Tree {
+        public static Dictionary<string, Live> Known = new Dictionary<string, Live>();
+        static string Cut(string text, int most) { return text.Length > most ? text.Substring(0, most) : text; }
+        static object Got(AutomationElement e, AutomationProperty p) { return e.GetCachedPropertyValue(p, true); }
+        public static void Forget(long w) {
+            var old = new List<string>();
+            foreach (var x in Known) if (x.Value.w == w) old.Add(x.Key);
+            foreach (var id in old) Known.Remove(id);
+        }
+        // false: there was no room for all of them
+        public static bool Items(AutomationElementCollection all, long w, HashSet<string> types, int most, int text, ArrayList items) {
+            foreach (AutomationElement e in all) {
+                if (items.Count >= most) return false;
+                var c = e.Cached;
+                var b = c.BoundingRectangle;
+                bool off = c.IsOffscreen;
+                if (!off && (b.IsEmpty || b.Width < 2 || b.Height < 2)) continue;
+                string type = c.ControlType.ProgrammaticName.Replace("ControlType.", "");
+                if (!types.Contains(type)) type = "Other";
+                string value = "", state = "";
+                bool only = false;
+                if (type != "Text") {
+                    if (!c.IsPassword) {
+                        value = Cut((Got(e, ValuePattern.ValueProperty) as string) ?? "", type == "Edit" || type == "Document" ? text : 400);
+                        if (type == "Edit") only = Got(e, ValuePattern.IsReadOnlyProperty) as bool? == true;
+                        else if (type == "Slider") {
+                            var level = Got(e, RangeValuePattern.ValueProperty) as double?;
+                            if (level != null) value = Math.Round(level.Value, 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        }
+                        else if (type == "Document" && value == "") {      // Word and the like: a text without a value
+                            try {
+                                object p;
+                                if (e.TryGetCurrentPattern(TextPattern.Pattern, out p)) value = ((TextPattern)p).DocumentRange.GetText(text);
+                            } catch (Exception) { }
+                        }
+                    }
+                    var on = Got(e, TogglePattern.ToggleStateProperty) as ToggleState?;
+                    if (on != null) state = on == ToggleState.On ? "on" : type == "Button" ? "" : "off";
+                    else if (Got(e, SelectionItemPattern.IsSelectedProperty) as bool? == true) state = "selected";
+                    if (Got(e, ExpandCollapsePattern.ExpandCollapseStateProperty) as ExpandCollapseState? == ExpandCollapseState.Expanded) state += " expanded";
+                    if (c.HasKeyboardFocus && (type == "Edit" || type == "ComboBox" || type == "Document")) state += " focused";
+                }
+                var run = Got(e, AutomationElement.RuntimeIdProperty) as int[];
+                string id = w + "/" + (run == null ? "" : string.Join(".", run));
+                if (type != "Text") Known[id] = new Live { e = e, w = w, t = type };
+                var item = new Hashtable { { "t", type }, { "n", Cut(c.Name ?? "", 400) }, { "v", value }, { "e", c.IsEnabled }, { "p", c.IsPassword },
+                    { "s", state.Trim() }, { "i", id }, { "w", w },
+                    { "r", b.IsEmpty ? new int[4] : new int[] { (int)b.Left, (int)b.Top, (int)b.Right, (int)b.Bottom } } };
+                if (off) item["o"] = true;
+                if (only) item["ro"] = true;
+                if (string.IsNullOrEmpty(c.Name)) item["h"] = string.IsNullOrEmpty(c.HelpText) ? c.AutomationId ?? "" : c.HelpText;
+                items.Add(item);
+            }
+            return true;
+        }
+    }
+}
+'@
 $A = [Windows.Automation.AutomationElement]
 $V = [Windows.Automation.ValuePattern]
 $Toggle = [Windows.Automation.TogglePattern]
 $Select = [Windows.Automation.SelectionItemPattern]
 $Expand = [Windows.Automation.ExpandCollapsePattern]
 $Invoke = [Windows.Automation.InvokePattern]
+$Range = [Windows.Automation.RangeValuePattern]
+$Words = [Windows.Automation.TextPattern]
 
 $cache = New-Object Windows.Automation.CacheRequest
 foreach ($p in $A::NameProperty, $A::ControlTypeProperty, $A::BoundingRectangleProperty, $A::IsEnabledProperty, $A::IsPasswordProperty,
     $A::RuntimeIdProperty, $A::HasKeyboardFocusProperty, $V::ValueProperty, $Toggle::ToggleStateProperty, $Select::IsSelectedProperty,
-    $Expand::ExpandCollapseStateProperty) { $cache.Add($p) }
+    $Expand::ExpandCollapseStateProperty, $A::IsOffscreenProperty, $A::AutomationIdProperty, $A::HelpTextProperty,
+    $V::IsReadOnlyProperty, $Range::ValueProperty) { $cache.Add($p) }
 $cache.AutomationElementMode = [Windows.Automation.AutomationElementMode]::Full      # kept in $live: pressed later
 
 $types = 'Button', 'Edit', 'Hyperlink', 'CheckBox', 'RadioButton', 'ComboBox', 'ListItem', 'TreeItem', 'MenuItem', 'TabItem', 'Document', 'Slider', 'SplitButton', 'DataItem', 'Text'
 $kinds = foreach ($t in $types) { New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::$t) }
 $shown = New-Object Windows.Automation.PropertyCondition($A::IsOffscreenProperty, $false)
-$cond = New-Object Windows.Automation.AndCondition($shown, (New-Object Windows.Automation.OrCondition([Windows.Automation.Condition[]]$kinds)))
-$live = @{}
+# a program's own kinds of controls (Custom, Group, Image ...) count when they can be pressed
+$kinds = @($kinds) + (New-Object Windows.Automation.PropertyCondition($A::IsInvokePatternAvailableProperty, $true))
+$any = New-Object Windows.Automation.OrCondition([Windows.Automation.Condition[]]$kinds)
+$cond = New-Object Windows.Automation.AndCondition($shown, $any)
+$names = New-Object 'Collections.Generic.HashSet[string]' (, [string[]]$types)
+$live = [Mx.Tree]::Known
 
 function Cut-Text($text, $max) { if ($text.Length -gt $max) { $text.Substring(0, $max) } else { $text } }
+
+function Get-Live($id) { $it = $null; if ($id -and $live.TryGetValue($id, [ref]$it)) { $it } }
 
 function Read-Windows($ask) {
     $items = New-Object Collections.ArrayList
@@ -43,35 +124,12 @@ function Read-Windows($ask) {
         try {
             $root = $A::FromHandle([IntPtr][int64]$hwnd)
             $scope = $cache.Activate()
-            try { $all = $root.FindAll([Windows.Automation.TreeScope]::Descendants, $cond) } finally { $scope.Dispose() }
+            $which = if ($ask.all) { $any } else { $cond }
+            try { $all = $root.FindAll([Windows.Automation.TreeScope]::Descendants, $which) } finally { $scope.Dispose() }
         }
         catch { if ($hwnd -eq $ask.hwnds[-1]) { throw } else { continue } }      # a popup that has just closed
-        foreach ($id in @($live.Keys)) { if ($live[$id].w -eq $hwnd) { $live.Remove($id) } }
-        foreach ($e in $all) {
-            if ($items.Count -ge $ask.max) { $more = $true; break }
-            $c = $e.Cached
-            $b = $c.BoundingRectangle
-            if ($b.IsEmpty -or $b.Width -lt 2 -or $b.Height -lt 2) { continue }
-            $type = $c.ControlType.ProgrammaticName.Replace('ControlType.', '')
-            $value = ''
-            $state = ''
-            if ($type -ne 'Text') {
-                if (-not $c.IsPassword) {
-                    $got = $e.GetCachedPropertyValue($V::ValueProperty, $true)
-                    if ($got -is [string]) { $value = Cut-Text $got 400 }
-                }
-                $on = $e.GetCachedPropertyValue($Toggle::ToggleStateProperty, $true)
-                if ($on -is [Windows.Automation.ToggleState]) { $state = if ($on -eq 'On') { 'on' } elseif ($type -eq 'Button') { '' } else { 'off' } }
-                elseif ($e.GetCachedPropertyValue($Select::IsSelectedProperty, $true) -eq $true) { $state = 'selected' }
-                $open = $e.GetCachedPropertyValue($Expand::ExpandCollapseStateProperty, $true)
-                if ($open -is [Windows.Automation.ExpandCollapseState] -and $open -eq 'Expanded') { $state = "$state expanded".Trim() }
-                if ($c.HasKeyboardFocus -and $type -in 'Edit', 'ComboBox', 'Document') { $state = "$state focused".Trim() }
-            }
-            $id = "$hwnd/" + ($e.GetCachedPropertyValue($A::RuntimeIdProperty) -join '.')
-            if ($type -ne 'Text') { $live[$id] = @{ e = $e; w = $hwnd; t = $type } }
-            [void]$items.Add(@{ t = $type; n = (Cut-Text ([string]$c.Name) 400); v = $value; e = $c.IsEnabled; p = $c.IsPassword; s = $state
-                    i = $id; w = $hwnd; r = @([int]$b.Left, [int]$b.Top, [int]$b.Right, [int]$b.Bottom) })
-        }
+        [Mx.Tree]::Forget($hwnd)
+        if (-not [Mx.Tree]::Items($all, $hwnd, $names, $ask.max, $ask.text, $items)) { $more = $true }
     }
     @{ items = $items; more = $more }
 }
@@ -80,7 +138,7 @@ function Read-Windows($ask) {
 $pressing = { param($pattern, $how) $pattern.$how() }
 
 function Press-Element($id) {
-    $it = $live[$id]
+    $it = Get-Live $id
     if ($null -eq $it) { return @{ error = 'gone' } }
     try { if (-not $it.e.Current.IsEnabled) { return @{ error = 'disabled' } } } catch { return @{ error = 'gone' } }
     $ways = switch ($it.t) {
@@ -106,8 +164,40 @@ function Press-Element($id) {
     @{ done = '' }
 }
 
+function Show-Element($id) {
+    $pattern = $null
+    if ($null -eq ($it = Get-Live $id) -or -not $it.e.TryGetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern, [ref]$pattern)) { return @{ done = $false } }
+    $pattern.ScrollIntoView()
+    @{ done = $true }
+}
+
+function Find-Row($hwnd, $name) {
+    $lists = New-Object Windows.Automation.PropertyCondition($A::IsItemContainerPatternAvailableProperty, $true)
+    $inside = New-Object Windows.Automation.AndCondition($lists, $shown)
+    foreach ($list in $A::FromHandle([IntPtr][int64]$hwnd).FindAll([Windows.Automation.TreeScope]::Descendants, $inside)) {
+        $pattern = $null
+        try {
+            if (-not $list.TryGetCurrentPattern([Windows.Automation.ItemContainerPattern]::Pattern, [ref]$pattern)) { continue }
+            $row = $pattern.FindItemByProperty($null, $A::NameProperty, $name)
+            if ($null -eq $row) { continue }
+            if ($row.TryGetCurrentPattern([Windows.Automation.VirtualizedItemPattern]::Pattern, [ref]$pattern)) { $pattern.Realize() }
+            if ($row.TryGetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern, [ref]$pattern)) { $pattern.ScrollIntoView() }
+            return @{ done = $true }
+        }
+        catch { continue }           # a list that says it can and cannot
+    }
+    @{ done = $false }
+}
+
+function Set-Level($id, $value) {
+    $pattern = $null
+    if ($null -eq ($it = Get-Live $id) -or -not $it.e.TryGetCurrentPattern($Range::Pattern, [ref]$pattern) -or $pattern.Current.IsReadOnly) { return @{ done = $false } }
+    $pattern.SetValue([Math]::Max($pattern.Current.Minimum, [Math]::Min($pattern.Current.Maximum, [double]$value)))
+    @{ done = $true }
+}
+
 function Get-Value($id) {
-    $e = if ($id) { if ($live[$id]) { $live[$id].e } } else { $A::FocusedElement }
+    $e = if ($id) { (Get-Live $id).e } else { $A::FocusedElement }
     if ($null -eq $e) { return @{ v = ''; p = $false; known = $false } }
     if ($e.Current.IsPassword) { return @{ v = ''; p = $true; known = $false } }
     $pattern = $null
@@ -171,6 +261,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             'read' { Read-Windows $ask }
             'press' { Press-Element $ask.id }
             'value' { Get-Value $ask.id }
+            'reveal' { Show-Element $ask.id }
+            'seek' { Find-Row $ask.hwnd $ask.name }
+            'set' { Set-Level $ask.id $ask.value }
             'apps' { Get-Apps }
             'ocr' { Read-Picture $ask.path }
         }

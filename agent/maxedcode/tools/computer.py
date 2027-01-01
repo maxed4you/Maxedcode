@@ -42,13 +42,18 @@ SHOTS = HOME / "outputs" / "computer"
 SHOTS_KEEP = 20
 SHOT_SIDE = 1400                         # px: a whole 2560x1440 screen stays readable
 OCR_SIDE = 2600                          # px: Windows' recognizer takes no bigger picture
-MAX_ITEMS = 160                          # controls and texts of one window
+MAX_ITEMS = 1200                         # controls and texts taken from one window
+VALUE = 3000                             # characters of a text field that is read
+DEEP = 200000                            # the same when something is looked for
 MAX_CHARS = 7000                         # of a window that was asked for
 ACT_CHARS = 3500                         # of a window an action brought up
+FEW_ROWS = 4                             # of a long list that is cut short, at least
 LONG_NAME = 60                           # characters: a longer name is not repeated by the model, its control gets a number
 FEW = 3                                  # fewer controls than this: the window draws itself, its text is recognized
 STAYS = 120                              # s: a call that names no window goes on in the last action's
 APPEAR = 4.0                             # s to wait for a control that is named and not there yet
+LOCKED = 1.5                             # s for one that is there and disabled
+TURNS = 40                               # turns of the wheel until a text is found
 QUIET, SETTLE = 0.9, 2.5                 # s after an action: without any change; at most
 TERMINALS = {"windowsterminal.exe", "conhost.exe", "openconsole.exe", "powershell_ise.exe", "wezterm-gui.exe",
              "alacritty.exe", "mintty.exe", "putty.exe"}
@@ -285,14 +290,21 @@ class Uia:
 HELPER = Uia()
 KINDS = {"Button": "button", "Edit": "field", "Hyperlink": "link", "CheckBox": "checkbox", "RadioButton": "radio",
          "ComboBox": "list", "ListItem": "item", "TreeItem": "item", "MenuItem": "menu", "TabItem": "tab",
-         "Document": "document", "Slider": "slider", "SplitButton": "button", "DataItem": "row", "Seen": "seen", "Text": ""}
-PRESSED = {"Button", "SplitButton", "CheckBox", "RadioButton", "TabItem", "Hyperlink", "MenuItem"}  # work without the mouse
+         "Document": "document", "Slider": "slider", "SplitButton": "button", "DataItem": "row", "Other": "button", "Seen": "seen", "Text": ""}
+PRESSED = {"Button", "SplitButton", "CheckBox", "RadioButton", "TabItem", "Hyperlink", "MenuItem", "Other"}  # work without the mouse
 FIELDS = {"Edit", "ComboBox", "Document"}
+ROWS = {"ListItem", "DataItem", "TreeItem"}
+HOLDS = ROWS | PRESSED                   # what stands inside belongs to it: a caption, the cells of a row
+CONTENT = ROWS | {"Text", "Hyperlink", "Seen"}         # a long window is cut here; its buttons and fields always stay
+SCROLLBAR = re.compile(r"^(part_)?(vertical|horizontal)?(small|large|page|line)?(up|down|left|right|decrease|increase)(small|large)?(button|page|repeatbutton)?$", re.I)
 
 
 # ── A window as text ──
+UNSEEN = dict.fromkeys(map(ord, "\u200b\u200e\u200f\u202a\u202b\u202c\u2066\u2067\u2068\u2069"))     # marks of the writing direction
+
+
 def words(value, most):
-    return " ".join(str(value or "").split())[:most]
+    return " ".join(str(value or "").translate(UNSEEN).split())[:most]
 
 
 def number(items, known):
@@ -323,34 +335,103 @@ def inside(box, other):
     return other[0] <= x <= other[2] and other[1] <= y <= other[3]
 
 
+def caption(top, said):
+    """True when a text inside a control is told with it: it is its name already, becomes its name, or is a cell of its row."""
+    short, row = plain(said), top["t"] in ROWS
+    if not short or short in plain(top.get("n")) or any(short in plain(x) for x in top["cells"]):
+        return True
+    if top["bare"] and (not top.get("n") or not row) and len(top.get("n") or "") + len(said) < 120:
+        top["n"] = f"{top.get('n') or ''} {said}".strip()
+        return True
+    if row and len(top["cells"]) < 12:
+        top["cells"].append(said)
+        return True
+    return False
+
+
+def label(field, texts):
+    """The text a nameless field is called by: to the left of it in its line, or right above it."""
+    left, top, right, bottom = field["r"]
+    best = None
+    for it in texts:
+        x, y, r, b = it["r"]
+        if y < bottom and b > top and r <= left + 4:
+            far = left - r
+        elif 0 <= top - b + 4 < 34 and x < right and abs(x - left) < 60:
+            far = top - b
+        else:
+            continue
+        if far < 260 and words(it.get("n"), 1) and len(it["n"]) <= LONG_NAME and (best is None or far < best[0]):
+            best = far, it
+    return best and best[1]
+
+
+def tidy(items):
+    """The controls as a person sees them. A program often gives a button no name and puts a text into it (then "Create" was
+    read as a text and could not be pressed), and tells every cell of a row once more."""
+    out, holders = [], []
+    for it in items:
+        it = {**it, "bare": not words(it.get("n"), 1), "cells": []}
+        kind = it.get("t")
+        while holders and not (holders[-1].get("w") == it.get("w") and inside(it["r"], holders[-1]["r"])):
+            holders.pop()
+        said = words(it.get("n"), 160)
+        if kind == "Edit" and it.get("ro"):      # a cell: its name is the column's
+            said = words(it.get("v"), 160)
+        if holders and (kind in ("Text", "DataItem") or kind == "Edit" and it.get("ro") and holders[-1]["t"] in ROWS) and caption(holders[-1], said):
+            continue
+        if kind in HOLDS and (kind != "Other" or it["r"][3] - it["r"][1] < 120):
+            holders.append(it)
+        out.append(it)
+    texts = [it for it in out if it["t"] == "Text"]
+    for it in out:
+        if it["t"] in FIELDS | {"Slider"} and not it.get("n"):
+            near = label(it, texts)
+            if near:
+                it["n"] = near["n"]
+                texts.remove(near)
+                near["n"] = ""           # told with its field
+        if not it.get("n") and it["t"] in PRESSED - {"Other"} | {"Slider"}:
+            other = words(it.get("h"), 80)
+            it["n"] = "" if other.isdigit() else other
+            it["mute"] = not SCROLLBAR.match(other)
+    return out
+
+
 def describe(items, known=None):
     """The window as {N or text: line} and {N: control}; plain text is a line of its own. A control is called by its name;
     the number is shown only where the name is not enough. With numbers everywhere Qwen4 pressed 9 for 3 in the
     calculator ("[33] button Nine"), run after run."""
     kept = []
-    for it in items:
+    for it in tidy(items):
         kind = KINDS.get(it.get("t"))
         twin = kept and it.get("t") == "Hyperlink" == kept[-1]["t"] and it.get("n") == kept[-1].get("n") and inside(it["r"], kept[-1]["r"])
-        if kind is not None and not twin and (words(it.get("n"), 1) or kind and words(it.get("v"), 1) or kind in ("field", "document")):
+        if it.get("h") and SCROLLBAR.match(it["h"]):
+            continue
+        if kind is not None and not twin and (words(it.get("n"), 1) or kind and words(it.get("v"), 1) or kind in ("field", "document") or it.get("mute")):
             kept.append(it)
     controls = [it for it in kept if KINDS[it["t"]]]
     numbers = number(controls, known or {})
     called = collections.Counter(plain(it.get("n")) for it in controls)
     lines, numbered, last, at = {}, {}, None, 0
     for it in kept:
-        name, value = words(it.get("n"), 160), words(it.get("v"), 300)
+        name, value = words(it.get("n"), 160), words(it.get("v"), VALUE if it["t"] in ("Edit", "Document") else 300)
         if it["t"] == "Text":
             if name != last:             # a button's own caption comes as a text of the same words
                 lines.setdefault(name, name)
         else:
             n, at = numbers[at], at + 1
             numbered[n] = it
-            state = ", ".join(x for x in ((it.get("s") or "").replace(" ", ", "), "" if it.get("e", True) else "disabled") if x)
+            state = ", ".join(x for x in ((it.get("s") or "").replace(" ", ", "), "" if it.get("e", True) else "disabled",
+                                          "out of view" if it.get("o") else "") if x)
+            cells = "".join(f" | {x}" for x in it["cells"])
             shown = " = ***" if it.get("p") else f' = "{value}"' if value and value != name and it["t"] != "Hyperlink" else ""
             it["marked"] = not (name and called[plain(it.get("n"))] == 1 and len(name) <= LONG_NAME and it["t"] != "Seen")
-            it["told"] = it["marked"] or bool(((known or {}).get(n) or {}).get("told"))
+            was = (known or {}).get(n) or {}
+            it["told"] = it["marked"] or bool(was.get("told"))
+            it["hidden"] = bool(was.get("hidden"))
             mark = f"[{n}] " if it["marked"] else ""
-            lines[n] = f"{mark}{KINDS[it['t']]} {name}{shown}{f' ({state})' if state else ''}".rstrip()
+            lines[n] = f"{mark}{KINDS[it['t']]} {name or ('(no name)' if it.get('mute') else '')}{shown}{cells}{f' ({state})' if state else ''}".rstrip()
         last = name
     return lines, numbered
 
@@ -387,6 +468,8 @@ def recognized(hwnd):
     """Lines of text seen in a window that has no controls to read, as items that can be clicked."""
     im = picture(hwnd)
     left, top, right, _ = _rect(hwnd)
+    if not all(im.size):                 # a window that is only being made
+        return []
     im.thumbnail((OCR_SIDE, OCR_SIDE))
     scale = (right - left) / im.size[0]
     SHOTS.mkdir(parents=True, exist_ok=True)
@@ -405,12 +488,13 @@ def recognized(hwnd):
     return items
 
 
-def look(w, most=MAX_ITEMS):
-    """What is in the window now: {"w", "lines", "more"}; the numbers are known from here on."""
+def look(w, every=False, text=VALUE):
+    """What is in the window now: {"w", "lines", "more", "texts"}; the numbers are known from here on. every: also what is
+    scrolled out of view."""
     hwnd = int(w["hwnd"])
     if user32.IsIconic(hwnd):
         front(hwnd)
-    ask = {"do": "read", "hwnds": [*map(int, popups(hwnd)), hwnd], "max": most}
+    ask = {"do": "read", "hwnds": [*map(int, popups(hwnd)), hwnd], "max": MAX_ITEMS * (3 if every else 1), "all": every, "text": text}
     got = HELPER.ask(ask)
     if len(got.get("items") or []) <= FEW and hwnd not in SEEN["woken"] and _class(hwnd).startswith("Chrome_WidgetWin"):
         SEEN["woken"].add(hwnd)          # Chromium builds its tree only when somebody asks for it
@@ -431,7 +515,7 @@ def look(w, most=MAX_ITEMS):
     for it in numbered.values():
         it["root"] = hwnd
     SEEN["items"].update(numbered)
-    return {"w": w, "lines": lines, "more": bool(got.get("more"))}
+    return {"w": w, "lines": lines, "more": bool(got.get("more")), "texts": [{**it, "root": hwnd} for it in items if it.get("t") == "Text"]}
 
 
 def cut(text, most):
@@ -442,15 +526,51 @@ def head(w):
     return f"Window: {w['title']} ({w['exe']})"
 
 
+def brief(line):
+    return line if len(line) < 700 else line[:500] + " ... " + line[-150:]
+
+
+def squeeze(lines, items, most):
+    """A long window in `most` characters: its lists and texts are cut in their middle, its buttons and fields stay. Cut at its
+    end, as it was, a chat's messages pushed the search field out. The left out controls are `hidden`: their numbers were not told."""
+    for n in lines:
+        if n in items:
+            items[n]["hidden"] = False
+    if sum(len(x) + 1 for x in lines.values()) <= most:
+        return "\n".join(lines.values())
+    lines = {k: brief(x) for k, x in lines.items()}
+    runs = []                            # [is content, [keys]] in the window's order
+    for k in lines:
+        content = k not in items or items[k]["t"] in CONTENT
+        if not runs or runs[-1][0] != content:
+            runs.append([content, []])
+        runs[-1][1].append(k)
+    size = {k: len(x) + 1 for k, x in lines.items()}
+    room = most - sum(size[k] for content, keys in runs if not content for k in keys) - 60 * sum(content for content, _ in runs)
+    share = max(0.0, room / max(1, sum(size[k] for content, keys in runs if content for k in keys)))
+    out = []
+    for content, keys in runs:
+        keep = max(FEW_ROWS, int(len(keys) * share))
+        if not content or keep >= len(keys):
+            out += [lines[k] for k in keys]
+            continue
+        tail = keep // 3
+        for k in keys[keep - tail:len(keys) - tail]:
+            if k in items:
+                items[k]["hidden"] = True
+        out += [*(lines[k] for k in keys[:keep - tail]), f"... {len(keys) - keep} more here (find=text shows them)", *(lines[k] for k in keys[len(keys) - tail:])]
+    return "\n".join(out)
+
+
 def whole(snap, most=MAX_CHARS):
     SEEN["shown"][snap["w"]["hwnd"]] = snap["lines"]
-    text = "\n".join(snap["lines"].values()) or "(this window has no readable controls: try screenshot, or keys)"
+    text = squeeze(snap["lines"], SEEN["items"], most) or "(this window has no readable controls: try screenshot, or keys)"
     return head(snap["w"]) + "\n" + cut(text + ("\n(the window has more; use find=text)" if snap["more"] else ""), most)
 
 
 def changes(old, new):
     """What is different for somebody who saw the old lines, else None when too much is."""
-    fresh = [("~ " if k in old else "+ ") + line for k, line in new.items() if old.get(k) != line]
+    fresh = [("~ " if k in old else "+ ") + brief(line) for k, line in new.items() if old.get(k) != line]
     gone = [line for k, line in old.items() if k not in new]
     if len(fresh) > max(12, 0.6 * len(new)):
         return None
@@ -469,6 +589,9 @@ def tell(snap, before=None):
     if diff is None:
         return whole(snap, ACT_CHARS)
     SEEN["shown"][w["hwnd"]] = snap["lines"]
+    for n, line in snap["lines"].items():
+        if old.get(n) != line and n in SEEN["items"]:
+            SEEN["items"][n]["hidden"] = False
     return cut(f"{head(w)}, what changed:\n{diff or '(as you saw it last)'}", ACT_CHARS)
 
 
@@ -509,13 +632,29 @@ def window_of(a, do):
     return w
 
 
+def around(line, want):
+    """A line with the text; of a long one (a document) the places where it is."""
+    if len(line) <= 700:
+        return line
+    spots = [m.start() for m in re.finditer(re.escape(want), line.lower())][:12]
+    return line[:60] + "".join(f"\n  ... {line[max(0, at - 120):at + len(want) + 200]} ..." for at in spots)
+
+
 def read(w, find=None):
-    snap = look(w, MAX_ITEMS * 4 if find else MAX_ITEMS)
+    """The window; with find the lines with a text, also those that are scrolled out of view or only drawn."""
     if not find:
-        return whole(snap)
-    want = str(find).lower()
+        return whole(look(w))
+    want = " ".join(str(find).lower().split())
+    snap = look(w, True, DEEP)
     hits = {k: x for k, x in snap["lines"].items() if want in x.lower()}
-    return head(w) + "\n" + cut("\n".join(hits.values()) or f"(nothing with {find!r} in this window)", MAX_CHARS)
+    for n in hits:
+        if n in SEEN["items"]:
+            SEEN["items"][n]["hidden"] = False
+    text = "\n".join(around(x, want) for x in hits.values())
+    if not text:
+        with suppress(OSError, ValueError, ImportError):
+            text = "\n".join(f"seen {x['n']}" for x in recognized(w["hwnd"]) if want in x["n"].lower())
+    return head(w) + "\n" + cut(text or f"(nothing with {find!r} in this window; a list may load more as it is scrolled: do=scroll with text)", MAX_CHARS)
 
 
 def screenshot(w):
@@ -552,7 +691,7 @@ def screenshot(w):
 # ── Which control is meant ──
 def plain(name):
     """A name as people say it: no case, no "&", no dots or colon at the end."""
-    return " ".join(unicodedata.normalize("NFKC", str(name or "")).replace("&", "").casefold().split()).rstrip(".: ")
+    return " ".join(unicodedata.normalize("NFKC", str(name or "")).translate(UNSEEN).replace("&", "").casefold().split()).rstrip(".: ")
 
 
 def named(name, items, fields=False):
@@ -562,15 +701,34 @@ def named(name, items, fields=False):
     kind, _, rest = want.partition(" ")
     if rest and kind in KINDS.values() and not any(want in plain(it.get("n")) for it in items.values()):
         return named(rest, {n: it for n, it in items.items() if KINDS[it["t"]] == kind}, fields)
-    pool = {n: it for n, it in items.items() if it.get("e", True) and want}
+    pool = {n: it for n, it in items.items() if want}
     if fields:
-        pool = {n: it for n, it in pool.items() if it["t"] in FIELDS} or pool
-    return [n for n, it in pool.items() if plain(it.get("n")) == want] or [n for n, it in pool.items() if want in plain(it.get("n"))]
+        pool = {n: it for n, it in pool.items() if it["t"] in FIELDS | {"Slider"}} or pool
+    exact = [n for n, it in pool.items() if plain(it.get("n")) == want]
+    # "Create" that is disabled is not "Create a copy" beside it
+    return [n for n in exact or pool if pool[n].get("e", True) and (exact or want in plain(pool[n].get("n")))]
+
+
+def worded(name, texts):
+    """The places of a text that has no control of its own and can only be clicked: all of it is the name, or most."""
+    want = plain(name)
+    found = [it for it in texts if plain(it.get("n")) == want] or [it for it in texts if want in plain(it.get("n")) and len(want) > 0.6 * len(plain(it["n"]))]
+    return found if want else []
+
+
+def reveal(w, a, do):
+    """Brings `control` into view when the window has it further down. True when something was scrolled."""
+    look(w, True)
+    here = {n: it for n, it in SEEN["items"].items() if it["root"] == w["hwnd"]}
+    found = [n for n in named(a["control"], here, do == "type") if here[n].get("o")]
+    return (len(found) == 1 and HELPER.ask({"do": "reveal", "id": here[found[0]]["i"]}).get("done")
+            or HELPER.ask({"do": "seek", "hwnd": int(w["hwnd"]), "name": str(a["control"])}).get("done"))
 
 
 def find_control(a, do):
-    """(window, its look, N) of `control`, waited for: the step before may still be opening its window."""
-    until = time.monotonic() + APPEAR
+    """(window, its look, the control) of `control`, waited for: the step before may still be opening its window. What is not
+    there is looked for out of view, then among the texts, then in the picture of the window."""
+    began, tried = time.monotonic(), False
     while True:
         WATCH.check()
         w = window_of(a, do)
@@ -578,12 +736,43 @@ def find_control(a, do):
         items = {n: it for n, it in SEEN["items"].items() if it["root"] == w["hwnd"]}
         found = named(a["control"], items, do == "type")
         if len(found) == 1:
-            return w, snap, found[0]
+            return w, snap, items[found[0]]
         if found:
+            for n in found[:8]:
+                items[n]["hidden"] = False
             raise ValueError(f"{len(found)} controls fit {a['control']!r}: " + "; ".join(snap["lines"][n] for n in found[:8]) + ". Use ref.")
-        if time.monotonic() > until:
+        spent = time.monotonic() - began
+        locked = [it for it in items.values() if not it.get("e", True) and plain(a["control"]) in (plain(it.get("n")), plain(item_name(it)))]
+        if locked and spent > LOCKED:
+            raise ValueError(f"{item_name(locked[0])} is there but disabled: pressing it does nothing until the window has what it wants "
+                             "(an empty field, a value it does not take, a box to tick).\n" + tell(snap))
+        if not locked and spent > 0.3:   # not a window that is still being drawn
+            texts = worded(a["control"], snap["texts"]) if do != "type" else []
+            if len(texts) == 1:
+                return w, snap, texts[0]
+            if not tried:
+                tried = True
+                with suppress(OSError):
+                    if reveal(w, a, do):
+                        time.sleep(0.2)
+                        continue
+        if spent > APPEAR:
+            seen = []
+            if do != "type":
+                with suppress(OSError, ValueError, ImportError):
+                    seen = worded(a["control"], recognized(w["hwnd"]))
+            if len(seen) == 1:
+                return w, snap, {**seen[0], "root": w["hwnd"]}
             raise ValueError(f"no control {a['control']!r} here.\n" + tell(snap))
         time.sleep(0.2)
+
+
+def under(w, x, y):
+    """What the window says is at a point, for a click by pixels: the smallest control around it."""
+    here = [it for it in SEEN["items"].values() if it["root"] == w["hwnd"] and not it.get("o")
+            and it["r"][0] <= x < it["r"][2] and it["r"][1] <= y < it["r"][3]]
+    it = min(here, key=lambda i: (i["r"][2] - i["r"][0]) * (i["r"][3] - i["r"][1]), default=None)
+    return f" ({item_name(it)}{'' if it.get('e', True) else ', DISABLED: a click does nothing'})" if it else ""
 
 
 def of_ref(a):
@@ -591,7 +780,7 @@ def of_ref(a):
     item = None
     with suppress(TypeError, ValueError):
         item = SEEN["items"].get(int(a["ref"]))
-    if not item or not item.get("told"):
+    if not item or not item.get("told") or item.get("hidden"):
         raise ValueError(f"no control was shown with [{a['ref']}]. Give control: its name as the window shows it (do=read shows the window).")
     return item
 
@@ -606,13 +795,15 @@ def aim(a, do):
         if error:
             raise ValueError(error.removeprefix("Error: "))
         w = info(was["root"])
+        if was.get("o"):
+            HELPER.ask({"do": "reveal", "id": was["i"]})
+            time.sleep(0.2)
         snap = look(w)
         item = SEEN["items"].get(int(a["ref"]))
         if not item:
             raise ValueError(f"[{a['ref']}] {was.get('n') or ''} is not in the window any more.\n" + tell(snap))
     elif a.get("control") not in (None, ""):
-        w, snap, n = find_control(a, do)
-        item = SEEN["items"][n]
+        w, snap, item = find_control(a, do)
     elif a.get("x") not in (None, "") and a.get("y") not in (None, ""):
         if not SEEN["shot"]:
             raise ValueError("x, y need a screenshot first.")
@@ -630,7 +821,7 @@ def aim(a, do):
         w = window_of(a, do)
         return w, look(w), None, None
     if not item.get("e", True):
-        raise ValueError(f"{item_name(item)} is disabled now.")
+        raise ValueError(f"{item_name(item)} is disabled: it wants something else in the window first.")
     left, top, right, bottom = item["r"]
     return w, snap, item, ((left + right) // 2, (top + bottom) // 2)
 
@@ -776,7 +967,7 @@ def click(a, final):
     w, before, item, at = aim(a, "click")
     if at is None:
         raise ValueError("give control (its name), ref (a number from read) or x and y (pixels of the last screenshot).")
-    old, what = there(), item_name(item) if item else f"{a['x']},{a['y']}"
+    old, what = there(), item_name(item) if item else f"{a['x']},{a['y']}{under(w, *at)}"
     twice = truth(a.get("double"))
     if item and item["t"] in PRESSED and item.get("i") and not a.get("button") and not twice:
         got = HELPER.ask({"do": "press", "id": item["i"]})
@@ -798,12 +989,23 @@ def landed(text, value):
     return text[:300] in value
 
 
+PASSWORD = "Error: a password field: only the user types there, also not key by key. Ask them to type it, then go on with do=wait."
+
+
 def type_in(a, final):
     w, before, item, at = aim(a, "type")
     field = item["i"] if item and item.get("i") and item["t"] != "Seen" else ""
     if item and item.get("p"):
-        return "Error: a password field: the user types it."
+        return PASSWORD
     old = there()
+    if item and item["t"] == "Slider":
+        try:
+            level = float(str(a["text"]).strip().rstrip("%").replace(",", "."))
+        except ValueError:
+            return "Error: a slider takes a number."
+        if HELPER.ask({"do": "set", "id": field, "value": level}).get("done"):
+            return done(f"set {item_name(item)}", before, old, a, final)
+        return "Error: this slider takes no value: click it and use the arrow keys."
     hands.take_hands()
     bring(w)
     if at:
@@ -811,8 +1013,9 @@ def type_in(a, final):
         hands.click_at(*at)
         if item and item["t"] in ("Edit", "ComboBox") and not truth(a.get("append")):
             press("ctrl+Home ctrl+shift+End")     # classic fields do not know ctrl+a
-    if HELPER.ask({"do": "value", "id": ""}).get("p"):
-        return "Error: a password field: the user types it."
+    focused = HELPER.ask({"do": "value", "id": ""})
+    if focused.get("p"):
+        return PASSWORD
     if str(a["text"]):
         hands.type_text(a["text"])
     else:
@@ -828,7 +1031,8 @@ def type_in(a, final):
                 f"{' Enter was not pressed.' if truth(a.get('submit')) else ''} Look at it before typing again.")
     if truth(a.get("submit")):
         press("Enter")
-    return done("typed" + (" and pressed Enter" if truth(a.get("submit")) else ""), before, old, a, final)
+    blind = "" if item or focused.get("t") in FIELDS else " (no text field had the focus: if it is not there, click the field first)"
+    return done("typed" + (" and pressed Enter" if truth(a.get("submit")) else "") + blind, before, old, a, final)
 
 
 def press_in(a, final):
@@ -839,11 +1043,14 @@ def press_in(a, final):
     before, old = look(w), there()
     hands.take_hands()
     bring(w)
+    if hands.writes(a["keys"]) and HELPER.ask({"do": "value", "id": ""}).get("p"):
+        return PASSWORD
     press(a["keys"], times_of(a))
     return done(f"pressed {a['keys']} in {w['title']}", before, old, a, final)
 
 
 def scroll(a, final):
+    """With text: until it is in the window, or the window does not go on."""
     w, before, _, at = aim(a, "scroll")
     old = there()
     hands.take_hands()
@@ -851,8 +1058,21 @@ def scroll(a, final):
     left, top, right, bottom = _rect(w["hwnd"])
     x, y = at or ((left + right) // 2, (top + bottom) // 2)
     guard_point(x, y, "scroll")
-    hands.wheel(x, y, (5 if a.get("direction") == "up" else -5) * times_of(a))
-    return done("scrolled", before, old, a, final)
+    turn, want = 5 if a.get("direction") == "up" else -5, " ".join(str(a.get("text") or "").casefold().split())
+    if not want:
+        hands.wheel(x, y, turn * times_of(a))
+        return done("scrolled", before, old, a, final)
+    snap, still = before, 0
+    for _ in range(TURNS):
+        if any(want in line.casefold() for line in snap["lines"].values()):
+            return done(f"scrolled to {a['text']!r}", before, old, a, final)
+        hands.wheel(x, y, turn)
+        time.sleep(0.15)
+        last, snap = snap, look(w)
+        still = still + 1 if last["lines"] == snap["lines"] else 0
+        if still > 3:                    # its end; a list that loads more had half a second
+            break
+    return f"Error: no {a['text']!r} {'up' if turn > 0 else 'down'} to {'the end' if still > 3 else 'here, and it goes on'}.\n{tell(snap, before)}"
 
 
 def wait(a):
@@ -868,7 +1088,7 @@ def wait(a):
         over = time.monotonic() >= until
         if want:
             w = window_of(a, "read")
-            snap = look(w, MAX_ITEMS * 4)
+            snap = look(w)
             # what was just typed is in the field already and is not what is waited for
             there = want in w["title"].casefold() or any(want in x.casefold() for x in snap["lines"].values() if "focused" not in x[-20:])
         elif a.get("window") and (gone or match(a["window"], windows()) is None):

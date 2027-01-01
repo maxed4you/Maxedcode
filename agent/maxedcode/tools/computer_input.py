@@ -272,6 +272,13 @@ def parse_keys(keys):
     return combos
 
 
+def writes(keys):
+    """Some of these keys put a character into a field."""
+    return any(len(codes) == 1 and (codes[0] in range(0x30, 0x5B) or codes[0] in range(0xBA, 0xC0) or codes[0] == 0x20)
+               or len(codes) == 2 and (codes[0] == 0x10 and codes[1] >= 0x30 or codes == [0x11, 0x56]) or codes == [0x10, 0x2D]
+               for codes in parse_keys(keys))
+
+
 def press(keys, times=1, guard=True):
     """guard=False: volume and media keys, which do not get in the user's way."""
     if guard:

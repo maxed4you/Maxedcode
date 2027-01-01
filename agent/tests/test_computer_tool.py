@@ -46,8 +46,53 @@ class Window(Clean):
     def test_controls_are_numbered_and_text_is_not(self):
         text, items = describe([item("Text", "Name:"), item("Edit", "Name", "Ann"), item("Button", "Save"), item("Text", "Save"),
                                   item("Button", "Delete", e=False), item("Pane", "x"), item("Button")])
-        self.assertEqual(text.splitlines(), ["Name:", 'field Name = "Ann"', "button Save", "button Delete (disabled)"])
-        self.assertEqual(sorted(items), [1, 2, 3])
+        self.assertEqual(text.splitlines(), ["Name:", 'field Name = "Ann"', "button Save", "button Delete (disabled)", "[4] button (no name)"])
+        self.assertEqual(sorted(items), [1, 2, 3, 4])
+
+    def test_a_button_is_called_by_the_text_in_it(self):
+        """Live in Radmin VPN (2027-01-01): "Create" was told as a text, and 35 calls went into pressing it."""
+        box, text, far = [0, 0, 80, 20], [20, 4, 60, 16], [0, 100, 80, 120]
+        out, items = describe([item("Button", r=box, e=False), item("Text", "Create", r=text), item("Text", "Ready", r=far),
+                               item("Button", r=far, h="CloseButton"), item("Button", r=far, h="VerticalSmallDecrease"), item("Other", r=far)])
+        self.assertEqual(out.splitlines(), ["button Create (disabled)", "Ready", "button CloseButton"])
+        self.assertEqual(c.named("create", items), [])
+        self.assertEqual(c.named("create", {**items, 9: item("Button", "Create a copy")}), [])       # not the one beside it
+
+    def test_a_field_is_called_by_its_label(self):
+        out, items = describe([item("Text", "Name:", r=[0, 0, 80, 16]), item("Edit", v="AI", r=[0, 18, 200, 38]),
+                               item("Text", "Password:", r=[0, 50, 80, 66]), item("Edit", r=[90, 48, 200, 68], p=True),
+                               item("Text", "Far away", r=[0, 300, 80, 316]), item("Edit", r=[0, 400, 200, 420])])
+        self.assertEqual(out.splitlines(), ['field Name: = "AI"', "field Password: = ***", "Far away", "[3] field"])
+        self.assertEqual(c.named("name", items, fields=True), [1])
+
+    def test_a_row_is_one_line(self):
+        row, cell = [0, 0, 400, 20], [100, 2, 150, 18]
+        out, _ = describe([item("ListItem", "a.txt", r=row), item("Edit", "Name", "a.txt", r=cell, ro=True), item("Edit", "Size", "3\u200e KB", r=cell, ro=True), item("Edit", "Tags", r=cell, ro=True),
+                           item("Button", "Delete", r=cell), item("ListItem", "Chat, Bob, at 3:20", r=[0, 30, 400, 50]), item("DataItem", "Bob", r=[0, 30, 90, 50])])
+        self.assertEqual(out.splitlines(), ["item a.txt | 3 KB", "button Delete", "item Chat, Bob, at 3:20"])
+
+    def test_a_long_list_does_not_push_the_controls_out(self):
+        """Live in Telegram (2026-12-31): the messages came first, and the search field behind them was not told."""
+        lines, numbered = c.describe([item("ListItem", "message", i=f"m{i}", r=[0, i * 30, 400, i * 30 + 20]) for i in range(600)]
+                                     + [item("Edit", "Search", i="s", r=[500, 0, 600, 20])])
+        c.SEEN["items"] = numbered
+        text = c.whole({"w": win(1, "x", "x.exe"), "lines": lines, "more": False})
+        self.assertLess(len(text), c.MAX_CHARS + 100)
+        self.assertIn("field Search", text)
+        self.assertRegex(text, r"\.\.\. \d+ more here")
+        self.assertEqual(c.of_ref({"ref": 1})["i"], "m0")
+        with self.assertRaisesRegex(ValueError, "Give control"):     # its number was not told
+            c.of_ref({"ref": 400})
+
+    def test_a_text_can_be_clicked_when_it_is_what_is_meant(self):
+        texts = [item("Text", "Turn on"), item("Text", "Turn on the light when it is dark outside")]
+        self.assertEqual(c.worded("turn on", texts), texts[:1])
+        self.assertEqual(c.worded("light", texts), [])
+
+    def test_a_document_is_searched_inside(self):
+        found = c.around("document Notes = " + "x " * 900 + "the NEEDLE here" + " y" * 900, "needle")
+        self.assertIn("the NEEDLE here", found)
+        self.assertLess(len(found), 600)
 
     def test_a_password_is_never_shown(self):
         text, _ = describe([item("Edit", "Password", "hunter2", p=True)])
@@ -165,6 +210,75 @@ class Hands(unittest.TestCase):
             h.type_text("one\r\ntwo")
             self.assertEqual(paste.call_args.args, ("one\ntwo",))
             send.assert_not_called()
+
+
+class Acting(Clean):
+    """What an action decides; windows and hands are not real."""
+
+    def setUp(self):
+        super().setUp()
+        self.w, self.asked, self.pressed = win(5, "x", "x.exe"), [], []
+        for name, fake in (("bring", lambda w: None), ("there", lambda: [5]), ("guard_point", lambda *a: 5), ("window_of", lambda a, do: self.w),
+                           ("done", lambda what, *a: what), ("press", lambda keys, *a: self.pressed.append(keys)), ("_rect", lambda h: (0, 0, 100, 100))):
+            p = patch.object(c, name, fake)
+            p.start()
+            self.addCleanup(p.stop)
+        for target, name in ((h, "take_hands"), (c.time, "sleep"), (h, "wheel"), (h, "click_at")):
+            p = patch.object(target, name, create=True)
+            setattr(self, name, p.start())
+            self.addCleanup(p.stop)
+
+    def helper(self, **answers):
+        def ask(request, *_):
+            self.asked.append(request["do"])
+            return answers.get(request["do"], {})
+        return patch.object(c.HELPER, "ask", ask)
+
+    def looks(self, *states):
+        states = [({"w": self.w, "lines": {n: it["n"] for n, it in s.items()}, "more": False, "texts": []}, s) for s in states]
+
+        def look(w, every=False, text=0):
+            snap, items = states.pop(0) if len(states) > 1 else states[0]
+            c.SEEN["items"] = {n: {**it, "root": 5} for n, it in items.items()}
+            return snap
+        return patch.object(c, "look", look)
+
+    def test_a_password_is_not_typed_key_by_key(self):
+        """Live on 2027-01-01: type was refused, so the model sent 1, 2, 3, 4 as keys."""
+        for keys, writes in (("1", True), ("shift+a", True), ("ctrl+v", True), ("Tab", False), ("ctrl+a", False), ("Enter", False), ("alt+F4", False)):
+            self.assertEqual(h.writes(keys), writes, keys)
+        with self.helper(value={"p": True}), self.looks({}):
+            self.assertIn("password", c.press_in({"keys": "1"}, True))
+            self.assertEqual(self.pressed, [])
+            c.press_in({"keys": "Tab"}, True)
+            self.assertEqual(self.pressed, ["Tab"])
+
+    def test_a_disabled_control_says_so(self):
+        with self.looks({1: item("Button", "Create", e=False)}), patch.object(c, "LOCKED", 0), self.assertRaisesRegex(ValueError, "there but disabled"):
+            c.find_control({"control": "Create"}, "click")
+        c.SEEN["items"] = {1: {**item("Button", "Create", e=False), "root": 5}}
+        self.assertIn("DISABLED", c.under(self.w, 5, 5))
+        self.assertEqual(c.under(self.w, 500, 5), "")
+
+    def test_a_control_further_down_is_scrolled_to(self):
+        away, here = item("Button", "Option 39", i="a", o=True), item("Button", "Option 39", i="a")
+        clock = iter(x / 2 for x in range(50))
+        with self.looks({}, {1: away}, {1: here}), self.helper(reveal={"done": True}), patch.object(c.time, "monotonic", lambda: next(clock)):
+            self.assertEqual(c.find_control({"control": "option 39"}, "click")[2]["i"], "a")
+        self.assertEqual(self.asked, ["reveal"])
+
+    def test_scrolling_until_a_text(self):
+        pages = [{i: item("Text", f"line {i}")} for i in range(9)]
+        with self.looks(*pages):
+            self.assertIn("scrolled to", c.scroll({"text": "LINE 3"}, True))
+        self.assertEqual(self.wheel.call_count, 3)
+        with self.looks(*pages):
+            self.assertIn("the end", c.scroll({"text": "nowhere"}, True))
+
+    def test_a_slider_takes_a_number(self):
+        with self.looks({1: item("Slider", "Level", i="v")}), self.helper(set={"done": True}):
+            self.assertIn("set slider Level", c.type_in({"control": "Level", "text": "40%"}, True))
+            self.assertIn("takes a number", c.type_in({"control": "Level", "text": "loud"}, True))
 
 
 class Steps(Clean):
