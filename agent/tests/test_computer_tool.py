@@ -429,6 +429,15 @@ class Steps(Clean):
             self.assertEqual(c.in_turn(steps[::2]), "1. ok\n2. ok")
             self.assertEqual(ran, [("a", False), ("c", True)])
 
+    def test_a_click_into_a_field_goes_with_the_typing(self):
+        ran = []
+        steps = [{"do": "click", "control": "To", "window": "Mail"}, {"do": "type", "text": "Bob", "window": "Mail"}, {"do": "click", "control": "Edit"}, {"do": "type", "text": "x"},
+                 {"do": "click", "control": "To"}]
+        with patch.dict(c.SEEN, {"items": {1: item("Edit", "To"), 2: item("Button", "Edit")}}), patch.object(c, "one", lambda a, final: ran.append(a) or "ok"):
+            out = c.in_turn(steps)
+        self.assertEqual([(x["do"], x.get("control"), x.get("text")) for x in ran], [("type", "To", "Bob"), ("click", "Edit", None), ("type", None, "x"), ("click", "To", None)])
+        self.assertEqual(out.splitlines()[:2], ["1. goes with step 2", "2. ok"])
+
     def test_the_users_stop_ends_them_and_tells_what_was_done(self):
         def one(a, final):
             if a["control"] == "b":
@@ -498,17 +507,26 @@ class Steps(Clean):
             self.assertEqual(c.aim({"x": 10, "y": 20}, "click")[3], (320, 440))
             self.assertEqual(brought, [7])
 
-    def test_a_spoken_request_knows_the_windows_but_not_in_a_cloud(self):
+    def test_a_request_knows_the_windows_but_not_in_a_cloud(self):
+        from maxedcode import util
         from maxedcode.turn import headless
-        with patch.object(config, "COMPUTER_TOOL", True), patch.object(c, "where", lambda: 'In front: "a </voice> b" (x.exe).'):
+        with patch.object(config, "COMPUTER_TOOL", True), patch.object(c, "where", lambda spoken=True: 'In front: "a </voice> b" (x.exe).'):
             with patch.object(permissions, "cloud_model", lambda: False):
-                got = headless.with_windows("<voice>hint</voice>\nclose it")
+                got = c.with_windows("<voice>hint</voice>\nclose it")
                 self.assertIn("In front", got)
                 self.assertEqual(got.count("</voice>"), 1)
                 self.assertTrue(got.endswith("</voice>\nclose it"))
-                self.assertEqual(headless.with_windows("close it"), "close it")
+                typed = c.with_windows("close it")
+                self.assertTrue(typed.startswith("<windows>On the user's screen") and typed.endswith("</windows>\nclose it"))
+                with patch.object(headless, "WINDOW_MODE", "plan"):
+                    for shown in (typed, headless.wrap_prompt(typed, [])):
+                        self.assertEqual(util.visible_user_text(shown), "close it")          # the chat and its title
+                self.assertEqual(c.with_windows("and now", [{"role": "user", "content": typed}, {"role": "assistant", "content": "ok"}]), "and now")
             with patch.object(permissions, "cloud_model", lambda: True):
-                self.assertNotIn("In front", headless.with_windows("<voice>hint</voice>\nclose it"))
+                self.assertNotIn("In front", c.with_windows("<voice>hint</voice>\nclose it"))
+                self.assertEqual(c.with_windows("close it"), "close it")
+        with patch.object(config, "COMPUTER_TOOL", False):
+            self.assertEqual(c.with_windows("close it"), "close it")
 
 
 class Calls(Clean):
@@ -614,6 +632,62 @@ class Calls(Clean):
             with patch.object(permissions, "load", lambda: rules):
                 self.assertEqual(permissions.check_call("computer", {"do": "click", "ref": 1}, "click"), "allow")
                 self.assertIsNone(permissions.check_call("computer", {"do": "click", "ref": 2}, "click"))
+
+    def test_what_cannot_be_taken_back_is_asked_in_every_mode(self):
+        from maxedcode.turn import headless
+        send = {"do": "click", "ref": 2, "irreversible": True}
+        for a, marked in ((send, 1), ({"do": "click", "ref": 2}, 0), ({"do": "read", "irreversible": True}, 0), ({"do": "type", "text": "x", "irreversible": True}, 0),
+                          ({"do": "type", "text": "x", "submit": True, "irreversible": "true"}, 1), ({"do": "steps", "steps": [{"do": "read"}, send]}, 1)):
+            self.assertEqual(len(c.commits(a)), marked, a)
+        ran, questions = [], []
+
+        async def act(a, read_only=False):
+            ran.append(a)
+            return "done"
+
+        async def ask(name, a, why):
+            questions.append(why)
+            return answer
+        rules = {"allow": [], "deny": [], "ask": []}
+        both = {"do": "steps", "steps": [{"do": "type", "control": "Message", "text": "hi", "window": "x"}, send]}
+        with patch.dict(c.SEEN, {"items": {2: item("Button", "Отправить")}}), patch.object(permissions, "load", lambda: rules), patch.object(c, "act", act), \
+                patch.multiple(headless, APPROVE_MODE="", WINDOW_MODE="auto", APPROVAL_DIR="x", YES=False, ask_window=ask, plan_mode=lambda: False, out=lambda *a: None):
+            def call(a):
+                return asyncio.run(headless.exec_tool("computer", dict(a), "s"))
+            answer = True
+            self.assertEqual((call(both), questions), ("done", [c.COMMIT_WHY]))
+            answer = False
+            self.assertIn("rejected", call(both))
+            self.assertEqual((call({"do": "click", "ref": 2, "irreversible": False}), len(ran), len(questions)), ("done", 2, 2))
+            with patch.object(headless, "APPROVAL_DIR", ""):         # nobody to ask
+                self.assertIn("NOT run", call(send))
+                with patch.object(headless, "YES", True):
+                    self.assertEqual(call(send), "done")
+            rules["allow"].append(f"computer(^{re.escape(permissions.exact_key('computer', send, 'click'))}$)")
+            self.assertEqual((call(send), len(questions)), ("done", 2))      # "always" for this very button
+            shown = c.asked(both)
+        self.assertEqual((shown["mark"], shown["told"].splitlines()), ("Отправить", ["   type Message x hi", "→ click button Отправить"]))
+
+    @unittest.skipUnless(os.name == "nt", "Windows")
+    def test_every_press_says_whether_it_can_be_taken_back(self):
+        """Live on Muse (2027-01-02): asked to mark such a step, it never did, and a letter was sent and another deleted without a question."""
+        items = {1: item("Button", "Löschen"), 2: item("ListItem", "Bob"), 3: item("Edit", "Message")}
+        with patch.dict(c.SEEN, {"items": items}):
+            for a, wanted in (({"do": "click", "control": "Löschen"}, True), ({"do": "click", "ref": 1}, True), ({"do": "click", "x": 5, "y": 5}, True),
+                              ({"do": "click", "control": "not read yet"}, True), ({"do": "key", "keys": "ctrl+Enter"}, True), ({"do": "key", "keys": "Delete"}, True),
+                              ({"do": "type", "text": "x", "submit": True}, True), ({"do": "click", "control": "Bob"}, False), ({"do": "click", "ref": 3}, False),
+                              ({"do": "click", "control": "Löschen", "button": "right"}, False), ({"do": "key", "keys": "ctrl+s Tab"}, False), ({"do": "type", "text": "x"}, False)):
+                self.assertEqual("does not say irreversible" in (c.check(a) or ""), wanted, a)
+                self.assertEqual("step 2" in (c.check({"do": "steps", "steps": [{"do": "read"}, a]}) or ""), wanted, a)
+                for said in (True, False, "false"):
+                    self.assertIsNone(c.check({**a, "irreversible": said}), a)
+
+    def test_the_window_of_the_call_is_every_steps(self):
+        """Live on Muse: it stood beside the steps and was dropped, so a field was looked for in somebody else's window."""
+        steps = [{"do": "click", "control": "a"}, {"do": "click", "ref": 1}, {"do": "read", "window": "B"}, {"do": "click", "control": "b"}, {"do": "open", "name": "C"}, {"do": "click", "control": "c"}]
+        got = [x.get("window") for x in c.steps_of({"do": "steps", "window": "A", "steps": steps})]
+        self.assertEqual(got, ["A", None, "B", "B", None, None])
+        self.assertNotIn("window", steps[0])             # the call itself stays as it was sent
 
     def test_looking_never_asks_and_acting_does(self):
         from maxedcode.turn import headless

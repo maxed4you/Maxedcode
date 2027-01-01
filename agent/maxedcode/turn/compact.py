@@ -457,7 +457,7 @@ def user_requests(msgs):
             out += [x for x in prev.group(1).removeprefix("- ").split("\n- ") if x.strip()] if prev else []
             continue
         # a loaded skill is its text, not a request of the user
-        c = re.sub(r"<(edit_strategy|mode_notice|skill)\b[^>]*>.*?</\1>", "", c, flags=re.S)
+        c = re.sub(r"<(edit_strategy|mode_notice|skill|windows)\b[^>]*>.*?</\1>", "", c, flags=re.S)
         c = re.sub(r"</?user_input[^>]*>", "", c).strip()
         if c and not _SERVICE_USER.match(c):
             out.append(_request_cut(c, one))

@@ -237,7 +237,9 @@ class Talk:
         t = self.phrases
         what = t[ASKS.get(tool, "other")].format(path=re.split(r"[\\/]", str(data.get("path") or ""))[-1], tool=tool)
         steps = [x for x in data.get("steps") or [] if isinstance(x, dict)]
-        detail = str("; ".join(" ".join(map(str, x.values())) for x in steps) or data.get("command") or data.get("code") or data.get("path") or data.get("task") or
+        if tool == "computer" and data.get("mark"):
+            what += f": {data['mark']}"          # "May I act on the screen: Send?"
+        detail = str(data.get("told") or "; ".join(" ".join(map(str, x.values())) for x in steps) or data.get("command") or data.get("code") or data.get("path") or data.get("task") or
                      " ".join(str(v) for v in data.values()))[:600]
         with self.lock:
             self.approval = {"id": rid, "text": t["ask"].format(what=what), "detail": detail}

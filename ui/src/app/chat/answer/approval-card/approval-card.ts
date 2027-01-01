@@ -33,13 +33,14 @@ export class ApprovalCard {
     if (tool === 'powershell' || tool === 'bash') return 'apCommand';
     if (tool === 'py_run') return 'apPython';
     if (tool === 'browser') return 'apBrowser';
+    if (tool === 'computer') return this.request().input['mark'] ? 'apIrreversible' : 'apComputer';
     if (this.isCloud()) return 'apCloud';
     return tool.startsWith('mcp__') ? 'apMcp' : 'apTool';
   });
   protected readonly lines = computed(() => (this.isEdit() ? editLines(this.request().tool, this.request().input) : []));
   protected readonly body = computed(() => {
     const input = this.request().input;
-    const shown = input['command'] ?? input['code'] ?? input['path'] ?? input['url'] ?? input['task'] ?? JSON.stringify(input, null, 1);
+    const shown = input['told'] ?? input['command'] ?? input['code'] ?? input['path'] ?? input['url'] ?? input['task'] ?? JSON.stringify(input, null, 1);
     return String(shown).slice(0, LONGEST_BODY);
   });
   /** The texts.csv key of how it was answered. */

@@ -310,6 +310,8 @@ apEdit,Change a file,Изменить файл
 apCommand,Run a command,Выполнить команду
 apPython,Run Python,Запустить Python
 apMcp,Call an MCP tool,Вызвать MCP-инструмент
+apComputer,Use the programs on your screen,Поработать с программами на экране
+apIrreversible,"Do something that cannot be taken back: send, pay, post or delete","Сделать то, что не отменить: отправить, оплатить, опубликовать или удалить"
 apTool,Call the tool,Вызвать инструмент
 apBrowser,Work in your browser,Поработать в твоём браузере
 apCloud,Send this text to a cloud model (nothing else leaves this PC),Отправить облачной модели этот текст (больше ничего не уходит)

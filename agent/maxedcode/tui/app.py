@@ -3674,7 +3674,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             # A reasoning model thinks in the language of the last user message; Cyrillic costs about
             # twice the tokens, so the hint rides on every message (append-only, cache-safe).
             lang = f' think_in="{config.THINK_LANG}"' if config.THINK_LANG else ""
-            wrapped = f'{note}<user_input mode="{S["mode"]}"{lang}>{text}</user_input>'
+            wrapped = f'{note}<user_input mode="{S["mode"]}"{lang}>{computer.with_windows(text, self.msgs)}</user_input>'
             self.marks.append((len(self.msgs), time.time()))   # rewind point: state + files from checkpoints
             undo.set_turn(f"{self.sid}:{self.marks[-1][1]}")   # /undo reverts this whole step
             edit_format = edit_format_for(S["model"])
@@ -4393,6 +4393,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             why = why or permissions.dangerous_python(a.get("code") or "", auto=S["auto"])
         if why and (not S["auto"] or why in permissions.SERIOUS):
             return True
+        if name == "computer" and k != "allow" and computer.commits(a):
+            return True
         if k == "ask":
             return True   # explicit ask rules override allow rules and AUTO mode
         if k == "allow":
@@ -4516,11 +4518,15 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 return f"Plan approved, mode is {self.cur_mode()}. Start implementing."
             card.finish(False, "plan not approved")
             return "The user did not approve the plan. Stay in plan mode and do not touch the disk."
+        if name == "computer" and (wrong := computer.check(a, S["mode"] == "plan")):        # before anybody is asked about it
+            card.finish(False, wrong)
+            return wrong + self.loopguard.after(name, a, wrong, False)
         hook_asks = h["decision"] == "ask" and name != "cloud_code" and not self.plan_refuse(name, a)
         if hook_asks or (h["decision"] != "allow" and self.needs_approval(name, a, permission=k)):
             self.set_busy("Waiting for your answer…")
-            why = peers.OFF_WHY if name == "agent_chat" and peers.powers_off(a) else permissions.explain(name, key_of(a))
-            body = a.get("command") or a.get("path") or json.dumps(a, ensure_ascii=False)
+            why = peers.OFF_WHY if name == "agent_chat" and peers.powers_off(a) else \
+                computer.COMMIT_WHY if name == "computer" and computer.commits(a) else permissions.explain(name, key_of(a))
+            body = computer.asked(a)["told"] if name == "computer" else a.get("command") or a.get("path") or json.dumps(a, ensure_ascii=False)
             if card.diff:
                 body = str(card.diff)[:600]
             # a rule can't answer for a hook that asks: no "always" then

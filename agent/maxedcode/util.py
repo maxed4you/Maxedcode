@@ -539,8 +539,8 @@ _SERVICE_MSG = re.compile(r"<(env|repo_map|direct_shell|compact|pending_work|btw
 
 _USER_INPUT = re.compile(r"<user_input\b[^>]*>([\s\S]*?)(?:</user_input>|$)")
 # what the browser panel (chrome/host.py) puts before the person's words: its rules and the current tab; <voice>: the
-# note that a request was spoken (voice/brain.py)
-_PANEL_BLOCKS = re.compile(r"^\s*(?:<(browser_panel|current_tab|voice)>[\s\S]*?</\1>\s*)+")
+# note that a request was spoken (voice/brain.py); <windows>: what is open on the screen (tools/computer.py)
+_PANEL_BLOCKS = re.compile(r"^\s*(?:<(browser_panel|current_tab|voice|windows)>[\s\S]*?</\1>\s*)+")
 _SERVICE_TAG = re.compile(r"^\s*<([a-z][a-z_]*)\b[^>]*>")
 ATTACH_MARK = "\n\nAttached file context:\n"   # expand_attachments() appends the files after it
 
