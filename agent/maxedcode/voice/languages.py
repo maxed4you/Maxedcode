@@ -67,7 +67,7 @@ def _shipped():
 
 
 def pack(lang):
-    """{"stop", "bye", "yes", "nod", "no", "fill", "names": [words], "say": {name: phrase}} of a language."""
+    """{"stop", "bye", "yes", "nod", "no", "fill", "lead", "names": [words], "say": {name: phrase}} of a language."""
     from . import HOME
     base = _shipped()
     out = {**base["en"], **base.get(lang, {})}

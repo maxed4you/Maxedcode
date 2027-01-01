@@ -36,6 +36,7 @@ CMDS = {"/new": "New session", "/compact": "Compress history into a summary: /co
     "/init": "Write the project instruction file, or improve the one that is there (CLAUDE.md/AGENTS.md)",
     "/cache": "Prefix cache: cached tokens of the last request + hit rate from /metrics",
     "/voice": "Talk to this session: /voice connects the microphone and reads answers aloud (/voice off, /voice stop)",
+    "/computer": "Control of this computer (Windows): /computer on | off. The agent opens programs, presses buttons and types in their windows; Esc stops it",
     "/skill": "Load a skill: /skill name args (no name: list skills; own skills live in .maxedcode/skills)",
     "/commands": "Custom slash commands from .maxedcode/commands", "/agents": "Custom subagent definitions from .maxedcode/agents",
     "/rewind": "Back to an earlier point of the dialog (state + files from checkpoints)",

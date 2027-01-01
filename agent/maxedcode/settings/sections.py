@@ -26,8 +26,8 @@ VERSION = 3
 FILLED = ("general", "chat", "connection", "answers", "cloud", "tools", "mcp", "hooks", "permissions", "voice", "browser")
 OWN = ("settings", "app-config")          # hold only what was set; the rest of configs/ gets its schema and no more
 # the options config.SETTINGS reads: {section: names}
-AGENT = {"general": ("web_search", "auto_update"), "tools": ("other_agents",),
-         "hooks": ("hooks",), "browser": ("browser_tool",), "voice": ("computer_tool",)}
+AGENT = {"general": ("web_search", "auto_update"), "tools": ("other_agents", "computer_tool", "computer_private"),
+         "hooks": ("hooks",), "browser": ("browser_tool",)}
 # the window's names of its options (GET / POST /api/app-config) -> (section, name in its file)
 WINDOW = {"mode": ("general", "mode"), "lang": ("general", "language"), "voice": ("general", "voice"),
           "theme": ("general", "theme"), "fontSize": ("general", "font_size"), "details": ("chat", "details"),
@@ -197,7 +197,7 @@ def window():
 def _old_places():
     """[(file, {its key: (section, option)})]: where earlier versions kept the options."""
     in_settings = {k: (name, k) for name, keys in AGENT.items() for k in keys}
-    return [(path("settings"), in_settings), (path("app-config"), WINDOW)]
+    return [(path("settings"), in_settings), (path("app-config"), WINDOW), (path("voice"), {"computer_tool": ("tools", "computer_tool")})]
 
 
 def _move():

@@ -2,7 +2,7 @@
 folder, configs/, next to program/ in an installation (next to agent/ in a git copy), and nothing else lives there:
 
     general.json, chat.json, connection.json (the model server), answers.json, cloud.json (/cloud; its keys stay
-    encrypted in the data folder), tools.json (outside agents), mcp.json, hooks.json, permissions.json, voice.json,
+    encrypted in the data folder), tools.json (control of the computer, other agents), mcp.json, hooks.json, permissions.json, voice.json,
     browser.json          a section of Settings each, with every option it has (sections.py)
     <name>.schema.json    what each option of <name>.json means, the values it takes and its default
     settings.json         the agent's settings that have no place in the window: limits, model profiles ...

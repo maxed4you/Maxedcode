@@ -90,6 +90,14 @@ def _memory(value):
     return text
 
 
+def _names(value):
+    """A list of names, from the page as one line with commas."""
+    names = value.split(",") if isinstance(value, str) else value
+    if not isinstance(names, list) or not all(isinstance(x, str) for x in names):
+        raise ValueError("must be names separated by commas")
+    return [x.strip()[:100] for x in names if x.strip()][:100] or None
+
+
 # field -> (where, validator)
 FIELDS = {
     "base_url": ("server", _text),
@@ -102,7 +110,8 @@ FIELDS = {
     "min_p": ("answers", lambda v: _unit(v, "min_p")),
     "effort": ("answers", _effort),
     "memory": ("memory", _memory),
-    "computer_tool": ("voice", _bool),     # tools/computer.py: windows, buttons, keyboard of this PC (default off)
+    "computer_private": ("tools", _names),  # programs that tool never looks into
+    "computer_tool": ("tools", _bool),     # tools/computer.py: windows, buttons, keyboard of this PC (default off)
     "auto_update": ("general", _bool),    # maxedcode/update.py reads it from general.json (off: false)
     "short_paths": ("user", _bool),       # CLI: a dropped file is a short 📎 chip in the input (/paths; off: false)
     "web_search": ("general", _search_engine),   # tools/web.py: the search engine asked first
@@ -191,7 +200,8 @@ def get():
         **{k: answers[k] for k in ("temperature", "top_p", "top_k", "min_p", "effort")},
         "memory": memory,
         "auto_update": general["auto_update"],
-        "computer_tool": sections.get("voice")["computer_tool"],
+        "computer_tool": sections.get("tools")["computer_tool"],
+        "computer_private": ", ".join(map(str, sections.get("tools")["computer_private"])),
         "short_paths": user.get("short_paths"),
         "web_search": general["web_search"],
     }
@@ -227,7 +237,7 @@ def get():
                          "cloud": bool(servers.cloud_kind(x["base_url"]))}
                         for x in recent_servers() if not _same(x["base_url"], values["base_url"])][:RECENT - 1]
     return {"values": values, "effective": effective, "server": server, "files": files, "setup_needed": setup,
-            "search_engines": engines}
+            "search_engines": engines, "desktop": os.name == "nt"}
 
 
 def apply(changes):

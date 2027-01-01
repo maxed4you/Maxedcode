@@ -131,6 +131,18 @@ class EveryLanguage(unittest.TestCase):
         s = tx.Sentences()
         self.assertEqual(s.feed("確認しました。次に進みます。まだ") + s.end(), ["確認しました。", "次に進みます。", "まだ."])
         self.assertTrue(tx.finished("止めて。") and tx.finished("रुको।"))
+
+    def test_a_point_after_a_word_that_leads_on_ends_nothing(self):
+        for lang, said, done in (("ru", "Открой файл и.", False), ("ru", "Открой файл.", True), ("ru", "Поставь громкость на.", False), ("ru", "Включи его!", True),
+                                 ("en", "Open the file and.", False), ("en", "Turn it on.", True), ("en", "Because of what?", True), ("en", "And.", True),
+                                 ("de", "Mach das Licht an.", True), ("de", "Öffne den Ordner und.", False), ("da", "Slå lyset fra.", True),
+                                 ("fr", "Ouvre-le.", True), ("fr", "Ouvre le dossier de.", False), ("ja", "ファイルを。", False), ("ja", "開いて。", True),
+                                 ("hi", "फ़ाइल को।", False), ("zh", "打开文件。", True), ("zh", "打开文件然后。", False)):
+            self.assertEqual(tx.finished(said, tx.lexicon(lang)), done, (lang, said))
+
+    def test_every_language_has_such_words(self):
+        for lang in languages.LANGS:
+            self.assertGreater(len(languages.pack(lang)["lead"]), 4, lang)
         self.assertTrue(tx.is_echo("次に進みます", "確認しました。次に進みます。"))
 
     def test_which_language_to_read_in(self):

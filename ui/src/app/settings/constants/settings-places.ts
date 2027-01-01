@@ -14,6 +14,7 @@ export const SETTINGS_PLACES: SettingsPlace[] = [
   { section: 'cli', tab: 'commands', rows: ['commandsHead'] },
   { section: 'cli', tab: 'agents', rows: ['agentsHead'] },
   { section: 'cli', tab: 'outside', rows: ['outsideAgents', 'othersOn'] },
+  { section: 'cli', tab: 'desktop', rows: ['voice.computer', 'computerPrivate'] },
   { section: 'cli', tab: 'tools', rows: ['toolsHead'] },
   { section: 'mcp', rows: ['mcpHead'] },
   { section: 'hooks', rows: ['hooksHead'] },
@@ -24,6 +25,6 @@ export const SETTINGS_PLACES: SettingsPlace[] = [
   { section: 'voice', tab: 'hear', tabKey: 'voice.tabHear', rows: ['voice.lang', 'voice.recognizer', 'voice.listen', 'voice.owner', 'voice.mic'] },
   { section: 'voice', tab: 'speak', tabKey: 'voice.tabSpeak', rows: ['voice.speak', 'voice.voice', 'voice.speed', 'voice.barge', 'voice.speaker', 'voice.sounds'] },
   { section: 'voice', tab: 'work', tabKey: 'voice.tabWork', rows: ['voice.side', 'voice.progress'] },
-  { section: 'voice', tab: 'rights', tabKey: 'voice.tabRights', rows: ['voice.mode', 'voice.computer', 'voice.early'] },
+  { section: 'voice', tab: 'rights', tabKey: 'voice.tabRights', rows: ['voice.mode', 'voice.early'] },
   { section: 'browser', rows: ['brToggle'] },
 ];

@@ -30,7 +30,7 @@ _SHORT = {
     "fetch_url": "Fetch a web page as text; with find only the passages about it and the fitting links.",
     "ask_user": "Ask the user a concise question with optional choices.",
     "browser": "Do a task in the user's own browser (logins, tabs); a browser helper does it and reports. Helper: action=... steps.",
-    "computer": "Work on the user's Windows desktop: windows, read, screenshot, wait, open programs, close windows, click, type, key, scroll, volume; several in one call with steps. An action answers with what it changed.",
+    "computer": "Work on the user's Windows desktop: windows, read, screenshot, pointer (what the user's mouse is on), wait, open programs, close windows, click, type, key, scroll, volume; several in one call with steps. An action answers with what it changed.",
     "subagent": "Run a focused investigation in a context of its own, or independent parts of the work through tasks.",
     "cloud_code": "Ask a stronger cloud model: a hard algorithm, regex or query from a spec, or a question about an error you could not fix in two tries. It sees only task: describe the case in words, never project code, paths or secrets. Check its answer yourself.",
     "bg_output": "Read a background job's output; wait=N blocks until it ends (max N s).",

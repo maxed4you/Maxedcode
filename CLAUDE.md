@@ -337,10 +337,16 @@ agent/
    │  │                  person sees (`tidy`): a nameless button is called by the text in it, a field by its label, a row is one line with its
    │  │                  cells, a disabled control says so; a long list is cut in its middle, never the buttons and fields (`squeeze`). A name
    │  │                  is also looked for out of view (scrolled to), among the texts and in the picture of the window (`find_control`). Without `window` it stays in the
-   │  │                  window of its last action, whatever the user opens. Never maxedcode's own window, terminals, password
-   │  │                  fields, Win+R; permissions judge each of the steps
+   │  │                  window of its last action, whatever the user opens. `pointer` tells what is under the mouse ("what is this?": typed, it waits
+   │  │                  until the mouse is on something outside the chat; spoken, the place at that moment). While the user works in
+   │  │                  another window (`at_work`) nothing takes their keyboard: a field is filled through UI Automation (never in
+   │  │                  Chromium: its page does not learn of it) and their window is put back in front within ms (`keep_front`: Windows
+   │  │                  brings the window of every pressed control to the front). A running clock is no change (`alike`). Never
+   │  │                  maxedcode's own window, terminals, password fields, Win+R, the Start menu's buttons (power), password
+   │  │                  managers (`computer_private`, blacked out on a picture of the screen); permissions judge each of the steps.
+   │  │                  Settings: tools.json (Settings → Tools → Computer, `/computer on`), no voice needed
    │  ├─ computer_input.py  its mouse, keyboard and clipboard; Watch = low-level hooks while it acts: Esc stops it, the user's
-   │  │                  mouse or keys make it give way (own input carries MARK)
+   │  │                  mouse or keys make it give way (own input carries MARK); Turn = one maxedcode process at the mouse at a time
    │  ├─ peers.py        the other coding agents open on this computer, for agent_chat (do = list / send / wait) and Settings →
    │  │                  Tools (`/api/peers`): Claude Code (`claude agents --json`, a short `claude -p` passes the message on),
    │  │                  Codex (its databases, `codex queue`), Antigravity (its database, a hidden `agy --server`; a window on

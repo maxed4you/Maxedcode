@@ -90,6 +90,7 @@ class Prepare(Case):
         self.put("settings", {"auto_update": False, "max_turns": 40, "other_agents": False, "browser_tool": True})
         self.put("app-config", {"lang": "ru", "fontSize": 16, "folders": ["D:/x"], "voiceAuto": True, "theme": "pink"})
         self.put("cloud", {"base_url": "https://api.openai.com/v1", "model": "m"})
+        self.put("voice", {"version": 3, "computer_tool": True, "word": "Max"})
         (self.home / "state.json").write_text('{"effort": "high", "sampling": {"temperature": 0.3}}', encoding="utf-8")
         sections.prepare()
         general = self.file("general")
@@ -97,6 +98,8 @@ class Prepare(Case):
         self.assertEqual((self.file("connection")["base_url"], self.file("connection")["home"]), ("http://h/v1", "D:/own"))
         self.assertEqual((self.file("answers")["effort"], self.file("answers")["temperature"]), ("high", 0.3))
         self.assertIs(self.file("tools")["other_agents"], False)
+        self.assertTrue(self.file("tools")["computer_tool"] and "computer_tool" not in self.file("voice"))      # before 2.3: with the voice
+        self.assertEqual(self.file("voice")["word"], "Max")
         self.assertTrue(self.file("browser")["browser_tool"] and self.file("voice")["auto_start"])
         self.assertFalse(self.file("cloud")["enabled"])          # only its switch turns it on
         self.assertEqual({k for k in self.file("settings") if k[0] != "$"}, {"version", "max_turns"})

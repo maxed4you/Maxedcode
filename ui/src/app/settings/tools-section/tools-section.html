@@ -6,6 +6,8 @@
   <mx-settings-tabs [tabs]="tabs()" [(shown)]="shown" />
   @if (shown() === 'outside') {
     <mx-other-agents />
+  } @else if (shown() === 'desktop') {
+    <mx-desktop-control />
   } @else {
     <mx-settings-group [hint]="list().hintKey | language">
       @for (entry of list().entries; track entry.name) {

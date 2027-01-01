@@ -57,6 +57,7 @@ helpSkill,"the ""/"" menu and Settings → Tools",меню «/» и Настро
 helpHistory,"the chat list on the left, search","список чатов слева, поиск"
 helpRewind,"""Fork from here"" on a reply (files restored too, if you want)",«Ответвить отсюда» у ответа (по желанию — и с возвратом файлов)
 helpVoice,Settings → Voice,Настройки → Голос
+helpComputer,Settings → Tools → Computer,Настройки → Инструменты → Компьютер
 helpCopy,"the copy button on a reply, chat menu → export","кнопка копирования у ответа, меню чата → экспорт"
 cancel,Cancel,Отмена
 showAll,Show all,Показать всё
@@ -630,6 +631,10 @@ othersAsks,waits for you,ждёт вас
 othersClosed,takes no messages: open it with agy --server,писать нельзя: откройте его как agy --server
 hooksHead,Hooks: /hooks,Хуки — /hooks
 hooksSub,Commands from configs\hooks.json run on agent events (view only).,"Команды из configs\hooks.json, которые запускаются на события агента (только просмотр)."
+computerHead,Computer: /computer,Компьютер — /computer
+computerAsk,"Ask in the chat or aloud: ""open Notepad and write a list there"", ""turn the volume down"", or put the mouse on something and ask ""what is this?"".","Попросите в чате или голосом: «открой блокнот и запиши список», «сделай потише» или наведите мышь и спросите «что это?»."
+computerPrivate,Never look into,Никогда не заглядывать в
+computerPrivateSub,"Password managers and other programs, by the beginning of their file name, separated by commas. Empty: the usual list","Менеджеры паролей и другие программы: начало имени файла, через запятую. Пусто — обычный список"
 toolsHead,Built-in tools: /tools,Встроенные инструменты — /tools
 toolsSub,What the agent can call (part of the prompt prefix).,Что агент умеет вызывать (входит в начало промта).
 cmdSkill,Skill,Навык
@@ -883,7 +888,7 @@ voice.early,Start while I speak,Начинать пока я говорю
 voice.earlySub,"Opens a program or goes to its window before you finish the phrase. In Auto, with a local model that takes two requests at once","Открывает программу или переходит в её окно раньше, чем вы договорили. В режиме «Авто», с локальной моделью, которая берёт два запроса сразу"
 voice.earlyOwner,"Does not work with ""Answer only me"": whose voice it is shows only when the phrase is over","Не работает вместе с «Слушать только меня»: чей это голос, видно только в конце фразы"
 voice.computer,Control of the computer,Управление компьютером
-voice.computerSub,"Open programs, press buttons, type, set the volume. Esc stops it, and it gives way when you take the mouse. From the next message on","Открывать программы, нажимать кнопки, печатать, менять громкость. Esc останавливает, а если взяться за мышь, агент уступит. Со следующего сообщения"
+voice.computerSub,"Open programs, press buttons, type, set the volume. Esc stops it, it gives way when you take the mouse, and the window you work in stays in front. From the next message on","Открывать программы, нажимать кнопки, печатать, менять громкость. Esc останавливает, если взяться за мышь, агент уступит, а окно, в котором вы работаете, останется впереди. Со следующего сообщения"
 voice.mic,Microphone,Микрофон
 voice.speaker,Speakers,Колонки
 voice.def,System default,Как в системе

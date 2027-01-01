@@ -71,7 +71,7 @@ class Early:
         if not self.cfg["early"] or mode != "auto" or self.cfg["owner"]:
             return False
         if time.monotonic() - self.control_at > 5:
-            self.control, self.control_at = bool(sections.get("voice").get("computer_tool")), time.monotonic()
+            self.control, self.control_at = bool(sections.get("tools").get("computer_tool")), time.monotonic()
         return self.control
 
     # ── what there is ──

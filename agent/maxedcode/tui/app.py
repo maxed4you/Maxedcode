@@ -29,7 +29,7 @@ from ..knowledge import hooks, memory, skills
 from ..models import cloud
 from ..tools import permissions
 from ..turn import subagent, state
-from ..settings import config, configs
+from ..settings import config, configs, sections
 from ..turn import batch, compact, ultra
 from ..models.launch import is_down as launch_is_down, is_local, server_program  # noqa: F401 (tests patch them here)
 from ..knowledge import instruction_state
@@ -2232,6 +2232,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         elif cmd == "/voice":
             from ..voice import tui as voice_tui
             await voice_tui.command(self, arg)
+        elif cmd == "/computer":
+            await self.computer_cmd(arg)
         elif cmd == "/undo":
             # Remember the pre-undo bytes of every file in the step so /redo can put them back.
             state_now = {}
@@ -3249,6 +3251,23 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         await self.note(f"saved: {w['name']} · {w['command']}" + (f" → {w['base']}" if w.get("base") else ""), "green")
         return {**w, "source": "own"}
 
+    async def computer_cmd(self, arg):
+        """/computer [on|off]: the same switch as the window's Settings -> Tools; it holds from the next message on."""
+        if not computer.WINDOWS:
+            return await self.note("Control of the computer works on Windows only.", "yellow")
+        word = arg.strip().lower()
+        if word in ("on", "off"):
+            try:
+                sections.write("tools", {"computer_tool": word == "on"})
+            except (OSError, ValueError) as e:
+                return await self.note(f"/computer: {e}", "red")
+            config.COMPUTER_TOOL = word == "on"
+        elif word:
+            return await self.note("/computer on | off", "yellow")
+        await self.note("Control of the computer is on: just ask, e.g. \"open Notepad and write a list there\" or, with the mouse on something, "
+                        "\"what is this?\". Esc stops it. /computer off turns it off." if config.COMPUTER_TOOL else
+                        "Control of the computer is off. /computer on lets the agent open programs, press buttons and type in their windows.", "cyan")
+
     async def settings_cmd(self, arg):
         """/settings: every setting in one deck with its value now and what it is for; Enter opens it (its slash
         command). The window's Settings edit the same files."""
@@ -3266,6 +3285,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 ("rules", "/permissions", "Permissions", "allow / deny / ask rules for tools (/allow, /deny add one)."),
                 ("rules", "/hooks", "Hooks", "Commands run on agent events, from hooks.json."),
                 ("tools", "/mcp", "MCP servers", "Extra tools from MCP servers: /mcp add name command."),
+                ("tools", "/computer " + ("off" if config.COMPUTER_TOOL else "on"), "Control of the computer",
+                 "The agent opens programs, presses buttons and types in their windows (Windows). Enter switches."),
                 ("tools", "/skill", "Skills", "Packaged instructions the agent loads when it needs them."),
                 ("tools", "/tools", "Tools", "The tool catalog in the prompt."),
                 ("tools", "/paths " + ("off" if self.short_paths() else "on"), "Dropped files",
@@ -3279,6 +3300,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 with suppress(Exception):
                     values[cmd] = command_badge(self, cmd)[0]
         values["/models"] = values.get("/models") or str(S.get("model") or "")
+        values["/computer on"], values["/computer off"] = "off", "on"
         values["/paths on"], values["/paths off"] = "full paths", "short names"      # the row's command switches it
         mode = self.cur_mode()
         for cmd, m in (("/plan", "plan"), ("/act", "manual"), ("/auto", "auto")):

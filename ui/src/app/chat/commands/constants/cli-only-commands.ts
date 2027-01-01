@@ -12,6 +12,7 @@ export const CLI_ONLY_COMMANDS: WindowCommand[] = [
   { name: 'mcp', textKey: 'helpMcp' },
   { name: 'skill', textKey: 'helpSkill' },
   { name: 'voice', textKey: 'helpVoice' },
+  { name: 'computer', textKey: 'helpComputer' },
   { name: 'history', textKey: 'helpHistory' },
   { name: 'rewind', textKey: 'helpRewind' },
   { name: 'copy', textKey: 'helpCopy' },

@@ -1,4 +1,4 @@
-/** The terminal's commands that are a section of Settings here: typed without a value, that section opens. */
+/** The terminal's commands that are a section of Settings here ("section:tab"): typed without a value, it opens. */
 export const CLI_SECTIONS: Record<string, string> = {
   model: 'conn',
   models: 'conn',
@@ -21,4 +21,5 @@ export const CLI_SECTIONS: Record<string, string> = {
   agents: 'cli',
   skill: 'cli',
   voice: 'voice',
+  computer: 'cli:desktop',
 };

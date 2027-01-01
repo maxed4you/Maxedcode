@@ -49,6 +49,8 @@ describe('Commands', () => {
     const say = vi.spyOn(TestBed.inject(Toasts), 'show');
     expect(commands.handle(session, '/voice')).toBe(true);
     expect(open).toHaveBeenCalledWith('voice');
+    expect(commands.handle(session, '/computer on')).toBe(true);
+    expect(open).toHaveBeenCalledWith('cli', 'desktop');
     expect(commands.handle(session, '/paths off')).toBe(true);
     expect(say).toHaveBeenCalledTimes(1);
   });

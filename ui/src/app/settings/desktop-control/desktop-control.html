@@ -1,0 +1,8 @@
+<mx-settings-group [hint]="'computerAsk' | language">
+  <mx-setting-row [label]="'voice.computer' | language" [sub]="'voice.computerSub' | language">
+    <mx-toggle-switch [label]="'voice.computer' | language" [checked]="on()" (checkedChange)="setOn($event)" />
+  </mx-setting-row>
+  <mx-setting-row [label]="'computerPrivate' | language" [sub]="'computerPrivateSub' | language">
+    <input class="field" spellcheck="false" [attr.aria-label]="'computerPrivate' | language" [formField]="fieldsForm.programs" (change)="savePrograms()" />
+  </mx-setting-row>
+</mx-settings-group>

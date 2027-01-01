@@ -152,7 +152,7 @@ export class Commands {
       return true;
     }
     if (CLI_SECTIONS[name] && !(name === 'skill' && args)) {
-      this.layout.openSettings(CLI_SECTIONS[name]);
+      this.layout.openSettings(...(CLI_SECTIONS[name].split(':') as [string, string?]));
       return true;
     }
     return false;

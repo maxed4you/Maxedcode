@@ -2,7 +2,9 @@
 import asyncio
 import os
 import re
+import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -36,7 +38,7 @@ class Clean(unittest.TestCase):
     """The tool's memory of windows is the process's: each test begins with none."""
 
     def setUp(self):
-        fresh = {"items": {}, "shown": {}, "next": 1, "shot": None, "now": 0, "at": 0.0, "idle": ("", 0)}
+        fresh = {"items": {}, "shown": {}, "next": 1, "shot": None, "now": 0, "at": 0.0, "idle": ("", 0), "mouse": None}
         kept = patch.dict(c.SEEN, fresh)
         kept.start()
         self.addCleanup(kept.stop)
@@ -286,6 +288,120 @@ class Acting(Clean):
             self.assertIn("takes a number", c.type_in({"control": "Level", "text": "loud"}, True))
 
 
+    def test_text_goes_in_without_the_keyboard_while_the_user_works_elsewhere(self):
+        """Live on 2027-01-01: Windows brought the window of every pressed control to the front, in the middle of the user's typing."""
+        sent = []
+
+        def ask(request, *_):
+            sent.append(request)
+            return {"done": True, "v": "Ann"} if request["do"] in ("fill", "press") else {"known": True, "v": "Ann", "t": "Edit"}
+        typed = {"control": "Name", "text": "Ann"}
+        with self.looks({1: item("Edit", "Name", i="n"), 2: item("Button", "Save", i="s")}), patch.object(c.HELPER, "ask", ask), \
+                patch.object(h, "type_text", create=True) as keyboard:
+            with patch.object(c, "at_work", lambda w: 77):
+                self.assertEqual(c.type_in(typed, True), "typed")
+                c.click({"control": "Save"}, True)
+                self.take_hands.assert_not_called()
+                keyboard.assert_not_called()
+                self.assertEqual([(x["do"], x["back"]) for x in sent], [("fill", 77), ("press", 77)])
+                for more in ({"submit": True}, {"append": True}, {"text": "a\nb"}):        # these need the real keyboard
+                    sent.clear()
+                    c.type_in({**typed, **more}, True)
+                    self.assertNotIn("fill", [x["do"] for x in sent])
+            with patch.object(c, "at_work", lambda w: 0):
+                keyboard.reset_mock()
+                c.type_in(typed, True)
+                keyboard.assert_called_once()
+
+    def test_what_is_under_the_mouse(self):
+        small, big, text = [10, 10, 50, 30], [0, 0, 100, 100], [60, 60, 90, 80]
+        items = {1: {**item("Button", "Save", i="s"), "r": small}, 2: {**item("ListItem", "Row", i="r"), "r": big}, 3: {**item("Document", "All", i="d"), "r": big}}
+        with self.looks(items), patch.object(c, "forbidden", lambda *a: None), patch.object(c, "window_at", lambda x, y: self.w), \
+                self.helper(at={"on": [{"t": "Button", "n": "Save", "h": "Keeps it"}, {"t": "ToolBar", "n": "Main", "h": ""}]}):
+            c.SEEN["mouse"] = (20, 20, time.monotonic())       # where it was while the user spoke
+            out = c.pointer({})
+            self.assertEqual(out.splitlines()[1:], ["Under the mouse: [1] Save", "  hint: Keeps it", "  in toolbar Main"])
+            self.assertIsNone(c.SEEN["mouse"])                 # once: the next question is about the mouse as it is then
+            self.assertEqual(c.of_ref({"ref": 1})["i"], "s")   # its number was told
+            self.assertEqual(c.SEEN["now"], 5)                 # "press it" means this window
+        with patch.object(c, "forbidden", lambda *a: "Error: no"), patch.object(c, "window_at", lambda x, y: self.w):
+            c.SEEN["mouse"] = (20, 20, time.monotonic())
+            self.assertEqual(c.pointer({}), "Error: no")
+
+    def test_the_mouse_is_waited_for_until_it_rests_on_something(self):
+        """Somebody who types has the mouse over the chat."""
+        clock, places = iter(x / 10 for x in range(1000)), iter([(1, 1)] * 20 + [(50, 50), (90, 90)] + [(92, 89), (90, 90)] * 20)
+        with patch.object(c.time, "monotonic", lambda: next(clock)), patch.object(h, "cursor", lambda: next(places), create=True), \
+                patch.object(c, "window_at", lambda x, y: None if x == 1 else self.w), patch.object(c, "pointed", lambda w, x, y: (x, y)):
+            self.assertIn(c.pointer({"seconds": 60}), ((90, 90), (92, 89)))        # a hand is never quite still
+        clock = iter(x / 10 for x in range(1000))
+        with patch.object(c.time, "monotonic", lambda: next(clock)), patch.object(h, "cursor", lambda: (1, 1), create=True), \
+                patch.object(c, "window_at", lambda x, y: None), self.assertRaisesRegex(ValueError, "Ask the user"):
+            c.pointer({"seconds": 2})
+
+
+class Clocks(unittest.TestCase):
+    def test_a_running_time_is_no_change(self):
+        for a, b, same in (("0:59", "1:01", True), ("button Pause 12:59:59", "button Pause 13:00:00", True), ("left 0:54 of 3:20", "left 0:53 of 3:20", True),
+                           ("0:10", "0:40", False), ("Meeting 11:00", "Meeting 12:30", False), ("field Alarm = \"7:30\"", "field Alarm = \"7:31\"", False),
+                           ("[3] slider 0:10", "[3] slider 0:11", False), ("0:10 a", "0:11 b", False), ("v 1.2:30", "v 1.2:31", False), ("x", "0:10", False)):
+            self.assertEqual(c.alike({1: a}, {1: b}), same, (a, b))
+        self.assertFalse(c.alike({1: "0:10"}, {1: "0:10", 2: "new"}))
+        self.assertTrue(c.alike({1: "0:10"}, {1: "4:40"}, None))        # however long ago it was seen
+
+    def test_a_press_without_effect_says_so_beside_a_clock(self):
+        w = win(7, "player", "p.exe")
+        before, now = ({"w": w, "lines": {1: "button Like", t: t}, "more": False} for t in ("0:10", "0:11"))
+        with patch.dict(c.SEEN, {"shown": {7: {1: "button Like", "0:02": "0:02"}}, "items": {}}):
+            self.assertIn("Nothing changed", c.tell(now, before))
+            changed = {**now, "lines": {1: "button Liked", "0:11": "0:11"}}
+            self.assertIn("button Liked", c.tell(changed, before))
+
+
+@unittest.skipUnless(os.name == "nt", "Windows")
+class Alone(unittest.TestCase):
+    """Two chats are two processes: one of them at a time at the mouse and keyboard."""
+    OTHER = ("import sys, time; sys.path.insert(0, sys.argv[1])\nfrom maxedcode.tools.computer_input import Turn\n"
+             "with Turn(sys.argv[2]):\n    print('has it', flush=True)\n    time.sleep(float(sys.argv[3]))")
+
+    def other(self, name, seconds):
+        p = subprocess.Popen([sys.executable, "-c", self.OTHER, str(Path(__file__).resolve().parents[1]), name, str(seconds)], stdout=subprocess.PIPE, text=True)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.assertEqual(p.stdout.readline().strip(), "has it")
+        return p
+
+    def test_the_other_one_is_waited_for_then_told_about(self):
+        name = f"Local\\maxedcode-test-{os.getpid()}"
+        h.WATCH.esc = False
+        other, mine = self.other(name, 60), h.Turn(name)
+        with patch.object(h.Turn, "LONGEST", 0.2), self.assertRaisesRegex(h.Stopped, "another maxedcode chat"):
+            mine.__enter__()
+        other.kill()                     # a killed chat does not hold it for ever
+        with mine:
+            pass
+        self.other(name, 0.3)
+        with mine:
+            pass
+
+    def test_looking_needs_no_turn_and_acting_does(self):
+        for a, needs in (({"do": "wait"}, False), ({"do": "click", "control": "x"}, True), ({"do": "steps", "steps": [{"do": "read"}, {"do": "click"}]}, True)):
+            with patch.object(c, "TURN") as turn, patch.object(c, "WATCH"), patch.object(c, "one", lambda a, final=True: "ok"), \
+                    patch.object(c, "in_turn", lambda s: "ok"), patch.object(h, "cursor", lambda: (0, 0)):
+                c.run(a)
+                self.assertEqual(turn.__enter__.called, needs, a)
+
+    def test_who_used_the_keyboard_last(self):
+        now = time.monotonic()
+        with patch.object(h, "_quiet", lambda: 1.0):
+            for sent, users, answer in ((now - 1.0, 0.0, False), (now - 50, 0.0, True), (now - 1.0, now - 2, True)):
+                with patch.object(h.WATCH, "sent", sent), patch.object(h.WATCH, "users", users):
+                    self.assertEqual(h.at_work(), answer)
+        with patch.object(h, "_quiet", lambda: 30.0), patch.object(h.WATCH, "sent", 0.0), patch.object(h.WATCH, "users", 0.0):
+            self.assertFalse(h.at_work())
+
+
 class Steps(Clean):
     def test_what_is_refused_before_anything_is_done(self):
         with patch.object(c, "WINDOWS", True):
@@ -446,6 +562,37 @@ class Calls(Clean):
                     self.assertIn("terminal", c.forbidden(1, do))
         with window("notepad.exe", "x"):
             self.assertIsNone(c.forbidden(1, "type"))
+
+    @unittest.skipUnless(os.name == "nt", "Windows")
+    def test_password_managers_are_never_looked_into(self):
+        for exe, title, hidden in (("keepassxc.exe", "x", True), ("KeePass.exe", "x", True), ("Proton Pass.exe", "", True), ("1Password.exe", "", True),
+                                   ("chrome.exe", "Bitwarden", True), ("chrome.exe", "Bitwarden review - Chrome", False), ("notepad.exe", "passwords", False)):
+            self.assertEqual(c.private(exe, title), hidden, exe)
+        with patch.multiple(c, _exe=lambda h: "keepass.exe", _title=lambda h: "bank.kdbx", _class=lambda h: ""):
+            for do in ("read", "screenshot", "pointer", "click", "type", "key", "scroll"):
+                self.assertIn("keeps passwords", c.forbidden(1, do))
+            self.assertIsNone(c.forbidden(1, "focus"))
+        found = [win(1, "bank.kdbx", "keepass.exe"), win(2, "Letter", "word.exe")]
+        self.assertNotIn("bank", c.listing(found))
+        self.assertFalse(c.usable(found[0]))
+
+    @unittest.skipUnless(os.name == "nt", "Windows")
+    def test_a_picture_of_the_screen_hides_them_and_not_what_lies_over(self):
+        from PIL import Image
+        places = {1: (0, 0, 60, 60), 2: (100, 0, 160, 60), 3: (20, 20, 180, 180)}        # front to back; 2 may be transparent
+        names = {1: "word.exe", 2: "dock.exe", 3: "keepass.exe"}
+        im = Image.new("RGB", (200, 200), (255, 255, 255))
+        with patch.multiple(c, _each_window=lambda: [1, 2, 3], _rect=places.get, _exe=names.get, _title=lambda h: ""), patch.object(c, "user32") as win32:
+            win32.IsIconic.return_value = False
+            win32.GetWindowLongW.side_effect = lambda h, _: 0x80000 if h == 2 else 0
+            c.cover(im, 0, 0)
+        self.assertEqual([im.getpixel(at)[0] for at in ((10, 190), (100, 100), (40, 40), (130, 40))], [255, 0, 255, 0])
+
+    @unittest.skipUnless(os.name == "nt", "Windows")
+    def test_nothing_is_pressed_in_the_start_menu(self):
+        with patch.multiple(c, _exe=lambda h: c.START_MENU, _title=lambda h: "Start", _class=lambda h: ""):
+            self.assertIn("shell tool", c.forbidden(1, "click"))
+            self.assertIsNone(c.forbidden(1, "type"))        # the name of a program
 
     @unittest.skipUnless(os.name == "nt", "Windows")
     def test_scripts_and_odd_addresses_are_not_opened(self):

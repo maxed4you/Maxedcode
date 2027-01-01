@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "tools.json",
-  "description": "Settings -> Tools: the other coding agents open on this computer.",
+  "description": "Settings -> Tools: control of this computer, the other coding agents open on it.",
   "type": "object",
   "properties": {
     "$schema": {
@@ -17,6 +17,30 @@
       "description": "The agent sees the other coding agents open on this computer (Claude Code, Codex, Antigravity, OpenCode), writes to them and waits for them.",
       "type": "boolean",
       "default": true
+    },
+    "computer_tool": {
+      "description": "The agent may use the windows, mouse and keyboard of this computer (Windows).",
+      "type": "boolean",
+      "default": false
+    },
+    "computer_private": {
+      "description": "Programs whose windows the agent never reads, photographs or uses: password managers. The beginning of the program's file name is enough.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [
+        "1password",
+        "bitwarden",
+        "keepass",
+        "lastpass",
+        "dashlane",
+        "protonpass",
+        "enpass",
+        "nordpass",
+        "roboform",
+        "keeperpassword"
+      ]
     }
   }
 }

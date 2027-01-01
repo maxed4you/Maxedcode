@@ -67,7 +67,7 @@ Next) and with smaller ones on 32-49k.
 | **Start models** | start and stop a model of LM Studio, Ollama, llama.cpp, Basalt, Strata or your own engine from the app or with `/local`; it asks before it closes one that works |
 | **While it works** | send a message and the agent reads it at its next step, switch the mode, or ask something on the side with `/btw` |
 | **Voice** | say "Jarvis" and talk; 32 languages, speech recognition and the voice run on your PC. It can answer only your voice. Turn it on in Settings → Voice (its models, 320 MB to 1 GB, are installed from there). New, tried on Windows only |
-| **Your computer** | the agent opens programs, presses buttons and types in their windows; Esc stops it. Windows only, off until you turn it on in Settings → Voice |
+| **Your computer** | the agent opens programs, presses buttons and types in their windows, asked in the chat or aloud; point the mouse at something and ask "what is this?". Your own window stays in front while you work, Esc stops it, password managers are never looked into. Windows only, off until you turn it on in Settings → Tools → Computer or with `/computer on` |
 | **Other agents** | it sees Claude Code, Codex, Antigravity and OpenCode open on this PC, writes to them and waits for them: "when Claude is done, run the tests" |
 | **Undo** | a checkpoint before every edit: `/undo` and rewind to any earlier message |
 | **Memory** | `MEMORY.md` files per project and per user, path-scoped rules, `@imports` |
@@ -191,7 +191,7 @@ Settings in the app show every section at a glance, with a search that leads to 
 
 `configs\` holds every setting you can change. Each section of Settings has its own file with every option in it, the
 ones you never changed too: `general.json`, `chat.json`, `connection.json` (the model server), `answers.json`,
-`cloud.json`, `tools.json` (other agents), `mcp.json`, `hooks.json`, `permissions.json`, `voice.json`, `browser.json`.
+`cloud.json`, `tools.json` (control of the computer, other agents), `mcp.json`, `hooks.json`, `permissions.json`, `voice.json`, `browser.json`.
 Next to each file is its schema (`general.schema.json` ...): what every option means, the values it takes and its
 default; VS Code and other editors show it as hints while you type. `null` means "not set". Change the `.json`, not the
 schema: every version writes its schemas again. Also there: `settings.json` (rare options that are not in the window),

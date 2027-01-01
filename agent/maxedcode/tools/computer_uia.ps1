@@ -9,6 +9,10 @@
 #     -> {"done": bool, "end": it was at its end already}
 # {"do": "set", "id": ID, "value": N}  a slider -> {"done": bool}
 # {"do": "press", "id": ID}  presses it without the mouse -> {"done": pattern used, "" when it has none}
+# {"do": "fill", "id": ID, "value": TEXT}  the whole text of a field, without the keyboard -> {"done": bool, "v": what it holds now}
+#     press, set and fill also take "back": N, the window the user works in: Windows brings the window of a pressed control to the front
+# {"do": "front", "hwnd": N}  gives the front back to it
+# {"do": "at", "x": N, "y": N} -> {"on": [{t, n, h: help}, ...]}: what is at a point, then what that is in
 # {"do": "value", "id": ID}  ("" = the focused one) -> {"v": text, "p": password, "known": bool, "t": type}
 # {"do": "apps"} -> {"apps": [[name, AppsFolder id], ...]}: all the Start menu shows
 # {"do": "ocr", "path": PNG} -> {"seen": [[{n: text, r: [l,t,r,b]}, ...], ...]}: Windows' own recognizers, each installed language
@@ -29,7 +33,19 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows.Automation;
 namespace Mx {
-    public static class Dpi { [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c); }
+    public static class Dpi {
+        [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr w);
+        [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
+        // Windows lets a program in the background do it only when the last input was its own: a move of the mouse by nothing,
+        // marked as ours (computer_input.MARK). 1 ms, and no key is pressed
+        public static void Front(long w) {
+            if (w == 0 || GetForegroundWindow() == new IntPtr(w)) return;
+            mouse_event(1, 0, 0, 0, new UIntPtr(0x6D786364));
+            SetForegroundWindow(new IntPtr(w));
+        }
+    }
     public class Live { public AutomationElement e; public long w; public string t; }
     public static class Tree {
         public static Dictionary<string, Live> Known = new Dictionary<string, Live>();
@@ -139,7 +155,7 @@ function Read-Windows($ask) {
 # On a thread of its own: Invoke of a button that opens a modal dialog returns only when the dialog is closed.
 $pressing = { param($pattern, $how) $pattern.$how() }
 
-function Press-Element($id) {
+function Press-Element($id, $back) {
     $it = Get-Live $id
     if ($null -eq $it) { return @{ error = 'gone' } }
     try { if (-not $it.e.Current.IsEnabled) { return @{ error = 'disabled' } } } catch { return @{ error = 'gone' } }
@@ -155,7 +171,9 @@ function Press-Element($id) {
         if ($how -eq 'Expand' -and $pattern.Current.ExpandCollapseState -eq 'Expanded') { $how = 'Collapse' }
         $ps = [PowerShell]::Create().AddScript($pressing).AddArgument($pattern).AddArgument($how)
         $run = $ps.BeginInvoke()
-        if ($run.AsyncWaitHandle.WaitOne(500)) {
+        $until = [Environment]::TickCount + 500
+        while (-not $run.AsyncWaitHandle.WaitOne(15) -and [Environment]::TickCount -lt $until) { if ($back) { [Mx.Dpi]::Front($back) } }
+        if ($run.IsCompleted) {
             try { [void]$ps.EndInvoke($run) } catch { }
             $failed = $ps.HadErrors
             $ps.Dispose()
@@ -226,6 +244,30 @@ function Set-Level($id, $value) {
     @{ done = $true }
 }
 
+# Only kinds of programs that notice it: a page in Chromium takes the text, and its program never learns of it.
+function Set-Text($id, $text) {
+    $pattern = $null
+    $it = Get-Live $id
+    if ($null -eq $it -or $it.e.Current.IsPassword -or $it.e.Current.FrameworkId -notin @('Win32', 'WinForm', 'WPF', 'XAML') -or
+        -not $it.e.TryGetCurrentPattern($V::Pattern, [ref]$pattern) -or $pattern.Current.IsReadOnly) { return @{ done = $false } }
+    $pattern.SetValue($text)
+    @{ done = $true; v = (Cut-Text ([string]$pattern.Current.Value) 20000) }
+}
+
+function Get-At($x, $y) {
+    $on = New-Object Collections.ArrayList
+    $up = [Windows.Automation.TreeWalker]::ControlViewWalker
+    $e = $A::FromPoint((New-Object Windows.Point($x, $y)))
+    for ($n = 0; $e -and $n -lt 12 -and $on.Count -lt 4; $n++) {
+        $c = $e.Current
+        $type = $c.ControlType.ProgrammaticName.Replace('ControlType.', '')
+        if ($type -eq 'Window') { break }
+        if ($c.Name -or $c.HelpText) { [void]$on.Add(@{ t = $type; n = (Cut-Text ([string]$c.Name) 400); h = (Cut-Text ([string]$c.HelpText) 300) }) }
+        $e = $up.GetParent($e)
+    }
+    @{ on = $on }
+}
+
 function Get-Value($id) {
     $e = if ($id) { (Get-Live $id).e } else { $A::FocusedElement }
     if ($null -eq $e) { return @{ v = ''; p = $false; known = $false } }
@@ -289,16 +331,20 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
         $ask = ConvertFrom-Json $line
         $answer = switch ($ask.do) {
             'read' { Read-Windows $ask }
-            'press' { Press-Element $ask.id }
+            'press' { Press-Element $ask.id $ask.back }
             'value' { Get-Value $ask.id }
             'reveal' { Show-Element $ask.id }
             'seek' { Find-Row $ask.hwnd $ask.name }
             'scroll' { Step-Page $ask }
             'set' { Set-Level $ask.id $ask.value }
+            'fill' { Set-Text $ask.id $ask.value }
+            'front' { [Mx.Dpi]::Front($ask.hwnd); @{ done = $true } }
+            'at' { Get-At $ask.x $ask.y }
             'apps' { Get-Apps }
             'ocr' { Read-Picture $ask.path }
         }
     }
     catch { $answer = @{ error = [string]$_.Exception.Message } }
+    if ($ask.back) { [Mx.Dpi]::Front($ask.back) }
     $out.WriteLine((ConvertTo-Json $answer -Depth 5 -Compress))
 }

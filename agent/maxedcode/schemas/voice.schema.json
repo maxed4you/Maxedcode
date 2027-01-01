@@ -18,11 +18,6 @@
       "type": "boolean",
       "default": false
     },
-    "computer_tool": {
-      "description": "The agent may use the windows, mouse and keyboard of this computer (Windows).",
-      "type": "boolean",
-      "default": false
-    },
     "language": {
       "description": "Language spoken with it, e.g. ru. Empty: the window's.",
       "type": "string",
@@ -101,7 +96,7 @@
       "default": true
     },
     "early": {
-      "description": "Open a program or go to its window while you are still speaking. Only with computer_tool, in Auto, with a local model that takes two requests at once.",
+      "description": "Open a program or go to its window while you are still speaking. Only with computer_tool (tools.json), in Auto, with a local model that takes two requests at once.",
       "type": "boolean",
       "default": true
     },

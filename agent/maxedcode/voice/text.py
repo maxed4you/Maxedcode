@@ -43,6 +43,7 @@ class Lexicon:
             self._set([w for p in packs for w in p[k]] + heard.get(k, [])) for k in ("stop", "bye", "yes", "nod", "no"))
         self.fill = {_plain(w) for p in packs for f in p["fill"] for w in words(f)}
         self.names = [n for p in packs for n in p["names"]]
+        self.lead = {tuple(words(w)) for p in packs for w in p["lead"]} - {()}
         self.nod |= self.yes
 
     @staticmethod
@@ -152,10 +153,17 @@ def is_echo(heard, spoken):
     return m / len(a) >= 0.7
 
 
-def finished(text):
+def finished(text, lex=None):
     """Does the phrase sound complete? The recognizer writes punctuation: no mark at the end, or a comma, means the
-    speaker is still thinking."""
-    return bool(re.search(r"[.!?…。！？।؟;]\s*$", str(text or ""))) and not str(text).rstrip().endswith("...")
+    speaker is still thinking. So does a point after a word that only leads on ("open the file and."): it is written at
+    every pause. A wrong guess costs a second of waiting (the idea: Freefall, MIT)."""
+    text = str(text or "").rstrip()
+    if not re.search(r"[.!?…。！？।؟;]$", text) or text.endswith("..."):
+        return False
+    if text[-1] not in ".。।":
+        return True
+    said, lead = words(text), (lex or lexicon()).lead
+    return not any(tuple(said[-n:]) in lead for n in range(1, max(map(len, lead), default=0) + 1) if len(said) > n)
 
 
 # ── The answer as speech ──

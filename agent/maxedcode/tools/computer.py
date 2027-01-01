@@ -9,10 +9,13 @@ A step of the model costs seconds, a look at a window 20-300 ms. So the tool loo
 what it changed, a control may be named instead of numbered (and is waited for), and several steps go in one call that
 stops at the first one that fails. A number stays with its control while the window is open.
 
-The tool is in the catalog only when the user turned it on (voice.json "computer_tool"), like browser.
+The tool is in the catalog only when the user turned it on (tools.json "computer_tool"), like browser.
 
 What it never does, whatever the model asks: act on maxedcode's own window (it would press its own approval
-buttons), type into a terminal or the Run box (the shell tool has the checks for commands), fill a password field.
+buttons), type into a terminal or the Run box (the shell tool has the checks for commands), press something in the Start
+menu (its power button; the shell tool asks before it turns the computer off), fill a password field, look into a password manager.
+
+The user may work in another window meanwhile: what can be done without mouse and keyboard is, and their window stays in front.
 
 Ideas taken from BUA Dive, Freefall, Windows-MCP (all MIT) and CPM-o-Desktop (Apache-2.0).
 """
@@ -24,18 +27,19 @@ import os
 import queue
 import re
 import subprocess
+import sys
 import threading
 import time
 import unicodedata
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from pathlib import Path
 
-from ..settings.config import WORK as HOME, NO_VISION
+from ..settings.config import COMPUTER_PRIVATE, WORK as HOME, NO_VISION
 from . import computer_input as hands
-from .computer_input import WATCH, WINDOWS, Stopped, parse_keys, press
+from .computer_input import TURN, WATCH, WINDOWS, Stopped, parse_keys, press
 
-DO = ("windows", "read", "screenshot", "wait", "open", "focus", "close", "click", "type", "key", "scroll", "volume", "steps")
-READ_DO = {"windows", "read", "screenshot", "wait"}  # change nothing: allowed in Plan mode, never ask
+DO = ("windows", "read", "screenshot", "pointer", "wait", "open", "focus", "close", "click", "type", "key", "scroll", "volume", "steps")
+READ_DO = {"windows", "read", "screenshot", "pointer", "wait"}  # change nothing: allowed in Plan mode, never ask
 NEEDS = {"open": ("name",), "focus": ("window",), "close": ("window",), "type": ("text",), "key": ("keys",), "volume": ("level",), "steps": ("steps",)}
 MAX_STEPS = 12
 SHOTS = HOME / "outputs" / "computer"
@@ -54,19 +58,26 @@ STAYS = 120                              # s: a call that names no window goes o
 APPEAR = 4.0                             # s to wait for a control that is named and not there yet
 LOCKED = 1.5                             # s for one that is there and disabled
 SCROLL = 30.0                            # s of scrolling until a text is found
+RESTS, SHAKES = 0.4, 6                   # s the mouse stays within so many px: it points at something
+SPOKEN = 60                              # s the place counts that it had while the user spoke
+TICKS = 4                                # a time on the screen that moved by this little runs by itself
 QUIET, SETTLE = 0.9, 2.5                 # s after an action: without any change; at most
 TERMINALS = {"windowsterminal.exe", "conhost.exe", "openconsole.exe", "powershell_ise.exe", "wezterm-gui.exe",
              "alacritty.exe", "mintty.exe", "putty.exe"}
 CONSOLE = "ConsoleWindowClass"           # the classic console window, whatever program runs in it
 OWN = {"maxedcode.exe"}
+SEE_THROUGH = 0x082800A0                 # styles of a window that may be transparent: layered, composed by itself, a tool, without focus
+START_MENU = "startmenuexperiencehost.exe"
 SCRIPTS = {".bat", ".cmd", ".ps1", ".vbs", ".js", ".jse", ".wsf", ".py", ".pyw", ".reg", ".msi", ".scr", ".hta"}
 UIA = Path(__file__).with_name("computer_uia.ps1")
 MEDIA = re.compile(r"^(volume|media|playpause)", re.I)
+TIME = re.compile(r"(?<![\d:.,])\d{1,3}(?::\d\d){1,2}(?![\d:])")
+SET_BY_HAND = re.compile(r"(\[\d+\] )?(field|list|slider|document)\b")     # a time in one of these is a value, not a clock
 
 LOCK = threading.Lock()                  # one mouse and one keyboard
 # items: {N: control} of the windows read so far; shown: {window: {N or text: line}} as the model saw them last;
-# now / at: the window of the last action and when that was; idle: an action without effect
-SEEN = {"items": {}, "shown": {}, "next": 1, "shot": None, "now": 0, "at": 0.0, "idle": ("", 0), "apps": None, "woken": set()}
+# now / at: the window of the last action and when that was; idle: an action without effect; mouse: (x, y, when) as the user spoke
+SEEN = {"items": {}, "shown": {}, "next": 1, "shot": None, "now": 0, "at": 0.0, "idle": ("", 0), "apps": None, "woken": set(), "mouse": None}
 
 
 # ── Win32 ──
@@ -214,26 +225,43 @@ def own(exe, title):
     return exe in OWN or title.strip().lower() == "maxedcode"
 
 
+def private(exe, title=""):
+    """A program whose windows are never read (tools.json "computer_private"): a password manager."""
+    names = [re.sub(r"[\s_-]", "", str(x)).lower().removesuffix(".exe") for x in COMPUTER_PRIVATE]
+    exe, title = (re.sub(r"[\s_-]", "", x).lower() for x in (exe, title))
+    return any(n and (exe.startswith(n) or title == n) for n in names)
+
+
+def typed_here(hwnd, exe):
+    """The terminal the user talks to maxedcode in: never the window they mean."""
+    return sys.__stdout__ is not None and sys.__stdout__.isatty() and hwnd == in_front() and terminal(hwnd, exe)
+
+
 def forbidden(hwnd, do):
     """Why the tool must not act on this window, else None."""
-    exe = _exe(hwnd)
-    if own(exe, _title(hwnd)):
+    exe, title = _exe(hwnd), _title(hwnd)
+    if own(exe, title):
         return "Error: this is maxedcode's own window: it is for the user only."
+    if do not in ("focus", "close") and private(exe, title):
+        return f"Error: {exe} keeps passwords: it is never read or used from here. Ask the user to do that part themselves."
+    if do == "click" and exe == START_MENU:
+        return ("Error: nothing is pressed in the Start menu. Open a program with do=open. Turning the computer off, restarting or "
+                "signing out is a command for the shell tool, and only when the user asked for it.")
     if do in ("click", "type", "key") and terminal(hwnd, exe):
         return "Error: not in a terminal window. Run commands with the shell tool."
     return None
 
 
 def front(hwnd):
-    """Brings a window to the front; Windows allows it only to a program that has just had input, hence the Alt, and
-    then the attached threads."""
+    """Brings a window to the front; Windows allows it only to the program that sent the last input, hence a move of the mouse
+    by nothing (1 ms); then an Alt, and then the attached threads."""
     if user32.IsIconic(hwnd):
         user32.ShowWindow(hwnd, 9)
     if in_front() == hwnd:
         return True
     for attempt in range(4):
         if attempt < 2:
-            hands.send(hands.key_input(0x12), hands.key_input(0x12, True))
+            hands.send(*([hands.key_input(0x12), hands.key_input(0x12, True)] if attempt else [hands.mouse_input(1)]))
             user32.SetForegroundWindow(hwnd)
         else:
             me, other = kernel32.GetCurrentThreadId(), user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
@@ -241,10 +269,12 @@ def front(hwnd):
             user32.BringWindowToTop(hwnd)
             user32.SetForegroundWindow(hwnd)
             user32.AttachThreadInput(me, other, False)
-        time.sleep(0.12)
-        if in_front() == hwnd:
-            return True
-    return False
+        until = time.monotonic() + 0.12
+        while time.monotonic() < until:
+            if in_front() == hwnd:
+                return True
+            time.sleep(0.005)
+    return in_front() == hwnd
 
 
 # ── UI Automation: a PowerShell child kept for the process's life (.NET has the client; starting it takes ~1 s) ──
@@ -449,6 +479,24 @@ def picture(hwnd):
     return ImageGrab.grab(_rect(hwnd), all_screens=True)
 
 
+def cover(im, left, top):
+    """Blacks out the windows that are private on a picture of the whole screen; what lies over them stays."""
+    from PIL import ImageDraw
+    shown = [(h, _rect(h)) for h in _each_window() if not user32.IsIconic(h)]
+    hide = {h for h, _ in shown if private(_exe(h), _title(h))}
+    if not hide:
+        return
+    was, draw, behind = im.copy(), ImageDraw.Draw(im), False
+    for h, (x, y, r, b) in reversed(shown):              # back to front
+        box = x - left, y - top, r - left, b - top
+        if h in hide:
+            draw.rectangle(box, fill=(0, 0, 0))
+            behind = True
+        elif behind and not user32.GetWindowLongW(h, -20) & SEE_THROUGH and box[2] - box[0] > 24 and box[3] - box[1] > 24:
+            box = box[0] + 8, box[1], box[2] - 8, box[3] - 8       # a window's frame is wider than what is drawn of it
+            im.paste(was.crop(box), box[:2])
+
+
 def best_lines(seen):
     """One reading from those of all installed languages: a recognizer of Latin turns "Отмена" into "OTMeHa", one of another
     script reads both, so its line counts where it is mostly in its own script."""
@@ -568,6 +616,26 @@ def whole(snap, most=MAX_CHARS):
     return head(snap["w"]) + "\n" + cut(text + ("\n(the window has more; use find=text)" if snap["more"] else ""), most)
 
 
+def ticked(a, b, most=TICKS):
+    """Two lines that differ only in a running time: a clock, a player, a countdown."""
+    if SET_BY_HAND.match(a) or TIME.sub("", a) != TIME.sub("", b):
+        return False
+    pairs = zip(TIME.findall(a), TIME.findall(b), strict=True)
+    return most is None or all(abs(seconds(x) - seconds(y)) <= most for x, y in pairs)
+
+
+def seconds(text):
+    total = 0
+    for part in text.split(":"):
+        total = total * 60 + int(part)
+    return total
+
+
+def alike(old, new, most=TICKS):
+    """The window is as it was, apart from the time that goes by in it. A time that jumped is a change: a place picked in a calendar."""
+    return old == new or len(old) == len(new) and all(a == b or ticked(a, b, most) for a, b in zip(old.values(), new.values(), strict=True))
+
+
 def changes(old, new):
     """What is different for somebody who saw the old lines, else None when too much is."""
     fresh = [("~ " if k in old else "+ ") + brief(line) for k, line in new.items() if old.get(k) != line]
@@ -582,8 +650,8 @@ def changes(old, new):
 def tell(snap, before=None):
     """The window after an action, as little of it as the model needs."""
     w, old = snap["w"], SEEN["shown"].get(snap["w"]["hwnd"])
-    still = before is not None and before["w"]["hwnd"] == w["hwnd"] and before["lines"] == snap["lines"]
-    diff = changes(old, snap["lines"]) if old else None
+    still = before is not None and before["w"]["hwnd"] == w["hwnd"] and alike(before["lines"], snap["lines"])
+    diff = "" if still and old and alike(old, snap["lines"], None) else changes(old, snap["lines"]) if old else None
     if still and (diff == "" or old is None):
         return "Nothing changed in the window's controls and text." if old else "Nothing changed.\n" + whole(snap, ACT_CHARS)
     if diff is None:
@@ -596,11 +664,16 @@ def tell(snap, before=None):
 
 
 def listing(found):
-    return "\n".join(f"- {w['title'][:110]} ({w['exe']}{', minimized' if w['min'] else ''})" for w in found[:40]) or "(none)"
+    return "\n".join(f"- {called(w)[:110]} ({w['exe']}{', minimized' if w['min'] else ''})" for w in found[:40]) or "(none)"
+
+
+def called(w):
+    """Its title; that of a private program may name an account."""
+    return "(private)" if private(w["exe"], w["title"]) else w["title"]
 
 
 def usable(w):
-    return not own(w["exe"], w["title"]) and not terminal(w["hwnd"], w["exe"]) and not w["over"]
+    return not own(w["exe"], w["title"]) and not terminal(w["hwnd"], w["exe"]) and not private(w["exe"], w["title"]) and not w["over"]
 
 
 def target(a, do):
@@ -615,7 +688,7 @@ def target(a, do):
         going_on = SEEN["now"] and time.monotonic() - SEEN["at"] < STAYS and user32.IsWindow(SEEN["now"])
         hwnd = SEEN["now"] if going_on else in_front()
         w = next((x for x in found if x["hwnd"] == hwnd), None)
-        if w is None or w["over"] or own(w["exe"], w["title"]):        # the user talks to maxedcode: the window behind it is meant
+        if w is None or w["over"] or own(w["exe"], w["title"]) or typed_here(w["hwnd"], w["exe"]):        # the user talks to maxedcode: the window behind it is meant
             w = next((x for x in found if usable(x) and not x["min"]), None)
         if w is None:
             return None, "Error: no window is open. Use do=open."
@@ -670,6 +743,7 @@ def screenshot(w):
     else:
         im = ImageGrab.grab(all_screens=True)
         left, top = user32.GetSystemMetrics(76), user32.GetSystemMetrics(77)
+        cover(im, left, top)
     draw = ImageDraw.Draw(im)
     for n, it in items.items():
         x, y, r, b = it["r"][0] - left, it["r"][1] - top, it["r"][2] - left, it["r"][3] - top
@@ -769,9 +843,8 @@ def find_control(a, do):
 
 def under(w, x, y):
     """What the window says is at a point, for a click by pixels: the smallest control around it."""
-    here = [it for it in SEEN["items"].values() if it["root"] == w["hwnd"] and not it.get("o")
-            and it["r"][0] <= x < it["r"][2] and it["r"][1] <= y < it["r"][3]]
-    it = min(here, key=lambda i: (i["r"][2] - i["r"][0]) * (i["r"][3] - i["r"][1]), default=None)
+    here = [it for it in SEEN["items"].values() if it["root"] == w["hwnd"] and not it.get("o") and holds(it, x, y)]
+    it = min(here, key=size, default=None)
     return f" ({item_name(it)}{'' if it.get('e', True) else ', DISABLED: a click does nothing'})" if it else ""
 
 
@@ -846,35 +919,57 @@ def settle(before, old, quiet=QUIET):
     """Looks until the window stops changing. A window that comes to the front meanwhile is looked at instead when it
     is new (not in `old`) or the same program's; another one the user may have switched to."""
     began, w, last = time.monotonic(), before["w"], None
-    snap = before
+    snap, program, owner = before, _pid(w["hwnd"]), user32.GetWindow(w["hwnd"], 4)
     while True:
         time.sleep(0.12)
         WATCH.check()
         now = in_front()
         if now and now != w["hwnd"] and (now not in old or now != old[0] and _pid(now) == _pid(w["hwnd"])) and _title(now) and usable(info(now)):
             w = info(now)
+        elif now == old[0] and (new := next((h for h in _each_window() if h not in old and h != w["hwnd"] and _pid(h) == _pid(w["hwnd"])
+                                             and _title(h) and usable(info(h))), None)):
+            w = info(new)                # opened behind the window the user works in
         elif not user32.IsWindow(w["hwnd"]) or not user32.IsWindowVisible(w["hwnd"]) or _cloaked(w["hwnd"]):
-            w = next((x for x in windows() if usable(x) and not x["min"]), None)
+            left = [x for x in windows() if usable(x) and not x["min"]]
+            w = next((x for x in left if x["hwnd"] == owner), None) or next((x for x in left if _pid(x["hwnd"]) == program), None)
             if w is None:
-                return None
+                if not left or left[0]["hwnd"] == old[0]:      # the window the user works in: not what came back
+                    return None
+                w = left[0]
         with suppress(OSError):          # closed while it was read
             snap = look({**w, "title": _title(w["hwnd"]) or w["title"]})
         spent = time.monotonic() - began
-        changed = snap["w"]["hwnd"] != before["w"]["hwnd"] or snap["lines"] != before["lines"]
-        if spent > SETTLE or (snap["lines"] == last and snap["lines"] if changed else spent > quiet):
+        changed = snap["w"]["hwnd"] != before["w"]["hwnd"] or not alike(before["lines"], snap["lines"])
+        if spent > SETTLE or (last and alike(last, snap["lines"]) if changed else spent > quiet):
             return snap
         last = snap["lines"]
 
 
-def done(what, before, old, a, final):
-    """An action's answer. Between the steps of one call it only waits for the first reaction."""
+def keep_front(request, back):
+    """A request of the helper that leaves the window the user works in in front."""
+    got = HELPER.ask({**request, "back": int(back)})
+    if back:
+        WATCH.sent = time.monotonic()    # the helper's mouse_event
+    return got
+
+
+def at_work(w):
+    """The window the user is using right now, when it is not the one that is meant: it stays in front. Else 0."""
+    now = in_front()
+    return now if now and now != w["hwnd"] and _pid(now) != _pid(w["hwnd"]) and hands.at_work() else 0
+
+
+def done(what, before, old, a, final, back=0):
+    """An action's answer. Between the steps of one call it only waits for the first reaction. back: the window to leave in front."""
     snap = settle(before, old, QUIET if final else 0.3)
+    if back and snap and _pid(in_front()) == _pid(snap["w"]["hwnd"]):        # a dialog that came a moment later
+        keep_front({"do": "front", "hwnd": int(back)}, back)
     acted((snap or before)["w"]["hwnd"])
     if not final:
         return what
     if snap is None:
         return what + "\nIts window is closed."
-    same = snap["w"]["hwnd"] == before["w"]["hwnd"] and snap["lines"] == before["lines"]
+    same = snap["w"]["hwnd"] == before["w"]["hwnd"] and alike(before["lines"], snap["lines"])
     act = key(a)
     count = SEEN["idle"][1] + 1 if same and SEEN["idle"][0] == act else int(same)
     SEEN["idle"] = (act, count)
@@ -922,11 +1017,13 @@ def opened(what, old, final):
         time.sleep(0.2)
         WATCH.check()
         now = in_front()
-        w = next((x for x in windows() if usable(x) and (x["hwnd"] not in old or x["hwnd"] == now != old[0])), None)
+        w = next((x for x in windows() if (usable(x) or private(x["exe"], x["title"])) and (x["hwnd"] not in old or x["hwnd"] == now != old[0])), None)
     if w is None:
         return f"started {what}; no new window came (it may have been open: use do=windows)"
     with suppress(OSError):
         front(w["hwnd"])
+    if private(w["exe"], w["title"]):
+        return f"opened {what}. It keeps passwords: what is in it is for the user only."
     acted(w["hwnd"])
     if not final:
         return f"opened {what}"
@@ -970,11 +1067,12 @@ def click(a, final):
     old, what = there(), item_name(item) if item else f"{a['x']},{a['y']}{under(w, *at)}"
     twice = truth(a.get("double"))
     if item and item["t"] in PRESSED and item.get("i") and not a.get("button") and not twice:
-        got = HELPER.ask({"do": "press", "id": item["i"]})
+        back = at_work(w)
+        got = keep_front({"do": "press", "id": item["i"]}, back)
         if got.get("error") == "disabled":
             raise ValueError(f"{what} is disabled now.")
         if got.get("done"):
-            return done(f"pressed {what}", before, old, a, final)
+            return done(f"pressed {what}", before, old, a, final, back)
     hands.take_hands()
     if item:
         bring(w)
@@ -1003,9 +1101,15 @@ def type_in(a, final):
             level = float(str(a["text"]).strip().rstrip("%").replace(",", "."))
         except ValueError:
             return "Error: a slider takes a number."
-        if HELPER.ask({"do": "set", "id": field, "value": level}).get("done"):
-            return done(f"set {item_name(item)}", before, old, a, final)
+        back = at_work(w)
+        if keep_front({"do": "set", "id": field, "value": level}, back).get("done"):
+            return done(f"set {item_name(item)}", before, old, a, final, back)
         return "Error: this slider takes no value: click it and use the arrow keys."
+    text, back = str(a["text"]), at_work(w)
+    if back and field and item["t"] == "Edit" and not item.get("ro") and "\n" not in text and not truth(a.get("submit")) and not truth(a.get("append")):
+        got = keep_front({"do": "fill", "id": field, "value": text}, back)
+        if got.get("done") and (landed(text, got["v"]) if text else not got["v"]):
+            return done("typed", before, old, a, final, back)
     hands.take_hands()
     bring(w)
     if at:
@@ -1114,8 +1218,9 @@ def wait(a):
         else:                            # its first change, and until that has settled
             last, snap = snap, look(window_of(a, "read"))
             before = SEEN["shown"].setdefault(snap["w"]["hwnd"], snap["lines"])
-            if over or before != snap["lines"] and last and last["lines"] == snap["lines"]:
-                return ("changed\n" + tell(snap)) if before != snap["lines"] else f"nothing changed in {most:g} s"
+            same = alike(before, snap["lines"], None)
+            if over or not same and last and alike(last["lines"], snap["lines"]):
+                return f"nothing changed in {most:g} s" if same else "changed\n" + tell(snap)
             time.sleep(0.25)
             continue
         if there != gone:
@@ -1125,9 +1230,81 @@ def wait(a):
         time.sleep(0.25)
 
 
+def pointer(a):
+    """What the user means by "this" and "here": the thing under their mouse. Of somebody who types, the mouse is over the
+    chat: then it is waited for until they have put it on something."""
+    most = 10.0
+    with suppress(TypeError, ValueError):
+        most = max(0.0, min(60.0, float(a.get("seconds") or most)))
+    spoken, SEEN["mouse"] = SEEN["mouse"], None
+    if spoken and time.monotonic() - spoken[2] < SPOKEN and (w := window_at(*spoken[:2])):
+        return pointed(w, *spoken[:2])
+    until, last, since = time.monotonic() + most, None, 0.0
+    while True:
+        WATCH.check()
+        at, now = hands.cursor(), time.monotonic()
+        if last is None or max(abs(at[0] - last[0]), abs(at[1] - last[1])) > SHAKES:
+            last, since = at, now
+        elif now - since >= RESTS and (w := window_at(*at)):
+            return pointed(w, *at)
+        if now >= until:
+            raise ValueError("the mouse is not on anything outside this chat. Ask the user to put it on what they mean and leave it there, then do=pointer again.")
+        time.sleep(0.05)
+
+
+def window_at(x, y):
+    """The window under a point, None for the one the user talks to maxedcode in."""
+    hwnd = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(x, y)), 2)
+    w = info(hwnd) if hwnd else None
+    return None if not w or own(w["exe"], w["title"]) or typed_here(hwnd, w["exe"]) else w
+
+
+def pointed(w, x, y):
+    """The control and the text at a point, by name; then what they are in, and their hint; else what is written there."""
+    error = forbidden(w["hwnd"], "pointer")
+    if error:
+        return error
+    snap, out = look(w), []
+    acted(w["hwnd"])                     # "press it" means this window
+    here = [(n, it) for n, it in SEEN["items"].items() if it["root"] == w["hwnd"] and not it.get("o") and it["t"] != "Document" and holds(it, x, y)]
+    if here:
+        n, it = min(here, key=lambda x: size(x[1]))
+        it["told"], it["hidden"] = True, False
+        out.append(snap["lines"][n] if it.get("marked") else f"[{n}] {snap['lines'][n]}")
+    text = min((it for it in snap["texts"] if holds(it, x, y) and words(it.get("n"), 1)), key=size, default=None)
+    if text and not any(words(text["n"], 600) in x for x in out):
+        out.append("text: " + words(text["n"], 600))
+    around = []
+    with suppress(OSError):
+        around = HELPER.ask({"do": "at", "x": x, "y": y}, 5).get("on") or []
+    for it in around:
+        name = words(it["n"], 200)
+        if name and name != w["title"] and not any(name in x for x in out):
+            out.append(f"{'in ' if out else ''}{KINDS.get(it['t']) or it['t'].lower()} {name}")
+        if it.get("h") and it["h"] != it["n"]:
+            out.append("hint: " + words(it["h"], 300))
+    if not out:
+        with suppress(OSError, ValueError, ImportError):
+            out = ["written there: " + it["n"] for it in recognized(w["hwnd"]) if holds(it, x, y)][:1]
+    where = head(w) if w["title"] and w["title"] != "Program Manager" else f"The desktop or the taskbar ({w['exe']})"
+    return f"{where}\nUnder the mouse: " + ("\n  ".join(out) or "something drawn, without a name" + ("" if NO_VISION else "; do=screenshot shows it"))
+
+
+def holds(it, x, y):
+    left, top, right, bottom = it["r"]
+    return left <= x < right and top <= y < bottom
+
+
+def size(it):
+    left, top, right, bottom = it["r"]
+    return (right - left) * (bottom - top)
+
+
 def focus(a):
     w = window_of(a, "focus")
     bring(w)
+    if private(w["exe"], w["title"]):
+        return f"in front: {w['exe']}. It keeps passwords: what is in it is for the user only."
     acted(w["hwnd"])
     return f"in front: {w['title']}\n" + tell(look(w))
 
@@ -1135,8 +1312,8 @@ def focus(a):
 def close(a, final):
     """As its X button does: the program may still ask about unsaved work, and that question is the answer."""
     w = window_of(a, "close")
-    old = there()
-    before = look(w)
+    old, closed = there(), private(w["exe"], w["title"])
+    before = None if closed else look(w)
     user32.PostMessageW(w["hwnd"], 0x10, 0, 0)
     until = time.monotonic() + 3
     while time.monotonic() < until and user32.IsWindow(w["hwnd"]) and user32.IsWindowVisible(w["hwnd"]) and not _cloaked(w["hwnd"]):
@@ -1147,7 +1324,9 @@ def close(a, final):
     else:
         if not user32.IsWindow(w["hwnd"]) or not user32.IsWindowVisible(w["hwnd"]) or _cloaked(w["hwnd"]):
             SEEN["now"] = 0
-            return f"closed: {w['title']}"
+            return f"closed: {called(w)}"
+    if closed:
+        return f"asked to close {w['exe']}, it is still open: it may be asking the user something."
     return done(f"asked to close {w['title']}, it is still open", before, old, a, final)
 
 
@@ -1165,8 +1344,8 @@ def one(a, final=True):
         return set_volume(a["level"])
     if do == "open":
         return open_it(a["name"], final)
-    if do in ("wait", "focus"):
-        return {"wait": wait, "focus": focus}[do](a)
+    if do in ("wait", "focus", "pointer"):
+        return {"wait": wait, "focus": focus, "pointer": pointer}[do](a)
     return {"close": close, "click": click, "type": type_in, "key": press_in, "scroll": scroll}[do](a, final)
 
 
@@ -1191,9 +1370,9 @@ def run(a):
             of_ref(s)
     hands.real_pixels()
     with LOCK:
-        if reads(a) and len(steps) == 1 and a["do"] != "wait":
+        if reads(a) and len(steps) == 1 and a["do"] not in ("wait", "pointer"):
             return one(a)
-        with WATCH:
+        with WATCH, nullcontext() if reads(a) else TURN:
             place = hands.cursor()
             try:
                 return one(a) if a["do"] != "steps" else in_turn(steps)
@@ -1284,7 +1463,7 @@ def check(a, read_only=False):
                 return f"{error} (step {i}; nothing was done)"
         return None
     if read_only and do not in READ_DO:
-        return "Error: plan mode — only looking is allowed (windows, read, screenshot, wait)."
+        return "Error: plan mode — only looking is allowed (windows, read, screenshot, pointer, wait)."
     if do == "screenshot" and NO_VISION:
         return "Error: this model does not see pictures (no_vision); use read."
     missing = [k for k in NEEDS.get(do, ()) if a.get(k) is None or a.get(k) == "" and k != "text"]
@@ -1292,12 +1471,15 @@ def check(a, read_only=False):
 
 
 def where():
-    """The user's windows in one line, for a spoken request: "close this" needs no look first."""
+    """The user's windows in one line, for a spoken request: "close this" needs no look first. The place of the mouse is kept for
+    do=pointer: by then it may have moved."""
     if not WINDOWS:
         return ""
+    hands.real_pixels()
+    SEEN["mouse"] = (*hands.cursor(), time.monotonic())
     found = [w for w in windows() if usable(w)]
     names = [f'"{w["title"][:80]}" ({w["exe"]})' for w in found if not w["min"]][:8]
-    return f"In front: {names[0]}." + (f" Behind it: {', '.join(names[1:])}." if names[1:] else "") if names else ""
+    return (f"In front: {names[0]}." + (f" Behind it: {', '.join(names[1:])}." if names[1:] else "") if names else "") + " What the mouse is on: do=pointer."
 
 
 async def act(a, read_only=False):

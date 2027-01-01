@@ -10,5 +10,7 @@ export interface AgentSettingsAnswer {
   /** No model server has been set up yet: the window offers the first-start picker. */
   setup_needed?: boolean;
   search_engines?: string[];
+  /** The agent can be allowed to use the windows of this computer (Windows). */
+  desktop?: boolean;
   error?: string;
 }

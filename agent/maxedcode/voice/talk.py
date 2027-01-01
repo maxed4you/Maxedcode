@@ -578,7 +578,7 @@ class Talk:
             self.early.hear(self.said, self.mode, whole=True)
         # 0.25 s of silence and the recognizer's own time have passed already
         gone = 0.25 + getattr(self.ear, "took", 0.15)
-        self.deadline = time.monotonic() + max(0.0, (self.cfg["pause"] if words.finished(said) else MORE + 0.4) - gone)
+        self.deadline = time.monotonic() + max(0.0, (self.cfg["pause"] if words.finished(said, self.lex) else MORE + 0.4) - gone)
 
     def make_way(self, now):
         """Somebody talks over the voice: quieter at once, silent when it goes on. What was said decides then whether

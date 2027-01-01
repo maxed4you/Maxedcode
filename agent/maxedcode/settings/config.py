@@ -768,9 +768,10 @@ CODE_MODE = str(_get("AGENT_CODE_MODE", "code_mode", "0")).lower() in ("1", "tru
 # The user's own browser (tools/browser.py, maxedcode/chrome): off until the user turns it on
 # (`python -m maxedcode.chrome on` or the window's Settings), so the catalog only changes when they do.
 BROWSER_TOOL = str(_get("AGENT_BROWSER", "browser_tool", "0")).lower() in ("1", "true", "yes", "on")
-# The user's own desktop (tools/computer.py, Windows): off until the user turns it on (the window's Settings -> Voice
-# or "computer_tool": true in voice.json), for the same reason.
+# The user's own desktop (tools/computer.py, Windows): off until the user turns it on (the window's Settings -> Tools,
+# /computer on, or "computer_tool": true in tools.json), for the same reason.
 COMPUTER_TOOL = os.name == "nt" and str(_get("AGENT_COMPUTER", "computer_tool", "0")).lower() in ("1", "true", "yes", "on")
+COMPUTER_PRIVATE = [x for x in SETTINGS.get("computer_private") or [] if isinstance(x, str)]      # programs it never looks into
 COMPACT_MAX_CHARS = 20_000                              # max history characters the summarizer sees
 # Summarizer reserve, taken from opencode compaction.ts: while the transcript fits inside
 # (window - reserve) it is sent unchanged, so the request prefix keeps its cache hit.

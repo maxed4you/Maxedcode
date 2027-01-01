@@ -18,6 +18,7 @@ PASTE_FROM = 48                          # characters: longer text, and text wit
 CLIP_LIMIT = 64 << 20                    # bytes: a bigger clipboard could not be put back, the text is typed then
 MOVED = 120                              # px of the user's own mouse that mean "I am using it"
 IDLE = 0.5                               # s without the user's input before the tool takes mouse or keyboard
+AT_WORK = 3.0                            # s since the user's last key or click: they still work in the window in front
 
 VK = {"enter": 0x0D, "return": 0x0D, "esc": 0x1B, "escape": 0x1B, "tab": 0x09, "space": 0x20, "backspace": 0x08,
       "delete": 0x2E, "del": 0x2E, "insert": 0x2D, "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22,
@@ -91,6 +92,10 @@ if WINDOWS:
     kernel32.GlobalSize.argtypes = [wintypes.HGLOBAL]
     kernel32.GlobalSize.restype = ctypes.c_size_t
     kernel32.GlobalFree.argtypes = [wintypes.HGLOBAL]
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel32.CreateMutexW.restype = wintypes.HANDLE
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.ReleaseMutex.argtypes = [wintypes.HANDLE]
     with suppress(AttributeError):
         user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
         user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
@@ -109,10 +114,12 @@ class Watch:
     def __init__(self):
         self.esc = self.took = False
         self.moved, self.thread, self.tid = 0, None, 0
+        self.sent = self.users = 0.0     # when the last input was sent from here; when the user's own was seen
 
     def key(self, message, vk, extra):
         if extra == MARK or message not in (0x100, 0x104):
             return
+        self.users = time.monotonic()
         if vk == 0x1B:
             self.esc = True
         else:
@@ -121,6 +128,7 @@ class Watch:
     def mouse(self, message, dx, dy, injected, extra):
         if extra == MARK or injected and message == 0x200:       # SetCursorPos comes as a move without our mark
             return
+        self.users = time.monotonic()
         if message == 0x200:
             self.moved += abs(dx) + abs(dy)
         else:
@@ -179,11 +187,46 @@ class Watch:
 WATCH = Watch()
 
 
+class Turn:
+    """One maxedcode at the mouse and keyboard at a time (`with TURN:`, inside WATCH): every chat is a process of its own,
+    and the input of another one is not the user's, so they would type into each other's windows. Windows frees it when
+    the process that has it dies (the idea: Freefall, MIT)."""
+
+    LONGEST = 30.0                       # s to wait for the other one's call to end
+
+    def __init__(self, name="Local\\maxedcode-desktop"):
+        self.name, self.handle = name, None
+
+    def __enter__(self):
+        if self.handle is None:
+            self.handle = kernel32.CreateMutexW(None, False, self.name)
+        until = time.monotonic() + self.LONGEST
+        while kernel32.WaitForSingleObject(self.handle, 50) not in (0, 0x80):        # 0x80: its owner was killed
+            WATCH.check()
+            if time.monotonic() > until:
+                raise Stopped("another maxedcode chat is working with the windows now. Nothing was done: try again a little later, or tell the user.")
+        return self
+
+    def __exit__(self, *_):
+        kernel32.ReleaseMutex(self.handle)
+
+
+TURN = Turn()
+
+
 def _quiet():
     """Seconds since anybody's last input."""
     last = _LastInput(ctypes.sizeof(_LastInput), 0)
     user32.GetLastInputInfo(ctypes.byref(last))
     return ((kernel32.GetTickCount() - last.time) & 0xFFFFFFFF) / 1000
+
+
+def at_work():
+    """The user has just used the mouse or the keyboard themselves."""
+    quiet, now = _quiet(), time.monotonic()
+    if now - WATCH.sent > quiet + 0.1:   # the last input was not ours
+        WATCH.users = max(WATCH.users, now - quiet)
+    return now - WATCH.users < AT_WORK
 
 
 def take_hands(wait=4.0):
@@ -210,6 +253,7 @@ def send(*inputs):
     arr = (_Input * len(inputs))(*inputs)
     if user32.SendInput(len(inputs), arr, ctypes.sizeof(_Input)) != len(inputs):
         raise OSError("Windows did not take the input (a program running as administrator is in front?)")
+    WATCH.sent = time.monotonic()
 
 
 def key_input(vk, up=False):
