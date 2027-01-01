@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Temporary chats in the app, with a ghost: the button beside "New session" or Ctrl+Shift+N. Such a chat is never written to
+  the disk: no history, no search, no memory, no drafts, and notifications do not quote it. It lives in the app's memory until you
+  close it or the app. Files that tools need on the way, and the chat's own folder when it has no project, are deleted with it.
 - Windows: the agent downloads and unpacks files many times faster. PowerShell's progress bar, which nobody saw, slowed every
   `Invoke-WebRequest` and `Expand-Archive`: 50 MB took 51 seconds instead of one.
 - Browser extension: two messages sent to a working agent at the same moment both reach it; the second could replace the first.

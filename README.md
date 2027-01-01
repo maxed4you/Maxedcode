@@ -234,6 +234,8 @@ maxedcode runs commands and edits files on your PC, so read what it is about to 
   work, recursive deletes outside the project, disk-level operations. Writing to protected paths (`.env`, `.ssh`,
   `AppData`, plus your own `protected_paths`) is refused. Allow / deny / ask rules in `settings.json` tighten this
   further.
+- A **temporary chat** (the ghost beside "New session", Ctrl+Shift+N) is never written to the disk: no history, search or
+  memory. Closed, it is gone. A model server that is not on your PC may still keep what it is sent.
 - Nothing leaves your PC except the requests to the model server you chose, web search / fetch when the agent uses
   them, pages opened in your browser, MCP servers you added, messages to other agents you have open (their models may be in the
   cloud), and `/cloud` requests (they carry the task, not your code).

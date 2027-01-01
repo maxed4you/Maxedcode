@@ -35,7 +35,7 @@ from urllib.parse import parse_qs, urlparse
 from .. import plat, util
 from ..settings import sections, texts, trust
 from ..voice import web as voice
-from . import app_config
+from . import app_config, ghosts
 from .places import places
 from .pty import Pty
 
@@ -118,15 +118,24 @@ def kill_tree(proc):
             proc.kill()
 
 
+def control_dir(sid):
+    """The folder a running turn takes the window's asks from."""
+    ghost = ghosts.get(sid)
+    return ghost.folder / "control" if ghost else CONTROL / sid
+
+
 def run_agent(sid, cwd, prompt, mode, effort, btw=False):
     args = [sys.executable, str(AGENT), "--print", "--output-format", "stream-json", "--session", sid]
     if btw:
         args.insert(3, "--btw")
+    ghost = ghosts.get(sid)
     proc = subprocess.Popen(args, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             env=agent_env(AGENT_HEADLESS_STREAM="1", AGENT_MODE=mode, AGENT_EFFORT=effort,
-                                          AGENT_APPROVAL_DIR=str(APPROVALS), AGENT_CONTROL_DIR=str(CONTROL / sid)),
+                                          AGENT_APPROVAL_DIR=str(APPROVALS), AGENT_CONTROL_DIR=str(control_dir(sid)),
+                                          **(ghost.env() if ghost else {})),
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **POPEN_GROUP)
-    proc.stdin.write(prompt.encode("utf-8"))      # through stdin: no command-line quoting
+    text = ghost.stdin(prompt) if ghost else prompt
+    proc.stdin.write(text.encode("utf-8"))      # through stdin: no command-line quoting
     proc.stdin.close()          # the child sees the end of it; stdout is read line by line, never communicate() after this
     return proc
 
@@ -188,7 +197,7 @@ def btw_line(rid, question, text, error):
 def steer_files(sid):
     """The messages sent to the chat's running turn that the model has not read: [{"id", "text", "shown"}], oldest first."""
     out = []
-    for f in sorted((CONTROL / sid).glob("steer-*.json")):
+    for f in sorted(control_dir(sid).glob("steer-*.json")):
         with suppress(OSError, ValueError):
             data = json.loads(f.read_text(encoding="utf-8"))
             if str(data.get("text") or "").strip():
@@ -198,7 +207,7 @@ def steer_files(sid):
 
 def clear_control(sid, keep_steer=False):
     """Empty a chat's control folder. keep_steer: messages nobody has read yet are not thrown away."""
-    where = CONTROL / sid
+    where = control_dir(sid)
     if not keep_steer or not steer_files(sid):
         shutil.rmtree(where, ignore_errors=True)
         return
@@ -254,7 +263,12 @@ class Run:
         try:
             for raw in self.proc.stdout:
                 text = raw.decode("utf-8", "replace").strip()
-                if text.startswith("{"):
+                chat = ghosts.taken(text)
+                if chat is not None:
+                    ghost = ghosts.get(self.sid)
+                    if ghost and chat:
+                        ghost.chat = chat
+                elif text.startswith("{"):
                     self.add(text.encode("utf-8"))
             self.proc.wait()
             reader.join(timeout=2)
@@ -291,7 +305,7 @@ class Run:
         """/btw questions the turn ended before the agent picked up: answer each here in its own run, so a
         question the page asked always gets its line before the turn's exit."""
         with suppress(OSError):
-            files = sorted((CONTROL / self.sid).glob("btw-*.json"))
+            files = sorted(control_dir(self.sid).glob("btw-*.json"))
         for f in files:
             try:
                 payload = json.loads(f.read_text(encoding="utf-8"))
@@ -340,8 +354,9 @@ def times_file(sid):
 
 def load_times(sid):
     """{"turns": {"<n>": {"ms", "model": [ms per step]}}, "tools": {call id: ms}, "think": {call id: [[step, text]]}}"""
+    ghost = ghosts.get(sid)
     with suppress(OSError, ValueError):
-        data = json.loads(times_file(sid).read_text(encoding="utf-8"))
+        data = ghost.times if ghost else json.loads(times_file(sid).read_text(encoding="utf-8"))
         if isinstance(data, dict):
             return data
     return {"turns": {}, "tools": {}, "think": {}}
@@ -385,6 +400,10 @@ def save_times(sid, cwd, started, lines):
     data.setdefault("tools", {}).update(tools)
     data.setdefault("think", {}).update(think)
     data.setdefault("acts", {}).update(acts)
+    ghost = ghosts.get(sid)
+    if ghost:
+        ghost.times = data
+        return
     TIMES.mkdir(parents=True, exist_ok=True)
     times_file(sid).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
@@ -435,6 +454,9 @@ def work_dir(path, sid):
     """The folder a turn of chat `sid` runs in: the chats folder itself means "no project", which is the chat's
     own folder; that folder (or one asked for by the page) is made now."""
     p = Path(str(path or ""))
+    ghost = ghosts.get(sid)
+    if ghost and (not p.is_absolute() or p in (shared_folder(), ghost.folder / ghosts.WORK)):
+        return str(ghost.work())
     with suppress(Exception):
         if p.is_absolute() and p == shared_folder():
             p = p / sid
@@ -610,6 +632,13 @@ def sessions():
         title = run.title() if run and (s["empty"] or run.new_title) else clean_title(s["title"])
         out.append({"id": s["id"], "title": title or "New session", "ts": s["ts"], "cwd": s["cwd"],
                     "project": s["project"], "running": run is not None, "archived": s["id"] in archived})
+    for ghost in list(ghosts.CHATS.values()):        # temporary chats: a list of their own in the sidebar
+        run = runs.pop(ghost.id, None)
+        if run or ghost.chat:
+            title = run.title() if run and (not ghost.chat or run.new_title) else clean_title(ghost.chat.get("title"))
+            cwd = run.cwd if run else str(ghost.chat.get("cwd") or "")
+            out.append({"id": ghost.id, "title": title or "New session", "ts": ghost.chat.get("ts") or run and run.started or 0,
+                        "cwd": cwd, "project": Path(cwd).name, "running": run is not None, "ghost": True})
     # a new chat has no file until its first step ends: it is listed from its turn
     for run in runs.values():
         out.append({"id": run.sid, "title": run.title(), "ts": run.started, "cwd": run.cwd,
@@ -656,11 +685,19 @@ def search(query, limit=40):
     return out
 
 
+def saved_chat(sid, cwd):
+    """A chat's session: (its file, its fields); a temporary one has no file (None)."""
+    ghost = ghosts.get(sid)
+    if ghost:
+        return None, dict(ghost.chat)
+    path = util.session_path(sid, cwd or None)
+    return path, json.loads(path.read_text(encoding="utf-8"))
+
+
 def transcript(sid, cwd):
     """A saved session as the page draws it: user text, assistant reasoning/text/tool calls, tool results.
     Service messages (system, <env>, memory, repo map, compaction) are left out, as in the TUI."""
-    path = util.session_path(sid, cwd or None)
-    data = json.loads(path.read_text(encoding="utf-8"))
+    _path, data = saved_chat(sid, cwd)
     items, mode = [], None
     for m in (data.get("archive") or []) + (data.get("msgs") or []):
         role = m.get("role")
@@ -690,9 +727,11 @@ def rename(sid, cwd, title):
     title = " ".join(title.split())[:120]
     if not title:
         raise ValueError("empty title")
-    path = util.session_path(sid, cwd or None)
-    data = json.loads(path.read_text(encoding="utf-8"))
+    path, data = saved_chat(sid, cwd)
     data["title"] = data["name"] = title
+    if path is None:
+        ghosts.get(sid).chat = data
+        return {"id": sid, "title": title}
     util.write_json(path, data)          # write_text emptied the file when the history held a lone surrogate
     return {"id": sid, "title": title}
 
@@ -702,8 +741,7 @@ def fork(sid, cwd, turns, files=False):
     The prefix and the kept messages are the same, so the fork's next turn reuses the prompt cache.
     files=True also puts the files back as they were after that turn (the TUI's /rewind): every checkpoint of
     a later turn of this chat is undone."""
-    path = util.session_path(sid, cwd or None)
-    data = json.loads(path.read_text(encoding="utf-8"))
+    path, data = saved_chat(sid, cwd)
     archived, msgs = data.get("archive") or [], data.get("msgs") or []
     kept, seen = [], 0
     for m in archived + msgs:            # the turns transcript() shows: the ones compaction replaced count too
@@ -720,16 +758,23 @@ def fork(sid, cwd, turns, files=False):
         head = list(itertools.takewhile(lambda m: m.get("role") in ("system", "user") and not summary(m)
                                         and not (m.get("role") == "user" and util.visible_user_text(m.get("content"))), msgs))
         old, history = [], head + [m for m in kept if not summary(m)]
-    new = new_session_id()
+    new = new_session_id() if path else ghosts.new().id         # a copy of a temporary chat is a temporary one
     title = (util.clean_title(data.get("title")) or util.session_title(archived + msgs) or "New session")[:100]
     out = {**data, "id": new, "title": title + " (fork)", "name": "", "ts": time.time(), "msgs": history, "archive": old}
     out.pop("queued", None)
-    target = path.parent / f"{new}.json"
-    target.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    checkpoints = None
+    if path:
+        (path.parent / f"{new}.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    else:
+        copy, old_work = ghosts.get(new), ghosts.get(sid).folder / ghosts.WORK
+        if Path(str(out.get("cwd") or "")) == old_work:     # its files go along: the first chat may be closed before it
+            shutil.copytree(old_work, copy.folder / ghosts.WORK, dirs_exist_ok=True)
+            out["cwd"] = str(copy.work())
+        copy.chat, checkpoints = out, ghosts.get(sid).folder / "checkpoints"
     restored = []
     if files:
         from ..tools import undo
-        restored = undo.rewind_after([c.get("id") for m in kept for c in m.get("tool_calls") or []], sid)
+        restored = undo.rewind_after([c.get("id") for m in kept for c in m.get("tool_calls") or []], sid, checkpoints)
     return {"id": new, "restored": restored}
 
 
@@ -1476,7 +1521,7 @@ class Handler(BaseHTTPRequestHandler):
             if not valid_session(sid) or mode not in MODES:
                 return self.send(400, {"error": "bad mode"})
             try:
-                cdir = CONTROL / sid
+                cdir = control_dir(sid)
                 cdir.mkdir(parents=True, exist_ok=True)
                 (cdir / "mode.json").write_text(json.dumps({"mode": mode}), encoding="utf-8")
             except OSError:
@@ -1503,11 +1548,16 @@ class Handler(BaseHTTPRequestHandler):
                         run.cond.wait_for(lambda: run.done, timeout=20)
             if not valid_session(sid) or sid in RUNS:
                 return self.send(400, {"error": "bad or running session"})
+            if ghosts.get(sid):
+                close_ghost(sid)
+                return self.send(200, {"deleted": sid})
             util.delete_session(util.session_path(sid, data.get("cwd") or None))
             with suppress(OSError):
                 times_file(sid).unlink()
             clear_control(sid)
             return self.send(200, {"deleted": sid})
+        if path == "/api/ghost":             # a temporary chat: nothing of it is kept (ghosts.py)
+            return self.send(200, {"id": ghosts.new().id})
         if path == "/api/settings":
             return self.send(200, settings(data))
         if path == "/api/app-config":        # {"key": "theme", "value": "dark"}; a null value removes the key
@@ -1542,7 +1592,7 @@ class Handler(BaseHTTPRequestHandler):
             where = folder(data.get("cwd"))
             return self.send(200, module("maxedcode.webapp.appcli", "expand", where, body=data, cwd=where))
         if path == "/api/archive":
-            if not valid_session(data.get("session")):
+            if not valid_session(data.get("session")) or ghosts.get(data.get("session")):
                 return self.send(400, {"error": "bad id"})
             return self.send(200, archive(data["session"], bool(data.get("on", True))))
         if path in ("/api/rename", "/api/fork"):
@@ -1650,9 +1700,11 @@ class Handler(BaseHTTPRequestHandler):
         prompt = str(data.get("prompt") or "").strip()
         if not prompt:
             return self.send(400, {"error": "empty prompt"})
-        sid = data.get("session") or None
+        sid = data.get("session") or data.get("ghost") or None
         if sid is not None and not valid_session(sid):
             return self.send(400, {"error": "bad id"})
+        if ghosts.lost(sid):
+            return self.send(410, {"error": "this temporary chat is gone"})
         sid = sid or new_session_id()
         cwd = work_dir(data.get("cwd"), sid)
         home = str(Path.home()).lower()
@@ -1710,6 +1762,8 @@ class Handler(BaseHTTPRequestHandler):
         busy = {"error": "busy", "turns": len(RUNS)}
         if RUNS:
             return busy
+        if any(ghost.chat for ghost in ghosts.CHATS.values()):       # they live in this process
+            return {"error": "ghosts"}
         ready = "" if force else update.status()["ready"]
         if not ready:
             ready, error = update.fetch()
@@ -1740,6 +1794,11 @@ class Handler(BaseHTTPRequestHandler):
         if re.fullmatch(r"(?i)(CON|PRN|AUX|NUL|COM\d|LPT\d)(\..*)?", name):
             name = "_" + name
         sha = hashlib.sha256(raw).hexdigest()
+        ghost = self.headers.get("X-Ghost")
+        if ghost:                           # into the temporary chat's own folder, or nowhere
+            chat = ghosts.get(ghost)
+            return self.send(200, {"path": str(chat.attach(name, raw)), "name": name, "size": n, "sha": sha}) if chat \
+                else self.send(410, {"error": "this temporary chat is gone"})
         target = ATTACHMENTS / sha[:2] / sha / name
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.exists():
@@ -1786,7 +1845,7 @@ class Handler(BaseHTTPRequestHandler):
             taken = False
             if re.fullmatch(r"steer-[\w-]+", str(data["take"])):
                 with suppress(OSError):        # gone, or being read right now: the model has it
-                    (CONTROL / sid / f"{data['take']}.json").unlink()
+                    (control_dir(sid) / f"{data['take']}.json").unlink()
                     taken = True
             return self.send(200, {"taken": taken})
         text = str(data.get("text") or "").strip()
@@ -1802,7 +1861,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {"idle": True})
             rid = f"steer-{time.time_ns():020d}-{secrets.token_hex(3)}"      # sorted by name = in the order sent
             try:
-                cdir = CONTROL / sid
+                cdir = control_dir(sid)
                 cdir.mkdir(parents=True, exist_ok=True)
                 tmp = cdir / (rid + ".tmp")          # whole or not there: headless may look at any moment
                 tmp.write_text(json.dumps({"id": rid, "text": text, "shown": str(data.get("shown") or text)}),
@@ -1820,7 +1879,9 @@ class Handler(BaseHTTPRequestHandler):
         question = str(data.get("question") or "").strip()
         if not question:
             return self.send(400, {"error": "a question is needed"})
-        sid = data.get("session")
+        sid = data.get("session") or data.get("ghost")
+        if ghosts.lost(sid):
+            return self.send(410, {"error": "this temporary chat is gone"})
         if not valid_session(sid):
             sid = new_session_id()   # the chat has not started yet: asked after an empty history, as /btw in the CLI
         # the "btw-" name: headless and the pump scan for btw-*.json
@@ -1834,7 +1895,7 @@ class Handler(BaseHTTPRequestHandler):
                 # the turn ends before it is read. The lock covers the write: the pump sets closing before it
                 # scans, so a question is never left between the two.
                 try:
-                    cdir = CONTROL / sid
+                    cdir = control_dir(sid)
                     cdir.mkdir(parents=True, exist_ok=True)
                     (cdir / (rid + ".json")).write_text(json.dumps({"id": rid, "question": question}),
                                                         encoding="utf-8")
@@ -1860,6 +1921,17 @@ class Handler(BaseHTTPRequestHandler):
             say(btw_line(rid, question, text, error))
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
+
+
+def close_ghost(sid):
+    """A temporary chat is closed: the panel's terminals in its folder end, they would hold it."""
+    folder = ghosts.get(sid).folder
+    with RUNS_LOCK:
+        mine = [k for k, v in PTYS.items() if Path(v["cwd"]).is_relative_to(folder)]
+        terms = [PTYS.pop(k)["pty"] for k in mine]
+    for term in terms:
+        term.close()
+    ghosts.close(sid)
 
 
 def terminal_size(data, cols=100, rows=30):
@@ -1915,6 +1987,7 @@ def main(argv):
         with suppress(Exception):
             move_shared_chats()
     print(f"maxedcode app: http://127.0.0.1:{port}/?t={TOKEN}", flush=True)
+    threading.Thread(target=ghosts.sweep, daemon=True).start()
     with suppress(Exception):            # the look for a newer version, after the URL (the window waits for it)
         from .. import update
         update.check_async()
@@ -1929,6 +2002,7 @@ def main(argv):
                 kill_tree(run.proc)
             for term in list(PTYS.values()):
                 term["pty"].close()
+        ghosts.end()
     if RESTART.is_set():
         restart(httpd, argv)
 

@@ -70,6 +70,7 @@ export class Turns {
     }
     const body = {
       session: session.id(),
+      ghost: session.ghost || undefined,
       cwd: session.cwd() || this.projects.folder(),
       prompt: text,
       mode: session.mode(),
@@ -232,7 +233,7 @@ export class Turns {
     }
     if (progress.gotResult && !stopped) {
       const said = answer.textSoFar.replace(/[#*`>|_[\]]/g, '').trim().slice(0, LONGEST_NOTICE);
-      this.notifier.notify(session.title(), said || this.language.text('notifyDone'), this.openChats.isShown(session));
+      this.notify(session, said || this.language.text('notifyDone'), this.language.text('notifyDone'));
       if (!session.queue().length && progress.question.length) answer.ask(progress.question);
     }
     session.stats.set({ turns: progress.turn, steps: progress.steps, usage: progress.usage, timing: progress.timing });
@@ -258,7 +259,7 @@ export class Turns {
       },
       approvalAsked: (session, request) => {
         const target = String(request.input['command'] ?? request.input['path'] ?? request.tool);
-        this.notifier.notify(session.title(), this.language.text('apHead') + ' ' + target, this.openChats.isShown(session));
+        this.notify(session, this.language.text('apHead') + ' ' + target, this.language.text('ghostAsks'));
       },
       sideLine: (session, line) => this.sideQuestions.line(session, line),
       messagesLeft: (session, messages) => {
@@ -266,6 +267,13 @@ export class Turns {
         this.queues.save(session);
       },
     };
+  }
+
+  /** The system keeps its notifications: a temporary chat's says nothing about the chat (`plain`). */
+  private notify(session: ChatSession, text: string, plain: string): void {
+    const shown = this.openChats.isShown(session);
+    if (session.ghost) this.notifier.notify(this.language.text('ghostTitle'), plain, shown);
+    else this.notifier.notify(session.title(), text, shown);
   }
 
   private foldWhenDone(): boolean {

@@ -33,7 +33,7 @@ export class SideQuestions {
     const card = this.start(session, `btw-${Date.now()}-${++this.count}-${Math.random().toString(36).slice(2, 8)}`, question);
     card.answer.waiting.set(session.running());
     this.cards.update((all) => [...all, card]);
-    const body = { session: session.id(), cwd: session.cwd(), question, effort: session.effort() || null, id: card.id, stream: true };
+    const body = { session: session.id(), ghost: session.ghost || undefined, cwd: session.cwd(), question, effort: session.effort() || null, id: card.id, stream: true };
     try {
       await this.server.readLines('/api/btw', body, (line) => {
         if ((line as { queued?: boolean }).queued) card.queued = true;

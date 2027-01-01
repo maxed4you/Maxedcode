@@ -1,7 +1,7 @@
 @if (launcher.busy() || launcher.job()?.result?.ok === false) {
   <div class="starting"><mx-launch-job /></div>
 }
-<div #box class="composer" [class.drop]="dropping()" (mousedown)="focusFromBox($event)">
+<div #box class="composer" [class.ghost]="session().ghost" [class.drop]="dropping()" (mousedown)="focusFromBox($event)">
   <mx-queue-list [session]="session()" />
   @if (draft().quotes.length || draft().files.length || uploads().length) {
     <div class="attached" role="group" [attr.aria-label]="'attList' | language">

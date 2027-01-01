@@ -9,7 +9,7 @@ the first difference that may invalidate that prefix.
 import json
 import time
 
-from ..settings.config import HOME
+from ..settings.config import WORK as HOME
 
 _prev = {"msgs": None, "tools": None, "tmpl": None, "choice": None,
          "key": None, "pin": None, "cache_prompt": None}

@@ -136,6 +136,18 @@ updatedTo,maxedcode was updated to ,maxedcode обновлён до
 updDownloaded, is downloaded: it installs when you open maxedcode again," скачана: установится, когда откроете maxedcode снова"
 newChat,New session,Новая сессия
 newChatKey,New session (Ctrl + Alt + N),Новая сессия (Ctrl + Alt + N)
+ghostNew,Temporary chat: nothing of it is kept (Ctrl + Shift + N),Временный чат: ничего не сохраняется (Ctrl + Shift + N)
+ghostOff,Back to an ordinary session,Вернуться к обычной сессии
+ghostTitle,Temporary chat,Временный чат
+ghostHint,"Nothing of this chat is saved: not in the history, not in the memory. Close it, and it is gone.","Этот чат нигде не сохраняется: ни в истории, ни в памяти. Закроете его — и он исчезнет."
+ghostFiles,Files it makes go with it.,Созданные в нём файлы исчезнут вместе с ним.
+ghostProject,Files it changes in the project stay.,Изменённые файлы проекта останутся.
+ghostElsewhere,"The model is not on this computer, and its server may keep what it is sent.","Модель работает не на этом компьютере, и её сервер может хранить то, что ему отправлено."
+ghostClose,Close for good,Закрыть навсегда
+ghostCloseAsk,Close the temporary chat? It cannot be brought back.,Закрыть временный чат? Вернуть его будет нельзя.
+ghostGone,The chat is gone. Nothing of it is left.,Чат исчез. От него ничего не осталось.
+ghostAsks,Waits for your answer,Ждёт вашего ответа
+updGhosts,"A temporary chat is open, and the update would end it. Close it, then update.","Открыт временный чат, а обновление его закроет. Закройте его сами и обновите снова."
 workspaces,Projects,Проекты
 defaultWs,Shared folder,Общая папка
 addFolder,Add a project,Добавить проект
@@ -490,7 +502,7 @@ sendMsg,Send,Отправить
 traceToggle,Show the trajectory,Показать траекторию
 traceToggleSub,"A tab with every step of a turn: reasoning, calls, results","Вкладка со всеми шагами хода: размышления, вызовы, результаты"
 shortcuts,Keyboard shortcuts,Сочетания клавиш
-shortcutsSub,"Ctrl+Alt+N new session · Ctrl+Alt+K search chats · Ctrl+Alt+G rename · Ctrl+Shift+A archive · Ctrl+Alt+B left sidebar · Ctrl+Shift+B right panel · Ctrl+Alt+P files · Ctrl+` terminal · Ctrl+Alt+T browser · Ctrl+Tab next panel tab · Ctrl+Alt+W close the tab · Ctrl+Alt+, or Ctrl+/ settings · Ctrl+= / Ctrl+- font · Esc Esc stop","Ctrl+Alt+N — новая сессия · Ctrl+Alt+K — поиск чатов · Ctrl+Alt+G — переименовать · Ctrl+Shift+A — в архив · Ctrl+Alt+B — левая панель · Ctrl+Shift+B — правая панель · Ctrl+Alt+P — файлы · Ctrl+` — терминал · Ctrl+Alt+T — браузер · Ctrl+Tab — следующая вкладка панели · Ctrl+Alt+W — закрыть вкладку · Ctrl+Alt+, или Ctrl+/ — настройки · Ctrl+= / Ctrl+- — шрифт · Esc Esc — остановить"
+shortcutsSub,"Ctrl+Alt+N new session · Ctrl+Shift+N temporary chat · Ctrl+Alt+K search chats · Ctrl+Alt+G rename · Ctrl+Shift+A archive · Ctrl+Alt+B left sidebar · Ctrl+Shift+B right panel · Ctrl+Alt+P files · Ctrl+` terminal · Ctrl+Alt+T browser · Ctrl+Tab next panel tab · Ctrl+Alt+W close the tab · Ctrl+Alt+, or Ctrl+/ settings · Ctrl+= / Ctrl+- font · Esc Esc stop","Ctrl+Alt+N — новая сессия · Ctrl+Shift+N — временный чат · Ctrl+Alt+K — поиск чатов · Ctrl+Alt+G — переименовать · Ctrl+Shift+A — в архив · Ctrl+Alt+B — левая панель · Ctrl+Shift+B — правая панель · Ctrl+Alt+P — файлы · Ctrl+` — терминал · Ctrl+Alt+T — браузер · Ctrl+Tab — следующая вкладка панели · Ctrl+Alt+W — закрыть вкладку · Ctrl+Alt+, или Ctrl+/ — настройки · Ctrl+= / Ctrl+- — шрифт · Esc Esc — остановить"
 mxTitle,maxedcode settings,Настройки maxedcode
 brHead,Browser,Браузер
 brIntro,"The agent can work in your own Chrome or Edge, where you are already signed in. A separate helper does the browser task in its own context and only the result comes back to the chat, so the chat cache stays intact.","Агент может работать в твоём Chrome или Edge, там, где ты уже вошёл на сайты. Задачу в браузере делает отдельный помощник в своём контексте, в чат приходит только итог, поэтому кэш чата не сбрасывается."

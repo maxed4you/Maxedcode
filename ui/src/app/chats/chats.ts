@@ -4,6 +4,9 @@ import { WindowMemory } from '../window-memory/window-memory';
 import { ChatHit } from './interfaces/chat-hit';
 import { ChatSummary } from './interfaces/chat-summary';
 
+/** How a temporary chat's id begins (webapp/ghosts.py). */
+const GHOST_ID = 'ghost-';
+
 /**
  * The window's chats: the list the server keeps (~/.maxedcode/sessions), which one is open, and which ones
  * finished a turn while another chat was open (a dot in the list until it is opened).
@@ -15,12 +18,13 @@ export class Chats {
 
   /** Every chat of the window, newest first. */
   readonly list = signal<ChatSummary[]>([]);
+  /** The chats the server keeps on the disk, and the temporary ones it does not. */
+  readonly saved = computed(() => this.list().filter((chat) => !chat.ghost));
+  readonly ghosts = computed(() => this.list().filter((chat) => chat.ghost));
   /** The id of the open chat; null for a new chat that has no turn yet. */
   readonly openId = signal<string | null>(null);
   /** Chats that finished while not open: id -> 1. */
   readonly unseen = signal<Record<string, number>>(this.memory.get('unseen', {}));
-  /** The open chat as the list knows it. */
-  readonly open = computed(() => this.list().find((chat) => chat.id === this.openId()) ?? null);
 
   async load(): Promise<void> {
     const list = await this.server.get<ChatSummary[]>('/api/sessions');
@@ -36,7 +40,7 @@ export class Chats {
         delete rest[id];
         return rest;
       });
-      this.memory.set('unseen', this.unseen());
+      this.keepUnseen();
     }
   }
 
@@ -44,7 +48,12 @@ export class Chats {
   markUnseen(id: string): void {
     if (!id || id === this.openId()) return;
     this.unseen.update((all) => ({ ...all, [id]: 1 }));
-    this.memory.set('unseen', this.unseen());
+    this.keepUnseen();
+  }
+
+  /** In the window's memory, without the temporary chats. */
+  private keepUnseen(): void {
+    this.memory.set('unseen', Object.fromEntries(Object.entries(this.unseen()).filter(([id]) => !id.startsWith(GHOST_ID))));
   }
 
   /** A chat's new name; while its turn runs the server keeps it and writes it when the turn ends. */

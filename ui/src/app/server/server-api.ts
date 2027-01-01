@@ -56,12 +56,14 @@ export class ServerApi {
   /**
    * Sends a file's bytes (POST /api/upload): the server keeps it in the chat's uploads and answers where.
    * `onProgress` gets how much is sent, 0 to 100. (XMLHttpRequest: fetch cannot tell an upload's progress.)
+   * `ghost`: the temporary chat it is for, its copy is deleted with it.
    */
-  upload<T>(name: string, file: Blob, onProgress: (percent: number) => void): Promise<T> {
+  upload<T>(name: string, file: Blob, onProgress: (percent: number) => void, ghost = ''): Promise<T> {
     return new Promise((resolve, reject) => {
       const request = new XMLHttpRequest();
       request.open('POST', '/api/upload');
       request.setRequestHeader('x-file-name', encodeURIComponent(name));
+      if (ghost) request.setRequestHeader('x-ghost', ghost);
       request.upload.onprogress = (event) => {
         if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
       };

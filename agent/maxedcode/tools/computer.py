@@ -30,7 +30,7 @@ import unicodedata
 from contextlib import suppress
 from pathlib import Path
 
-from ..settings.config import HOME, NO_VISION
+from ..settings.config import WORK as HOME, NO_VISION
 from . import computer_input as hands
 from .computer_input import WATCH, WINDOWS, Stopped, parse_keys, press
 

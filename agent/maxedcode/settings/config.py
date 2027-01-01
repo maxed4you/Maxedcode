@@ -13,6 +13,7 @@ import sys
 import time
 import urllib.parse
 
+from .. import ghost
 from ..models import efforts, servers
 from . import configs, sections, trust
 from ..shelltool import POSIX
@@ -86,7 +87,10 @@ MODEL = _get("AGENT_MODEL", "model", "local")
 # Set by the installer / first start ("server" in connection.json); empty = found out at the first request.
 SERVER_KIND = str(_get("AGENT_SERVER", "server", "")).strip().lower()
 HOME = Path(_get("AGENT_HOME", "home", str(Path.home() / ".maxedcode")))
-SESS, MCP_FILE, HIST_FILE = HOME / "sessions", configs.MCP, HOME / "input_history.jsonl"
+# What a turn leaves on its way (saved outputs, logs, checkpoints, screenshots, its session): in HOME, or in the folder of a
+# temporary chat, which is deleted with it (ghost.py). Memory, skills, keys and caches are read from HOME in both.
+WORK = Path(ghost.FOLDER) if ghost.ON else HOME
+SESS, MCP_FILE, HIST_FILE = WORK / "sessions", configs.MCP, HOME / "input_history.jsonl"
 PERMS_FILE = configs.PERMISSIONS
 MEM_DIR = HOME / "memory"
 # Runtime sampling override set by the CLI (/sampling, /temp, /topk). Restored from answers.json, so it
@@ -207,7 +211,7 @@ ENV_BLOCK = (f"<env>\n{_os_line()}\n"
              f"Working directory: {os.getcwd()}\nUser home: {Path.home()}\nToday: {time.strftime('%Y-%m-%d, %A')}\n"
              # Without this line the model searched the disk to find the server when asked to switch models.
              # Kept neutral: a paragraph about "this CLI" made small models talk about it in unrelated chats.
-             f"Model server (OpenAI-compatible): {BASE_URL}; settings: {configs.DIR}\n</env>")
+             f"Model server (OpenAI-compatible): {BASE_URL}; settings: {configs.DIR}\n{ghost.NOTE}</env>")
 # Sampling. Without explicit values the server can run almost greedily, which makes Q2 loop.
 SAMPLING = {"temperature": float(os.environ.get("AGENT_TEMP", "1")), "top_p": float(os.environ.get("AGENT_TOP_P", "0.95")),
             "presence_penalty": float(os.environ.get("AGENT_PRESENCE", "0"))}

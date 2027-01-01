@@ -10,8 +10,8 @@ import os
 import re
 from pathlib import Path
 from contextlib import suppress
-from ..settings.config import PERMS_FILE, PROTECTED, SETTINGS, load_json
-from .. import shelltool
+from ..settings.config import PERMS_FILE, PROTECTED, SETTINGS, WORK, load_json
+from .. import ghost, shelltool
 from ..models import servers
 from ..settings import config
 from . import deletes
@@ -437,10 +437,11 @@ def load():
     d = SETTINGS.get("permissions") or {}
     for k in r:
         r[k] = [str(x) for x in (d.get(k) or [])]
-    with suppress(Exception):
-        f = json.loads(PERMS_FILE.read_text(encoding="utf-8-sig"))
-        for k in r:
-            r[k] += [str(x) for x in (f.get(k) or [])]
+    for file in (PERMS_FILE, *([WORK / "permissions.json"] if ghost.ON else [])):
+        with suppress(Exception):
+            f = json.loads(file.read_text(encoding="utf-8-sig"))
+            for k in r:
+                r[k] += [str(x) for x in (f.get(k) or [])]
     return r
 
 def save(rules):
@@ -595,6 +596,12 @@ def deny_message(name, key):
     return f"Error: blocked by a permission rule (/deny) for {name}."
 
 def add(kind_, rule):
+    if ghost.ON:            # "always" names the whole command: in a temporary chat it holds until the chat is closed
+        own = WORK / "permissions.json"
+        rules = load_json(own)
+        with suppress(OSError):
+            own.write_text(json.dumps({**rules, kind_: [*(rules.get(kind_) or []), rule]}, ensure_ascii=False), encoding="utf-8")
+        return load()
     r = load()
     if rule not in r.setdefault(kind_, []):
         r[kind_].append(rule)

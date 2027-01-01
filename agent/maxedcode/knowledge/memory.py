@@ -15,6 +15,7 @@ import os
 import re
 from contextlib import suppress
 from pathlib import Path
+from .. import ghost
 from ..settings.config import HOME, MEM_DIR
 from ..util import frontmatter, hash_cwd
 
@@ -216,6 +217,8 @@ def note(text, type_="project", why="", apply="", scope="project", cwd=None):
     """One topic file + one pointer line in the index (the agent writes memory itself)."""
     if type_ not in TYPES:
         return None, f"unknown memory type: {type_} ({', '.join(TYPES)})"
+    if ghost.ON:
+        return None, "this is a temporary chat, nothing of it is remembered. Tell the user so; an ordinary chat can remember it."
     f = MEM_DIR / "MEMORY.md" if scope == "global" else note_file(cwd)
     f.parent.mkdir(parents=True, exist_ok=True)
     name = slug(text, type_)

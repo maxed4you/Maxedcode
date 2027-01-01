@@ -16,7 +16,7 @@ export class MessageQueues {
   /** Keeps the chat's queue (a chat the server has not named yet has nothing to keep it under). */
   save(session: ChatSession): void {
     const id = session.id();
-    if (!id) return;
+    if (!id || session.ghost) return;
     const all = { ...this.memory.get<Record<string, QueuedMessage[]>>('queues', {}) };
     if (session.queue().length) all[id] = session.queue();
     else delete all[id];

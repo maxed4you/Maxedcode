@@ -9,6 +9,7 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
+from .. import ghost
 from ..settings.config import HOME, SETTINGS
 from ..tools.permissions import protected
 from ..util import SKIP_DIRS, hash_cwd, tok
@@ -103,6 +104,8 @@ def _read_cache(path: Path):
 
 
 def _write_cache(path: Path, records: dict):
+    if ghost.ON:            # the cache names the project a temporary chat worked in
+        return
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, temp_name = tempfile.mkstemp(prefix="tags-", suffix=".tmp", dir=str(path.parent))

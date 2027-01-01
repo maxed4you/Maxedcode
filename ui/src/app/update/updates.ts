@@ -56,7 +56,7 @@ export class Updates {
       .post<InstallAnswer>('/api/update', { install: true, force })
       .catch((error): InstallAnswer => ({ error: String((error as Error).message ?? error) }));
     if (!answer.restarting) {
-      const known: Record<string, string> = { busy: 'updBusy', others: 'updOthers' };
+      const known: Record<string, string> = { busy: 'updBusy', others: 'updOthers', ghosts: 'updGhosts' };
       this.toasts.show(known[answer.error ?? ''] ? this.language.text(known[answer.error!]) : answer.error || this.language.text('opFailed'), 7000);
       void this.load(false);
       return;

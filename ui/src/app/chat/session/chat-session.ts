@@ -52,8 +52,13 @@ export class ChatSession {
   /** The chat has nothing yet: the window shows its start screen. */
   readonly isEmpty = computed(() => !this.id() && !this.running() && !this.entries().length);
 
-  constructor(key: string, id: string | null, cwd: string, title: string) {
+  /** A temporary chat (the ghost): its id from the start, before its first turn too; '' for every other chat. Nothing of it
+   * goes into the window's memory (drafts, queue, mode), and the server keeps it only until it is closed. */
+  readonly ghost: string;
+
+  constructor(key: string, id: string | null, cwd: string, title: string, ghost = '') {
     this.key = key;
+    this.ghost = ghost;
     this.id.set(id);
     this.cwd.set(cwd);
     this.title.set(title);

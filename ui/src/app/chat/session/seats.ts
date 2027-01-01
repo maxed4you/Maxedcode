@@ -57,7 +57,7 @@ export class Seats {
 
   private remember(session: ChatSession): void {
     const id = session.id();
-    if (!id) return;
+    if (!id || session.ghost) return;
     const seats = { ...this.memory.get<Record<string, Seat>>('seats', {}) };
     seats[id] = { mode: session.mode(), effort: session.effort() };
     this.memory.set('seats', seats);

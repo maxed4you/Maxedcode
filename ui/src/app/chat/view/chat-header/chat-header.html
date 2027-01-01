@@ -1,4 +1,7 @@
 <header class="top" [class.empty]="session().isEmpty()" [class.beside-panel]="layout.panelOpen()">
+  @if (session().ghost && !session().isEmpty()) {
+    <span class="ghost" [title]="'ghostHint' | language"><mx-icon name="ghost" size="s18" /></span>
+  }
   <div class="chat-title">{{ session().title() }}</div>
   <button #folderButton class="chat-folder" [title]="('chatWorksIn' | language) + ': ' + folder()" (click)="folderMenu(folderButton)">
     <mx-icon name="folder" size="s14" /><span>{{ folderName() }}</span>

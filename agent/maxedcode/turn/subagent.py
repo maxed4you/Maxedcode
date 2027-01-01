@@ -11,6 +11,7 @@ from pathlib import Path
 from copy import deepcopy
 from openai import AsyncOpenAI
 from ..settings.config import API_KEY, BASE_URL, SUBAGENT_MAX_CONCURRENT, SYSTEM, CTX_WINDOW, sampling_for, top_k_for, min_p_for
+from .. import ghost
 from ..knowledge import hooks, skills
 from ..settings import config
 from ..tools import permissions
@@ -407,6 +408,8 @@ def _persist_child_session(session_id, title, parent_sid, task, msgs=None, head=
         "agent_index": index,
     }
     try:
+        if ghost.ON:
+            raise OSError("a temporary chat: its helpers are not saved either")
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(path.suffix + ".tmp")
         tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
@@ -432,7 +435,7 @@ def _update_child_session(session_id, title, parent_sid, task, msgs, head, statu
 def _set_child_status(session_id, status, activity, report="", step=None):
     """Update status while preserving the persisted transcript, even on setup/API failures."""
     row = dict(state.CHILD_SESSIONS.get(session_id) or {})
-    path = row.get("path")
+    path = None if ghost.ON else row.get("path")
     payload = {}
     if path:
         try:

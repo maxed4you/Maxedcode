@@ -117,7 +117,8 @@ elif "--print" in sys.argv or "-p" in sys.argv:
             i += 1
     if not words:
         import maxedcode.turn.headless       # noqa: F401  loaded while the text is on its way: the voice starts a turn ahead
-    prompt = " ".join(words) or sys.stdin.read()
+    from maxedcode import ghost
+    prompt = " ".join(words) or ghost.read(sys.stdin.read())
     if os.environ.pop("MAXEDCODE_STANDBY", "") and prompt.strip():
         from maxedcode import update
         update.register()

@@ -37,26 +37,56 @@ export class ChatSessions {
   /** A new chat in the folder picked for new chats (an untouched new chat of that folder is kept). */
   startNew(): void {
     const shown = this.openChats.current();
-    if (!shown.id() && !shown.running() && !shown.entries().length && sameFolder(shown.cwd(), this.projects.folder())) return;
+    if (!shown.ghost && !shown.id() && !shown.running() && !shown.entries().length && sameFolder(shown.cwd(), this.projects.folder())) return;
     const session = new ChatSession(this.openChats.newKey(), null, this.projects.folder(), '');
     this.seats.giveDefaults(session);
     this.show(session);
   }
 
-  /** A new chat in another folder (it becomes the folder for new chats). */
+  /**
+   * The ghost's button: a temporary chat, of which nothing is kept; pressed again before its first message, an ordinary
+   * new one. What is typed already goes along into the temporary chat, and out of the window's memory.
+   */
+  async toggleGhost(): Promise<void> {
+    const shown = this.openChats.current();
+    if (shown.ghost && shown.isEmpty()) {
+      this.startNew();
+      return;
+    }
+    const answer = await this.server.post<{ id?: string }>('/api/ghost', {}).catch(() => null);
+    if (!answer?.id) {
+      this.toasts.show(this.language.text('opFailed')); // never an ordinary chat in its place
+      return;
+    }
+    const session = new ChatSession(this.openChats.newKey(), null, this.projects.folder(), '', answer.id);
+    this.seats.giveDefaults(session);
+    if (shown.isEmpty()) {
+      this.drafts.change(session, this.drafts.of(shown)());
+      this.drafts.clear(shown);
+    }
+    this.show(session);
+  }
+
+  /** A new chat in another folder (it becomes the folder for new chats); a temporary chat just works there. */
   startIn(folder: string): void {
+    const shown = this.openChats.current();
+    if (shown.ghost && shown.isEmpty()) {
+      shown.cwd.set(folder);
+      return;
+    }
     this.projects.setFolder(folder);
     this.startNew();
   }
 
   /** Opens a chat of the list: its running turn is followed again, or its saved messages are drawn. */
   async open(summary: ChatSummary): Promise<void> {
-    const running = this.openChats.runningChat(summary.id);
-    if (running) {
-      this.show(running);
+    const kept = this.openChats.kept(summary.id);
+    if (kept) {
+      this.show(kept);
       return;
     }
-    const session = new ChatSession(summary.id, summary.id, summary.cwd, summary.title);
+    const session = new ChatSession(summary.id, summary.id, summary.cwd, summary.title, summary.ghost ? summary.id : '');
+    this.openChats.keepGhost(session);
     this.seats.restore(session);
     this.show(session);
     const saved = await this.savedChats.load(session);
@@ -122,13 +152,13 @@ export class ChatSessions {
     const id = session.id();
     if (!id) return null;
     const listed = this.chats.list().find((chat) => chat.id === id);
-    return listed ?? { id, cwd: session.cwd(), title: session.title(), ts: 0, project: '', running: session.running() };
+    return listed ?? { id, cwd: session.cwd(), title: session.title(), ts: 0, project: '', running: session.running(), ghost: !!session.ghost };
   }
 
   /** A chat's new name: the open chat and a running one show it at once. */
   async rename(chat: ChatSummary, title: string): Promise<void> {
     await this.chats.rename(chat, title);
-    for (const session of [this.openChats.current(), this.openChats.runningChat(chat.id)]) {
+    for (const session of [this.openChats.current(), this.openChats.kept(chat.id)]) {
       if (session?.id() === chat.id) session.title.set(title);
     }
   }
@@ -155,8 +185,8 @@ export class ChatSessions {
     const running = this.openChats.runningChat(chat.id);
     const isRunning = chat.running || !!running?.running();
     const ok = await this.modal.confirm({
-      content: this.language.text(isRunning ? 'deleteRunAsk' : 'deleteAsk'),
-      confirmLabel: this.language.text('modal.delete'),
+      content: this.language.text(isRunning ? 'deleteRunAsk' : chat.ghost ? 'ghostCloseAsk' : 'deleteAsk'),
+      confirmLabel: this.language.text(chat.ghost ? 'ghostClose' : 'modal.delete'),
       danger: true,
     });
     if (!ok) return;
@@ -170,7 +200,9 @@ export class ChatSessions {
       if (running) running.deleted = false;
       throw error;
     }
+    this.openChats.forgetGhost(chat.id);
     if (this.openChats.current().id() === chat.id) this.startNew();
+    if (chat.ghost) this.toasts.show(this.language.text('ghostGone'));
   }
 
   /** After a reload: the chat that was open, if it is still in the list. */
@@ -182,8 +214,13 @@ export class ChatSessions {
   }
 
   private show(session: ChatSession): void {
+    const left = this.openChats.current();
+    // a temporary chat left before its first message: nothing to come back to, the files attached to it go
+    if (left !== session && left.ghost && left.isEmpty()) {
+      this.server.post('/api/delete', { session: left.ghost }).catch(() => undefined);
+    }
     this.openChats.current.set(session);
     this.chats.show(session.id());
-    sessionStorage.setItem(LAST_CHAT, session.id() ?? '');
+    sessionStorage.setItem(LAST_CHAT, session.ghost ? '' : (session.id() ?? ''));
   }
 }

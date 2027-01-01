@@ -11,7 +11,7 @@ const NOTHING: Draft = { text: '', files: [], quotes: [] };
 /**
  * What each chat's input holds and has not sent. The input shows the open chat's draft; switching chats or
  * reloading the window keeps it (memory "drafts" for the text, "draftFiles" for the files and quotes), under the
- * chat's id, or "new" for a chat the server has not named yet.
+ * chat's id, or "new" for a chat the server has not named yet. A temporary chat's draft is only in its session.
  */
 @Service()
 export class Drafts {
@@ -59,6 +59,7 @@ export class Drafts {
   }
 
   private saved(session: ChatSession): Draft {
+    if (session.ghost) return NOTHING;
     const key = keyOf(session);
     const extras = this.memory.get<Record<string, Omit<Draft, 'text'>>>('draftFiles', {})[key];
     return {
@@ -69,6 +70,7 @@ export class Drafts {
   }
 
   private keep(session: ChatSession, draft: Draft): void {
+    if (session.ghost) return;
     const key = keyOf(session);
     const texts = { ...this.memory.get<Record<string, string>>('drafts', {}) };
     if (draft.text) texts[key] = draft.text;

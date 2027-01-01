@@ -22,6 +22,7 @@ import os
 import re
 from contextlib import suppress
 
+from .. import ghost
 from ..settings import config
 from ..shelltool import NAME as SHELL_TOOL
 from ..util import sent_reasoning, split_think, tok, tool_output_dir
@@ -552,7 +553,7 @@ def write_history(msgs, sid):
     """Appends the compressed messages in full to a text file the model may grep; its path, or None. A summary drops exact
     lines (a port, an error text, a signature), and the only way back was to run the command again."""
     name = re.sub(r"[^\w-]+", "-", str(sid or ""))[:100].strip("-")
-    if not name:
+    if not name or ghost.ON:        # a temporary chat is never written down
         return None
     parts = []
     for m in msgs:

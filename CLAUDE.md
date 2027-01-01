@@ -169,7 +169,18 @@ reopened onto the old server kept a downloaded update from ever installing (it i
 `update.others()` drops a `running/<pid>` file whose pid now belongs to a newer process (Windows reuses pids; a killed
 turn leaves its file). Window chats (`util.WINDOW_PREFIXES`: `app-`, `session-`) live next to the terminal sessions, but the
 lists are separate: `/history`, `/search` and `--continue` do not see them, and the window sees only them
-(`list_sessions(window=True)`). The stream-json format and headless flags are the contract with the window: change them
+(`list_sessions(window=True)`). **Temporary chats** (the ghost: the button beside "New session", Ctrl+Shift+N; `webapp/ghosts.py` = the server's side,
+`maxedcode/ghost.py` = the turn's) are never written down: the chat lives in the server's memory, `run_agent` gives it to
+each turn on stdin (`{"prompt", "chat"}`, env `AGENT_GHOST` = the chat's folder), `util.save_session` sends it back as a
+`{"type": "ghost"}` line that `Run.pump` keeps to itself. Files tools need (outputs, logs, /undo copies, TEMP of every
+child, attachments, control, the folder of a chat without a project) lie in `~\.maxedcode-app\ghost\<pid>-<hex>\<id>`:
+deleted when the chat is closed, at the server's end, after a crash at the next start (`sweep`). **Whatever a turn writes
+on its way goes to `config.WORK`, never to `config.HOME`** (the same folder in ordinary chats). The tool list stays the
+same (prompt cache); `remember` and a message to another agent are refused, "always" holds for that chat only. An id
+`ghost-...` the server does not know is refused (410), it never goes on as an ordinary chat. In the page
+`ChatSession.ghost` keeps drafts, queue, mode, unseen dots and notification texts out of localStorage and the system.
+`tests/test_ghost.py` runs real turns and searches every file for what was said: a new place that writes gets a step there.
+The stream-json format and headless flags are the contract with the window: change them
 together with `ui/src/app/chat/session/turns.ts` (and its tests). Attachments go after the typed text, one reference per
 line (a quoted image path, `@path`, `[File "name" …]` for an upload): `joinMessage` writes them, `splitMessage` reads them
 back into cards (`ui/src/app/chat/message/message-format.ts`),
@@ -342,7 +353,8 @@ agent/
    │  └─ undo.py         checkpoints before edit/write, /undo rollback (up to 50 per session) and rewind(ts)
    ├─ webapp/            app window (--app): server.py (stdlib HTTP, turns via headless), window.py (opens the Electron
    │                     window or the browser), electron.py (downloads Electron), pty.py (terminals), app_config.py
-   │                     (/api/app-config: the window's settings, in general.json, chat.json, app-config.json), ui/ (the built page)
+   │                     (/api/app-config: the window's settings, in general.json, chat.json, app-config.json), ghosts.py (temporary
+   │                     chats, in memory only), ui/ (the built page)
    │  └─ appcli.py          app window Settings → Tools / MCP / Hooks / Permissions / Memory: rules, MCP, hooks, memory, skills, commands, subagents, tools
    ├─ voice/             talk to it ("Jarvis", `maxed voice`, `/voice`, the two buttons by the input, Settings → Voice): a process of
    │                     its own that owns microphone and speakers (service.py: local port + token, hotkey, orb.py). Packages
@@ -385,6 +397,7 @@ agent/
    ├─ util.py            T()/s() — tool schemas, clip, repair_json, tok, split_think, build_content, dur,
    │                     clipboard, frontmatter, sessions (per cwd: list/save/load/delete_session, session_title,
    │                     FTS5 search over sessions_index.db), cache_stats (/metrics), cached_tokens,
+   ├─ ghost.py           a temporary chat's turn: the chat comes on stdin and goes back on stdout, nothing of it on the disk
    │                     server_ctx, wire, to_cli, shift_down
    ├─ update.py          auto-update: npm (then GitHub) is asked at every start, download + --prepare, install at the next
    │                     start (install.py --update), running-instance registry; version.py — VERSION

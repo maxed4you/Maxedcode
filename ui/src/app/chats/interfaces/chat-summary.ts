@@ -9,4 +9,6 @@ export interface ChatSummary {
   project: string;
   running: boolean;
   archived?: boolean;
+  /** A temporary chat: in the server's memory only, until it is closed. */
+  ghost?: boolean;
 }

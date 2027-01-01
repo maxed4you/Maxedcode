@@ -18,7 +18,7 @@ import time
 from contextlib import suppress
 
 from .. import chrome
-from ..settings.config import HOME, NO_VISION
+from ..settings.config import WORK as HOME, NO_VISION
 
 ACTIONS = ("read", "screenshot", "click", "type", "key", "scroll", "open", "tabs", "switch", "back")
 # Change nothing on a site: allowed in Plan mode too (open reads a page, as fetch_url does).

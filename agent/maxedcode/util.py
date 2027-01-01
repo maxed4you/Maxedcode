@@ -17,7 +17,8 @@ import time
 import warnings
 import urllib.request
 from .settings import config
-from .settings.config import BASE_URL, HOME, MAX_OUT, SESS, SYSTEM_AS_USER, MODEL, model_price, usage_cost, cost_text, NO_VISION
+from . import ghost
+from .settings.config import BASE_URL, WORK as HOME, MAX_OUT, SESS, SYSTEM_AS_USER, MODEL, model_price, usage_cost, cost_text, NO_VISION
 
 def T(name, desc, props, req=None):
     return {"type": "function", "function": {"name": name, "description": desc, "parameters": {
@@ -760,6 +761,8 @@ def _session_text(message):
 
 def index_session(msgs, sid, cwd=None, path=None, ts=None):
     """Upsert the messages of one session into FTS5; never scans or rebuilds the session catalog."""
+    if ghost.ON:
+        return
     f = Path(path) if path else session_file(sid, cwd)
     stamp = float(ts or time.time())
     cwd_key = hash_cwd(cwd)
@@ -804,9 +807,9 @@ def _session_extras(f):
     """The other fields of an existing session file (a headless --continue of a TUI session dropped them)."""
     key = str(f)
     if key not in _EXTRAS:
-        data = {}
+        data = ghost.CHAT
         with suppress(OSError, ValueError):
-            data = json.loads(Path(f).read_text(encoding="utf-8"))
+            data = data or json.loads(Path(f).read_text(encoding="utf-8"))
         _EXTRAS[key] = {k: v for k, v in (data.items() if isinstance(data, dict) else ())
                         if k not in ("id", "title", "name", "ts", "cwd", "msgs")}
     return _EXTRAS[key]
@@ -829,11 +832,15 @@ def save_session(msgs, sid, name="", cwd=None, index=True):
         data = {**extras,
                 "id": sid, "title": name or session_title(whole),     # a named session keeps its name as the title
                 "name": name, "ts": ts, "cwd": str(cwd or Path.cwd()), "msgs": msgs}
+        if ghost.ON:
+            return ghost.keep(data)           # a temporary chat: to the window's server, never to the disk
         write_json(f, data)                   # atomic: a run killed mid-save left a broken file
         if index:
             index_session(whole, sid, cwd=cwd, path=f, ts=ts)
 
 def load_session(sid, cwd=None):
+    if ghost.ON:
+        return (sid, ghost.CHAT.get("msgs") or [], ghost.CHAT.get("name") or "") if ghost.CHAT else None
     f = session_path(sid, cwd)
     if not f.exists():
         return None

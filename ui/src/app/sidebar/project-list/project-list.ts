@@ -69,7 +69,7 @@ export class ProjectList {
 
   private readonly words = computed(() => this.filter().trim().toLowerCase());
   private readonly allProjects = computed(() =>
-    this.projects.projectsOf(this.chats.list(), this.showArchived(), this.projects.sortByName()),
+    this.projects.projectsOf(this.chats.saved(), this.showArchived(), this.projects.sortByName()),
   );
 
   protected readonly rows = computed<ProjectView[]>(() => {
@@ -226,13 +226,13 @@ export class ProjectList {
   private projectView(folder: string, all: string[], words: string, byName: boolean): ProjectView | null {
     const key = folderKey(folder);
     const chats = this.chats
-      .list()
+      .saved()
       .filter((chat) => sameFolder(this.projects.projectOf(chat.cwd), folder))
       .filter((chat) => !chat.archived || this.showArchived())
       .filter((chat) => !words || chat.title.toLowerCase().includes(words));
     if (words && !chats.length) return null;
     if (byName) chats.sort((a, b) => a.title.localeCompare(b.title));
-    const openChat = this.chats.open();
+    const openChat = this.chats.saved().find((chat) => chat.id === this.chats.openId());
     const current = sameFolder(folder, this.projects.projectOf(openChat?.cwd ?? this.projects.folder()));
     const open = words ? true : (this.opened()[key] ?? current);
     const groups = this.projects

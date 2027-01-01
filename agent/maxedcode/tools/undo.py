@@ -7,7 +7,7 @@ import time
 import uuid
 from contextlib import suppress
 from pathlib import Path
-from ..settings.config import HOME
+from ..settings.config import WORK as HOME
 
 CKPT = HOME / "checkpoints"
 MAX = 50          # how many checkpoints to keep per session; the current turn keeps all of its own ...
@@ -187,11 +187,12 @@ def checkpoint_latest_changes_count():
     return 0
 
 
-def rewind_after(call_ids, session):
+def rewind_after(call_ids, session, folder=None):
     """Undo, newest first, every checkpoint of `session` made after the last one whose tool call is in
     `call_ids` (all of them when none is): the window's "fork from here" with files, as the TUI's /rewind.
-    Records without a call id (a /redo) are cut by position. -> the restored paths."""
-    d, recs = CKPT / (session or "default"), []
+    Records without a call id (a /redo) are cut by position. folder: the checkpoints of a temporary chat.
+    -> the restored paths."""
+    d, recs = Path(folder or CKPT) / (session or "default"), []
     with suppress(Exception):
         recs = [json.loads(line) for line in (d / "index.jsonl").read_text(encoding="utf-8").splitlines()]
     kept = {str(x) for x in call_ids if x}

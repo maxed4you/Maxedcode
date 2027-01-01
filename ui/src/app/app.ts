@@ -137,6 +137,7 @@ export class App implements OnInit {
     const key = event.code;
     const done = () => event.preventDefault();
     if (event.altKey && key === 'KeyN') this.chatSessions.startNew();
+    else if (event.shiftKey && key === 'KeyN') void this.chatSessions.toggleGhost();
     else if (event.altKey && key === 'KeyK') this.layout.searchChats('');
     else if (event.altKey && key === 'KeyB') this.layout.setRail(!this.layout.rail());
     else if (event.altKey && key === 'KeyG') void this.chatSessions.askNewName(session);
@@ -157,7 +158,7 @@ export class App implements OnInit {
 
   private archiveOpenChat(): void {
     const chat = this.chatSessions.summaryOf(this.openChats.current());
-    if (chat) this.chatSessions.archive(chat, !chat.archived).catch(() => undefined);
+    if (chat && !chat.ghost) this.chatSessions.archive(chat, !chat.archived).catch(() => undefined);
   }
 
   private async loadProjectsAndChats(): Promise<void> {

@@ -106,20 +106,20 @@ export class ChatHeader {
       this.menus.show(anchor, this.consoleEntry(), { align: 'right' });
       return;
     }
-    const entries: MenuEntry[] = [
+    const entries: (MenuEntry | false)[] = [
       { label: this.language.text('rename'), icon: 'pencil', run: () => this.rename() },
       { label: this.language.text('exportChat'), icon: 'download', run: () => this.exportChat() },
       { label: this.language.text('copyPath'), icon: 'copy', run: () => this.copyPath() },
       ...this.consoleEntry(),
-      {
+      !chat.ghost && {
         label: this.language.text(chat.archived ? 'unarchive' : 'archive'),
         icon: 'archive',
         run: () => this.chatSessions.archive(chat, !chat.archived).catch((error) => this.failed(error)),
       },
       '-',
       {
-        label: this.language.text('deleteChat'),
-        icon: 'trash',
+        label: this.language.text(chat.ghost ? 'ghostClose' : 'deleteChat'),
+        icon: chat.ghost ? 'ghost' : 'trash',
         danger: true,
         run: () => this.chatSessions.remove(chat).catch((error) => this.failed(error)),
       },

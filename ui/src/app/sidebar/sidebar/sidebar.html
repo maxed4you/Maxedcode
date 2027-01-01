@@ -7,9 +7,14 @@
       <mx-icon name="panelLeft" />
     </button>
   </div>
-  <button class="side-row" [title]="'newChatKey' | language" (click)="newChat()">
-    <mx-icon name="newChat" size="s18" /><span class="label">{{ 'newChat' | language }}</span>
-  </button>
+  <div class="new-row">
+    <button class="side-row" [title]="'newChatKey' | language" (click)="newChat()">
+      <mx-icon name="newChat" size="s18" /><span class="label">{{ 'newChat' | language }}</span>
+    </button>
+    <button class="icon-btn" [class.on]="onGhost()" [title]="(onGhost() ? 'ghostOff' : 'ghostNew') | language" (click)="toggleGhost()">
+      <mx-icon name="ghost" size="s18" />
+    </button>
+  </div>
   <label class="side-row side-search">
     <mx-icon name="search" size="s18" />
     <input
@@ -21,6 +26,7 @@
       (keydown.escape)="clearSearch(); search.blur()"
     />
   </label>
+  <mx-ghost-list />
   <div class="side-head">
     <span class="side-head-title">{{ 'workspaces' | language }}</span>
     <button #sortButton class="icon-btn" [title]="'sort' | language" (click)="showSortMenu(sortButton)">
@@ -35,6 +41,9 @@
   </div>
   <div class="rail">
     <button class="icon-btn" [title]="'newChat' | language" (click)="newChat()"><mx-icon name="newChat" size="s18" /></button>
+    <button class="icon-btn" [class.on]="onGhost()" [title]="(onGhost() ? 'ghostOff' : 'ghostNew') | language" (click)="toggleGhost()">
+      <mx-icon name="ghost" size="s18" />
+    </button>
     <button #railAdd class="icon-btn" [title]="'addFolder' | language" (click)="showAddProjectMenu(railAdd)">
       <mx-icon name="folderPlus" size="s18" />
     </button>

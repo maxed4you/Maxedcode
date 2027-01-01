@@ -27,6 +27,11 @@
     border-color: color-mix(in srgb, var(--muted) 60%, var(--line2));
   }
 
+  // a temporary chat: nothing typed here is kept
+  &.ghost {
+    border-style: dashed;
+  }
+
   // files dragged over the window
   &.drop {
     box-shadow: 0 0 0 1.5px var(--accent);

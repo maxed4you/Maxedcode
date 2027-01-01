@@ -1,8 +1,23 @@
 <div class="hero">
   <div class="name">
-    <mx-start-scene />
-    <h1><mx-badge [size]="38" />maxedcode</h1>
+    <mx-start-scene [tall]="!!ghost()" />
+    @if (ghost()) {
+      <div class="ghost">
+        <mx-ghost />
+        <h1>{{ 'ghostTitle' | language }}</h1>
+      </div>
+    } @else {
+      <h1><mx-badge [size]="38" />maxedcode</h1>
+    }
   </div>
+  @if (ghost()) {
+    <p class="ghost-hint">
+      {{ 'ghostHint' | language }} {{ (inProject() ? 'ghostProject' : 'ghostFiles') | language }}
+      @if (elsewhere()) {
+        {{ 'ghostElsewhere' | language }}
+      }
+    </p>
+  }
   <button #folderButton class="hero-folder" [title]="folder()" (click)="folderMenu(folderButton)">
     <mx-icon name="folder" /><span>{{ projectName() }}</span><mx-icon name="chevron" size="s14" />
   </button>

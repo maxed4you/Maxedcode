@@ -61,7 +61,7 @@ export class Uploads {
       .upload<Uploaded>(upload.name, upload.file, (progress) => {
         const next = { ...current, progress };
         if (this.replace(session, current, next)) current = next;
-      })
+      }, session.ghost)
       .catch((): Uploaded => ({}));
     if (!this.list(session)().includes(current)) return; // removed meanwhile
     if (!answer.path) {

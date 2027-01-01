@@ -1,0 +1,55 @@
+@use 'controls';
+@use 'motion';
+
+@include motion.pulse;
+
+:host {
+  display: block;
+  flex: none;
+  min-width: 204px;
+}
+
+.chat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 5px 0 8px;
+  border-radius: var(--r-s);
+  cursor: pointer;
+  @include controls.soft-changes;
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &.active {
+    background: var(--raised);
+    color: var(--strong);
+  }
+
+  .name {
+    flex: 1;
+    @include controls.one-line;
+  }
+
+  .icon-btn {
+    @include controls.icon-button(22px);
+  }
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+
+  // its turn runs; it finished while another chat was open
+  &.works {
+    color: var(--accent);
+    animation: pulse 1.2s infinite;
+  }
+
+  &.done {
+    color: var(--ok);
+  }
+}

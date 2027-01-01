@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { ChatHit } from '../../chats/interfaces/chat-hit';
 import { ChatSessions } from '../../chat/session/chat-sessions';
 import { OpenChats } from '../../chat/session/open-chats';
@@ -15,6 +15,7 @@ import { Menus } from '../../shared/menu/menus';
 import { ResizeHandle } from '../../shared/resize-handle/resize-handle';
 import { Updates } from '../../update/updates';
 import { WindowSettings } from '../../window-settings/window-settings';
+import { GhostList } from '../ghost-list/ghost-list';
 import { ProjectList } from '../project-list/project-list';
 
 const SEARCH_DELAY = 250;
@@ -25,7 +26,7 @@ const SEARCH_DELAY = 250;
  */
 @Component({
   selector: 'mx-sidebar',
-  imports: [Badge, Icon, LanguagePipe, ProjectList, ResizeHandle],
+  imports: [Badge, GhostList, Icon, LanguagePipe, ProjectList, ResizeHandle],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
 })
@@ -49,6 +50,8 @@ export class Sidebar {
   protected readonly hits = signal<ChatHit[]>([]);
   protected readonly showArchived = signal(false);
   protected readonly widest = 420;
+  /** A temporary chat without a message yet is shown: its button goes back to an ordinary one. */
+  protected readonly onGhost = computed(() => !!this.openChats.current().ghost && this.openChats.current().isEmpty());
 
   constructor() {
     // a chat was picked: a sidebar that lies over it has done its work
@@ -70,6 +73,11 @@ export class Sidebar {
   protected newChat(): void {
     this.layout.closeSideOver();
     this.chatSessions.startNew();
+  }
+
+  protected toggleGhost(): void {
+    this.layout.closeSideOver();
+    void this.chatSessions.toggleGhost();
   }
 
   /** The search field takes the focus (the folded sidebar opens for it). */

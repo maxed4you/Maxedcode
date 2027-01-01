@@ -33,6 +33,12 @@
   }
 }
 
+.ghost {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+}
+
 .chat-title {
   min-width: 60px;
   font-weight: 500;

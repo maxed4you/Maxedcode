@@ -75,6 +75,30 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
+// a new chat, and at its end the temporary one
+.new-row {
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-width: 204px;
+
+  .side-row {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .icon-btn {
+    @include controls.icon-button(32px);
+  }
+}
+
+.new-row,
+.rail {
+  .icon-btn.on {
+    color: var(--accent);
+  }
+}
+
 .side-search {
   color: var(--muted);
   cursor: text;
@@ -181,7 +205,9 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
 // open: the content fades in once the width has slid
 :host-context(#app:not(.rail-mode)) {
   .brand-name,
-  .side-row,
+  .new-row,
+  .side-search,
+  mx-ghost-list,
   .side-head,
   #chats,
   .side-foot .label,
@@ -226,7 +252,9 @@ $slide: 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   .brand-name,
   .brand .grow,
   .brand .icon-btn,
-  .side-row,
+  .new-row,
+  .side-search,
+  mx-ghost-list,
   .side-head,
   #chats,
   .side-foot .label {

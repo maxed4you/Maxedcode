@@ -14,7 +14,7 @@
     </radialGradient>
     <mask id="scene-shape">
       <ellipse cx="440" cy="160" rx="430" ry="158" fill="url(#scene-fade)" />
-      <ellipse cx="440" cy="160" rx="170" ry="48" fill="url(#scene-hole)" />
+      <ellipse cx="440" cy="160" rx="170" [attr.ry]="tall() ? 130 : 48" fill="url(#scene-hole)" />
     </mask>
   </defs>
   <g mask="url(#scene-shape)">

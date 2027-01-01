@@ -8,6 +8,8 @@ import { ChatSession } from './chat-session';
 @Service()
 export class OpenChats {
   private readonly running = new Map<string, ChatSession>();
+  /** Temporary chats that have begun: only these objects know their draft, mode and queue. */
+  private readonly ghosts = new Map<string, ChatSession>();
   private newChats = 0;
 
   /** The chat the window shows. */
@@ -27,7 +29,21 @@ export class OpenChats {
     return this.running.get(id);
   }
 
+  /** The chat as it was left, if the window still has it: its turn runs, or it is a temporary one. */
+  kept(id: string): ChatSession | undefined {
+    return this.running.get(id) ?? this.ghosts.get(id);
+  }
+
+  keepGhost(session: ChatSession): void {
+    if (session.ghost) this.ghosts.set(session.ghost, session);
+  }
+
+  forgetGhost(id: string): void {
+    this.ghosts.delete(id);
+  }
+
   startedRunning(session: ChatSession): void {
+    this.keepGhost(session);
     this.running.set(session.id() ?? session.key, session);
   }
 

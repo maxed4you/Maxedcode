@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, suppress
 from pathlib import Path
 
+from .. import ghost
 from ..settings import config
 from ..util import clip
 
@@ -422,6 +423,8 @@ async def act(a):
         found = await asyncio.to_thread(conversations)
         return "\n".join(["ref | state | name | folder", *map(line, found)]) if found else \
             "No other coding agent is open on this computer (looked for Claude Code, Codex, Antigravity, OpenCode)."
+    if do == "send" and ghost.ON:
+        return "Error: this is a temporary chat, and the other agent would keep the message in its own history. Nothing was sent."
     c, why = await asyncio.to_thread(find, a.get("agent"))
     if not c:
         return why

@@ -1,0 +1,14 @@
+@for (chat of chats.ghosts(); track chat.id) {
+  <div
+    class="chat"
+    [class.active]="openChats.current().ghost === chat.id"
+    [title]="'ghostHint' | language"
+    role="button" tabindex="0" (click)="openChat(chat)" (keydown.enter)="openChat(chat)"
+  >
+    <span class="mark" [class.works]="chat.running" [class.done]="!chat.running && chats.unseen()[chat.id]"><mx-icon name="ghost" size="s18" /></span>
+    <span class="name">{{ chat.title }}</span>
+    <button class="icon-btn" [title]="'ghostClose' | language" (click)="closeChat(chat); $event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
+      <mx-icon name="x" />
+    </button>
+  </div>
+}

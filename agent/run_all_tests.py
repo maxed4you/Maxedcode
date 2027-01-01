@@ -89,6 +89,7 @@ SUITES = [
     ("macOS / Linux: clipboard, keys, servers, browser host, terminal", "test_posix_platform.py"),
     ("Window's file explorer: drives, hidden files, unreadable folders", "test_panel_places.py"),
     ("App window on every system: Electron for this computer, its start, the browser without it", "test_app_window.py"),
+    ("Temporary chats: real turns, then every file is searched for what was said", "test_ghost.py"),
     ("LM Studio / Ollama: the loaded model and its window, never a second model loaded", "test_loaded_model.py"),
     ("maxedcode opened before the model server: its context is read when it comes up", "test_late_server.py"),
     ("Run a model on this PC: contexts, GGUF files, ports, LM Studio start", "test_launch.py"),
