@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
 
 - CLAUDE.md and AGENTS.md are read whole as far as the model's window allows (about 65,000 characters at 128k of context). Only the
   first 200 lines were, without the rules at the end of a long file. When something has no room, the model is told which sections.
@@ -19,6 +19,10 @@
 - Windows: the agent downloads and unpacks files many times faster. PowerShell's progress bar, which nobody saw, slowed every
   `Invoke-WebRequest` and `Expand-Archive`: 50 MB took 51 seconds instead of one.
 - Browser extension: two messages sent to a working agent at the same moment both reach it; the second could replace the first.
+- Desktop control sees a window as you do. A button whose caption is a text inside it was told as plain text and could not be pressed;
+  a disabled one now says so instead of being pressed again and again; a long list no longer hides the buttons and fields behind it.
+  A control is also found when it is scrolled out of view or only drawn. Lists are scrolled without taking your mouse, sliders take a
+  number, long documents are searched inside. Reading a window is faster. Passwords are refused key by key too.
 
 ## 2.1.1
 
