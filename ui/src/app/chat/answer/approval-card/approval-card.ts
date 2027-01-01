@@ -26,14 +26,17 @@ export class ApprovalCard {
   protected readonly sent = signal(false);
   protected readonly isEdit = computed(() => EDIT_TOOLS.has(this.request().tool));
   protected readonly isCloud = computed(() => this.request().tool === 'cloud_code');
+  /** On a page the same number is another button tomorrow: what cannot be taken back is asked about every time. */
+  protected readonly noAlways = computed(() => this.request().tool === 'browser' && !!this.request().input['mark']);
   /** The texts.csv key of what it is about to do. */
   protected readonly actionKey = computed(() => {
     const tool = this.request().tool;
     if (this.isEdit()) return 'apEdit';
     if (tool === 'powershell' || tool === 'bash') return 'apCommand';
     if (tool === 'py_run') return 'apPython';
+    if (this.request().input['mark']) return 'apIrreversible';
     if (tool === 'browser') return 'apBrowser';
-    if (tool === 'computer') return this.request().input['mark'] ? 'apIrreversible' : 'apComputer';
+    if (tool === 'computer') return 'apComputer';
     if (this.isCloud()) return 'apCloud';
     return tool.startsWith('mcp__') ? 'apMcp' : 'apTool';
   });

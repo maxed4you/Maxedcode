@@ -158,6 +158,9 @@
   "whyRead": {
     "message": "only reads"
   },
+  "whyForever": {
+    "message": "Sends, pays, posts or deletes something: that cannot be taken back"
+  },
   "whyBrowser": {
     "message": "works in your own browser, where you are logged in: it can open pages, click and type"
   },

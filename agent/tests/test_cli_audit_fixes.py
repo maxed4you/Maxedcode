@@ -330,9 +330,12 @@ class ApprovalTests(AppCase):
     def test_always_covers_only_the_same_arguments(self):
         a, b = {"to": "ann", "text": "hi"}, {"to": "bob", "text": "bye"}
         self.assertEqual(len(self.ask("mcp__mail__send", [a, a, b])), 2)
-        clicks = [{"action": "click", "ref": 1}] * 2 + [{"action": "click", "ref": 2}]
-        with patch.object(config, "BROWSER_TOOL", True):
+        clicks = [{"action": "click", "ref": n, "irreversible": False} for n in (1, 1, 2)]
+        from maxedcode import chrome
+        with patch.object(config, "BROWSER_TOOL", True), patch.object(chrome, "DIR", TMP / "no-browser"):       # never the user's own
             self.assertEqual(len(self.ask("browser", clicks)), 2, self.results)
+            pay = self.ask("browser", [{"action": "click", "ref": 1, "irreversible": True}] * 2)
+            self.assertEqual(pay, [["Yes", "No"]] * 2, self.results)          # pays: asked every time, and no "always" is offered
 
     def test_old_empty_mcp_rule_allows_nothing(self):
         self.assertFalse(permissions.match("mcp__mail__send(^$)", "mcp__mail__send", ""))
@@ -410,10 +413,12 @@ class WindowApprovalTests(unittest.TestCase):
     def test_always_for_a_click_allows_only_that_click(self):
         from maxedcode.tools import permissions
         from maxedcode.turn import headless
+        from maxedcode import chrome
         click = {"action": "click", "ref": 5}
         rules = []
         with patch.object(permissions, "add", side_effect=lambda kind, rule: rules.append(rule)), \
-                patch.object(headless, "APPROVAL_DIR", str(TMP)), patch.object(headless, "out", lambda x: self.answer(headless, x)):
+                patch.object(headless, "APPROVAL_DIR", str(TMP)), patch.object(headless, "out", lambda x: self.answer(headless, x)), \
+                patch.object(chrome, "DIR", TMP / "no-browser"):
             self.assertTrue(asyncio.run(headless.ask_window("browser", click, "clicks")))
         self.assertEqual(len(rules), 1)
         self.assertIn("ref", rules[0])

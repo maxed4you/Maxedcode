@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from maxedcode.settings import config
-from maxedcode.tools import permissions
+from maxedcode.tools import commits, permissions
 from maxedcode.tools import computer as c
 from maxedcode.tools import computer_input as h
 from maxedcode.tools.catalog import session_catalog
@@ -655,7 +655,7 @@ class Calls(Clean):
             def call(a):
                 return asyncio.run(headless.exec_tool("computer", dict(a), "s"))
             answer = True
-            self.assertEqual((call(both), questions), ("done", [c.COMMIT_WHY]))
+            self.assertEqual((call(both), questions), ("done", [commits.WHY]))
             answer = False
             self.assertIn("rejected", call(both))
             self.assertEqual((call({"do": "click", "ref": 2, "irreversible": False}), len(ran), len(questions)), ("done", 2, 2))

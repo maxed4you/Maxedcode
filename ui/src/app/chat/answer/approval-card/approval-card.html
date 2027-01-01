@@ -23,9 +23,11 @@
   } @else {
     <div class="ask-opts">
       <button class="btn small" [disabled]="sent()" (click)="answer('allow')">{{ 'apYes' | language }}</button>
-      <button class="btn small outline" [disabled]="sent()" (click)="answer('always')">
-        {{ (isCloud() ? 'apCloudAlways' : 'apAlways') | language }}
-      </button>
+      @if (!noAlways()) {
+        <button class="btn small outline" [disabled]="sent()" (click)="answer('always')">
+          {{ (isCloud() ? 'apCloudAlways' : 'apAlways') | language }}
+        </button>
+      }
       <button class="btn small danger" [disabled]="sent()" (click)="answer('deny')">{{ 'apNo' | language }}</button>
     </div>
     <div class="muted small ap-state">{{ 'apWaiting' | language }}</div>

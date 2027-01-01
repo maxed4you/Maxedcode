@@ -344,10 +344,12 @@ agent/
    │  │                  brings the window of every pressed control to the front). A running clock is no change (`alike`). Never
    │  │                  maxedcode's own window, terminals, password fields, Win+R, the Start menu's buttons (power), password
    │  │                  managers (`computer_private`, blacked out on a picture of the screen); permissions judge each of the steps.
-   │  │                  Every press says `irreversible` true / false (demanded in `check`: as an option Muse never gave it); true = it sends,
-   │  │                  pays, posts or deletes: asked about in every mode, Auto too (`commits`; nobody to ask: refused). No word lists.
    │  │                  A request, typed or spoken, comes with the open windows (`with_windows`, not for a cloud model; hidden in the chat)
    │  │                  Settings: tools.json (Settings → Tools → Computer, `/computer on`), no voice needed
+   │  ├─ commits.py      what cannot be taken back, for computer and browser: every press says `irreversible` true / false (demanded in
+   │  │                  `check`: as an option Muse never gave it); true = it sends, pays, posts or deletes: asked about in every mode,
+   │  │                  Auto too, by the name of the button (`asked`); nobody to ask: refused. No word lists. The browser helper asks
+   │  │                  through `browser.ASKER`; on a page "always" is not offered: [12] is another button tomorrow
    │  ├─ computer_input.py  its mouse, keyboard and clipboard; Watch = low-level hooks while it acts: Esc stops it, the user's
    │  │                  mouse or keys make it give way (own input carries MARK); Turn = one maxedcode process at the mouse at a time
    │  ├─ peers.py        the other coding agents open on this computer, for agent_chat (do = list / send / wait) and Settings →

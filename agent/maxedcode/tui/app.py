@@ -39,7 +39,7 @@ from ..turn.state import CMDS, COMPACT_PROMPT, CYCLE, MODES, MODE_COLORS, S, SPI
 from ..tools import BUILTIN, EDIT_TOOLS, READONLY, WRITE_PS, WRITE_PY, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, py_reads, shell_reads, tool_request_policy
 from ..tools.catalog import session_catalog
 from ..tools.code_mode import run_code
-from ..tools import browser as browser_tool, computer, peers, runners, undo, web
+from ..tools import browser as browser_tool, commits, computer, peers, runners, undo, web
 from ..tools.fs import attach_files, disk_text, tool_apply_diff, tool_edit, tool_glob, tool_grep, tool_read, tool_write
 from ..tools.tool_validation import (text_tool_calls, canonical_tool_name, normalize_tool_arguments, sanitize_tool_history,
                                 validate_required_arguments, validate_tool_arguments, normalization_notice,
@@ -513,6 +513,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             S["auto"] = start_mode == "auto"
         self.client = adapt_client(AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY, **llmretry.client_options()))
         cloud.set_approval_handler(self._approve_cloud_request)
+        browser_tool.ASKER = self._approve_browser_step
         self.mcp = MCP()
         self.mcp.interactive = True          # an OAuth server without tokens opens the browser to sign in
         self.mcp.say = lambda text: asyncio.get_running_loop().create_task(self.note(text, "cyan"))
@@ -744,6 +745,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         """Always terminate child processes and close the shared event stream."""
         self.save_session()
         cloud.set_approval_handler(None)
+        browser_tool.ASKER = None
         if not self._agent_event_ended:
             self._agent_event_ended = True
             with suppress(Exception):
@@ -828,6 +830,12 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             cloud.set_option("autosend", "on")
             self.notify("Cloud tasks now go without asking. Turn it back on: /cloud autosend off", timeout=6)
         return bool(answer)
+
+    async def _approve_browser_step(self, a):
+        """A step of the browser helper that sends, pays or deletes something: its task was allowed, this was not."""
+        picked = await self.push_screen(Pick(f"The browser helper: this {commits.WHY} — is that OK?", ["Yes", "No"], False, (await browser_tool.asked(a))["told"],
+                                             interrupts=True), wait_for_dismiss=True)
+        return picked == "Yes"
 
     def _log_ui_exception(self, where, exc):
         """Persist a safe traceback so a failed session switch can be diagnosed without closing the CLI."""
@@ -4393,7 +4401,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             why = why or permissions.dangerous_python(a.get("code") or "", auto=S["auto"])
         if why and (not S["auto"] or why in permissions.SERIOUS):
             return True
-        if name == "computer" and k != "allow" and computer.commits(a):
+        if name == "computer" and k != "allow" and computer.commits(a) or name == "browser" and browser_tool.commits(a):
             return True
         if k == "ask":
             return True   # explicit ask rules override allow rules and AUTO mode
@@ -4518,19 +4526,21 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 return f"Plan approved, mode is {self.cur_mode()}. Start implementing."
             card.finish(False, "plan not approved")
             return "The user did not approve the plan. Stay in plan mode and do not touch the disk."
-        if name == "computer" and (wrong := computer.check(a, S["mode"] == "plan")):        # before anybody is asked about it
+        pressing = {"computer": computer, "browser": browser_tool}.get(name)
+        if pressing and not (name == "browser" and a.get("task")) and (wrong := pressing.check(a, S["mode"] == "plan")):        # before anybody is asked about it
             card.finish(False, wrong)
             return wrong + self.loopguard.after(name, a, wrong, False)
         hook_asks = h["decision"] == "ask" and name != "cloud_code" and not self.plan_refuse(name, a)
         if hook_asks or (h["decision"] != "allow" and self.needs_approval(name, a, permission=k)):
             self.set_busy("Waiting for your answer…")
+            forever = name == "computer" and computer.commits(a) or name == "browser" and browser_tool.commits(a)
             why = peers.OFF_WHY if name == "agent_chat" and peers.powers_off(a) else \
-                computer.COMMIT_WHY if name == "computer" and computer.commits(a) else permissions.explain(name, key_of(a))
-            body = computer.asked(a)["told"] if name == "computer" else a.get("command") or a.get("path") or json.dumps(a, ensure_ascii=False)
+                commits.WHY if forever else permissions.explain(name, key_of(a))
+            body = computer.asked(a)["told"] if name == "computer" else (await browser_tool.asked(a))["told"] if name == "browser" and a.get("action") else a.get("command") or a.get("path") or json.dumps(a, ensure_ascii=False)
             if card.diff:
                 body = str(card.diff)[:600]
             # a rule can't answer for a hook that asks: no "always" then
-            options = ["Yes", "No"] + ([] if hook_asks else ["Yes, always (this exact call)"])
+            options = ["Yes", "No"] + ([] if hook_asks or forever and name == "browser" else ["Yes, always (this exact call)"])
             ch = await self.push_screen(Pick(f"It {why} — is that OK?", options, False, body, interrupts=True),
                                         wait_for_dismiss=True)
             if ch and ch.startswith("Yes, always"):

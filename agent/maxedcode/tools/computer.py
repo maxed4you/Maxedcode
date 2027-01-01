@@ -36,7 +36,8 @@ from pathlib import Path
 
 from ..settings import config
 from ..settings.config import COMPUTER_PRIVATE, WORK as HOME, NO_VISION
-from . import computer_input as hands
+from . import commits as final, computer_input as hands
+from .commits import truth
 from .computer_input import TURN, WATCH, WINDOWS, Stopped, parse_keys, press
 
 DO = ("windows", "read", "screenshot", "pointer", "wait", "open", "focus", "close", "click", "type", "key", "scroll", "volume", "steps")
@@ -1421,10 +1422,6 @@ def in_turn(steps):
     return "\n".join(log)
 
 
-def truth(v):
-    return str(v).strip().lower() in ("1", "true", "yes")
-
-
 def times_of(a):
     with suppress(TypeError, ValueError):
         return max(1, min(50, int(a.get("times") or 1)))
@@ -1468,10 +1465,6 @@ def reads(a):
     return bool(steps) and all(x.get("do") in READ_DO for x in steps)
 
 
-COMMIT_KEYS = re.compile(r"(^|[\s+])(enter|return|delete|del)(\s|$)", re.I)
-COMMIT_WHY = "sends, pays, posts or deletes something, and that cannot be taken back"
-
-
 def asked(a):
     """A call as the person who is asked sees it. told: its steps, a line each, a number by the name of its control, the step
     that cannot be taken back with an arrow; mark: what that one presses."""
@@ -1484,13 +1477,6 @@ def asked(a):
             item = SEEN["items"][int(x["ref"])]
         mark = str(x.get("control") or item.get("n") or x.get("text") or x.get("keys") or "")[:60]
     return {"told": told, "mark": mark}
-
-
-def presses(x):
-    """A step that can set something off for good: a click, Enter or Delete, a submit."""
-    if x.get("do") == "click":
-        return x.get("button") not in ("right", "middle")
-    return x.get("do") == "key" and bool(COMMIT_KEYS.search(str(x.get("keys")))) or x.get("do") == "type" and truth(x.get("submit"))
 
 
 def named_types(x):
@@ -1511,9 +1497,8 @@ def harmless(x):
 
 
 def commits(a):
-    """The steps the model marked as the ones that cannot be taken back. They are asked about in every mode: no list of words
-    would know "Оплатить", "Senden" and a paper plane alike. The mark is demanded (check): left to itself Muse never gave it."""
-    return [x for x in steps_of(a) if truth(x.get("irreversible")) and presses(x)]
+    """The steps marked as the ones that cannot be taken back (tools/commits.py)."""
+    return [x for x in steps_of(a) if truth(x.get("irreversible")) and final.presses(x.get("do"), x)]
 
 
 def check(a, read_only=False):
@@ -1539,10 +1524,8 @@ def check(a, read_only=False):
     missing = [k for k in NEEDS.get(do, ()) if a.get(k) is None or a.get(k) == "" and k != "text"]
     if missing:
         return f"Error: {do} needs {', '.join(missing)}."
-    if presses(a) and a.get("irreversible") in (None, "") and not harmless(a):
-        return (f"Error: nothing was pressed: {key(a)} does not say irreversible. Send it again with irreversible=true when this very press "
-                "sends, posts, pays, orders or deletes something (the user is asked then), with irreversible=false when it does not. "
-                "Every click, Enter, Delete and submit says it.")
+    if final.presses(do, a) and final.unsaid(a) and not harmless(a):
+        return final.demand(key(a))
     return None
 
 

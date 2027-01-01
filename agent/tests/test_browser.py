@@ -20,7 +20,7 @@ from maxedcode import chrome
 from maxedcode.settings import config
 from maxedcode.turn import subagent
 from maxedcode.chrome import host
-from maxedcode.tools import browser
+from maxedcode.tools import browser, commits, permissions
 from maxedcode.tools.catalog import session_catalog
 
 _KIND = config.SERVER_KIND
@@ -51,7 +51,7 @@ class FakeExtension:
         to_host_r, self.to_host = os.pipe()
         self.from_host, from_host_w = os.pipe()
         self.bridge = host.Bridge(os.fdopen(to_host_r, "rb"), os.fdopen(from_host_w, "wb"))
-        self.seen = []
+        self.seen, self.page = [], ""
         threading.Thread(target=self.bridge.pump, daemon=True).start()
         threading.Thread(target=self.answer, daemon=True).start()
 
@@ -64,6 +64,8 @@ class FakeExtension:
             message = json.loads(reader.read(struct.unpack("<I", head)[0]))
             self.seen.append(message)
             answer = {"id": message["id"], "ok": True, "text": f"did {message['action']} {message['args']}"}
+            if message["action"] == "read" and self.page:
+                answer["text"] = self.page
             if message["action"] == "screenshot":
                 answer["image"] = "data:image/png;base64," + base64.b64encode(PNG).decode()
             body = json.dumps(answer).encode()
@@ -76,6 +78,9 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.patch_dir = patch.object(chrome, "DIR", Path(self.dir.name))
         self.patch_dir.start()
+        seen = patch.dict(browser.SEEN, {"url": "", "kinds": {}})
+        seen.start()
+        self.addCleanup(seen.stop)
 
     def tearDown(self):
         self.patch_dir.stop()
@@ -105,7 +110,7 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_action_goes_through_the_host_to_the_extension(self):
         ext = self.connect()
-        out = await browser.act({"action": "click", "ref": 7})
+        out = await browser.act({"action": "click", "ref": 7, "irreversible": False})
         self.assertEqual(out, "did click {'ref': 7}")
         self.assertEqual(ext.seen[0]["action"], "click")
 
@@ -154,6 +159,73 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("either one step", await browser.delegate({"action": "open", "url": "x"}, "sid", [], [], "m"))
         self.assertEqual(child.await_count, 1)
 
+    PAGE = ('Tab 5: Basket - Shop\nhttps://shop.example/basket\n\n[3] search "Suche" (word)  [4] link "Home"\n'
+            '[12] button "Zahlungspflichtig bestellen" [13] button "Zurück"')
+
+    async def test_every_press_says_whether_it_can_be_taken_back(self):
+        ext = self.connect()
+        ext.page = self.PAGE
+        await browser.act({"action": "read"})
+        for a, wanted in (({"action": "click", "ref": 12}, True), ({"action": "click", "ref": 4}, True), ({"action": "click", "ref": "3"}, False), ({"action": "click", "ref": 99}, True),
+                          ({"action": "type", "ref": 3, "text": "x", "submit": True}, True), ({"action": "type", "ref": 3, "text": "x"}, False), ({"action": "key", "keys": "Enter"}, True),
+                          ({"action": "key", "keys": "Control+a"}, False), ({"action": "scroll"}, False), ({"action": "open", "url": "x"}, False)):
+            self.assertEqual("does not say irreversible" in (browser.check(a) or ""), wanted, a)
+            self.assertIsNone(browser.check({**a, "irreversible": False}), a)
+        browser.note("It changed:\nTab 5: Other\nhttps://other.example/\n\n[3] button \"Delete\"")       # the numbers of another page
+        self.assertIn("does not say", browser.check({"action": "click", "ref": 3}))
+        await browser.act({"action": "click", "ref": 4, "irreversible": False})
+        self.assertEqual(ext.seen[-1]["args"], {"ref": 4})       # the page has no use for the mark
+
+    async def test_the_user_is_asked_about_a_button_by_its_name_and_page(self):
+        ext = self.connect()
+        ext.page = self.PAGE
+        shown = await browser.asked({"action": "click", "ref": 12, "irreversible": True})
+        self.assertEqual((shown["mark"], ext.seen[-1]["args"]), ("Zahlungspflichtig bestellen", {"find": "[12]"}))
+        self.assertEqual(shown["told"], '→ click button "Zahlungspflichtig bestellen"\n   Basket - Shop\n   https://shop.example/basket')
+        self.assertIn("type hello", (await browser.asked({"action": "type", "text": "hello", "submit": True}))["told"])
+        with patch.object(browser, "call", lambda *a: None):                 # no browser: asked all the same
+            self.assertEqual((await browser.asked({"action": "click", "ref": 12}))["told"], "→ click [12]")
+
+    async def test_the_helper_asks_before_what_cannot_be_taken_back(self):
+        ext = self.connect()
+        pay, asked = {"action": "click", "ref": 12, "irreversible": True}, []
+
+        async def no(a):
+            asked.append(a)
+            return False
+
+        async def yes(a):
+            return True
+        for asker, answer, done in ((None, commits.NOBODY, 0), (no, commits.REJECTED, 0), (yes, "did click {'ref': 12}", 1)):
+            with patch.object(browser, "ASKER", asker):
+                self.assertEqual(await subagent.exec("browser", pay, browser="act"), answer)
+            self.assertEqual(len([x for x in ext.seen if x["action"] == "click"]), done)
+        self.assertEqual(asked, [pay])
+        with patch.object(browser, "ASKER", no):
+            self.assertIn("did click", await subagent.exec("browser", {**pay, "irreversible": False}, browser="act"))
+
+    async def test_a_page_is_asked_about_every_time(self):
+        """A number on a page is another button tomorrow: neither a rule nor "always" answers for it."""
+        from maxedcode.turn import headless
+        self.connect().page = self.PAGE
+        pay, events, answers = {"action": "click", "ref": 12, "irreversible": True}, [], Path(self.dir.name) / "answers"
+        answers.mkdir()
+
+        def out(e):
+            events.append(e)
+            if e["type"] == "approval":
+                (answers / (e["id"] + ".json")).write_text('{"decision": "%s"}' % decision, encoding="utf-8")
+        rules = {"allow": ["browser"], "deny": [], "ask": []}
+        with patch.object(permissions, "load", lambda: rules), patch.object(permissions, "add") as add, patch.object(config, "BROWSER_TOOL", True), \
+                patch.multiple(headless, APPROVE_MODE="", WINDOW_MODE="auto", APPROVAL_DIR=str(answers), YES=False, plan_mode=lambda: False, out=out):
+            for decision, result in (("deny", commits.REJECTED), ("always", "did click {'ref': 12}"), ("always", "did click {'ref': 12}")):
+                self.assertEqual(await headless.exec_tool("browser", dict(pay), "s"), result)
+            self.assertEqual([e["input"]["mark"] for e in events if e["type"] == "approval"], ["Zahlungspflichtig bestellen"] * 3)
+            add.assert_not_called()
+            self.assertIn("does not say", await headless.exec_tool("browser", {"action": "click", "ref": 12}, "s"))
+            with patch.object(headless, "APPROVAL_DIR", ""):
+                self.assertEqual(await headless.exec_tool("browser", dict(pay), "s"), commits.NOBODY)
+
     async def test_string_false_is_false(self):
         ext = self.connect()
         await browser.act({"action": "type", "ref": 2, "text": "hi", "submit": "False"})
@@ -163,7 +235,7 @@ class BrowserTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("browser helper only", await subagent.exec("browser", {"action": "read"}))
         with patch.object(browser, "act", AsyncMock(return_value="page")) as act:
             self.assertEqual(await subagent.exec("browser", {"action": "read"}, browser="read"), "page")
-        act.assert_awaited_once_with({"action": "read"}, read_only=True)
+        act.assert_awaited_once_with({"action": "read"}, read_only=True, helper=True)
 
     async def test_helper_keeps_the_parent_prefix_and_tools(self):
         """The helper continues the parent's history with the same tools: the parent's cache stays."""

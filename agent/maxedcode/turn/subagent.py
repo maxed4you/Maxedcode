@@ -214,7 +214,7 @@ async def exec(name, a, allow_write=False, tool_specs=None, browser=None):
         if not browser:
             return "subagent: the browser is used by the browser helper only"
         from ..tools import browser as browser_tool
-        return await browser_tool.act(a, read_only=browser == "read")
+        return await browser_tool.act(a, read_only=browser == "read", helper=True)
     active_specs = tool_specs or BUILTIN
     arg_error = validate_tool_arguments(name, a, active_specs)
     if arg_error:

@@ -29,7 +29,7 @@ from . import batch, ultra
 from ..settings.config import API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, CTX_SIZE_RE, ENV_BLOCK, FINISH_TOOL_ENABLED, MIN_THINK, MODEL, SETTINGS, SYSTEM, cost_text, edit_format_for, effort_body, summary_effort, max_turns_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, top_k_for, min_p_for, usage_cost
 from ..util import archive_messages, attach_late, build_content, cached_tokens, tool_content, clip, last_session, load_session, normalize_tool_output, repair_json, save_session, server_ctx, session_file, split_think, wire
 from ..tools import BUILTIN, WRITE_PS, WRITE_PY, last_assistant_has_tool_calls, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, py_reads, shell_reads
-from ..tools import browser, computer, peers, runners, web
+from ..tools import browser, commits, computer, peers, runners, web
 from ..tools.mcp import MCP
 from ..tools.todo import normalize as normalize_todos, tool_todo
 from ..tools.fs import attach_files, tool_apply_diff, tool_edit, tool_glob, tool_grep, tool_read, tool_write
@@ -390,6 +390,14 @@ def current_tool_specs():
     return session_catalog(MCPS, allowed=ALLOWED or None, include_search=True)
 
 
+PRESSING = {"computer": computer, "browser": browser}
+
+
+def cannot_take_back(name, a):
+    """A press on the screen or on a page that sends, pays or deletes something (tools/commits.py)."""
+    return name in PRESSING and bool(PRESSING[name].commits(a))
+
+
 def approval_reason(name, a, permission):
     """Why the window must ask before this call in Manual / Accept edits (None: it runs). The TUI's needs_approval:
     dangerous commands and explicit ask rules always ask; reads never; Accept edits lets file edits through."""
@@ -401,7 +409,7 @@ def approval_reason(name, a, permission):
     if why:
         return why
     if permission == "ask":
-        return computer.COMMIT_WHY if name == "computer" and computer.commits(a) else permissions.explain(name, key_of(a))
+        return commits.WHY if cannot_take_back(name, a) else permissions.explain(name, key_of(a))
     if permission == "allow" or name in NO_ASK or permissions.kind(name) == "read":
         return None
     if name == "browser" and a.get("action") in browser.READ_ACTIONS and not a.get("task"):
@@ -414,15 +422,13 @@ def approval_reason(name, a, permission):
         return None
     if APPROVE_MODE == "accept-edits" and name in EDITS:
         return None
-    if name == "computer" and computer.commits(a):
-        return computer.COMMIT_WHY
-    return permissions.explain(name, key_of(a))
+    return commits.WHY if cannot_take_back(name, a) else permissions.explain(name, key_of(a))
 
 
 async def ask_window(name, a, why):
     """Asks the window and waits for the answer: allow, deny or always (this exact call from now on)."""
     rid = f"a{time.monotonic_ns()}"
-    shown = {**a, **computer.asked(a)} if name == "computer" else a
+    shown = {**a, **computer.asked(a)} if name == "computer" else {**a, **await browser.asked(a)} if name == "browser" and not a.get("task") else a
     out({"type": "approval", "id": rid, "tool": name, "input": shown, "why": why})
     answer = os.path.join(APPROVAL_DIR, rid + ".json")
     while True:
@@ -436,7 +442,7 @@ async def ask_window(name, a, why):
     if decision == "always" and name == "cloud_code":
         with suppress(OSError, ValueError):
             cloud.set_option("autosend", "on")          # a cloud task never repeats: "always" = stop asking
-    elif decision == "always":
+    elif decision == "always" and not (name == "browser" and cannot_take_back(name, a)):       # [12] is another button on another page
         exact = permissions.exact_key(name, a, key_of(a))
         permissions.add("allow", f"{name}(^{re.escape(exact)}$)")   # as the TUI: only this exact call, anchored
     out({"type": "approval_result", "id": rid, "decision": decision})
@@ -450,6 +456,15 @@ async def ask_cloud(task, source="parent"):
 
 if APPROVAL_DIR:           # the window answers in every mode; without it the cloud module fails closed
     cloud.set_approval_handler(ask_cloud)
+
+
+async def ask_browser(a):
+    """A step of the browser helper that cannot be taken back: its task was allowed, this was not."""
+    return YES or await ask_window("browser", a, commits.WHY)
+
+
+if YES or APPROVAL_DIR and WINDOW_MODE:
+    browser.ASKER = ask_browser
 
 
 def child_activity(tool):
@@ -534,7 +549,7 @@ async def exec_tool(name, a, sid=""):
         permission = "ask"               # the hook wants a person: the window asks, a run with nobody to ask refuses
     approved = False                     # the user said yes in the window: the refusals below are for nobody-to-ask runs
     planning = plan_mode()
-    if name == "computer" and (wrong := computer.check(a, planning)):        # before anybody is asked about it
+    if name in PRESSING and not (name == "browser" and a.get("task")) and (wrong := PRESSING[name].check(a, planning)):        # before anybody is asked about it
         return wrong
     if APPROVE_MODE and not planning or planning and WINDOW_MODE and APPROVAL_DIR and name != "cloud_code":
         why = plan_reason(name, a, permission) if planning else approval_reason(name, a, permission)
@@ -546,12 +561,12 @@ async def exec_tool(name, a, sid=""):
             return "Error: NOT run: turning the computer off needs the user's yes, and headless mode cannot ask. Rerun with --yes."
         if not await ask_window(name, a, peers.OFF_WHY):
             return "The user rejected the action. Do not retry it; ask what to do instead or continue without it."
-    if name == "computer" and not planning and not approved and not YES and permission != "allow" and computer.commits(a):
+    # "always" for a button of a program holds for that button; a number on a page is another one tomorrow
+    if cannot_take_back(name, a) and not planning and not approved and not YES and (permission != "allow" or name == "browser"):
         if not (WINDOW_MODE and APPROVAL_DIR):
-            return (f"Error: NOT run, none of its steps: this {computer.COMMIT_WHY}, and headless mode cannot ask the user. "
-                    "Do the steps before it, then say what is left to press. Rerun with --yes to allow it.")
-        if not await ask_window(name, a, computer.COMMIT_WHY):
-            return "The user rejected the action. Do not retry it; ask what to do instead or continue without it."
+            return commits.NOBODY
+        if not await ask_window(name, a, commits.WHY):
+            return commits.REJECTED
         approved = True
     if not YES and not approved:
         if permission == "ask" and name != "cloud_code":

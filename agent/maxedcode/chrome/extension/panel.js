@@ -543,10 +543,12 @@ Turn.prototype.approval = function (e, replay) {
   card.appendChild(elt('div', 'head', 'apHead'))
   if (e.why) card.appendChild(tf(el('div', 'why'), function () { return whyText(e.why) }))
   const a = e.input || {}
-  if (e.tool === 'browser') card.appendChild(tf(el('pre'), function () { return label('browser', a) }))
-  else card.appendChild(el('pre', '', String(a.command || a.code || a.path || a.task || JSON.stringify(a, null, 1)).slice(0, 2000)))
+  const forever = e.tool === 'browser' && !!a.mark        // sends, pays or deletes: asked every time
+  if (e.tool === 'browser' && !a.told) card.appendChild(tf(el('pre'), function () { return label('browser', a) }))
+  else card.appendChild(el('pre', '', String(a.told || a.command || a.code || a.path || a.task || JSON.stringify(a, null, 1)).slice(0, 2000)))
   const row = el('div', 'row')
   ;[['allow', 'apYes', 'yes'], ['deny', 'apNo', ''], ['always', 'apAlways', '']].forEach(function (x) {
+    if (forever && x[0] === 'always') return
     const b = elt('button', x[2], x[1])
     b.onclick = function () {
       row.querySelectorAll('button').forEach(function (n) { n.disabled = true })
@@ -677,6 +679,7 @@ const WHY = {
   'works in your own browser, where you are logged in: it can open pages, click and type': 'whyBrowser',
   'calls an external MCP tool, which can do things outside this project': 'whyMcp',
   'runs a command': 'whyRun',
+  'sends, pays, posts or deletes something, and that cannot be taken back': 'whyForever',
 }
 function whyText(why) { return WHY[why] ? t(WHY[why]) : why }
 

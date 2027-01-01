@@ -69,12 +69,15 @@ BUILTIN = [
       "(read/screenshot/click/type/key/scroll/open/tabs/switch/back). A long job across several pages or sites (search "
       "and compare, go through many results): `task` instead, done by a browser helper in its own context that "
       "reports back and keeps this chat small. Use it when the job needs the user's browser or a logged-in site; for "
-      "public pages fetch_url is faster",
+      "public pages fetch_url is faster. Buy, send, post or delete something only when the user asked for exactly that. Every click, every "
+      "key Enter or Delete and every submit says irreversible: true when this very press sends, posts, pays, orders or deletes (the user "
+      "is asked before it, so do not ask yourself), else false",
       {"task": s("What to do or find in the browser, with every detail needed (sites, values to enter, what to report)"),
        "action": {"type": "string", "enum": ["read", "screenshot", "click", "type", "key", "scroll", "open", "tabs", "switch", "back"],
                   "description": "Helper only: one step"},
        "url": s("open: address"), "ref": {"type": "integer", "description": "click/type/key/scroll: element number [N] from the last read; type/key without it go where the cursor is"},
        "text": s("type: text that replaces the field's value"), "submit": {"type": "boolean", "description": "type: press Enter after"},
+       "irreversible": {"type": "boolean", "description": "click, key Enter/Delete, type with submit: always given. true: this press itself sends, posts, pays, orders or deletes something; false: it does not (saving, searching, opening, a draft, into the basket)"},
        "keys": s("key: e.g. Enter, Escape, Control+a"), "tab": {"type": "integer", "description": "switch: tab id from tabs"},
        "new_tab": {"type": "boolean", "description": "open: in another new tab"},
        "direction": {"type": "string", "enum": ["up", "down", "top", "bottom"], "description": "scroll"},
@@ -107,7 +110,7 @@ BUILTIN = [
        "gone": {"type": "boolean", "description": "wait: until the text or window is gone"},
        "seconds": {"type": "integer", "description": "wait/pointer: at most, default 10, max 60"}, "submit": {"type": "boolean", "description": "type: press Enter after"},
        "append": {"type": "boolean", "description": "type: keep what is in the field"},
-       "irreversible": {"type": "boolean", "description": "click, key Enter/Delete, type with submit: always given. true: this press itself sends, posts, pays, orders or deletes something; false: it does not"},
+       "irreversible": {"type": "boolean", "description": "click, key Enter/Delete, type with submit: always given. true: this press itself sends, posts, pays, orders or deletes something; false: it does not (saving, searching, opening, a draft, into the basket)"},
        "keys": s("key: e.g. Enter, ctrl+s, alt+F4, MediaPlayPause, MediaNext"), "times": {"type": "integer", "description": "key/scroll: repeat"},
        "button": {"type": "string", "enum": ["left", "right", "middle"], "description": "click with the real mouse; without it a button is pressed directly"},
        "double": {"type": "boolean", "description": "click: twice"},
