@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows: the agent downloads and unpacks files many times faster. PowerShell's progress bar, which nobody saw, slowed every
+  `Invoke-WebRequest` and `Expand-Archive`: 50 MB took 51 seconds instead of one.
 - Browser extension: two messages sent to a working agent at the same moment both reach it; the second could replace the first.
 
 ## 2.1.1

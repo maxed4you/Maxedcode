@@ -699,7 +699,9 @@ def bg_start(cmd):
             pre = r and psprep.explain(r[1])
             if pre:
                 return pre
-    cmd = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n$OutputEncoding = New-Object System.Text.UTF8Encoding $false\n"
+    # No progress bar: it makes downloads and unpacking many times slower (psprep.RUN).
+    cmd = ("$global:ProgressPreference = 'SilentlyContinue'\n"
+           "[Console]::OutputEncoding = [Text.Encoding]::UTF8\n$OutputEncoding = New-Object System.Text.UTF8Encoding $false\n"
            "try { [Console]::InputEncoding = $OutputEncoding } catch {}\n" + cmd)   # no BOM in piped stdin (psprep.RUN)
     d = HOME / "bg"
     d.mkdir(parents=True, exist_ok=True)

@@ -159,6 +159,9 @@ if ($__maxedcode_pe.Count) {
 # Exactly what the old one-line wrapper did, but around a scriptblock.
 RUN = r'''
 $global:LASTEXITCODE = 0
+# Nobody sees the progress bar, and drawing it makes PowerShell 5.1 many times slower: 50 MB with Invoke-WebRequest
+# took 51 s instead of 1, Expand-Archive of 1500 files 27 s instead of 5. Global: module functions read it there.
+$global:ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 # Text piped into a program (`"4 4" | python x.py`): PowerShell 5.1 encodes it with $OutputEncoding (ASCII:
 # Cyrillic became "?") and starts it with Console.InputEncoding's BOM, so the program read "﻿4 4".

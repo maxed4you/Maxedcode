@@ -240,5 +240,22 @@ class PersistentShellTests(unittest.TestCase):
         self.assertFalse(shadowing, "docs_for loop must not overwrite the flags() dict stored in f")
 
 
+class ProgressBarTests(unittest.TestCase):
+    """PowerShell 5.1 draws a progress bar nobody sees: 50 MB with Invoke-WebRequest took 51 s instead of 1."""
+
+    def test_no_progress_bar_on_any_way_a_command_runs(self):
+        async def exercise():
+            live = await runners.run_ps("$global:ProgressPreference")
+            once = await runners.run_ps("$global:ProgressPreference; cmd /c exit 0")
+            hid = runners.bg_start("$global:ProgressPreference").split()[2].rstrip(":")
+            return live, once, await runners.bg_wait(hid, 30)
+
+        try:
+            for out in asyncio.run(exercise()):
+                self.assertIn("SilentlyContinue", out)
+        finally:
+            shell.SHELL.stop()
+
+
 if __name__ == "__main__":
     unittest.main()
