@@ -269,11 +269,16 @@ class Acting(Clean):
 
     def test_scrolling_until_a_text(self):
         pages = [{i: item("Text", f"line {i}")} for i in range(9)]
-        with self.looks(*pages):
+        with self.looks(*pages), self.helper(scroll={"done": True}):       # without the mouse, where the program can
+            self.assertIn("scrolled to", c.scroll({"text": "LINE 3"}, True))
+        self.assertEqual(self.asked, ["scroll"] * 3)
+        self.wheel.assert_not_called()
+        with self.looks(*pages), self.helper():
             self.assertIn("scrolled to", c.scroll({"text": "LINE 3"}, True))
         self.assertEqual(self.wheel.call_count, 3)
-        with self.looks(*pages):
+        with self.looks(*pages), self.helper(scroll={"done": True, "end": True}):
             self.assertIn("the end", c.scroll({"text": "nowhere"}, True))
+        self.assertEqual(self.wheel.call_count, 3)
 
     def test_a_slider_takes_a_number(self):
         with self.looks({1: item("Slider", "Level", i="v")}), self.helper(set={"done": True}):

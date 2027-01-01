@@ -53,7 +53,7 @@ FEW = 3                                  # fewer controls than this: the window 
 STAYS = 120                              # s: a call that names no window goes on in the last action's
 APPEAR = 4.0                             # s to wait for a control that is named and not there yet
 LOCKED = 1.5                             # s for one that is there and disabled
-TURNS = 40                               # turns of the wheel until a text is found
+SCROLL = 30.0                            # s of scrolling until a text is found
 QUIET, SETTLE = 0.9, 2.5                 # s after an action: without any change; at most
 TERMINALS = {"windowsterminal.exe", "conhost.exe", "openconsole.exe", "powershell_ise.exe", "wezterm-gui.exe",
              "alacritty.exe", "mintty.exe", "putty.exe"}
@@ -654,7 +654,7 @@ def read(w, find=None):
     if not text:
         with suppress(OSError, ValueError, ImportError):
             text = "\n".join(f"seen {x['n']}" for x in recognized(w["hwnd"]) if want in x["n"].lower())
-    return head(w) + "\n" + cut(text or f"(nothing with {find!r} in this window; a list may load more as it is scrolled: do=scroll with text)", MAX_CHARS)
+    return head(w) + "\n" + cut(text or f"(nothing with {find!r} in this window; a long list has only its visible rows: do=scroll, text={find!r} goes through it)", MAX_CHARS)
 
 
 def screenshot(w):
@@ -1050,29 +1050,47 @@ def press_in(a, final):
 
 
 def scroll(a, final):
-    """With text: until it is in the window, or the window does not go on."""
-    w, before, _, at = aim(a, "scroll")
-    old = there()
-    hands.take_hands()
-    bring(w)
-    left, top, right, bottom = _rect(w["hwnd"])
-    x, y = at or ((left + right) // 2, (top + bottom) // 2)
-    guard_point(x, y, "scroll")
-    turn, want = 5 if a.get("direction") == "up" else -5, " ".join(str(a.get("text") or "").casefold().split())
+    """With text: until it is in the window, or the window does not go on. Without the mouse where the program can."""
+    w, before, item, at = aim(a, "scroll")
+    old, up = there(), a.get("direction") == "up"
+    mouse = bool(at and not item)        # a place in a picture: what lies under it is meant
+
+    def page():
+        """One page on; True when it was the end already."""
+        nonlocal mouse
+        if not mouse:
+            with suppress(OSError):
+                got = HELPER.ask({"do": "scroll", "hwnd": int(w["hwnd"]), "id": (item or {}).get("i") or "", "up": up})
+                if got.get("done"):
+                    return bool(got.get("end"))
+            mouse = True
+        hands.take_hands()
+        bring(w)
+        left, top, right, bottom = _rect(w["hwnd"])
+        x, y = at or ((left + right) // 2, (top + bottom) // 2)
+        guard_point(x, y, "scroll")
+        hands.wheel(x, y, 5 if up else -5)
+        return False
+
+    want = " ".join(str(a.get("text") or "").casefold().split())
     if not want:
-        hands.wheel(x, y, turn * times_of(a))
+        for _ in range(times_of(a)):
+            WATCH.check()
+            if page():
+                break
         return done("scrolled", before, old, a, final)
-    snap, still = before, 0
-    for _ in range(TURNS):
+    snap, still, until = before, 0, time.monotonic() + SCROLL
+    while time.monotonic() < until and still < 4:        # 4: a list that loads more at its end had half a second
+        WATCH.check()
         if any(want in line.casefold() for line in snap["lines"].values()):
             return done(f"scrolled to {a['text']!r}", before, old, a, final)
-        hands.wheel(x, y, turn)
+        end = page()
         time.sleep(0.15)
         last, snap = snap, look(w)
         still = still + 1 if last["lines"] == snap["lines"] else 0
-        if still > 3:                    # its end; a list that loads more had half a second
-            break
-    return f"Error: no {a['text']!r} {'up' if turn > 0 else 'down'} to {'the end' if still > 3 else 'here, and it goes on'}.\n{tell(snap, before)}"
+        if still == 2 and not end:       # it says that it scrolls and does not
+            mouse = True
+    return f"Error: no {a['text']!r} {'up' if up else 'down'} to {'the end' if still > 3 else 'here, and it goes on'}.\n{tell(snap, before)}"
 
 
 def wait(a):

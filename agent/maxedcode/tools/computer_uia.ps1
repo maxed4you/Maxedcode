@@ -5,6 +5,8 @@
 #     text: characters of a value
 # {"do": "reveal", "id": ID}  scrolls it into view -> {"done": bool}
 # {"do": "seek", "hwnd": N, "name": NAME}  a row a long list has not made yet, by its whole name -> {"done": bool}
+# {"do": "scroll", "hwnd": N, "id": ID, "up": bool}  a page of what ID is in ("" = of the biggest list or text), without the mouse
+#     -> {"done": bool, "end": it was at its end already}
 # {"do": "set", "id": ID, "value": N}  a slider -> {"done": bool}
 # {"do": "press", "id": ID}  presses it without the mouse -> {"done": pattern used, "" when it has none}
 # {"do": "value", "id": ID}  ("" = the focused one) -> {"v": text, "p": password, "known": bool, "t": type}
@@ -189,6 +191,34 @@ function Find-Row($hwnd, $name) {
     @{ done = $false }
 }
 
+$Scroll = [Windows.Automation.ScrollPattern]
+function Get-Scroll($e) {
+    $pattern = $null
+    if ($e.TryGetCurrentPattern($Scroll::Pattern, [ref]$pattern) -and $pattern.Current.VerticallyScrollable) { $pattern }
+}
+
+function Step-Page($ask) {
+    $it = Get-Live $ask.id
+    $found = $null
+    if ($it) {
+        $up = [Windows.Automation.TreeWalker]::ControlViewWalker
+        for ($e = $it.e; $e -and -not $found; $e = $up.GetParent($e)) { $found = Get-Scroll $e }
+    }
+    else {
+        $can = New-Object Windows.Automation.PropertyCondition($Scroll::VerticallyScrollableProperty, $true)
+        $size = 0
+        foreach ($e in $A::FromHandle([IntPtr][int64]$ask.hwnd).FindAll([Windows.Automation.TreeScope]::Subtree, (New-Object Windows.Automation.AndCondition($can, $shown)))) {
+            $b = $e.Current.BoundingRectangle
+            if (-not $b.IsEmpty -and $b.Width * $b.Height -gt $size) { $got = Get-Scroll $e; if ($got) { $found = $got; $size = $b.Width * $b.Height } }
+        }
+    }
+    if (-not $found) { return @{ done = $false } }
+    $at = $found.Current.VerticalScrollPercent
+    $end = if ($ask.up) { $at -le 0.01 } else { $at -ge 99.99 }
+    if (-not $end) { $found.ScrollVertical($(if ($ask.up) { 'LargeDecrement' } else { 'LargeIncrement' })) }
+    @{ done = $true; end = $end }
+}
+
 function Set-Level($id, $value) {
     $pattern = $null
     if ($null -eq ($it = Get-Live $id) -or -not $it.e.TryGetCurrentPattern($Range::Pattern, [ref]$pattern) -or $pattern.Current.IsReadOnly) { return @{ done = $false } }
@@ -263,6 +293,7 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             'value' { Get-Value $ask.id }
             'reveal' { Show-Element $ask.id }
             'seek' { Find-Row $ask.hwnd $ask.name }
+            'scroll' { Step-Page $ask }
             'set' { Set-Level $ask.id $ask.value }
             'apps' { Get-Apps }
             'ocr' { Read-Picture $ask.path }
