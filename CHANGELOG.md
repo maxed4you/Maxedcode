@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.1
+
+- Before it sends, pays, posts or deletes something in a program or on a web page, the agent asks you, in every mode, Auto too. The
+  question names the button (and the page), in the window, the terminal, the browser's side panel and aloud. With nobody to ask, it
+  does not press.
+- Desktop control works for typed requests too, without the voice installed: Settings -> Tools -> Computer, or `/computer on`. It is
+  off until you turn it on; who had it on keeps it. The agent knows which windows are open (a cloud model is not told).
+- You can go on working beside it: the window you work in stays in front, and fields elsewhere are filled without your keyboard.
+  Two chats no longer type into each other's windows: one at a time has the mouse and keyboard.
+- "What is this?": put the mouse on something and ask, typed or aloud.
+- Password managers are never read, used or photographed; the list is in Settings -> Tools -> Computer. Nothing is pressed in the
+  Start menu.
+- Voice: a pause after a word that only leads on ("open the file and ...") no longer ends the phrase, in 32 languages.
+
 ## 2.2.0
 
 - CLAUDE.md and AGENTS.md are read whole as far as the model's window allows (about 65,000 characters at 128k of context). Only the
