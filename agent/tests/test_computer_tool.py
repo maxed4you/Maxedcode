@@ -221,7 +221,8 @@ class Acting(Clean):
         super().setUp()
         self.w, self.asked, self.pressed = win(5, "x", "x.exe"), [], []
         for name, fake in (("bring", lambda w: None), ("there", lambda: [5]), ("guard_point", lambda *a: 5), ("window_of", lambda a, do: self.w),
-                           ("done", lambda what, *a: what), ("press", lambda keys, *a: self.pressed.append(keys)), ("_rect", lambda h: (0, 0, 100, 100))):
+                           ("done", lambda what, *a: what), ("press", lambda keys, *a: self.pressed.append(keys)), ("_rect", lambda h: (0, 0, 100, 100)),
+                           ("at_work", lambda w: 0)):
             p = patch.object(c, name, fake)
             p.start()
             self.addCleanup(p.stop)
@@ -650,7 +651,7 @@ class Calls(Clean):
             return answer
         rules = {"allow": [], "deny": [], "ask": []}
         both = {"do": "steps", "steps": [{"do": "type", "control": "Message", "text": "hi", "window": "x"}, send]}
-        with patch.dict(c.SEEN, {"items": {2: item("Button", "Отправить")}}), patch.object(permissions, "load", lambda: rules), patch.object(c, "act", act), \
+        with patch.dict(c.SEEN, {"items": {2: item("Button", "Отправить")}}), patch.object(permissions, "load", lambda: rules), patch.object(c, "act", act), patch.object(c, "WINDOWS", True), \
                 patch.multiple(headless, APPROVE_MODE="", WINDOW_MODE="auto", APPROVAL_DIR="x", YES=False, ask_window=ask, plan_mode=lambda: False, out=lambda *a: None):
             def call(a):
                 return asyncio.run(headless.exec_tool("computer", dict(a), "s"))
