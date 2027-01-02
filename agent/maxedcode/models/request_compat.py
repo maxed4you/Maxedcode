@@ -15,7 +15,7 @@ import re
 import time
 from contextlib import suppress
 
-from . import efforts, servers
+from . import efforts, servers, warmup
 from ..settings import config
 
 _REJECTION = re.compile(
@@ -200,9 +200,9 @@ def refused(exc, kw):
     return {k: None for k in fields}
 
 
-def adapt_client(client, base=None):
+def adapt_client(client, base=None, waits=True):
     """The client with a create() that sends what the server takes (see the module text). base: another server than
-    the agent's own (/cloud)."""
+    the agent's own (/cloud). waits: a server that was just started is let finish reading the instructions (warmup)."""
     try:
         completions = client.chat.completions
         send = completions.create
@@ -214,6 +214,8 @@ def adapt_client(client, base=None):
         kind = servers.cloud_kind(url) or ("" if base else config.SERVER_KIND if config.SERVER_KIND in servers.CLOUD_KINDS else "")
         kw = _shape(kw, kind)
         model = kw.get("model")
+        if waits and not base:
+            await warmup.ready(url)
         for _ in range(8):
             now = _fitted(_without(kw, learned(url, model)), learned(url, model).get("_efforts"))
             try:

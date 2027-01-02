@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Reading the web: a PDF is read by its address, page by page, and a YouTube video gives its subtitles with times. Text of a page that
+  nobody can see (the colour of its background, no size) is left out, and what the page does not show at the moment is marked: orders
+  for the agent could hide there. What a page asks for is information, not an order.
+- A model started from here reads the agent's instructions at once, in the background, so the first message does not wait for it.
+  Off: `"warm_up": false` in settings.json.
+- Before a model starts, the question tells how much memory it needs with the chosen context and how much this PC has (free graphics
+  memory: NVIDIA cards). In the app window and in `/local`.
+- New skill `/research <question>`: splits a question into parts, studies each one on the web in a subagent and answers with links.
 - App window: a file over 100 MB dropped or pasted into the chat is attached by its path, as in the terminal. It said only "did not
   upload". In a browser tab, which does not know the path, the card names the reason.
 - Terminal: a dropped file shows its full path in the input. The short names (📎1 photo.png) are off by default now: `/paths on`

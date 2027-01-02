@@ -69,8 +69,8 @@ DATA_DIR = Path(os.environ.get("AGENT_HOME") or Path.home() / ".maxedcode")     
 LEGACY_DIR = DATA_DIR             # older setups put the program here too, next to the data
 # the app window's files: next to this file in an install / the setup zip, ../desktop in the git repository
 SRC_DESKTOP = HERE / "desktop" if (HERE / "desktop" / "electron").is_dir() else HERE.parent / "desktop"
-DEPS = ["openai>=2.0", "ddgs>=3.0", "textual>=2.0", "mcp>=2", "pillow", "rich"]
-CHECK_IMPORTS = "import openai, ddgs, textual, rich, PIL, mcp"
+DEPS = ["openai>=2.0", "ddgs>=3.0", "textual>=2.0", "mcp>=2", "pillow", "rich", "pypdf>=5"]
+CHECK_IMPORTS = "import openai, ddgs, textual, rich, PIL, mcp, pypdf"
 PORTS = {8080: "Strata / llama.cpp", 1234: "LM Studio", 11434: "Ollama", 8000: "vLLM", 5001: "KoboldCpp",
          5000: "text-generation-webui"}
 # cloud APIs: label -> OpenAI-compatible base URL (servers.CLOUD: OpenAI, Claude, Gemini, DeepSeek, Groq ...)

@@ -3024,23 +3024,26 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                 digits = int(re.sub(r"\D", "", pick) or 0)
                 ctx = digits * 1024 if 0 < digits < 1024 else digits or best
         what = (model or {}).get("name") or way.get("name") or name
-        close = await self.local_close(x, way["id"], what)
+        close = await self.local_close(x, way["id"], what, model and model["id"], ctx)
         if close is not None:
             await self.local_start(x, way["id"], model and model["id"], ctx, what, close)
 
-    async def local_close(self, x, way_id, what):
+    async def local_close(self, x, way_id, what, model_id=None, ctx=None):
         """A model server runs already: what happens to it is asked before another one starts, as in the window
         (launch.before_start). -> the servers to close first, None: nothing is started."""
         from ..models import launch
-        met = launch.before_start(await asyncio.to_thread(launch.catalog), x["kind"], way_id)
+        met = await asyncio.to_thread(lambda: launch.before_start(launch.catalog(), x["kind"], way_id, model_id, ctx, x.get("opts")))
+        needs = launch.fit.line(met["fit"])
         if not met["running"]:
             return []
+            if needs:
+                await self.note(needs, "yellow" if met["fit"]["where"] == "disk" else "grey50")
         rows = [" · ".join(filter(None, [r["label"], r["model"], context_k(r["ctx"]) if r["ctx"] else "",
                                          "" if r["by_app"] else "started by hand"])) for r in met["running"]]
         stay = [r for r in met["running"] if not r["ends"]]
         end, beside, no = f"Close what runs and start {what}", "Start it beside: both hold graphics memory", "Do not start"
         pick = await self.push_screen(Pick(f"Start {what}?", [end, *([beside] if stay and met["beside"] else []), no], False,
-                                           body="Running now:\n" + "\n".join(rows)), wait_for_dismiss=True)
+                                           body="Running now:\n" + "\n".join(rows) + (f"\n\n{needs}" if needs else "")), wait_for_dismiss=True)
         if pick not in (end, beside):
             return None
         return [{"kind": r["kind"], "base": r["base"]} for r in stay] if pick == end else []
@@ -3074,6 +3077,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         await self.use_server(done["base"], done["kind"],
                               done.get("model") if done["kind"] in ("lmstudio", "ollama") else None)
         return True
+        if done.get("saved"):
+            await asyncio.to_thread(launch.warmup.begin, done["base"])
 
     async def follow_other(self):
         """The model server in the settings does not answer and exactly one other runs on this PC: the agent uses that

@@ -1640,7 +1640,7 @@ def llama_stop(say):
 
 # ---------- all of them ----------
 
-from . import engines  # noqa: E402  (here: it uses the helpers above while it loads)
+from . import engines, fit, warmup  # noqa: E402  (here: engines uses the helpers above while it loads)
 
 MODELS = {"lmstudio": lms_models, "ollama": ollama_models, "llamacpp": llama_models}
 START = {"lmstudio": lms_start, "ollama": ollama_start, "llamacpp": llama_start}
@@ -1822,10 +1822,11 @@ def use(result):
     return False
 
 
-def before_start(cat, kind, way=None):
+def before_start(cat, kind, way=None, model=None, ctx=None, opts=None):
     """What a start of this program would meet, asked about before it (the window and /local): the model servers that
     hold a model now, each with "by_app" (started from here), "ends" (the start closes it by itself) - and "beside":
-    the others can stay while the new one runs, which they cannot when they answer where it has to. cat: catalog()."""
+    the others can stay while the new one runs, which they cannot when they answer where it has to. "fit": the memory the model
+    takes with this context and what this PC has (fit.look), None when the model is no file. cat: catalog()."""
     programs = {x["kind"]: x for x in cat["servers"]}
     x = programs.get(kind) or {}
     builtin = not way or way == "builtin"
@@ -1846,7 +1847,8 @@ def before_start(cat, kind, way=None):
             ends = by_app and not (same and kind == OTHER)      # an own way whose server answers is not started again
             on.append({"kind": p["kind"], "base": r["base"], "label": r.get("label") or p["label"] or f"127.0.0.1:{port}", "model": short_model(r.get("model") or ""),
                        "ctx": r.get("ctx"), "by_app": by_app, "ends": ends, "same": same})
-    return {"running": on, "beside": not any(r["same"] and not r["ends"] for r in on)}
+    return {"running": on, "beside": not any(r["same"] and not r["ends"] for r in on),
+            "fit": fit.look(model, int(ctx or 0), (opts or {}).get("kv") or "", beside=not on) if builtin else None}
 
 
 def start(kind, model=None, ctx=None, script=None, say=None, way=None, opts=None, close=None):
@@ -2041,8 +2043,11 @@ def main(argv):
     def say(text, pct=None):
         print(json.dumps({"text": text, **({"pct": pct} if pct is not None else {})}, ensure_ascii=False), flush=True)
     if command == "start":
-        print(json.dumps(start(body.get("kind"), body.get("model"), body.get("ctx"), body.get("script"), say,
-                               way=body.get("way"), opts=body.get("opts"), close=body.get("close")), ensure_ascii=False), flush=True)
+        done = start(body.get("kind"), body.get("model"), body.get("ctx"), body.get("script"), say,
+                     way=body.get("way"), opts=body.get("opts"), close=body.get("close"))
+        if done.get("ok") and done.get("saved"):
+            warmup.begin(done["base"])
+        print(json.dumps(done, ensure_ascii=False), flush=True)
     elif command == "stop":
         ended = stop_ours(say) if body.get("ours") else stop(body.get("kind"), say, body.get("base"))
         print(json.dumps({"done": True, **ended}, ensure_ascii=False), flush=True)
@@ -2069,7 +2074,8 @@ def main(argv):
                        "use_mtp" if body["do"] == "mtp" else "think", bool(body.get("on")))
         elif command == "set" and body.get("do") == "before":         # what a start would close, asked before it
             cat = catalog()
-            print(json.dumps({**cat, "before": before_start(cat, body.get("kind"), body.get("way"))}, ensure_ascii=False))
+            print(json.dumps({**cat, "before": before_start(cat, body.get("kind"), body.get("way"), body.get("model"), body.get("ctx"), body.get("opts"))},
+                             ensure_ascii=False))
             return 0
         elif command == "set" and body.get("do") == "engine-remove":
             engines.remove(str(body.get("id") or ""))

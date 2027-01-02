@@ -8,6 +8,7 @@ effect as abort on a signal.
 import asyncio
 import gzip
 import html
+import io
 import json
 import re
 import threading
@@ -34,7 +35,7 @@ with suppress(Exception):
 from ..settings.config import FETCH_MAX_CHARS, FETCH_TIMEOUT, NO_FETCH_TIMEOUT, SETTINGS, WEB_SEARCH_ENGINES
 from ..shelltool import POSIX
 from ..util import clip, save_full
-from . import webfind
+from . import hidden, webfind, youtube
 
 OPEN = {}          # url -> response, so an outside cancel can close it
 # Asked at once; the answers are merged. One after another with ddgs's own "auto" first, a search waited 2 s for an engine that
@@ -49,6 +50,8 @@ PASSAGE_CHARS = 700            # of one page
 PAGE_KEEP = 600                # seconds a page is kept: a second question to it costs no download
 SEARCH_CHARS = 7000            # of one answer
 PAGES = {}                     # url -> (time, text, links as html)
+PDF_MAX_BYTES = 60_000_000     # a PDF is read whole or not at all
+PDF_SECONDS = 20.0             # its pages after that are left out (a page takes about 0.1 s)
 FETCH_MAX_BYTES = 10_000_000   # a page body at most; an endless or huge response no longer fills memory
 TEXT_TYPES = ("json", "xml", "html", "javascript", "ecmascript", "yaml", "toml", "csv", "markdown", "x-sh",
               "x-python", "x-www-form-urlencoded")
@@ -110,9 +113,13 @@ def _text(raw):
     return re.sub(r"\x00(\d+)\x00", lambda m: blocks[int(m.group(1))], t) if blocks else t
 
 
+UNSEEN = "[This page also holds text that its readers cannot see (the colour of the background, no size). It was left out.]"
+
+
 def _clean(raw):
     title = re.search(r"(?is)<title\b[^>]*>(.*?)</title>", raw)
     title = re.sub(r"\s+", " ", html.unescape(title.group(1))).strip() if title else ""
+    raw, unseen = hidden.drop_hidden(raw)
     body = _DROP.sub(" ", re.sub(r"(?is)<head\b.*?</head>", " ", raw, count=1))
     full = _text(body)
     region = _region(body)
@@ -121,7 +128,8 @@ def _clean(raw):
         # A JS shell's <main> holds almost nothing: then the whole page is the better guess.
         if len(part) >= min(1500, len(full) // 3):
             full = part
-    return f"{title}\n{full}" if title and not full.startswith(title[:40]) else full
+    full = f"{title}\n{full}" if title and not full.startswith(title[:40]) else full
+    return full + (f"\n{UNSEEN}" if unseen else "")
 
 
 # A model page on Hugging Face is a JS app: the text holds only navigation. The API returns the same
@@ -270,6 +278,30 @@ async def search(query):
     return f"Nothing found for: {query}. Try 2-4 different words (English names), or fetch_url the official site."
 
 
+def _pdf(data, seconds=PDF_SECONDS):
+    """The text of a PDF, page by page, or a line that starts with "Error"."""
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return ""
+    try:
+        until, out = time.monotonic() + seconds, []
+        reader = PdfReader(io.BytesIO(data))
+        for n, page in enumerate(reader.pages, 1):
+            if time.monotonic() > until:
+                out.append(f"[pages {n}-{len(reader.pages)} were not read: it took too long]")
+                break
+            text = (page.extract_text() or "").strip()
+            if text:
+                out.append(f"[page {n}]\n{text}")
+        total = len(reader.pages)
+    except Exception as e:              # broken, or locked with a password
+        return f"Error: fetch got a PDF that cannot be read: {type(e).__name__}: {str(e)[:200]}"
+    if not out:
+        return f"Error: fetch got a PDF of {total} pages without text: they are pictures (a scan)."
+    return f"[PDF, {total} pages]\n" + "\n".join(out)
+
+
 def _not_text(headers):
     """The Content-Type when the body is not text (PDF, archive, image, binary), else ""."""
     ctype = (headers.get("Content-Type") or "").split(";")[0].strip().lower()
@@ -295,6 +327,11 @@ def _get(u, timeout=None, key=None):
         OPEN[key] = resp
     try:
         ctype = _not_text(resp.headers)
+        if ctype == "application/pdf" or ctype and urllib.parse.urlsplit(u).path.lower().endswith(".pdf"):
+            data = resp.read(PDF_MAX_BYTES + 1)
+            text = _pdf(data, min(PDF_SECONDS, timeout or PDF_SECONDS)) if len(data) <= PDF_MAX_BYTES and b"%PDF" in data[:1024] else ""
+            if text:
+                return text
         if ctype:
             size = resp.headers.get("Content-Length") or "unknown"
             if POSIX:
@@ -315,6 +352,15 @@ def _get(u, timeout=None, key=None):
             resp.close()
 
 
+def _post(u, body, agent):
+    """The answer of an address to a JSON body, or a line that starts with "Error"."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, data=body.encode(), headers={"Content-Type": "application/json", "User-Agent": agent}), timeout=15) as resp:
+            return _decode(resp.read(FETCH_MAX_BYTES), resp.headers)
+    except Exception as e:
+        return f"Error: fetch failed: {type(e).__name__}: {e}"
+
+
 def _page(url, timeout=None, key=None):
     """(text of a page, its html for the links). Kept for PAGE_KEEP seconds: search opens the top pages, and a question to
     one of them, or a second question, is answered without a download."""
@@ -322,12 +368,13 @@ def _page(url, timeout=None, key=None):
     kept = PAGES.get(url)
     if kept and time.monotonic() - kept[0] < PAGE_KEEP:
         return kept[1], kept[2]
-    text, raw = webfind.known_site(url, lambda u: _get(u, timeout, key)), ""
+    get = lambda u: _get(u, timeout, key)
+    text, raw = webfind.known_site(url, get) or youtube.read(url, get, _post), ""
     if text is None:
         raw = _get(url, timeout, key)
         if raw.startswith("Error: fetch"):
             return raw, ""
-        # JSON (API responses) doesn't go through HTML cleanup
+        # JSON (API responses) and a PDF's text don't go through HTML cleanup
         text = raw if raw.lstrip()[:1] in "[{" or not re.search(r"<\w+[^>]*>", raw[:5000]) else _clean(raw)
     while len(PAGES) >= 40:
         PAGES.pop(next(iter(PAGES)), None)

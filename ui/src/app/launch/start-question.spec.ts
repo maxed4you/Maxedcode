@@ -13,7 +13,8 @@ import { StartQuestion } from './start-question';
 
 const REQUEST = { kind: 'auto:basalt', label: 'Basalt', name: 'Qwen4-35B', way: 'builtin', model: 'D:\\q.basalt', ctx: 131072, opts: {} };
 const BY_HAND = { kind: 'auto:basalt', label: 'Basalt', model: 'Glimmer', ctx: 262144, base: 'http://127.0.0.1:8080/v1', by_app: false, ends: false };
-const TEXTS = { 'start.ask': 'Start {what}?', 'start.now': 'Running now:', 'start.cutsAnswer': 'cuts the answer', byHand: 'started by hand' };
+const TEXTS = { 'start.ask': 'Start {what}?', 'start.now': 'Running now:', 'start.cutsAnswer': 'cuts the answer', byHand: 'started by hand',
+  'start.fit': 'needs {weights} + {context}', 'start.fitModel': 'needs {weights}', 'start.fitFree': 'free {graphics}, {memory}' };
 
 describe('StartQuestion', () => {
   let asked: DialogData[];
@@ -37,6 +38,16 @@ describe('StartQuestion', () => {
     expect(await start({ running: [], beside: true }, '')).toBe(false);
     expect(asked[0].title).toBe('Start Qwen4-35B · 128K?');
     expect(started()).toEqual([]);
+  });
+
+  it('tells the memory the model needs, when it is known', async () => {
+    const fit = { weights: 46.2, context: 2.7, graphics: 11.3, memory: 18.4, free: true, where: 'disk' as const };
+    await start({ running: [], beside: true, fit }, 'cancel');
+    expect(server.posted[0].body).toMatchObject({ do: 'before', model: 'D:\\q.basalt', ctx: 131072 });
+    expect(asked[0].content).toBe('start.nothing\n\nneeds 46.2 + 2.7\nfree 11.3, 18.4\nstart.fit.disk');
+    TestBed.resetTestingModule();
+    await start({ running: [BY_HAND], beside: true, fit: { ...fit, context: null, graphics: null, where: '' } }, 'cancel');
+    expect(asked[0].content).toMatch(/start\.both\n\nneeds 46\.2$/);
   });
 
   it('a model started by hand is closed only when that is chosen', async () => {

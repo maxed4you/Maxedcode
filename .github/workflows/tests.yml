@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: python -m pip install -q "openai>=2.0" "ddgs>=3.0" "textual>=2.0" "mcp>=2" pillow rich pytest
+        run: python -m pip install -q "openai>=2.0" "ddgs>=3.0" "textual>=2.0" "mcp>=2" pillow rich "pypdf>=5" pytest
       - name: Run the test suites
         if: runner.os == 'Windows'
         shell: pwsh
@@ -101,7 +101,7 @@ jobs:
           MAXEDCODE_SRC="$GITHUB_WORKSPACE" MAXEDCODE_YES=1 MAXEDCODE_ARGS="--dir $dir --base-url 127.0.0.1:8080" sh install.sh
           test -x "$dir/program/bin/maxed"
           test -f "$dir/README.txt"
-          "$dir/program/.venv/bin/python" -c "import openai, ddgs, textual, rich, PIL, mcp"
+          "$dir/program/.venv/bin/python" -c "import openai, ddgs, textual, rich, PIL, mcp, pypdf"
           test -L "$HOME/.local/bin/maxed" || test -x "$HOME/.local/bin/maxed"
           if [ "$RUNNER_OS" = "macOS" ]; then
             test -x "$HOME/Applications/maxedcode.app/Contents/MacOS/maxedcode"

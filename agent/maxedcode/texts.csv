@@ -752,6 +752,13 @@ byHandSub,Not started from here: a start from here closes it only when you say s
 willClose,"Closes {x}, started from here",Закроет {x} — запущен отсюда
 start.ask,Start {what}?,Запустить {what}?
 start.nothing,No other model runs now. The agent switches to this one once it is loaded.,"Других моделей сейчас не запущено. Агент переключится на эту, когда она загрузится."
+start.fit,"Needs about {weights} GB, and up to {context} GB for the context.","Нужно около {weights} ГБ и до {context} ГБ на контекст."
+start.fitModel,Needs about {weights} GB and more for the context.,Нужно около {weights} ГБ и ещё память на контекст.
+start.fitFree,"Free: {graphics} GB of graphics memory, {memory} GB of main memory.","Свободно: {graphics} ГБ видеопамяти, {memory} ГБ оперативной."
+start.fitAll,"This PC has {graphics} GB of graphics memory and {memory} GB of main memory.","На этом компьютере {graphics} ГБ видеопамяти и {memory} ГБ оперативной."
+start.fit.gpu,It fits on the graphics card.,Поместится в видеокарту.
+start.fit.split,A part stays in the main memory: slower than on the graphics card alone.,"Часть останется в оперативной памяти: медленнее, чем целиком в видеокарте."
+start.fit.disk,"It is more than both: what does not fit is read from the disk, which is slow, or the model does not start.","Это больше, чем есть: остальное будет читаться с диска, это медленно, или модель не запустится."
 start.now,Running now:,Сейчас работает:
 start.cutsAnswer,The agent is answering in a chat: closing the model cuts the answer off.,"Агент сейчас отвечает в чате: если закрыть модель, ответ прервётся."
 start.both,"Started beside, both hold graphics memory: it may not be enough.","Если запустить рядом, видеопамять займут обе: её может не хватить."

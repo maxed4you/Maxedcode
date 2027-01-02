@@ -7,6 +7,7 @@ import { DialogButtonData } from '../shared/modal/interfaces/dialog-button-data'
 import { ModalService } from '../shared/modal/modal';
 import { Toasts } from '../shared/toast/toasts';
 import { BeforeStart } from './interfaces/before-start';
+import { MemoryFit } from './interfaces/memory-fit';
 import { StartRequest } from './interfaces/start-request';
 import { Launcher } from './launcher';
 
@@ -32,7 +33,7 @@ export class StartQuestion {
     if (this.asking() || this.launcher.busy()) return false;
     this.asking.set(true);
     try {
-      const answer = await this.launcher.change({ do: 'before', kind: request.kind, way: request.way });
+      const answer = await this.launcher.change({ do: 'before', kind: request.kind, way: request.way, model: request.model, ctx: request.ctx, opts: request.opts });
       if (!answer.before) {
         this.toasts.show(answer.error || this.language.text('opFailed'), 4000);
         return false;
@@ -62,18 +63,30 @@ export class StartQuestion {
     const t = (key: string, values?: Record<string, string | number>) => this.language.text(key, values);
     const title = t('start.ask', { what: request.name + (request.ctx ? ' · ' + contextLabel(request.ctx) : '') });
     const cancel: DialogButtonData = { name: t('cancel'), action: () => 'cancel' };
+    const needs = this.needs(before.fit);
     if (!before.running.length) {
-      return this.modal.openModal<string>({ title, content: t('start.nothing'), buttons: [cancel, { name: t('runStart'), kind: 'main', action: () => 'start' }] });
+      return this.modal.openModal<string>({ title, content: [t('start.nothing'), ...needs].join('\n'), buttons: [cancel, { name: t('runStart'), kind: 'main', action: () => 'start' }] });
     }
     const beside = before.beside && before.running.some((one) => !one.ends);
     const cutsAnswer = this.cutsAnswer(before.running.map((one) => one.base));
     const lines = [t('start.now'), ...before.running.map((one) => '• ' + this.describe(one))];
     if (cutsAnswer) lines.push('', t('start.cutsAnswer'));
     if (beside) lines.push('', t('start.both'));
+    lines.push(...needs);
     // an answer is being written with it: Enter does not close it
     const close: DialogButtonData = { name: t('start.close'), kind: cutsAnswer ? 'danger' : 'main', action: () => 'close' };
     const buttons = beside ? [close, { name: t('start.beside'), action: () => 'start' }, cancel] : [cancel, close];
     return this.modal.openModal<string>({ title, content: lines.join('\n'), buttons });
+  }
+
+  /** The lines about memory, after an empty one; none when nothing is known. */
+  private needs(fit: MemoryFit | null | undefined): string[] {
+    if (!fit) return [];
+    const { weights, context, graphics, memory } = fit;
+    const lines = ['', context === null ? this.language.text('start.fitModel', { weights }) : this.language.text('start.fit', { weights, context })];
+    if (graphics !== null && memory !== null) lines.push(this.language.text(fit.free ? 'start.fitFree' : 'start.fitAll', { graphics, memory }));
+    if (fit.where) lines.push(this.language.text('start.fit.' + fit.where));
+    return lines;
   }
 
   private describe(one: BeforeStart['running'][number]): string {

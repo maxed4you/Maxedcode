@@ -472,7 +472,7 @@ class WebAppStressTests(unittest.TestCase):
         with ThreadPoolExecutor(6) as pool:
             list(pool.map(heavy_one, heavy * ROUNDS))
         met = a.api("POST", "/api/launch", {"do": "before", "kind": "llamacpp", "way": "builtin"})[1]["before"]
-        self.assertEqual(sorted(met), ["beside", "running"])         # asked before every start in the window
+        self.assertEqual(sorted(met), ["beside", "fit", "running"])         # asked before every start in the window
         # writes that went where they should: the temp home
         self.assertTrue(list(self.work.glob("t*.txt")) and list(self.work.glob("d*")))
         status, data = a.api("POST", "/api/new-project", {"name": f"stress-{uid}"})

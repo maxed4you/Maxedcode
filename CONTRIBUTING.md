@@ -17,7 +17,7 @@ Remove anything private (paths, keys, code) before you attach it.
 ```
 git clone https://github.com/maxed4you/Maxedcode
 cd Maxedcode\agent
-pip install "openai>=2.0" "ddgs>=3.0" "textual>=2.0" "mcp>=2" pillow rich
+pip install "openai>=2.0" "ddgs>=3.0" "textual>=2.0" "mcp>=2" pillow rich "pypdf>=5"
 python local_agent.py              # the CLI from source
 python local_agent.py --app        # the app's server
 python run_all_tests.py            # all test suites (a few minutes)

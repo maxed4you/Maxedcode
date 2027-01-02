@@ -13,6 +13,11 @@
       "description": "Version of this file's layout, for updates. Leave it as it is.",
       "default": 1
     },
+    "warm_up": {
+      "description": "A model started from here reads the agent's instructions at once, so the first message does not wait for it.",
+      "type": "boolean",
+      "default": true
+    },
     "max_turns": {
       "description": "Most steps of one turn without a terminal (the window, --print).",
       "type": "integer",

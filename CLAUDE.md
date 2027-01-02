@@ -274,6 +274,11 @@ agent/
    │  ├─ engines.py         own engines of the launcher (launch.json "engines"; kind "eng:<id>", "auto:<recipe>" = found on
    │  │                     the disks): RECIPES (Basalt, KoboldCpp, llama-server) by file name, else flags from --help; a
    │  │                     command template with {exe} {model} {ctx} {port} runs hidden with a log on a free port, a command
+   │  ├─ fit.py             the memory a model file takes with a context (GGUF / Basalt header) and what this PC has; told in the
+   │  │                     question before a start (before_start "fit"), never stops one
+   │  ├─ warmup.py          after a start from here a process of its own sends system + tools as a 1-token request, so the first message
+   │  │                     finds them read; requests meanwhile wait for it (adapt_client -> ready; HOME/warmup.json). Its request must
+   │  │                     begin as a chat's first one does (test_warmup.py compares them)
    │  │                     without {model} runs as it is in its own window and its address is the new port that answers
    │  │                     (new_server); remember(base) = how a running server was started (its process chain). Window:
    │  │                     POST /api/launch {do: inspect|engine-save|engine-remove|remember}; CLI /local add <path>
@@ -327,7 +332,8 @@ agent/
    │  ├─ code_mode.py    restricted AST interpreter of Python over the tool registry (no exec)
    │  ├─ fs.py           read_file (+folder overview, LRU cache), edit_file/patch/apply_diff/write_file, grep, diff; after writing .py — ast.parse + ruff/pyflakes
    │  ├─ runners.py      powershell (120 s timeout), py_run (60 s), background tasks bg_* with auto-notification on completion
-   │  ├─ web.py          web_search (ddgs), fetch_url
+   │  ├─ web.py          web_search (ddgs), fetch_url (PDF: pypdf; youtube.py: a video's subtitles; hidden.py: text of a page nobody
+   │  │                  can see goes, text not shown now is marked; only what is sure: an unknown background hides nothing)
    │  ├─ computer.py     the user's Windows desktop (`computer_tool`, off by default): windows as text through UI
    │  │                  Automation (computer_uia.ps1; a window without controls: Windows' own OCR). A step of the model costs
    │  │                  seconds, a look 20-300 ms, so the tool looks itself: an action answers with what changed (settle, tell),
