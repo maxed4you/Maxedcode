@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.2
 
 - Ultra reviews every change now. Only a task split into parts had a reviewer; a task done in one go ended without one. Before such a
   turn ends, a reviewer that sees only your request and the changes looks for defects. The agent checks each claim, fixes the real

@@ -1,6 +1,6 @@
 {
   "name": "maxedcode",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "description": "Open-source coding agent for local and OpenAI-compatible models with 128k+ context, including NVIDIA NIM. Terminal CLI, desktop app, and browser extension for Windows, macOS, and Linux.",
   "keywords": [
     "ai",
