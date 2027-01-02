@@ -220,6 +220,10 @@ class InputTests(AppCase):
         async def body(app, pilot):
             p = app.query_one(Prompt)
             p.insert_dropped([shot])
+            self.assertEqual(p.text.strip(), f'"{shot}"')       # the full path unless asked otherwise
+            p.text = ""
+            await app.command("/paths on")
+            p.insert_dropped([shot])
             self.assertEqual(p.text.strip(), "📎1 my shot.png")
             app.save_session(index=False)
             self.assertIn(str(shot), json.loads(app.sess_path.read_text(encoding="utf-8"))["draft"]
@@ -241,7 +245,9 @@ class InputTests(AppCase):
 
     def test_saved_session_has_paths_not_chips(self):
         async def body(app, pilot):
-            chip = app.register_drop(str(TMP / "proj" / "a.png"))
+            with patch.dict(appmod.SETTINGS, {"short_paths": True}):
+                chip = app.register_drop(str(TMP / "proj" / "a.png"))
+            self.assertIn("📎", chip)
             app._session_queue = [(app.sid, "see " + chip)]
             app.query_one(Prompt).text = "draft " + chip
             app.save_session(index=False)

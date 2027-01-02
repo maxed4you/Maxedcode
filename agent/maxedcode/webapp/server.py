@@ -74,7 +74,7 @@ def effort_list():
 RUNS = {}                     # session id -> running turn (Run)
 PTYS = {}                     # terminal id -> {"pty": Pty, "cwd": folder}: the side panel's terminals
 RUNS_LOCK = threading.Lock()
-UPLOAD_LIMIT = 100_000_000      # one dropped or pasted file
+UPLOAD_LIMIT = 100_000_000      # one dropped or pasted file (the page attaches a bigger one by its path: upload-limit.ts)
 ATTACHMENTS = Path.home() / ".maxedcode-app" / "attachments"
 ARCHIVED = Path.home() / ".maxedcode-app" / "archived.json"   # the window's archived chats (ids); the files stay
 TOOL_CHARS = 30_000           # a tool result shown in a card (the model saw maxedcode's own clip)

@@ -702,8 +702,8 @@ class Prompt(TextArea):
         return len(text)
 
     def insert_dropped(self, paths) -> None:
-        """Files dropped onto the window: each becomes a short chip (📎N name.png) in the input, so
-        a long Windows path does not take the whole line; the full reference (a quoted image path
+        """Files dropped onto the window: each is its full reference in the input; with /paths on a short chip
+        (📎N name.png), so a long Windows path does not take the whole line; the full reference (a quoted image path
         for build_content, an @path for expand_attachments) goes to the model when the message is
         sent — the chip stands for it in the input and the chat echo (AgentApp.register_drop)."""
         chips = [self.app.register_drop(str(p)) for p in paths]

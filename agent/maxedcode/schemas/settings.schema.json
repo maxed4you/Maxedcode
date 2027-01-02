@@ -42,9 +42,9 @@
       "type": "object"
     },
     "short_paths": {
-      "description": "Terminal: a dropped file is a short name in the input (/paths).",
+      "description": "Terminal: a dropped file is a short name in the input instead of its full path (/paths).",
       "type": "boolean",
-      "default": true
+      "default": false
     },
     "test_command": {
       "description": "Command that checks the work at the end of a turn.",

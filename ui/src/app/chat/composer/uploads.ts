@@ -1,8 +1,10 @@
 import { Service, Signal, WritableSignal, inject, signal } from '@angular/core';
+import { Desktop } from '../../desktop/desktop';
 import { Language } from '../../language/language';
 import { ServerApi } from '../../server/server-api';
 import { PICTURE } from '../message/constants/picture-files';
 import { ChatSession } from '../session/chat-session';
+import { UPLOAD_LIMIT } from './constants/upload-limit';
 import { Drafts } from './drafts';
 import { Upload } from './interfaces/upload';
 
@@ -18,11 +20,13 @@ interface Uploaded {
 /**
  * Files pasted or dropped into the input go to the server first (POST /api/upload); once there they are attached
  * to the chat's draft like any other file. A failed one stays as a red card: a click tries again.
+ * A file too big to copy is attached by its path, as the terminal does; a browser tab does not know the path.
  */
 @Service()
 export class Uploads {
   private readonly server = inject(ServerApi);
   private readonly drafts = inject(Drafts);
+  private readonly desktop = inject(Desktop);
   private readonly language = inject(Language);
   private readonly lists = new WeakMap<ChatSession, WritableSignal<Upload[]>>();
 
@@ -33,6 +37,11 @@ export class Uploads {
 
   start(session: ChatSession, files: File[]): void {
     for (const file of files) {
+      const path = file.size > UPLOAD_LIMIT ? this.desktop.pathsOfFiles([file])[0] : '';
+      if (path) {
+        this.drafts.addFiles(session, [{ path, name: file.name, size: file.size }]);
+        continue;
+      }
       const upload: Upload = {
         file,
         name: file.name || 'file',
@@ -56,6 +65,10 @@ export class Uploads {
   }
 
   private async send(session: ChatSession, upload: Upload): Promise<void> {
+    if (upload.size > UPLOAD_LIMIT) {
+      this.replace(session, upload, { ...upload, error: this.language.text('attTooBig') });
+      return;
+    }
     let current = upload;
     const answer = await this.server
       .upload<Uploaded>(upload.name, upload.file, (progress) => {

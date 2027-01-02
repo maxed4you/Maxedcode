@@ -29,7 +29,7 @@ CMDS = {"/new": "New session", "/compact": "Compress history into a summary: /co
     "/sessions": "Session history (alias of /history)",
     "/models": "List configured models or switch: /models <name>",
     "/editor": "Write a long prompt in a big editor (also Ctrl+G or Alt+G in the input); Ctrl+S puts it back into the input",
-    "/paths": "Short names (📎1 photo.png) for dropped files in the input: /paths on|off; off shows the full path",
+    "/paths": "Short names (📎1 photo.png) for dropped files in the input: /paths on|off; off (the default) shows the full path",
     "/allow": "Permission rule: /allow tool or tool(pattern)", "/deny": "Permission rule: /deny tool or tool(pattern)",
     "/permissions": "Show allow/deny/ask rules (permissions.json)", "/quit": "Quit",
     "/memory": "Memory files and notes: /memory shows what is loaded · /memory <text> saves a project note",

@@ -1976,8 +1976,8 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
 
     @staticmethod
     def short_paths():
-        """The short_paths setting (/paths): a dropped file is a 📎 chip in the input, not its full path."""
-        return SETTINGS.get("short_paths", True) is not False
+        """The short_paths setting (/paths): a dropped file is a 📎 chip in the input, not its full path. Off by default."""
+        return SETTINGS.get("short_paths") is True
 
     async def paths_cmd(self, arg):
         """/paths [on|off]: short names or full paths of dropped files in the input."""
@@ -1996,10 +1996,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                         f"  ·  /paths {'off — full paths' if now else 'on — short names'}", "cyan")
 
     def register_drop(self, path):
-        """A file dropped onto the window: the input shows a short chip (📎N name) instead of the
+        """A file dropped onto the window: with /paths on the input shows a short chip (📎N name) instead of the
         long path; resolve_drops() puts the full reference back when the message is sent — an image
         as a quoted path (build_content attaches the picture), anything else as an @path attachment.
-        With /paths off the full reference goes into the input at once."""
+        With /paths off (the default) the full reference goes into the input at once."""
         from pathlib import Path
         ref = f'"{path}"' if IMAGE_EXT.search(path) else (f'@"{path}"' if " " in path else "@" + path)
         if not self.short_paths():

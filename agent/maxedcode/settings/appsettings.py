@@ -113,7 +113,7 @@ FIELDS = {
     "computer_private": ("tools", _names),  # programs that tool never looks into
     "computer_tool": ("tools", _bool),     # tools/computer.py: windows, buttons, keyboard of this PC (default off)
     "auto_update": ("general", _bool),    # maxedcode/update.py reads it from general.json (off: false)
-    "short_paths": ("user", _bool),       # CLI: a dropped file is a short 📎 chip in the input (/paths; off: false)
+    "short_paths": ("user", _bool),       # CLI: a dropped file is a short 📎 chip in the input (/paths; default off)
     "web_search": ("general", _search_engine),   # tools/web.py: the search engine asked first
 }
 

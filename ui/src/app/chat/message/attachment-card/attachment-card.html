@@ -22,7 +22,7 @@
       <span class="att-text">
         <span class="att-name">{{ file().name }}</span>
         @if (note()) {
-          <span class="att-note">{{ error() ? ('attFailed' | language) : note() }}</span>
+          <span class="att-note">{{ note() }}</span>
         }
       </span>
     }

@@ -284,6 +284,7 @@ attList,Attachments,Вложения
 attRemove,Remove,Убрать
 attUploading,uploading…,загружается…
 attFailed,did not upload,не загрузился
+attTooBig,over 100 MB,больше 100 МБ
 attFix,"Not uploaded: click the attachment to try again, or remove it","Не загрузилось: нажмите на вложение, чтобы повторить, или уберите его"
 attWait,Sending as soon as the files are uploaded,"Отправлю, как только файлы загрузятся"
 lbZoom,"Zoom (+ and −, 0 to fit)","Масштаб (+ и −, 0 — по окну)"

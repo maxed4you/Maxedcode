@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- App window: a file over 100 MB dropped or pasted into the chat is attached by its path, as in the terminal. It said only "did not
+  upload". In a browser tab, which does not know the path, the card names the reason.
+- Terminal: a dropped file shows its full path in the input. The short names (📎1 photo.png) are off by default now: `/paths on`
+  brings them back.
+
 ## 2.2.1
 
 - Before it sends, pays, posts or deletes something in a program or on a web page, the agent asks you, in every mode, Auto too. The
