@@ -27,7 +27,7 @@ from ..models import llmretry
 from ..settings import config, trust
 from . import batch, ultra
 from ..settings.config import API_KEY, BASE_URL, BUDGET_RE, COMPACT_AT, CTX_SIZE_RE, ENV_BLOCK, FINISH_TOOL_ENABLED, MIN_THINK, MODEL, SETTINGS, SYSTEM, cost_text, edit_format_for, effort_body, summary_effort, max_turns_for, sampling_for, think_budget, quick_step, planning_step, THINK_CUT_NUDGE, top_k_for, min_p_for, usage_cost
-from ..util import archive_messages, attach_late, build_content, cached_tokens, tool_content, clip, last_session, load_session, normalize_tool_output, repair_json, save_session, server_ctx, session_file, split_think, wire
+from ..util import archive_messages, attach_late, build_content, cached_tokens, tool_content, clip, last_session, load_session, normalize_tool_output, repair_json, save_session, server_ctx, session_file, split_think, visible_user_text, wire
 from ..tools import BUILTIN, WRITE_PS, WRITE_PY, last_assistant_has_tool_calls, parallel_safe, prompt_needs_repo_map, prompt_needs_tools, ps_readonly, py_reads, shell_reads
 from ..tools import browser, commits, computer, peers, runners, web
 from ..tools.mcp import MCP
@@ -1133,13 +1133,32 @@ async def _run_impl(prompt, as_json=False, sid=None):
         msgs.append({"role": "system", "content": "<hook>\n" + h["context"].strip() + "</hook>"})
     # On disk before the first request: a turn stopped (killed) while the model still thought lost the message
     save_session(msgs, sid, name=name, index=False)
+    final_review = ultra.FinalReview()
+
+    async def progress(line, note=True):
+        if FORMAT == "stream-json":
+            out({"type": "ultra", "text": line})
+        elif note:
+            print(line, file=sys.stderr, flush=True)
+
+    async def still_open(step):
+        """Why the turn must not end yet (a check that broke; ultra: an outside look at the changes), or ''."""
+        if step >= f["max_turns"] - 3:      # no steps left to act on it
+            return ""
+        why = GUARD.regression()
+        if why:
+            notice("check", "(a check that passed earlier fails now; the turn goes on)")
+        elif ultra.enabled(EFFORT, "plan" if plan_mode() else "auto") and needs_tools:
+            specs = current_tool_specs()
+            at = next((i for i, m in enumerate(msgs) if m is user_msg), None)     # None: compacted away
+            asked = [prompt, *filter(None, (visible_user_text(m.get("content")) for m in msgs[(at or 0) + 1:]
+                                            if m.get("role") == "user"))] if at else [prompt]
+            why = await final_review.feedback(
+                "\n\n".join(asked), sid, subagent.fork_prefix(msgs, list(PREFIX), specs, end=at) if at else list(PREFIX),
+                specs, GUARD, model=MODEL, progress=progress)
+        return why
     if ultra.enabled(EFFORT, "plan" if plan_mode() else "auto") and needs_tools:
         # Staged run before the first request: its report rides inside the unsent user message.
-        async def progress(line, note=True):
-            if FORMAT == "stream-json":
-                out({"type": "ultra", "text": line})
-            elif note:
-                print(line, file=sys.stderr, flush=True)
         parent_tools = current_tool_specs()
         # Fork at this run's user message: the whole history before it is shared with the children,
         # so the first request after the staged run reads only the user message and the report.
@@ -1148,6 +1167,7 @@ async def _run_impl(prompt, as_json=False, sid=None):
                                  parent_tools, model=MODEL, progress=progress)
         if report:
             ultra.attach(user_msg, report)
+            final_review.staged = True
     usage, answer = USAGE, ""
     invalid_retries = 0
     promise_nudged = False   # one "you announced a step but made no call" nudge per run
@@ -1392,6 +1412,13 @@ async def _run_impl(prompt, as_json=False, sid=None):
                     if FORMAT == "stream-json":
                         out({"type": "tool_result", "id": finish_call["id"], "tool": "finish", "content": o, "ms": 0})
                     continue
+                why = await still_open(turn_index)
+                if why:
+                    o = "Error: finish was not accepted.\n" + why
+                    msgs.append({"role": "tool", "tool_call_id": finish_call["id"], "content": o})
+                    if FORMAT == "stream-json":
+                        out({"type": "tool_result", "id": finish_call["id"], "tool": "finish", "content": o, "ms": 0})
+                    continue
                 o, ms = await timed_exec("finish", args, sid, validation_errors.get(finish_call["id"]),
                                          result_suffix=test_result)
                 msgs.append({"role": "tool", "tool_call_id": finish_call["id"], "content": o})
@@ -1503,6 +1530,11 @@ async def _run_impl(prompt, as_json=False, sid=None):
                 continue
             if test_result:
                 print(test_result.splitlines()[0], file=sys.stderr)
+            why = await still_open(turn_index)
+            if why:
+                msgs.append({"role": "user", "content": why})
+                answer, cut_parts = "", []
+                continue
             if cut_parts:
                 answer = "".join(cut_parts) + split_think(answer)[1]
             break

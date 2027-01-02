@@ -239,9 +239,12 @@ agent/
    │  ├─ ultra.py           effort `ultra` = high + staged run before the turn's first request: plan (read-only subagent) →
    │  │                     each part in its own subagent (write, up to AGENT_ULTRA_STEPS=24 steps) → check command →
    │  │                     independent reviewer → up to AGENT_ULTRA_ROUNDS=2 fix rounds; the report goes inside a
-   │  │                     not-yet-sent user message (cache intact). Small tasks and plan mode — a normal turn on high
+   │  │                     not-yet-sent user message (cache intact). Plan mode — a normal turn on high. A task not split is a
+   │  │                     normal turn too, reviewed at its end (FinalReview, up to AGENT_ULTRA_REVIEWS=2): a read-only child
+   │  │                     sees the request and undo.turn_diff (no git needed), its problems go to the main agent as claims
    │  ├─ compact.py         shared context-compaction rules for TUI and headless (prefix untouched, compaction anchor)
-   │  ├─ loopguard.py       anti-loop: duplicate calls, nudge and block when there is nothing new
+   │  ├─ loopguard.py       anti-loop: duplicate calls, nudge and block when there is nothing new; regression(): a check that
+   │  │                     passed in this turn and failed at its last run holds the end of the turn once
    │  ├─ batch.py           how the calls of one reply run: order kept, neighbouring reads together, no command after a failed edit
    │  ├─ events.py          typed event stream for TUI/headless (EventEmitter, EventMetrics)
    │  └─ state.py           global dict S (mode, effort, tokens, cached), CMDS (slash commands), MODES/CYCLE,
@@ -271,14 +274,14 @@ agent/
    │  │                     chose, theirs too. Window: launch/start-question.ts (every start goes through it, POST {do: before})
    │  │                     and launch/quick-start (the small window of the model menu); CLI: AgentApp.local_close
    │  │                     Window: POST /api/launch {do: start|stop|cancel|way-save|way-remove}, GET /api/launch?job=1
-   │  ├─ engines.py         own engines of the launcher (launch.json "engines"; kind "eng:<id>", "auto:<recipe>" = found on
-   │  │                     the disks): RECIPES (Basalt, KoboldCpp, llama-server) by file name, else flags from --help; a
-   │  │                     command template with {exe} {model} {ctx} {port} runs hidden with a log on a free port, a command
    │  ├─ fit.py             the memory a model file takes with a context (GGUF / Basalt header) and what this PC has; told in the
    │  │                     question before a start (before_start "fit"), never stops one
    │  ├─ warmup.py          after a start from here a process of its own sends system + tools as a 1-token request, so the first message
    │  │                     finds them read; requests meanwhile wait for it (adapt_client -> ready; HOME/warmup.json). Its request must
    │  │                     begin as a chat's first one does (test_warmup.py compares them)
+   │  ├─ engines.py         own engines of the launcher (launch.json "engines"; kind "eng:<id>", "auto:<recipe>" = found on
+   │  │                     the disks): RECIPES (Basalt, KoboldCpp, llama-server) by file name, else flags from --help; a
+   │  │                     command template with {exe} {model} {ctx} {port} runs hidden with a log on a free port, a command
    │  │                     without {model} runs as it is in its own window and its address is the new port that answers
    │  │                     (new_server); remember(base) = how a running server was started (its process chain). Window:
    │  │                     POST /api/launch {do: inspect|engine-save|engine-remove|remember}; CLI /local add <path>

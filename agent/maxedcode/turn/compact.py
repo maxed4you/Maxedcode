@@ -423,7 +423,7 @@ def _edge_cut(text, cap):
 # Verbatim user requests: a weak model loses exactly these in a summary (constraints, "don't touch X").
 REQUESTS_RE = re.compile(r"<user_requests>\n?(.*?)\n?</user_requests>", re.S)
 _SERVICE_USER = re.compile(r"<(env|repo_map|direct_shell|compact|pending_work|btw|finish_tool_feedback|hook|"
-                           r"thinking_cut|injected|tool_response)\b")
+                           r"thinking_cut|injected|tool_response|failed_check|stale_check|independent_review)\b")
 REQUEST_CAP, REQUESTS_CAP = 1200, 4000      # characters, on a small window
 
 

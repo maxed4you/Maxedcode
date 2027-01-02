@@ -148,6 +148,42 @@ def last_group():
     return recs[_group_start(recs):] if recs else []
 
 
+def turn_diff(limit=40000):
+    """What the file tools changed in the current turn -> (unified diff, paths), against the copies kept for /undo, so
+    it works without git. A file put back as it was is left out; a long diff is cut and says so."""
+    import difflib
+    from .fs import decode_text
+    first, d = {}, CKPT / sid
+    for rec in _records():
+        if _CURRENT_TURN and rec.get("turn") == _CURRENT_TURN:
+            first.setdefault(rec["path"], rec)
+    parts, paths, room = [], [], limit
+    for path, rec in first.items():
+        try:
+            old = b"" if rec.get("new") else (d / rec["bak"]).read_bytes()
+            now = Path(path).read_bytes() if Path(path).exists() else None
+        except OSError:
+            continue
+        if now == old or (now is None and rec.get("new")):
+            continue
+        name = path
+        with suppress(ValueError, OSError):
+            name = str(Path(path).resolve().relative_to(Path.cwd()))
+        paths.append(name)
+        (a, enc_a), (b, enc_b) = decode_text(old), decode_text(now or b"")
+        state = "deleted" if now is None else "new file" if rec.get("new") else "changed"
+        if enc_a is None or enc_b is None:
+            text = "(not a text file)"
+        else:
+            text = "\n".join(list(difflib.unified_diff(a.splitlines(), b.splitlines(), n=4, lineterm=""))[2:])
+        cap = max(0, min(room, limit // 2))
+        if len(text) > cap:
+            text = text[:cap] + "\n[the rest of this diff is not shown: read the file]"
+        room -= min(len(text), cap)
+        parts.append(f"=== {name} ({state})\n{text}")
+    return "\n\n".join(parts), paths
+
+
 def undo_step():
     """Revert every file change of the latest turn, newest first. Returns the restored paths."""
     recs = _records()

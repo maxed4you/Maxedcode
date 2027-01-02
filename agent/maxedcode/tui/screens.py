@@ -133,8 +133,9 @@ EFFORT_HELP = {
     "ultra": ("the deepest level the server supports + staged run, for big multi-part tasks (a feature "
               "across several files, \"fix every place where…\"). The agent plans the work, does each part in "
               "its own subagent with a clean context, runs the check, and an independent reviewer looks for "
-              "what is missing or only claimed; problems go to fix rounds. Several times slower. Questions "
-              "and small tasks still run as one normal turn at your usual effort. Parts edit files without "
+              "what is missing or only claimed; problems go to fix rounds. Several times slower. A task that "
+              "is not split runs as one normal turn, and when it changed files the reviewer looks at them "
+              "before the turn ends. Questions are not reviewed. Parts edit files without "
               "asking; /undo reverts the turn."),
     "on": "The model thinks before it answers; it has no levels.",
     "minimal": "Hardly any reasoning: the shortest this model does.",

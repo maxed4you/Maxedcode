@@ -13,7 +13,10 @@ _TEST_HOME = tempfile.TemporaryDirectory(prefix="maxedcode-tests-")
 os.environ["AGENT_HOME"] = _TEST_HOME.name
 
 from maxedcode.settings import config
+from maxedcode.shelltool import NAME as SHELL
+from maxedcode.tools import undo
 from maxedcode.turn import state, subagent, ultra
+from maxedcode.turn.loopguard import LoopGuard
 
 
 class EffortLevelTests(unittest.TestCase):
@@ -169,6 +172,107 @@ class StagedRunTests(unittest.TestCase):
         self.assertEqual(len(calls), 3 + 2 * ultra.ROUNDS + 1)
         self.assertIn("open problems", report)
         self.assertIn("- still broken", report)
+
+
+class TurnDiffTests(unittest.TestCase):
+    def setUp(self):
+        self.box = tempfile.TemporaryDirectory()
+        self.addCleanup(self.box.cleanup)
+        undo.set_sid("turn-diff-" + os.path.basename(self.box.name))
+        undo.set_turn("t1")
+        self.addCleanup(undo.set_sid, "default")
+        self.addCleanup(undo.set_turn, None)
+
+    def write(self, name, text, old=None):
+        path = os.path.join(self.box.name, name)
+        undo.snap(path, old, new=old is None)
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        return path
+
+    def test_first_copy_of_the_turn_against_the_disk(self):
+        self.write("a.py", "x = 1\n", old="x = 0\n")
+        self.write("a.py", "x = 2\n", old="x = 1\n")
+        self.write("new.py", "y = 1\n")
+        diff, paths = undo.turn_diff()
+        self.assertEqual(len(paths), 2)
+        self.assertIn("-x = 0", diff)
+        self.assertIn("+x = 2", diff)
+        self.assertNotIn("x = 1", diff)
+        self.assertIn("new.py (new file)", diff)
+
+    def test_other_turns_and_files_put_back_are_left_out(self):
+        self.write("old.py", "b\n", old="a\n")
+        undo.set_turn("t2")
+        self.write("same.py", "a\n", old="a\n")
+        self.assertEqual(undo.turn_diff(), ("", []))
+
+    def test_deleted_binary_and_long_files(self):
+        os.unlink(self.write("gone.py", "x\n", old="x\n"))
+        self.write("long.py", "line\n" * 5000)
+        path = self.write("pic.bin", "", old="x")
+        with open(path, "wb") as f:
+            f.write(b"\x00\x01\xff\xfe" * 10)
+        diff, paths = undo.turn_diff(4000)
+        self.assertEqual(len(paths), 3)
+        self.assertIn("gone.py (deleted)", diff)
+        self.assertIn("read the file", diff)
+        self.assertLess(len(diff), 5000)
+
+
+class FinalReviewTests(unittest.TestCase):
+    """The end of an ultra turn that was not split: an outside look at the diff; its claims go to the main agent."""
+
+    def setUp(self):
+        self.review, self.guard, self.calls, self.lines = ultra.FinalReview(), LoopGuard(), [], []
+
+    def ask(self, reply=None, diff="+x", task="do X"):
+        async def child(prompt, **kw):
+            self.calls.append((prompt, kw))
+            return reply
+
+        async def progress(line, note=True):
+            self.lines.append(line)
+        with mock.patch.object(subagent, "run_child", child), \
+                mock.patch.object(ultra.undo, "turn_diff", lambda limit: (diff, ["a.py"] if diff else [])):
+            return asyncio.run(self.review.feedback(task, "sid", [{"role": "system", "content": "s"}], [], self.guard,
+                                                    progress=progress))
+
+    def test_nothing_changed_or_already_staged_costs_no_request(self):
+        self.assertEqual(self.ask(diff=""), "")
+        self.review.staged = True
+        self.assertEqual(self.ask(), "")
+        self.assertEqual(self.calls, [])
+
+    def test_problems_come_back_as_claims_and_the_reviewer_only_reads(self):
+        out = self.ask('{"done": false, "problems": ["a.py:3: empty list crashes", {"file": "b.py", "what": "old name"}]}')
+        self.assertIn("- a.py:3: empty list crashes", out)
+        self.assertIn("- b.py: old name", out)
+        self.assertIn("claims, not facts", out)
+        self.assertIn("do X", self.calls[0][0])
+        self.assertIn("+x", self.calls[0][0])
+        self.assertFalse(self.calls[0][1].get("allow_write"))
+
+    def test_a_clean_or_unreadable_review_ends_the_turn(self):
+        for reply in ('{"done": true, "problems": []}', "Error: server down", '{"done": false}'):
+            self.review.reset()
+            self.assertEqual(self.ask(reply), "", reply)
+
+    def test_the_same_work_is_not_reviewed_twice_and_rounds_are_bounded(self):
+        bad = '{"done": false, "problems": ["x"]}'
+        self.assertTrue(self.ask(bad, diff="+1"))
+        self.assertEqual(self.ask(bad, diff="+1"), "")         # the claims were refused: nothing new to review
+        for n in range(ultra.REVIEWS + 2):
+            self.ask(bad, diff=f"+more {n}")
+        self.assertEqual(len(self.calls), ultra.REVIEWS)
+
+    def test_a_check_older_than_the_last_edit_is_run_again_first(self):
+        self.guard.after(SHELL, {"command": "pytest"}, "3 passed", True)
+        self.guard.after("edit_file", {"path": "a.py"}, "ok", True)
+        self.assertIn("`pytest`", self.ask())
+        self.assertEqual(self.calls, [])
+        self.ask('{"done": true, "problems": []}')              # asked once; then the review says it is stale
+        self.assertIn("before the last edit", self.calls[0][0])
 
 
 class UltraCacheTests(unittest.TestCase):

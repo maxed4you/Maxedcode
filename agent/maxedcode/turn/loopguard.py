@@ -84,9 +84,12 @@ COLLAPSE_RECENT = 3
 LOOP_TOOLS = RUN | CACHEABLE | {"code_mode"}
 _WAITING = re.compile(r"Start-Sleep|\bsleep\b|Wait-(?:Process|Job|Event)|timeout\s+/t", re.I)   # polling is not a loop
 _DIGITS = re.compile(r"\d+")
+_INTERPRETER = re.compile(r"[\"']?(?:.*[\\/])?(?:python[\d.]*|py)(?:\.exe)?[\"']?")
+_REDIRECT = re.compile(r"\d?>.*")
 _FILE_COMMAND = re.compile(r"\s*(?:(?:remove|get|set|copy|move|rename|test|new|clear)-\w+|rm|del|rmdir|ls|dir|cat|type|cp|copy|mv|move|ren|echo)\b", re.I)
 # A failure printed with exit code 0 (a pipe, a script that only prints it); "0 failed" is none
 _BAD_RESULT = re.compile(r"(?<!\b0 )\b(?:fail\w*|errors?|mismatch\w*|wrong)\b(?!\s*[=:]\s*0\b)|\w*(?:Error|Exception)\b|Traceback", re.I)
+_EXIT_FAILED = re.compile(r"exited with code (?!0\b)-?\d+")   # the check itself ran and failed: not a timeout, not a refusal
 _NOOP = re.compile(r"nothing changed on disk|byte-for-byte the same as before")   # an edit that changed nothing
 _ERR_WORD = re.compile(r"error|exception|cannot|failed|not found|denied|unexpected|missing", re.I)
 _EXC_LINE = re.compile(r"^[\w.]*(?:Error|Exception)\b")
@@ -203,6 +206,20 @@ def shape(name, a):
     return name + ":" + (_DIGITS.sub("N", key) if name in RUN or name == "code_mode" else key)
 
 
+def _check_key(name, a):
+    """What a check covers, as words: options and the interpreter left out, so a key inside another one is the wider
+    check (`pytest` covers `python -m pytest -q tests/test_a.py`). None: not a test, lint or type check."""
+    from ..tools.todo import is_verification_tool
+    if not is_verification_tool(name, a):
+        return None
+    if name != SHELL_TOOL:
+        return frozenset({str(a.get("code") or "")})
+    parts = re.split(r"[;|&\n]+", str(a.get("command") or ""))
+    words = " ".join(p for p in parts if is_verification_tool(name, {"command": p})).lower().split()
+    return frozenset(w.strip("\"'") for w in words if not w.startswith("-") and not _INTERPRETER.fullmatch(w)
+                     and not _REDIRECT.fullmatch(w))
+
+
 def _may_change_state(name, a):
     if name == "py_run":
         return True
@@ -283,6 +300,9 @@ class LoopGuard:
         self.files = set()      # names of the files it wrote or edited in this turn
         self.passed = False     # a check of the last change has passed and the model was told so
         self.wrote = False      # the model wrote or edited a file in this turn: later runs check its own work
+        # _check_key -> {"cmd", "passed": it has passed in this turn, "failed": its last run failed, "stale": edits since}
+        self.checks = {}
+        self.regression_told = False
         self._new_file = False  # write_file target did not exist: a scratch/probe file, not a fix
         self.missing = ""       # program from the last "is not recognized" error
         self.hunt = 0           # calls since then while it is still missing
@@ -319,6 +339,43 @@ class LoopGuard:
         self.seen.clear()
         self.fps.clear()
         self.stale = 0
+
+    def _note_check(self, name, a, out, ok):
+        """Remember how a test, lint or type check ended. Doubt never invents a failure: a pass whose output
+        speaks of errors (a pipe hides the exit code) clears a failure but does not count as passed."""
+        key = _check_key(name, a)
+        if not key or not (ok or _EXIT_FAILED.search(str(out or "")[:2000])):
+            return
+        cmd = " ".join(str(a.get("command") or a.get("code") or "").split())[:200]
+        row = self.checks.setdefault(key, {"passed": False})
+        row.update(cmd=cmd, failed=not ok, stale=False)
+        if ok:
+            row["passed"] = row["passed"] or not _BAD_RESULT.search(str(out or ""))
+            for other, known in self.checks.items():
+                if key <= other:        # the wider check passed: the narrow one is settled too
+                    known.update(failed=False, stale=False)
+
+    def regression(self):
+        """Said once, when the model wants to finish: a check that passed in this turn failed at its last run."""
+        broken = [row["cmd"] for row in self.checks.values() if row["passed"] and row["failed"]]
+        if not broken or self.regression_told:
+            return ""
+        self.regression_told = True
+        self.reopen()
+        return ("<failed_check>Not finished yet. This check passed earlier in this turn and failed when you last ran it:\n" +
+                "\n".join(f"- {cmd}" for cmd in broken[:3]) +
+                "\nFind what broke it, fix that and run it again. If the failure is expected or cannot be fixed here, say so "
+                "plainly. Then give the complete final answer.</failed_check>")
+
+    def unchecked(self):
+        """The last passed check when files were edited after every check of this turn, else ''."""
+        rows = list(self.checks.values())
+        return next((r["cmd"] for r in reversed(rows) if r["passed"]), "") if rows and all(r["stale"] for r in rows) else ""
+
+    def reopen(self):
+        """The turn goes on after the model wanted to finish: it may run checks again without a real edit first."""
+        self.runs = self.stale = 0
+        self.passed = False
 
     def _tail(self, name=None):
         threshold = RUN_NUDGE_AT if name in RUN else NUDGE_AT
@@ -425,6 +482,8 @@ class LoopGuard:
             self.explore = 0
             self.runs = 0
             self.wrote, self.passed = True, False
+            for row in self.checks.values():
+                row["stale"] = True
             self.files.add(os.path.basename(str(a.get("path") or "").replace("\\", "/")).lower())
             if not (name == "write_file" and self._new_file):   # a real fix: the old error may be gone now
                 self.errors.clear()
@@ -442,6 +501,7 @@ class LoopGuard:
         if name in MUTATING:
             self._new_file = False
         elif name in RUN:
+            self._note_check(name, a, out, ok)
             tail += self._run_streak(out, ok, name, a)
         elif name in WEB:
             self.web += 1

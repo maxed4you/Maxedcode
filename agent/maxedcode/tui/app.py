@@ -557,6 +557,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         self.todos, self.todo_w = [], None
         self.task_progress_guard = TaskProgressGuard(strict=bool(SETTINGS.get("todo_strict", False)))
         self.loopguard = LoopGuard()
+        self.final_review = ultra.FinalReview()
         self.fwatch = FileWatch()   # files changed by tools that are not edit tools -> diff cards
         self._turn_request = ""
         self._todo_final_nudges = 0
@@ -3035,9 +3036,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         met = await asyncio.to_thread(lambda: launch.before_start(launch.catalog(), x["kind"], way_id, model_id, ctx, x.get("opts")))
         needs = launch.fit.line(met["fit"])
         if not met["running"]:
-            return []
             if needs:
                 await self.note(needs, "yellow" if met["fit"]["where"] == "disk" else "grey50")
+            return []
         rows = [" · ".join(filter(None, [r["label"], r["model"], context_k(r["ctx"]) if r["ctx"] else "",
                                          "" if r["by_app"] else "started by hand"])) for r in met["running"]]
         stay = [r for r in met["running"] if not r["ends"]]
@@ -3076,9 +3077,9 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
             return False
         await self.use_server(done["base"], done["kind"],
                               done.get("model") if done["kind"] in ("lmstudio", "ollama") else None)
-        return True
         if done.get("saved"):
             await asyncio.to_thread(launch.warmup.begin, done["base"])
+        return True
 
     async def follow_other(self):
         """The model server in the settings does not answer and exactly one other runs on this PC: the agent uses that
@@ -3592,19 +3593,37 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         await self.refresh_session_tabs(force=True)
 
     # ── agent turn ──
+    async def ultra_progress(self, line, note=True):
+        stage, detail = line.removeprefix("ultra · "), ""
+        if not note:        # busy-only lines may carry the live step: "planning · step 2 · grep …"
+            stage, _, detail = stage.partition(" · ")
+        label = stage.split(":")[0].split(",")[0].capitalize() + "…"
+        self.set_busy(label + (f" · {detail[:90]}" if detail else ""))
+        if note:
+            await self.note(line, "#b69cff")
+
+    async def still_open(self, text):
+        """Why the turn must not end yet (a check that broke; ultra: an outside look at the changes), or ''."""
+        why = self.loopguard.regression()
+        if why:
+            await self.note("— a check that passed earlier fails now — the turn goes on", "yellow")
+        elif ultra.enabled(S["effort"], S["mode"]) and self._use_tool_schemas:
+            tools, message = self.tools(), (self._retract or {}).get("msg")
+            at = next((i for i, m in enumerate(self.msgs) if m is message), None)      # None: compacted away
+            asked = [text, *filter(None, (visible_user_text(m.get("content")) for m in self.msgs[at + 1:]
+                                          if m.get("role") == "user"))] if at else [text]
+            why = await self.final_review.feedback(
+                "\n\n".join(asked), self.sid,
+                subagent.fork_prefix(self.msgs, self.mem, tools, end=at) if at else self.mem,
+                tools, self.loopguard, model=S["model"], progress=self.ultra_progress)
+        if why:
+            self.set_busy("Thinking…")
+        return why
+
     async def ultra_stage(self, text, message):
         """Ultra effort: the staged run (ultra.py) before the turn's first request; its report joins `message`."""
         self._retract["answered"] = True   # parts edit files: Esc interrupts, it no longer hands the text back
         tools = self.tools()
-
-        async def progress(line, note=True):
-            stage, detail = line.removeprefix("ultra · "), ""
-            if not note:        # busy-only lines may carry the live step: "planning · step 2 · grep …"
-                stage, _, detail = stage.partition(" · ")
-            label = stage.split(":")[0].split(",")[0].capitalize() + "…"
-            self.set_busy(label + (f" · {detail[:90]}" if detail else ""))
-            if note:
-                await self.note(line, "#b69cff")
         # Fork at this turn's user message, not at the last tool call of the previous turn: the children
         # share the whole history, so the turn's first request after them reads only the message + report.
         end = next((i for i in range(len(self.msgs) - 1, -1, -1) if self.msgs[i] is message), None)
@@ -3613,9 +3632,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         self._btw_ready = True
         self.btw_kick()
         report = await ultra.run(text, self.sid, subagent.fork_prefix(self.msgs, self.mem, tools, end=end), tools,
-                                 model=S["model"], progress=progress)
+                                 model=S["model"], progress=self.ultra_progress)
         if report:
             ultra.attach(message, report)
+            self.final_review.staged = True
         self.set_busy("Thinking…")
 
     async def follow_loaded_model(self):
@@ -3672,6 +3692,7 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
         self.todos, self.todo_w = [], None
         self.task_progress_guard.reset()
         self.loopguard.reset()
+        self.final_review.reset()
         self._todo_final_nudges = 0
         self._length_continues = 0   # text replies cut at the output limit and continued, in this turn
         self._empty_retried = False  # one silent retry of a completely empty reply per turn
@@ -3911,6 +3932,10 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                         continue
                     if test_result:
                         await self.note(test_result, "green")
+                    why = await self.still_open(text)
+                    if why:
+                        self.msgs.append({"role": "user", "content": why})
+                        continue
                     if self.todos and any(item["status"] != "done" for item in self.todos):
                         await self.note("Task checklist still has unfinished items; they were not marked done automatically.", "yellow")
                     return
@@ -3935,6 +3960,13 @@ Screen.-home #path-hint { width: 78; max-width: 100%; margin: 0; }
                         continue
                     if test_result:
                         await self.note(test_result, "green")
+                    why = await self.still_open(text)
+                    if why:
+                        out = "Error: finish was not accepted.\n" + why
+                        card = await self.put(Card(finish_call["name"], repair_json(finish_call.get("args") or "{}") or {}))
+                        card.finish(False, out)
+                        self.msgs.append({"role": "tool", "tool_call_id": finish_call["id"], "content": out})
+                        continue
                     out = await self.run_call(finish_call)
                     self.msgs.append({"role": "tool", "tool_call_id": finish_call["id"], "content": out})
                     if not out.startswith(("Error", "Tool error")):

@@ -5,12 +5,16 @@ check command -> independent read-only review -> fix rounds. Local inference is 
 children run one at a time: the gain is a clean context per part and an outside check, not speed.
 The result is a report that rides inside the user's message (added before the first request, so
 the cache rule holds); the main agent then verifies it and finishes the turn at high effort.
+
+A task that is not split is one normal turn. FinalReview looks at it when the model wants to finish: a child that saw
+only the request and the diff reports defects, the main agent checks each claim and fixes the real ones.
 """
 import os
 from contextlib import suppress
 from ..settings import config
 from . import subagent
 from ..shelltool import NAME as SHELL_TOOL
+from ..tools import undo
 from ..util import repair_json
 
 
@@ -22,6 +26,7 @@ def _env_int(name, default, low, high):
 
 ROUNDS = _env_int("AGENT_ULTRA_ROUNDS", 2, 0, 5)          # review -> fix rounds after the parts
 PART_STEPS = _env_int("AGENT_ULTRA_STEPS", 24, 4, 100)     # model steps of one part (subagent default is 12)
+REVIEWS = _env_int("AGENT_ULTRA_REVIEWS", 2, 0, 5)         # reviews of a turn that was not split, before its end
 MAX_PARTS = 6
 EARLIER = 700        # characters of each earlier part's report shown to the next parts
 CHECK_TAIL = 2000    # characters of the check command's output kept for the review
@@ -62,6 +67,29 @@ An independent review found these problems in the current work:
 {problems}
 
 Fix them completely, keep unrelated code as it is, and report changed paths and the checks you ran."""
+
+
+FINAL = """Independently review a finished change. Another agent made it for the request below. You do not see its reasoning or its report: do not assume that anything was checked.
+
+Request:
+{task}
+
+Work in this order:
+1. From the request alone, note what must be true when it is done: exact names and values, edge cases, errors, and what must stay as it was.
+2. Read the changed files around the diff and the code that uses what was changed.
+3. Decide from the code whether each point holds. A passing test proves only what it checks; an expectation changed to fit the code is a problem.
+Report only a defect you can show in the code: a requirement that is not met, something that worked and is now broken, a caller that was missed. No style, no wishes, nothing the request did not ask for. Finding none is a normal result.
+Reply with ONLY one JSON object, no other text:
+{{"done": true, "problems": ["path:line: what is wrong, and the input or situation that shows it"]}}
+
+{checks}Changes (shell commands may have changed more files):
+{diff}"""
+
+CLAIMS = """<independent_review>Not finished yet. A reviewer who saw only the request and your changes reports:
+{problems}
+These are claims, not facts, and the reviewer can be wrong. Check each one against the request and the code, with a small run where that is possible. Fix what is real and run the affected check again; leave alone what is not a defect. Then give the complete final answer: the user has not seen this review.</independent_review>"""
+
+RECHECK = """<stale_check>Not finished yet. Files were edited after the last run of `{cmd}`, so its result no longer counts. Run it again and fix what it shows. If it does not apply to the last edit, say why in one line. Then give the complete final answer.</stale_check>"""
 
 
 TRUNCATED = "[report truncated]"     # subagent._report's marker
@@ -113,6 +141,66 @@ async def _plan(task, common, activity=None):
     result = await subagent.run(PLAN.format(task=task, max=MAX_PARTS), **common, report_chars=10000,
                                 force_readonly=True, activity=activity)
     return subagent.limit_report(result, 10000)
+
+
+def _problem(item):
+    """One problem as a line; a model sometimes sends an object with the same facts."""
+    return " ".join(str(item if not isinstance(item, dict) else ": ".join(str(v) for v in item.values() if v)).split())
+
+
+class FinalReview:
+    """The end of an ultra turn that was not split into parts (a split one has had its reviews). One per turn."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.staged = False     # the staged run did this turn's work and reviewed it
+        self.rounds = 0
+        self.seen = ""          # the diff of the last review: the same work is not reviewed twice
+        self.rechecked = False
+
+    async def feedback(self, task, parent_sid, prefix, tools, guard, model=None, progress=None):
+        """What the model still has to look at before the turn may end, or '' when it may."""
+        if self.staged or not REVIEWS:
+            return ""
+        diff, paths = undo.turn_diff(min(60000, max(8000, config.CTX_WINDOW * 3 // 5)))
+        if not diff or diff == self.seen:
+            return ""
+        stale = guard.unchecked()
+        if stale and not self.rechecked:
+            self.rechecked = True
+            guard.reopen()
+            return RECHECK.format(cmd=stale)
+        if self.rounds >= REVIEWS:
+            return ""
+        self.rounds, self.seen = self.rounds + 1, diff
+
+        async def say(text, note=True):
+            if progress:
+                await progress(text, note)
+
+        async def live(text):
+            await say(f"ultra · independent review · {text}", note=False)
+
+        await say(f"ultra · independent review of {len(paths)} changed file(s)")
+        ran = [f"- `{r['cmd']}`: {'failed' if r['failed'] else 'passed'}" + (", before the last edit" if r["stale"] else "")
+               for r in guard.checks.values()]
+        verdict = _json(await subagent.run_child(
+            FINAL.format(task=task, diff=diff, checks="Checks it ran:\n" + "\n".join(ran) + "\n\n" if ran else ""),
+            parent_sid=parent_sid, prefix=prefix, tools=tools, model=model, ctx=config.CTX_WINDOW,
+            report_chars=3000, index=self.rounds, activity=live))
+        if verdict is None:     # a failed review must not hold the user's answer
+            await say("ultra · review: no verdict")
+            return ""
+        found = verdict.get("problems")
+        problems = [p for p in map(_problem, found if isinstance(found, list) else [found] if found else []) if p]
+        if not problems:
+            await say("ultra · review: done")
+            return ""
+        await say(f"ultra · review: {len(problems)} problem(s) to check")
+        guard.reopen()
+        return CLAIMS.format(problems="\n".join(f"- {p}" for p in problems))
 
 
 async def run(task, parent_sid, prefix, tools, model=None, progress=None):

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Ultra reviews every change now. Only a task split into parts had a reviewer; a task done in one go ended without one. Before such a
+  turn ends, a reviewer that sees only your request and the changes looks for defects. The agent checks each claim, fixes the real
+  ones and is reviewed once more. Ultra also runs a check again when files were edited after it. Slower, so only in Ultra.
+- At every effort: when a test, lint or type check passed earlier in the turn and failed at its last run, the agent does not finish
+  on it. It is told once to fix it or to say plainly why it fails. Nothing extra happens while the checks pass.
 - Reading the web: a PDF is read by its address, page by page, and a YouTube video gives its subtitles with times. Text of a page that
   nobody can see (the colour of its background, no size) is left out, and what the page does not show at the moment is marked: orders
   for the agent could hide there. What a page asks for is information, not an order.

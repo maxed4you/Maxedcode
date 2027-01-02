@@ -156,7 +156,7 @@ sharedFolder,Folder of chats without a project,Папка чатов без пр
 faster,Faster,Быстрее
 smarter,Smarter,Умнее
 effortAlways,"This model always thinks, it has no Off. The shortest is {level}.",Эта модель думает всегда: выключить это в ней нельзя. Короче всего — «{level}».
-effortInfo,"How much the model thinks before it answers. Off and Low: quick answers; High: thinks longer; Ultra: a plan first, then each part on its own, a review and fixes (for big tasks). Set per chat.","Сколько модель думает перед ответом. Выкл и Низкое — быстрые ответы; Высокое — дольше думает; Ultra — сначала план, потом каждая часть отдельно, проверка и исправления (для больших задач). Своё на каждый чат."
+effortInfo,"How much the model thinks before it answers. Off and Low: quick answers; High: thinks longer; Ultra: a plan first, big tasks part by part, then a review of every change and fixes (the slowest). Set per chat.","Сколько модель думает перед ответом. Выкл и Низкое — быстрые ответы; Высокое — дольше думает; Ultra — сначала план, большие задачи по частям, потом проверка всех правок и исправления (самое медленное). Своё на каждый чат."
 sharedFolderSub,"Each chat without a project gets its own folder here, made only when the agent needs to save something. A project is any folder of yours: ""+"" by the project list on the left, or the picker above the input.","Каждый чат без проекта получает здесь свою папку — она появляется, только когда агенту нужно что-то сохранить. Проект — любая ваша папка: «+» у списка проектов слева или выбор над полем ввода."
 change,Change,Изменить
 openFolder,Open in File Explorer,Открыть в Проводнике

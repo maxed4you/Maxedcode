@@ -402,6 +402,54 @@ class PromiseJudgeTests(unittest.TestCase):
         self.assertFalse(asyncio.run(judge_stalled(NS(chat=NS(completions=NS(create=broken))), [], model="m")))
 
 
+class BrokenCheckTests(unittest.TestCase):
+    """A check that passed in this turn and failed at its last run: the turn does not end on it without a word."""
+    FAILED = f"Error: {'bash' if SHELL == 'bash' else 'PowerShell'} command exited with code 1.\n1 failed"
+
+    def guard(self, *steps):
+        g = LoopGuard()
+        for step in steps:
+            if step == "edit":
+                g.after("edit_file", {"path": "a.py"}, "ok", True)
+            else:
+                cmd, out = step
+                g.after(SHELL, {"command": cmd}, out, not out.startswith("Error"))
+        return g
+
+    def test_passed_then_failed_is_said_once(self):
+        g = self.guard("edit", ("python -m pytest -q", "3 passed"), "edit", ("python -m pytest -q", self.FAILED))
+        self.assertIn("python -m pytest -q", g.regression())
+        self.assertEqual(g.regression(), "")
+
+    def test_a_check_that_never_passed_or_passes_again_is_silent(self):
+        self.assertEqual(self.guard("edit", ("pytest", self.FAILED)).regression(), "")
+        self.assertEqual(self.guard(("pytest", "3 passed"), "edit", ("pytest", self.FAILED), "edit",
+                                    ("pytest", "3 passed")).regression(), "")
+
+    def test_the_wider_check_settles_the_narrow_one_and_not_the_other_way(self):
+        narrow = "python -m pytest tests/test_a.py -q"
+        self.assertEqual(self.guard((narrow, "1 passed"), "edit", (narrow, self.FAILED), "edit",
+                                    ("pytest", "9 passed")).regression(), "")
+        self.assertIn("- pytest", self.guard(
+            ("pytest", "9 passed"), "edit", ("pytest", self.FAILED), "edit", (narrow, "1 passed")).regression())
+
+    def test_timeouts_refusals_and_other_commands_are_not_failures(self):
+        for out in ("Error: 120 s timeout, the command was interrupted.", "Error: blocked by a hook (PreToolUse): no"):
+            self.assertEqual(self.guard(("pytest", "3 passed"), "edit", ("pytest", out)).regression(), "")
+        self.assertEqual(self.guard(("git status", "clean"), "edit", ("git status", self.FAILED)).regression(), "")
+
+    def test_a_pass_with_error_words_clears_but_does_not_count(self):
+        talk = "handles errors: PASSED"
+        self.assertEqual(self.guard(("pytest", talk), "edit", ("pytest", self.FAILED)).regression(), "")
+        self.assertEqual(self.guard(("pytest", "3 passed"), "edit", ("pytest", self.FAILED), "edit",
+                                    ("pytest", talk)).regression(), "")
+
+    def test_unchecked_names_the_check_made_stale_by_an_edit(self):
+        self.assertEqual(self.guard("edit", ("pytest", "3 passed"), "edit").unchecked(), "pytest")
+        self.assertEqual(self.guard("edit", ("pytest", "3 passed")).unchecked(), "")
+        self.assertEqual(self.guard("edit").unchecked(), "")
+
+
 class FakeClient:
     """Replays scripted assistant turns; records how many model calls were made."""
     script = []
@@ -420,7 +468,7 @@ class FakeClient:
 
 
 class HeadlessTests(unittest.TestCase):
-    def run_headless(self, script, argv=(), promise_check=False):
+    def run_headless(self, script, argv=(), promise_check=False, shell=None):
         from maxedcode.turn import headless
         FakeClient.script, FakeClient.calls = list(script), 0
         headless.T["tool_calls"] = 0
@@ -432,7 +480,7 @@ class HeadlessTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, \
              mock.patch.object(headless, "AsyncOpenAI", FakeClient), \
              mock.patch.object(headless, "save_session", lambda m, s, **k: saved.update(msgs=m)), \
-             mock.patch.object(headless.runners, "run_ps", fake_ps), \
+             mock.patch.object(headless.runners, "run_ps", shell or fake_ps), \
              mock.patch.object(sys, "argv", ["x", *argv]), \
              mock.patch.object(headless.config, "PROMISE_CHECK", promise_check), \
              contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()), contextlib.chdir(d):
@@ -507,6 +555,20 @@ class HeadlessTests(unittest.TestCase):
         self.assertIn("tests green", out)
         self.assertNotIn("Stopped after", out)
         self.assertIn("step limit is reached", [m["content"] for m in msgs if m["role"] == "tool"][-1])
+
+    def test_a_check_broken_by_the_last_edit_keeps_the_turn_going_once(self):
+        name = "bash" if SHELL == "bash" else "PowerShell"
+        outs = ["3 passed", f"Error: {name} command exited with code 1.\n1 failed", "3 passed"]
+
+        async def shell(cmd, timeout=None, promote=False):
+            return outs.pop(0)
+        test = {"tools": [(SHELL, {"command": "pytest -q"})]}
+        script = [test, {"tools": [("write_file", {"path": "a.py", "content": "x = 1\n"})]}, test, {"text": "All done."},
+                  {"tools": [("write_file", {"path": "a.py", "content": "x = 2\n"})]}, test, {"text": "Fixed, tests pass."}]
+        out, msgs, _ = self.run_headless(script, ["--assume"], shell=shell)
+        self.assertEqual(sum("<failed_check>" in str(m.get("content")) for m in msgs if m["role"] == "user"), 1)
+        self.assertIn("Fixed, tests pass.", out)
+        self.assertNotIn("All done.", out)
 
     def test_running_background_task_is_announced_once_not_awaited(self):
         from maxedcode.turn import headless
